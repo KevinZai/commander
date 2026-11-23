@@ -1207,7 +1207,7 @@ On resume:
 Long-running or multi-task work benefits from visual separation. CCC's split mode runs the interactive menu in tab 0 and opens a new tmux window for each dispatched task — so you can watch Claude work, switch between jobs, and return to the menu without disrupting anything.
 
 ```bash
-ccc --split
+ccc            # tmux split is the default in a terminal; --simple gives the menu only
 ```
 
 Each dispatched task gets its own named window. Claude output streams in full. No logs to tail — it's all visible.
