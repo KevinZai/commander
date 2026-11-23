@@ -39,7 +39,7 @@ module.exports = {
   },
 
   async settings_launch_mode(_engine, _tui, _state, _choice) {
-    process.stdout.write('\x0a  Use "ccc --split" to launch in tmux tab mode.\x0a');
+    process.stdout.write('\x0a  Run "ccc" in a terminal for tmux tab mode; "ccc --simple" for the menu only.\x0a');
     return { next: 'settings' };
   },
 

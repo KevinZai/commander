@@ -3,7 +3,7 @@
 ## Running Tests
 
 ```bash
-# Full suite (commander/tests and tests, with the lane isolation preload)
+# Full suite (commander/tests, tests and the cloudflare-security-audit skill tests, with the lane isolation preload)
 npm test
 
 # Hooks suite only

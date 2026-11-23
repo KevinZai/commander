@@ -1346,9 +1346,9 @@ echo -e "  ${M_WHITE}Mode:${NC}       ${M_BRIGHT}$INSTALL_MODE${NC}"
 echo ""
 echo -e "  ${M_WHITE}Launch:${NC}"
 echo -e "    ${M_BRIGHT}ccc${NC}           ${M_DIM}Full interactive mode (arrow-key menus, cockpit)${NC}"
-echo -e "    ${M_BRIGHT}ccc --split${NC}   ${M_DIM}Tmux split: CCC menu + Claude Code side by side${NC}"
+echo -e "    ${M_BRIGHT}ccc --simple${NC}  ${M_DIM}Menu only (bare ccc opens the tmux split when tmux is installed)${NC}"
 echo -e "    ${M_BRIGHT}ccc --test${NC}    ${M_DIM}Verify installation${NC}"
-echo -e "  ${M_DIM}Note: ccc --split requires tmux (brew install tmux)${NC}"
+echo -e "  ${M_DIM}Note: the tmux split needs tmux (brew install tmux); without it ccc opens the menu${NC}"
 echo ""
 
 if [ -n "$BACKUP_DIR" ]; then
