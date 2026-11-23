@@ -34,11 +34,13 @@ CC Commander answers "what is the system doing right now, and what has it been d
 
 CC Commander also ships a separate, standalone localhost browser dashboard for raw session-file inspection — useful outside any active Claude Code session.
 
+From a CC Commander checkout:
+
 ```bash
-ccc --dashboard
+node dashboard/server.js
 ```
 
-Opens `http://localhost:4690` in your default browser. The server is local-only — no external network connections.
+The server prints its URL (`http://127.0.0.1:4690/`); open it in your browser. It does not open a browser itself, and there is no `ccc --dashboard` flag. The server binds to `127.0.0.1` only — no external network connections.
 
 **What it shows:**
 - Active session metadata (model, cost, context %, start time)

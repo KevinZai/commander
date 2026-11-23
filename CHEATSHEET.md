@@ -231,7 +231,7 @@ Switch your entire workflow persona with one command. Each mode adjusts behavior
 
 | Command | What It Does |
 |---------|-------------|
-| `ccc --split` | Launch tabbed tmux mode |
+| `ccc` | Launch tabbed tmux mode (default in a terminal with tmux; `--simple` or no TTY = menu only) |
 | `Ctrl+A n` | Next tab |
 | `Ctrl+A p` | Previous tab |
 | `Ctrl+A 0` | Back to CCC menu tab |
@@ -1167,7 +1167,7 @@ npx kit-commander           # Via npm
 ccc                         # Global binary
 
 # Flags
-ccc --test       # 22-point self-test
+ccc --test       # module self-test
 ccc --stats      # Quick stats
 ccc --repair     # Fix corrupt state
 ccc --help       # Usage

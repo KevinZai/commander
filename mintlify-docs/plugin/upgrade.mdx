@@ -117,8 +117,8 @@ ccc --version   # should show the latest version (currently 8.1.7)
 Re-run the post-install verify:
 
 ```bash
-ccc --test      # runs the full test suite
-ccc --status    # shows plugin + cli + vendor + tests + integrations
+ccc --test      # module smoke check: loads each CLI module (not the repo test suite; that is `npm test` in a checkout)
+ccc --status    # inventory JSON: version, skill count, vendor count (no tests or integration checks; use `ccc doctor` to diagnose)
 ```
 
 ## If you built from source

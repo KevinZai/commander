@@ -32,7 +32,7 @@ disable-model-invocation: true
 | `commander/contract.json` | Canonical `plugin_skills`, `specialist_agents`, `hook_handlers`. |
 | `package.json` | Canonical `version`. |
 
-Templates use `${plugin_skills}`, `${specialist_agents}`, `${hook_handlers}` and `${version}`; any other variable is an error. The run is idempotent: a second `--apply` changes nothing.
+Templates use the variables `loadSources()` in `sync.js` exports: `${plugin_skills}`, `${specialist_agents}`, `${lifecycle_hooks}`, `${hook_handlers}`, `${bundled_mcp_servers}`, `${visible_skills}`, `${on_demand_skills}` and `${version}`; any other variable is an error. The run is idempotent: a second `--apply` changes nothing.
 
 ## What happens
 
@@ -49,7 +49,7 @@ Templates use `${plugin_skills}`, `${specialist_agents}`, `${hook_handlers}` and
    ```bash
    node commander/cowork-plugin/skills/ccc-doc-sync/sync.js --check   # same as: npm run docs:sync:check
    ```
-   Exit codes: `0` in sync, `1` drift found (file names printed), `2` regex or file error. On `2`, read the error, fix the pattern or missing path in `patterns.json`, and rerun; do not apply.
+   Exit codes: `0` in sync, `1` drift found (file names printed), `2` regex or template error. A covered file that does not exist is listed as `MISSING` in the table but does not change the exit code, so `--check` can still print PASS: read the table for `MISSING` rows. On `2` or a `MISSING` row, fix the pattern or path in `patterns.json` and rerun; do not apply.
 5. **Decide.** If `$ARGUMENTS` is `--check`, report the result and stop. If it is `--apply`, go to step 6. Otherwise, on drift, ask the picker below.
 6. **Apply.**
    ```bash

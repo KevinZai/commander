@@ -9,7 +9,7 @@ description: "The most useful commands. Not all 83 — just the ones you'll reac
 |---------|-------------|
 | `ccc` | Interactive mode — 14-option menu, arrow-key navigation |
 | `ccc --stats` | Sessions, streaks, level, cost summary |
-| `ccc --test` | 22-point self-verification of your install |
+| `ccc --test` | Module self-test of your install |
 | `ccc --update` | Pull latest vendor package updates |
 | `ccc --repair` | Reset corrupt state files |
 | `ccc --simple` | Menu-only mode, no tmux |
@@ -51,7 +51,7 @@ description: "The most useful commands. Not all 83 — just the ones you'll reac
 ## Split Mode (tmux)
 
 ```bash
-ccc --split        # Launch tabbed tmux mode
+ccc                # Launch tabbed tmux mode (default in a terminal with tmux; --simple = menu only)
 Ctrl+A n           # Next tab
 Ctrl+A p           # Previous tab
 Ctrl+A 0           # Back to CCC menu tab

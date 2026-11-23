@@ -57,11 +57,11 @@ The tier system is defined in `skills/_tiers.json`.
     ccc --skills tier full
     ```
 
-    Then browse and load as needed:
+    Then list what is installed and what is not:
 
     ```bash
-    ccc --skills browse
-    ccc --skills search "animation"
+    ccc --skills list
+    ccc --skills available
     ```
   </Tab>
 </Tabs>
@@ -69,13 +69,12 @@ The tier system is defined in `skills/_tiers.json`.
 ## Skill Management Commands
 
 ```bash
-ccc --skills                    # Open skill management menu
-ccc --skills list               # Show installed skills with tier
+ccc --skills                    # Print a summary: installed count, tiers, and these commands
+ccc --skills list               # List installed skill names
+ccc --skills available          # List skills that are not installed
 ccc --skills install <name>     # Add a skill by name
 ccc --skills remove <name>      # Remove a skill
 ccc --skills tier <tier>        # Switch to a tier
-ccc --skills search <keyword>   # Find skills by keyword
-ccc --skills browse             # Interactive browser (arrow keys)
 ccc --list-skills --json        # Output full catalog as JSON (for agents)
 ```
 
@@ -120,4 +119,4 @@ description: "What this skill does"
 Instructions for Claude when this skill is active.
 ```
 
-They appear in `ccc --skills browse` automatically.
+They appear in `ccc --skills list` automatically.

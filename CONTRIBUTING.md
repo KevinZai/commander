@@ -9,7 +9,7 @@ git clone https://github.com/KevinZai/commander.git cc-commander
 cd cc-commander
 npm install
 npm test                     # full local suite
-node commander/engine.js     # launch the CLI
+node bin/kc.js --simple      # launch the CLI (menu mode)
 ```
 
 ## Project shape

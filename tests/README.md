@@ -3,7 +3,10 @@
 ## Running Tests
 
 ```bash
-# All tests
+# Full suite (commander/tests and tests, with the lane isolation preload)
+npm test
+
+# Hooks suite only
 node --test tests/hooks.test.js
 
 # Specific test
