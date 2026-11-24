@@ -23,8 +23,11 @@ test.before(() => {
     shell: process.platform === 'win32',
   });
   assert.equal(result.status, 0, result.stderr);
+  // npm 11 prints an array of tarballs; npm 12 prints an object keyed by package name.
   const parsed = JSON.parse(result.stdout);
-  packed = parsed[0].files.map((f) => f.path.replace(/\\/g, '/'));
+  const tarball = Array.isArray(parsed) ? parsed[0] : parsed[pkg.name];
+  assert.ok(tarball && Array.isArray(tarball.files), `unexpected npm pack --json output: ${result.stdout.slice(0, 500)}`);
+  packed = tarball.files.map((f) => f.path.replace(/\\/g, '/'));
   assert.ok(packed.length > 0, 'npm pack reported no files');
 });
 

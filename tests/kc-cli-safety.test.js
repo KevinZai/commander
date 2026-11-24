@@ -178,6 +178,7 @@ test('--update exits non-zero when npm update fails', () => {
     const pkg = join(home, 'pkg');
     mkdirSync(join(pkg, 'bin'), { recursive: true });
     copyFileSync(KC, join(pkg, 'bin', 'kc.js'));
+    symlinkSync(join(REPO_ROOT, 'commander'), join(pkg, 'commander')); // kc.js loads commander/lib at startup
     const fakeBin = join(home, 'fake-bin');
     mkdirSync(fakeBin);
     writeFileSync(join(fakeBin, 'npm'), '#!/bin/sh\necho "npm ERR! simulated failure" >&2\nexit 1\n');
@@ -354,7 +355,7 @@ test('ccc next does not let an argument value select another command', () => {
 function makeUpdateUpstream(root) {
   const up = join(root, 'up');
   mkdirSync(join(up, 'bin'), { recursive: true });
-  mkdirSync(join(up, 'commander'), { recursive: true });
+  mkdirSync(join(up, 'commander', 'lib'), { recursive: true });
   const git = (dir, ...a) => {
     const r = spawnSync('git', ['-C', dir, '-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
     assert.strictEqual(r.status, 0, r.stderr);
@@ -362,6 +363,8 @@ function makeUpdateUpstream(root) {
   };
   git(up, 'init', '-q');
   copyFileSync(KC, join(up, 'bin', 'kc.js'));
+  // kc.js loads commander/lib/dispatch-args at startup; without it the CLI exits before --update runs.
+  copyFileSync(join(REPO_ROOT, 'commander', 'lib', 'dispatch-args.js'), join(up, 'commander', 'lib', 'dispatch-args.js'));
   writeFileSync(join(up, 'install.sh'), '#!/bin/bash\necho "STUB INSTALL $*"\n');
   writeFileSync(join(up, 'commander', 'engine.js'), '// 1\n');
   git(up, 'add', '-A'); git(up, 'commit', '-qm', 'one'); git(up, 'tag', '-a', 'v1.0.0', '-m', 'v1.0.0');
