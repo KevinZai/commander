@@ -114,7 +114,9 @@ test('normalizeRoot resolves .. after a symlink physically, as supplied', { skip
   var expected = path.join(parent, 'real');
   assert.strictEqual(projectRoot.normalizeRoot(link + '/..'), expected);
   assert.strictEqual(projectRoot.normalizeRoot('link-to-inner/..', tmp), expected);
-  assert.strictEqual(projectRoot.checkStoredRoot(link + '/..').dir, expected);
+  // A stored root must already be canonical (review of PR #308, High 2): a non-canonical one is refused, not re-resolved.
+  assert.strictEqual(projectRoot.checkStoredRoot(link + '/..').dir, null);
+  assert.strictEqual(projectRoot.checkStoredRoot(expected).dir, expected);
 });
 
 // Codex #302 delta4 M-windows: on win32 `C:repo` is relative to drive C's current directory, not to the
@@ -234,6 +236,29 @@ test('a stored root that has become a symlink is refused', { skip: process.platf
   var r = projectRoot.checkStoredRoot(stored, 'Session project');
   assert.strictEqual(r.dir, null);
   assert.match(r.error, /symlink/);
+});
+
+// Review of PR #308 (High 2): checking only the last component let a session resume in another project after a
+// PARENT directory was swapped for a symlink. A stored root is the canonical path saved at import or dispatch, so
+// it must resolve to itself; anything else (a swapped parent, or a non-canonical value an older release stored,
+// such as /var/tmp on macOS) is refused with a re-import message instead of silently rebinding.
+test('a stored root whose parent has become a symlink is refused', { skip: process.platform === 'win32' }, function() {
+  var base = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'parent-swap-')));
+  fs.mkdirSync(path.join(base, 'a', 'proj'), { recursive: true });
+  fs.mkdirSync(path.join(base, 'b', 'proj'), { recursive: true });
+  var stored = path.join(base, 'a', 'proj');
+  assert.strictEqual(projectRoot.checkStoredRoot(stored).dir, stored, 'canonical and untouched: accepted');
+  fs.renameSync(path.join(base, 'a'), path.join(base, 'a-moved'));
+  fs.symlinkSync(path.join(base, 'b'), path.join(base, 'a'));
+  var r = projectRoot.checkStoredRoot(stored, 'Session project');
+  assert.strictEqual(r.dir, null);
+  assert.match(r.error, /resolves to .*b[\\/]proj.*re-import/i);
+});
+
+test('a stored root saved in a non-canonical form is refused', { skip: process.platform !== 'darwin' }, function() {
+  var r = projectRoot.checkStoredRoot('/var/tmp', 'Imported project');
+  assert.strictEqual(r.dir, null);
+  assert.match(r.error, /\/private\/var\/tmp/);
 });
 
 test('the YOLO loop and open-project store and use the absolute root', function() {

@@ -67,9 +67,21 @@ function checkStoredRoot(dir, label) {
   if (linked) {
     return { dir: null, error: what + ' path is now a symlink (' + dir + '); re-import the project with Open project.' };
   }
-  try { return { dir: normalizeRoot(dir), error: null }; } catch (e) {
+  var real;
+  try { real = normalizeRoot(dir); } catch (e) {
     return { dir: null, error: what + ' is unavailable: ' + e.message + '. Re-import it or clear it before dispatching.' };
   }
+  // Every root is saved in its canonical (realpath) form, so a stored root must resolve to itself. A mismatch means
+  // a parent directory was swapped for a symlink after it was saved, or the value predates canonical storage (an
+  // older release could save /var/tmp, which macOS resolves to /private/var/tmp); either way it is refused rather
+  // than rebound to whatever it resolves to now (review of PR #308, High 2).
+  var stored = String(dir).replace(/(.)[\\/]+$/, '$1');
+  var same = process.platform === 'win32' ? stored.toLowerCase() === real.toLowerCase() : stored === real;
+  if (!same) {
+    return { dir: null, error: what + ' path ' + dir + ' now resolves to ' + real
+      + '; a parent directory may have been replaced. Re-import the project with Open project.' };
+  }
+  return { dir: real, error: null };
 }
 
 // The active project's root from Commander state. No active project means
