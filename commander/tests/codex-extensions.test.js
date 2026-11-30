@@ -57,16 +57,15 @@ test('hooks-detector.js handles missing config.toml gracefully', async () => {
     runCodexVersion: false,
   });
 
-  // Codex hook surface: 14 events (platform facts §3.3).
+  // Codex hook surface: 14 events (platform facts §3.3); the two
+  // model-request events arrived in 0.164.0, so 0.125.0 has 12.
   assert.equal(capabilities.codexVersion, '0.125.0');
   assert.deepEqual([...capabilities.supportedEvents].sort(), [
     'Interrupt',
     'PermissionRequest',
     'PostCompact',
-    'PostModelRequest',
     'PostToolUse',
     'PreCompact',
-    'PreModelRequest',
     'PreToolUse',
     'SessionEnd',
     'SessionStart',
@@ -88,6 +87,41 @@ test('hooks-detector.js handles missing config.toml gracefully', async () => {
   for (const event of ['Notification', 'PostToolUseFailure', 'StopFailure']) {
     assert.ok(capabilities.droppedFromClaude.includes(event), `${event} has no Codex counterpart`);
   }
+});
+
+// PreModelRequest/PostModelRequest arrived in Codex 0.164.0 (release notes,
+// #55144). Codex review of PR #306, finding 2.
+test('hooks-detector.js gates the model-request events at Codex 0.164.0', async () => {
+  const detector = await import(adapterUrl('hooks-detector.js'));
+  const caps = (codexVersion) => detector.detectCodexHookCapabilities({
+    homeDir: tempDir('ccc-codex-home'), codexVersion, runCodexVersion: false,
+  });
+  for (const v of ['0.163.0', '0.163.9', '0.99.0']) {
+    const c = caps(v);
+    assert.ok(!c.supportedEvents.includes('PreModelRequest'), `${v} has no PreModelRequest`);
+    assert.ok(!c.supportedEvents.includes('PostModelRequest'), `${v} has no PostModelRequest`);
+    assert.deepEqual(c.codexOnlyEvents, ['Interrupt'], `${v} Codex-only events`);
+    assert.equal(c.supportedEvents.length, 12);
+  }
+  for (const v of ['0.164.0', '0.164.1', '0.172.0', '1.0.0']) {
+    const c = caps(v);
+    assert.ok(c.supportedEvents.includes('PreModelRequest'), `${v} has PreModelRequest`);
+    assert.ok(c.supportedEvents.includes('PostModelRequest'), `${v} has PostModelRequest`);
+    assert.deepEqual(c.codexOnlyEvents, ['Interrupt', 'PreModelRequest', 'PostModelRequest']);
+    assert.equal(c.supportedEvents.length, 14);
+  }
+  // Unknown version: the full verified set, as before.
+  assert.equal(caps(null).supportedEvents.length, 14);
+});
+
+test('hooks-detector.js compareVersions keeps minor and patch', async () => {
+  const { compareVersions } = await import(adapterUrl('hooks-detector.js'));
+  assert.ok(compareVersions('0.163.0', '0.164.0') < 0);
+  assert.ok(compareVersions('0.164.1', '0.164.0') > 0);
+  assert.ok(compareVersions('0.172.0', '0.99.5') > 0);
+  assert.equal(compareVersions('0.164.0', 'codex-cli 0.164.0'), 0);
+  assert.equal(compareVersions('0.164.0-alpha.1', '0.164.0'), 0);
+  assert.equal(compareVersions('garbage', '0.164.0'), 0);
 });
 
 test('hooks-detector.js fails loud when hook map references unsupported runtime events', async () => {

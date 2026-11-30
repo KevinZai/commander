@@ -142,8 +142,9 @@ export function compareVersions(left, right) {
   const b = parseCodexVersion(right);
   if (!a || !b) return 0;
 
-  const aParts = a.split(/[.+-]/)[0].split('.').map(Number);
-  const bParts = b.split(/[.+-]/)[0].split('.').map(Number);
+  // Drop a prerelease or build suffix, then compare major, minor and patch.
+  const aParts = a.split(/[+-]/)[0].split('.').map(Number);
+  const bParts = b.split(/[+-]/)[0].split('.').map(Number);
   for (let index = 0; index < 3; index += 1) {
     const diff = (aParts[index] || 0) - (bParts[index] || 0);
     if (diff !== 0) return diff;
@@ -151,14 +152,27 @@ export function compareVersions(left, right) {
   return 0;
 }
 
-export function supportedEventsForVersion(_codexVersion) {
-  // No version threshold is documented for hook-event support (re-checked
-  // 2026-11-30 against platform facts §3.3) -- the
-  // prior version-gated split (a lesser "legacy" set below some Codex
-  // version) was an unverified guess. Return the verified set
-  // unconditionally; the codexVersion parameter is kept for API
-  // compatibility and future use if a real threshold is ever documented.
-  return [...CODEX_HOOK_EVENTS_VERIFIED_20261130];
+// Events with a documented first release: PreModelRequest and PostModelRequest
+// arrived in Codex 0.164.0 (release notes, #55144). No threshold is documented
+// for the other twelve, so they are not gated.
+export const CODEX_EVENT_MIN_VERSION = Object.freeze({
+  PreModelRequest: '0.164.0',
+  PostModelRequest: '0.164.0',
+});
+
+function eventAvailable(event, codexVersion) {
+  const min = CODEX_EVENT_MIN_VERSION[event];
+  // Unknown version: assume the current verified surface.
+  if (!min || !parseCodexVersion(codexVersion)) return true;
+  return compareVersions(codexVersion, min) >= 0;
+}
+
+export function supportedEventsForVersion(codexVersion) {
+  return CODEX_HOOK_EVENTS_VERIFIED_20261130.filter(event => eventAvailable(event, codexVersion));
+}
+
+export function codexOnlyEventsForVersion(codexVersion) {
+  return CODEX_ONLY_HOOK_EVENTS.filter(event => eventAvailable(event, codexVersion));
 }
 
 export function detectCodexHookCapabilities(options = {}) {
@@ -171,7 +185,7 @@ export function detectCodexHookCapabilities(options = {}) {
     codexVersion,
     supportedEvents: supportedEventsForVersion(codexVersion),
     droppedFromClaude: [...CLAUDE_EVENTS_DROPPED_BY_CODEX],
-    codexOnlyEvents: [...CODEX_ONLY_HOOK_EVENTS],
+    codexOnlyEvents: codexOnlyEventsForVersion(codexVersion),
   };
 }
 
