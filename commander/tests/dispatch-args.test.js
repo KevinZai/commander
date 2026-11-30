@@ -59,6 +59,32 @@ test('dispatcher passes --agent to Claude Code', function() {
   assert.throws(function() { dispatcher.dispatch('x', { agent: 'bad name', sync: false }); }, /agent/);
 });
 
+// CC-2226 (ex CC-2207, L302-07): `--bare` skips subagent discovery (Claude Code CLI reference), and
+// `ccc --dispatch` always runs bare, so `--agent reviewer` alone named an agent Claude could not find. A shipped
+// agent's definition now travels inline with `--agents`; an agent that is not shipped is refused in bare mode.
+test('a bare dispatch with a shipped agent passes its definition inline with --agents', function() {
+  var out = dispatcher.dispatch('review it', { agent: 'reviewer', sync: false, bare: true, stream: false });
+  assert.ok(Array.isArray(out.args), 'the preview carries the argv');
+  var i = out.args.indexOf('--agents');
+  assert.ok(i !== -1, 'no --agents in ' + out.args.join(' '));
+  var defs = JSON.parse(out.args[i + 1]);
+  assert.deepStrictEqual(Object.keys(defs), ['reviewer']);
+  var src = fs.readFileSync(path.join(__dirname, '..', 'cowork-plugin', 'agents', 'reviewer.md'), 'utf8');
+  var body = src.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+  assert.strictEqual(defs.reviewer.prompt, body);
+  assert.match(defs.reviewer.description, /^Read-only review of a diff/);
+  assert.deepStrictEqual(defs.reviewer.tools, ['Read', 'Bash', 'Glob', 'Grep']);
+  assert.deepStrictEqual(defs.reviewer.disallowedTools, ['Write', 'Edit']);
+  assert.strictEqual(defs.reviewer.model, 'opus');
+  assert.ok(out.args.indexOf('--bare') !== -1);
+  assert.strictEqual(out.args[out.args.indexOf('--agent') + 1], 'reviewer');
+  assert.throws(function() {
+    dispatcher.dispatch('x', { agent: 'not-a-shipped-agent', sync: false, bare: true });
+  }, /not a shipped Commander agent/);
+  var unbare = dispatcher.dispatch('x', { agent: 'not-a-shipped-agent', sync: false, bare: false });
+  assert.strictEqual(unbare.args.indexOf('--agents'), -1, 'without --bare Claude Code discovers the agent itself');
+});
+
 test('the MCP dispatch hint puts the task after "--" and keeps --agent', function() {
   var hint = server.HANDLERS.commander_invoke_agent({ name: 'reviewer', task: '--help' });
   assert.deepStrictEqual(hint.dispatch.argv, ['--dispatch', '--agent', 'reviewer', '--', '--help']);

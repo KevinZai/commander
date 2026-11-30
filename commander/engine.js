@@ -428,9 +428,14 @@ class KitCommander {
     await this.ask('\n  Press Enter...');
   }
 
-  async executeBuild(task) {
+  // opts.projectDir: run in that stored root (a session's binding) instead of the active project.
+  async executeBuild(task, opts) {
     var currentState = state.loadState();
     var root = dispatchRoot(currentState);
+    if (opts && opts.projectDir) {
+      var bound = projectRoot.checkStoredRoot(opts.projectDir, 'Session project');
+      root = bound.error ? { dir: null, projectDir: null, error: bound.error } : { dir: bound.dir, projectDir: bound.dir, error: null };
+    }
     if (root.error) { await this.refuseDispatch(root.error); return; }
     var userLevel = state.getUserLevel(currentState);
     var spec = await this.runSpecFlow(task, userLevel);

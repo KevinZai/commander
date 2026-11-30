@@ -25,8 +25,16 @@ function normalizeRoot(dir, base) {
   var P = win ? path.win32 : path;
   var supplied = String(dir);
   if (win && DRIVE_RELATIVE.test(supplied)) {
-    throw new Error('Project directory is drive-relative (' + supplied + '); give a full path that starts with '
-      + supplied.slice(0, 2) + '\\.');
+    // On the base's own drive, `C:repo` is relative to that drive's current directory, which is the base: resolve
+    // it there (the pre-#302 behaviour, CC-2226, ex CC-2207 L302-20). On another drive that directory is unknown.
+    var sameDriveBase = base ? String(base) : process.cwd();
+    if (P.isAbsolute(sameDriveBase) && !DRIVE_RELATIVE.test(sameDriveBase)
+      && sameDriveBase.slice(0, 2).toLowerCase() === supplied.slice(0, 2).toLowerCase()) {
+      supplied = sameDriveBase.replace(/[\\/]+$/, '') + P.sep + supplied.slice(2);
+    } else {
+      throw new Error('Project directory is drive-relative (' + supplied + '); give a full path that starts with '
+        + supplied.slice(0, 2) + '\\.');
+    }
   }
   var abs = supplied;
   if (!P.isAbsolute(supplied)) {
@@ -52,6 +60,13 @@ function checkStoredRoot(dir, label) {
   if (!path.isAbsolute(String(dir))) {
     return { dir: null, error: what + ' path is not absolute (' + dir + '); re-import it with Open project.' };
   }
+  // A stored root is canonical when it is saved, so one that is now a symlink was swapped after the fact: refuse
+  // it instead of silently rebinding to the link's target (CC-2226, ex CC-2207 L302-02).
+  var linked = false;
+  try { linked = fs.lstatSync(String(dir)).isSymbolicLink(); } catch (_e) { /* missing: normalizeRoot reports it */ }
+  if (linked) {
+    return { dir: null, error: what + ' path is now a symlink (' + dir + '); re-import the project with Open project.' };
+  }
   try { return { dir: normalizeRoot(dir), error: null }; } catch (e) {
     return { dir: null, error: what + ' is unavailable: ' + e.message + '. Re-import it or clear it before dispatching.' };
   }
@@ -65,10 +80,14 @@ function activeRoot(currentState) {
   return checkStoredRoot(ap.dir, 'Imported project');
 }
 
-// The directory a session was bound to when it was dispatched. Sessions saved
-// before binding fall back to the active project (still validated).
+// The directory a session was bound to when it was dispatched. A session saved before binding that has a Claude
+// session id resumes that conversation in the active project (still validated); one with neither would start a
+// fresh, editable run of its task in whatever project is active now, so it is refused (CC-2226, ex CC-2207 L302-02).
 function sessionRoot(session, currentState) {
   if (session && session.projectDir) return checkStoredRoot(session.projectDir, 'Session project');
+  if (!session || !session.claudeSessionId) {
+    return { dir: null, error: 'this session predates project binding and has no Claude session to resume; start a new task instead.' };
+  }
   return activeRoot(currentState);
 }
 

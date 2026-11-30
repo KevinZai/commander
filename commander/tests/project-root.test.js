@@ -124,7 +124,11 @@ test('a Windows drive-relative project path or base is refused, never joined to 
   var real = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
   t.after(function() { Object.defineProperty(process, 'platform', real); });
-  assert.throws(function() { projectRoot.normalizeRoot('C:repo', 'C:\\work'); }, /drive-relative/);
+  // CC-2226 (ex CC-2207, L302-20): on the base's own drive `C:repo` means <base>\\repo, as before #302; only a
+  // drive-relative path on another drive (whose current directory is unknown) is refused.
+  assert.throws(function() { projectRoot.normalizeRoot('C:repo', 'C:\\work'); }, /does not exist: C:\\work\\repo$/);
+  assert.throws(function() { projectRoot.normalizeRoot('c:repo', 'C:\\work'); }, /does not exist: C:\\work\\repo$/);
+  assert.throws(function() { projectRoot.normalizeRoot('D:repo', 'C:\\work'); }, /drive-relative/);
   assert.throws(function() { projectRoot.normalizeRoot('d:', 'C:\\work'); }, /drive-relative/);
   assert.throws(function() { projectRoot.normalizeRoot('repo', 'C:work'); }, /drive-relative/);
   // A fully qualified path is not drive-relative; here it simply does not exist.
@@ -191,6 +195,45 @@ test('a legacy session without a bound root resumes in the active project', asyn
   var calls = stubDispatch();
   await quietly(function() { return quietEngine().resumeSession(state.getSession(session.id)); });
   assert.strictEqual(calls[0].options.cwd, dirB);
+});
+
+// CC-2226 (ex CC-2207, L302-02): a session saved before binding with no Claude session id would start a fresh,
+// editable "Continue:" run in whatever project is active now. It is refused instead.
+test('a legacy session with neither a bound root nor a Claude session id is refused', async function() {
+  state.updateState({ activeProject: { dir: dirB, name: 'project-b' } });
+  var session = state.createSession({ task: 'legacy unbound', project: null });
+  var calls = stubDispatch();
+  var out = await quietly(function() { return quietEngine().resumeSession(state.getSession(session.id)); });
+  assert.strictEqual(calls.length, 0, 'nothing dispatched into the active project');
+  assert.match(out, /predates project binding/);
+});
+
+// CC-2226 (ex CC-2207, L302-02): "Start fresh with a summary" restarts the task where the session ran, not in the
+// project that happens to be active now.
+test('a summary restart runs in the session\'s bound root, not the active project', async function() {
+  state.updateState({ activeProject: { dir: dirB, name: 'project-b' }, user: { level: 'power' } });
+  var session = state.createSession({ task: 'summary restart', project: null });
+  state.updateSession(session.id, { projectDir: dirA });
+  state.updateState({ activeSession: session.id });
+  var calls = stubDispatch();
+  var actions = require('../actions/session');
+  await quietly(function() { return actions.resume_with_summary(quietEngine(), require('../tui'), state); });
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].options.cwd, dirA);
+  var restarted = state.listSessions().find(function(s) { return /Continue: summary restart/.test(s.task); });
+  assert.strictEqual(restarted.projectDir, dirA);
+});
+
+// CC-2226 (ex CC-2207, L302-02): a stored root is canonical when it is saved; one that is now a symlink was
+// replaced after the fact and is refused instead of being rebound to the link's target.
+test('a stored root that has become a symlink is refused', { skip: process.platform === 'win32' }, function() {
+  var stored = mkProject('swapped');
+  var elsewhere = mkProject('elsewhere');
+  fs.rmSync(stored, { recursive: true, force: true });
+  fs.symlinkSync(elsewhere, stored);
+  var r = projectRoot.checkStoredRoot(stored, 'Session project');
+  assert.strictEqual(r.dir, null);
+  assert.match(r.error, /symlink/);
 });
 
 test('the YOLO loop and open-project store and use the absolute root', function() {
