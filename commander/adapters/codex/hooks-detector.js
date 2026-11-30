@@ -142,12 +142,40 @@ export function compareVersions(left, right) {
   const b = parseCodexVersion(right);
   if (!a || !b) return 0;
 
-  // Drop a prerelease or build suffix, then compare major, minor and patch.
-  const aParts = a.split(/[+-]/)[0].split('.').map(Number);
-  const bParts = b.split(/[+-]/)[0].split('.').map(Number);
+  // Build metadata (+...) is ignored. Major, minor and patch are compared first; when they match,
+  // a prerelease (0.164.0-alpha.1) sorts before its release (0.164.0), as in semver.
+  const split = (v) => {
+    const core = v.split('+')[0];
+    const dash = core.indexOf('-');
+    return {
+      nums: (dash === -1 ? core : core.slice(0, dash)).split('.').map(Number),
+      pre: dash === -1 ? null : core.slice(dash + 1),
+    };
+  };
+  const l = split(a);
+  const r = split(b);
   for (let index = 0; index < 3; index += 1) {
-    const diff = (aParts[index] || 0) - (bParts[index] || 0);
+    const diff = (l.nums[index] || 0) - (r.nums[index] || 0);
     if (diff !== 0) return diff;
+  }
+  if (l.pre === r.pre) return 0;
+  if (l.pre === null) return 1;
+  if (r.pre === null) return -1;
+  const lp = l.pre.split('.');
+  const rp = r.pre.split('.');
+  for (let index = 0; index < Math.max(lp.length, rp.length); index += 1) {
+    if (lp[index] === undefined) return -1;
+    if (rp[index] === undefined) return 1;
+    const ln = /^\d+$/.test(lp[index]);
+    const rn = /^\d+$/.test(rp[index]);
+    if (ln && rn) {
+      const diff = Number(lp[index]) - Number(rp[index]);
+      if (diff !== 0) return diff;
+    } else if (ln !== rn) {
+      return ln ? -1 : 1;
+    } else if (lp[index] !== rp[index]) {
+      return lp[index] < rp[index] ? -1 : 1;
+    }
   }
   return 0;
 }

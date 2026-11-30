@@ -120,7 +120,16 @@ test('hooks-detector.js compareVersions keeps minor and patch', async () => {
   assert.ok(compareVersions('0.164.1', '0.164.0') > 0);
   assert.ok(compareVersions('0.172.0', '0.99.5') > 0);
   assert.equal(compareVersions('0.164.0', 'codex-cli 0.164.0'), 0);
-  assert.equal(compareVersions('0.164.0-alpha.1', '0.164.0'), 0);
+  // A prerelease sorts before its release; build metadata is ignored (Codex re-check of PR #306).
+  assert.ok(compareVersions('0.164.0-alpha.1', '0.164.0') < 0);
+  assert.ok(compareVersions('0.164.0', '0.164.0-alpha.1') > 0);
+  assert.ok(compareVersions('0.164.0-alpha.2', '0.164.0-alpha.10') < 0);
+  assert.ok(compareVersions('0.164.0-alpha.1', '0.164.0-beta.1') < 0);
+  assert.ok(compareVersions('0.165.0-alpha.1', '0.164.0') > 0);
+  assert.equal(compareVersions('0.164.0+build.7', '0.164.0'), 0);
+  const { supportedEventsForVersion } = await import(adapterUrl('hooks-detector.js'));
+  assert.ok(!supportedEventsForVersion('0.164.0-alpha.1').includes('PreModelRequest'));
+  assert.ok(supportedEventsForVersion('0.165.0-alpha.1').includes('PostModelRequest'));
   assert.equal(compareVersions('garbage', '0.164.0'), 0);
 });
 
