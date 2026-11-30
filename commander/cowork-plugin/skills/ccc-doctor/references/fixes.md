@@ -12,8 +12,8 @@ rm -rf ~/.claude/plugins/marketplaces/commander-hub
 ```
 
 Then re-add it: in Claude Code run `/plugin marketplace add KevinZai/commander`
-and `/plugin install commander@commander-hub`; in Desktop use Settings →
-Plugins → Add Marketplace → `KevinZai/commander`.
+and `/plugin install commander@commander-hub`; in the Claude app use
+Customize → Plugins → Add → Add marketplace → `KevinZai/commander`.
 
 ## `temp_*` directories present (interrupted clone)
 
@@ -26,7 +26,7 @@ rm -rf ~/.claude/plugins/marketplaces/temp_*
 
 ## Commander not in `enabledPlugins`
 
-Open `/plugin` (CLI) or Settings → Plugin Marketplace (Desktop), find
+Open `/plugin` (CLI) or Customize → Plugins (Claude app), find
 `commander`, and enable it. Manual alternative: add `"commander@commander-hub": true`
 to `enabledPlugins` in `~/.claude/settings.json` after backing the file up.
 

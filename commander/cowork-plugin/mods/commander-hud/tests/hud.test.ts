@@ -89,3 +89,17 @@ test('/ccc-hud toggles the band and prints the summary', async ($, on) => {
   const status = await $.command.run(typed('status'))
   expect(status.text).toMatch(/^Commander HUD shown:.*update 8\.0\.0 available$/)
 })
+
+test('reads the cost file of the current session id', async ($, on) => {
+  const root = `${HOME}/.claude/commander`
+  world(on, {
+    ...SAMPLE,
+    [`${root}/sessions/active-cost-sess-42.json`]: JSON.stringify({ toolCalls: 7, estimatedCost: 0.07, sessionId: 'sess-42' }),
+  })
+  on('session.id', () => ({ value: 'sess-42' }))
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /7 tool calls \(~\$0\.07 budget\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /42 tool calls/ })).toBeUndefined()
+  await ui.unmount()
+})

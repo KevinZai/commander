@@ -13,13 +13,17 @@ export const meta = {
 //   pattern: string     what to find
 //   transform: string   how to change each site
 //   verify?: string     how to confirm a site (default: the file parses and its tests pass)
-//   maxSites?: number   sites migrated in this run (default 200, max 1000); the rest are returned as remaining
+//   maxSites?: number   sites migrated in this run (default 200, max 450); the rest are returned as remaining
+//
+// A run may start at most 1,000 agents (code.claude.com/docs/en/workflows, fetched
+// 2026-11-30). Each site costs a worker and a verifier, plus one discovery agent,
+// so 450 sites (901 agents) stays under the limit.
 if (!args || !args.pattern || !args.transform) {
   throw new Error('ccc-migrate requires args: { pattern, transform, verify?, maxSites? }')
 }
 const { pattern, transform } = args
 const VERIFY = args.verify || 'the file still parses and the existing tests that cover it pass'
-const MAX_SITES = Math.max(1, Math.min(1000, args.maxSites || 200))
+const MAX_SITES = Math.max(1, Math.min(450, args.maxSites || 200))
 
 const SITES_SCHEMA = {
   type: 'object',

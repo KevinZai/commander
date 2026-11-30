@@ -13,10 +13,15 @@ export const meta = {
 //   root?: string       plugin root to audit (default 'commander/cowork-plugin')
 //   paths?: string[]    audit exactly these files and skip the List phase
 //   standard?: string   checklist source (default 'docs/PROMPT-STANDARD.md', section 5)
-//   maxFiles?: number   files checked in this run (default 400, max 2000); the rest are returned as unchecked
+//   maxFiles?: number   files checked in this run (default 400, max 500); the rest are returned as unchecked
+//
+// A run may start at most 1,000 agents (code.claude.com/docs/en/workflows, fetched
+// 2026-11-30). One list agent and one checker per file come first; verifiers share
+// what is left of AGENT_LIMIT, and findings past it are returned as unverified.
 const ROOT = (args && typeof args.root === 'string' && args.root) || 'commander/cowork-plugin'
 const STANDARD = (args && typeof args.standard === 'string' && args.standard) || 'docs/PROMPT-STANDARD.md'
-const MAX_FILES = Math.max(1, Math.min(2000, (args && args.maxFiles) || 400))
+const MAX_FILES = Math.max(1, Math.min(500, (args && args.maxFiles) || 400))
+const AGENT_LIMIT = 990
 
 const CHECKS = [
   { id: 'frontmatter', rule: 'Frontmatter parses as YAML. For a skill, `name` equals its directory name; for an agent, `name` equals the file basename. `description` is present. `model`, when present, is an alias (haiku, sonnet, opus, fable, inherit), never a dated or full id. `effort` is set. For agents, every tool the body tells the model to call appears in `tools`. For skills, `allowed-tools` is a no-prompt permission grant (unlisted tools stay callable): a model-invocable skill must not grant bare `Bash`, `Write` or `Edit`.' },
@@ -86,6 +91,8 @@ const unchecked = files.slice(MAX_FILES)
 files = files.slice(0, MAX_FILES)
 if (unchecked.length) log(`Checking ${files.length} files; ${unchecked.length} returned as unchecked (raise maxFiles to include them)`)
 log(`Checking ${files.length} files against ${STANDARD} section 5`)
+// Agents left for verifiers after the list agent and one checker per file.
+let verifierBudget = AGENT_LIMIT - 1 - files.length
 
 const results = await pipeline(
   files,
@@ -95,39 +102,46 @@ const results = await pipeline(
     checklist,
     { label: `check:${file}`, phase: 'Check', schema: CHECK_SCHEMA, agentType: 'Explore', effort: 'medium' }
   ).then(r => r || { file, kind: file.includes('/agents/') ? 'agent' : 'skill', lines: 0, findings: [], failed: true }),
-  (r) => parallel((r.findings || []).map(f => () =>
-    agent(
+  (r) => parallel((r.findings || []).map(f => () => {
+    if (verifierBudget <= 0) return { ...f, confirmed: false, unverified: true, verifierReason: 'run agent limit reached; not verified' }
+    verifierBudget--
+    return agent(
       `You did not write this finding. Try to refute it by reading "${r.file}". ` +
       'It is refuted if the quoted text is not at that line, the text is historical context the standard allows, the match is a false positive of the grep (for example "gpt-6-sol" flagged as a bare Sol), or the rule does not apply to this file kind. ' +
       'If you cannot confirm it, answer refuted=true.\n' +
       `Check: ${f.check}\nRule: ${(CHECKS.find(c => c.id === f.check) || {}).rule}\nLine ${f.line}: ${f.evidence}`,
       { label: `verify:${r.file}:${f.line}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore', effort: 'high' }
     ).then(v => ({ ...f, confirmed: !!v && v.refuted === false, verifierReason: v ? v.reason : 'verifier failed' }))
-  )).then(vs => ({ ...r, findings: vs.filter(Boolean) }))
+  })).then(vs => ({ ...r, findings: vs.filter(Boolean) }))
 )
 
 const verdicts = results.map((r, i) => {
   if (!r || r.failed) return { file: files[i], verdict: 'unchecked', confirmed: [], refuted: 0 }
   const confirmed = r.findings.filter(f => f.confirmed)
+  const unverified = r.findings.filter(f => f.unverified)
   return {
     file: r.file,
     kind: r.kind,
     lines: r.lines,
-    verdict: confirmed.length ? 'fail' : 'pass',
+    verdict: confirmed.length ? 'fail' : unverified.length ? 'unverified' : 'pass',
     confirmed: confirmed.map(f => ({ check: f.check, line: f.line, evidence: f.evidence, fix: f.fix })),
-    refuted: r.findings.length - confirmed.length,
+    unverified: unverified.map(f => ({ check: f.check, line: f.line, evidence: f.evidence, fix: f.fix })),
+    refuted: r.findings.length - confirmed.length - unverified.length,
   }
 })
 const failing = verdicts.filter(v => v.verdict === 'fail')
 const notChecked = verdicts.filter(v => v.verdict === 'unchecked')
-log(`${failing.length} failing, ${verdicts.length - failing.length - notChecked.length} passing, ${notChecked.length} not checked`)
+const unverifiedFiles = verdicts.filter(v => v.verdict === 'unverified')
+const passing = verdicts.length - failing.length - notChecked.length - unverifiedFiles.length
+log(`${failing.length} failing, ${passing} passing, ${unverifiedFiles.length} with unverified findings, ${notChecked.length} not checked`)
 
 return {
   root: ROOT,
   standard: STANDARD,
   files: verdicts.length,
-  passing: verdicts.length - failing.length - notChecked.length,
+  passing,
   failing: failing.length,
+  unverifiedFiles: unverifiedFiles.length,
   verdicts,
   unchecked: unchecked.concat(notChecked.map(v => v.file)),
 }

@@ -2,7 +2,7 @@
 
 > CC Commander — Guided AI PM for Claude Code. **Primary surface: Claude Code Desktop (aka Cowork Desktop).** Brain/hands architecture with **23 specialist sub-agent personas** (architect · reviewer · builder · security-auditor · debugger · designer · qa-engineer · devops-engineer · data-analyst · content-strategist · product-manager · performance-engineer · researcher · technical-writer · fleet-worker · verifier · typescript-reviewer · python-reviewer · go-reviewer · rust-reviewer · java-reviewer · kotlin-reviewer · csharp-reviewer). **93 plugin skills** including `/ccc-codex`. **28 lifecycle hooks × 47 handlers**. The **Commander HUD mod**, **6 plugin workflows** (`/commander:<name>`) and **13 plugin evals**. **2 credential-free bundled MCP servers** (`context7` + `sequential-thinking`) + 19 opt-in via `/ccc-connect`. 580 skills across 11 CCC domains. Works in Claude Code Desktop, Cowork Desktop, CLI, Codex, Cursor, Windsurf, Cline, Continue. MIT-licensed.
 
-> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Install once — 93 skills, 23 agents, 28 lifecycle hooks (47 handlers) and 2 credential-free bundled MCP servers (+19 opt-in via `/ccc-connect`) appear inside every session automatically.
+> Add it once to your claude.ai account (Customize → Plugins) and it loads in Cowork and syncs into Claude Code as `commander@synced`; a `/plugin install` from the CLI or the Code tab stays on that machine. The Commander HUD mod runs in Claude Code only.
 
 CC Commander is a guided AI PM plugin that orchestrates your development workflow from planning to shipping. Its `/ccc-*` skills open native chip pickers, delegate to specialist agents, and route into the broader CC Commander ecosystem of 580 skills across 11 domains.
 
@@ -21,10 +21,12 @@ This adds the `commander-hub` marketplace from `KevinZai/commander` and installs
 /plugin install commander
 ```
 
-**Claude Code Desktop / Cowork Desktop:**
-1. Open **Settings → Plugin Marketplace**
-2. Click **Add from GitHub** → enter `KevinZai/commander`
-3. Find `commander` → click **Install**, then quit and reopen the app
+**Claude desktop app, claude.ai and Cowork:**
+1. Open **Customize → Plugins**
+2. Click **Add → Add marketplace** → enter `KevinZai/commander`
+3. Find `commander` → click **Add**; Claude Code picks it up as `commander@synced` at the next session start
+
+In the desktop app's **Code** tab you can also click **+** next to the prompt box → **Add plugins** once the marketplace is added; that install stays on that machine.
 
 **Codex CLI:**
 
@@ -57,7 +59,7 @@ Codex runs the generated mirror in `commander/cowork-plugin-codex/`; review its 
 | `hooks/hooks.json` | 28 lifecycle hooks, 47 handlers |
 | `mods/commander-hud/` | The Commander HUD mod and its `/ccc-hud` command |
 | `workflows/` | 6 dynamic workflows, run as `/commander:<name>` |
-| `evals/` | 8 `claude plugin eval` cases |
+| `evals/` | 13 `claude plugin eval` cases |
 | `rules/` | The Commander Method (`fable-method.md`), workflow-first and persona voice layers |
 | `.mcp.json` | 2 bundled MCP servers |
 
@@ -66,7 +68,7 @@ Codex runs the generated mirror in `commander/cowork-plugin-codex/`; review its 
 - **`/ccc-codex`** — manage the Codex CLI from Claude: doctor, models, plugins and marketplaces, MCP servers, Commander agents as Codex TOML subagents, Codex Cloud tasks, remote control, `codex review`, `codex update`, `config.toml`. Every config write asks first, backs up and verifies with `codex doctor --json`.
 - **Commander HUD mod** — a band above the prompt with the Commander Method state, running agents, the session's tool-call budget and an update pill; `/ccc-hud` toggles it without a model turn. Observe-only. Needs Claude Code 2.1.287+ (Desktop 2.1.286+). See `docs/MODS.md` in the repository.
 - **Plugin workflows** — `ccc-audit`, `ccc-deep-review`, `ccc-fleet-run`, `ccc-migrate`, `ccc-prompt-audit`, `ccc-release-audit`.
-- **Plugin evals** — `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases: hub, plan, review, doctor, fable, update, suggest, codex.
+- **Plugin evals** — `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray. Cases that call Bash or Write need `--allow-tools Write Bash` (put the target first).
 - **Seven new hook events** — PermissionDenied, PreModelSwitch, PostModelSwitch, TeammateIdle, CwdChanged, DirectoryAdded, FileChanged. WorktreeCreate and WorktreeRemove are deliberately not registered.
 - **Models by alias** — `fable` (the alias tracks the newest Fable; now Fable 5.2), `opus` (Opus 5.5), `sonnet` (Sonnet 5.5), `haiku` (Haiku 5.5); Codex on `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-6-luna`.
 
@@ -138,7 +140,7 @@ Claude sees 29 skills: the 12 core skills (`ccc`, `ccc-build`, `ccc-review`, `cc
 | `InstructionsLoaded` | `stale-claude-md-nudge` | 1 |
 | **TOTAL** | **28 events** | **47 handlers** |
 
-`WorktreeCreate` and `WorktreeRemove` are not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 11 of Codex's 12 events (Interrupt has no Claude source).
+`WorktreeCreate` and `WorktreeRemove` are not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 11 of Codex's 14 events (Interrupt, PreModelRequest and PostModelRequest have no Claude source).
 
 ## Data & network
 
@@ -176,6 +178,7 @@ The `knowledge-capture` hook records Write/Edit file touches to `auto-captures.j
 ```bash
 claude plugin validate ./commander/cowork-plugin --strict
 claude plugin eval ./commander/cowork-plugin --case ccc-hub --runs 3
+claude plugin eval ./commander/cowork-plugin --allow-tools Write Bash --runs 3   # cases that call Bash or Write
 ```
 
 Plugin skills follow `docs/PROMPT-STANDARD.md` in the repository. After adding a skill, re-render the skill table with `node scripts/render-skill-table.js --write SKILLS-INDEX.md` from the repository root.

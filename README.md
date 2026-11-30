@@ -34,7 +34,7 @@ That installs `commander@commander-hub`. On older builds:
 /plugin install commander
 ```
 
-Claude Code Desktop: **Settings → Plugin Marketplace → Add from GitHub** → `KevinZai/commander` → install `commander`, then quit and reopen.
+Claude desktop app, claude.ai and Cowork: Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`. That saves the plugin to your claude.ai account: it loads in Cowork tasks and syncs into Claude Code as `commander@synced`. In the desktop app's Code tab, **+** next to the prompt box → **Add plugins** installs on that machine only, like the commands above (claude.com/docs/plugins/overview and code.claude.com/docs/en/plugins/install, 2026-11-30).
 
 Codex CLI:
 

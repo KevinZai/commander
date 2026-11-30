@@ -250,3 +250,47 @@ test('the workflow worker allowlist matches the registry', () => {
   for (const r of reg.routes) if (r.worker) assert.ok(!r.manual && !r.sideEffect, r.id);
   assert.ok(!listed.includes('ccc-review') && !listed.includes('ccc-fleet') && !listed.includes('ccc-changelog'));
 });
+
+// A workflow run may start at most 1,000 agents (code.claude.com/docs/en/workflows,
+// fetched 2026-11-30). CC-2226 SA-03.
+test('ccc-migrate and ccc-prompt-audit stay under the 1,000-agent run limit', async () => {
+  const migrateSrc = fs.readFileSync(path.join(WF_DIR, 'ccc-migrate.workflow.js'), 'utf8');
+  const many = Array.from({ length: 2000 }, (_, i) => ({ file: `f${i}.js`, line: 1, reason: 'x' }));
+  const m = await (async () => {
+    const calls = [];
+    const agent = async (prompt, opts = {}) => {
+      calls.push(opts);
+      if (opts.label === 'discover') return { sites: many };
+      if (opts.phase === 'Migrate') return { file: 'x', changed: true, worktree: 'w', branch: 'b', note: '' };
+      return { refuted: false, reason: 'ok' };
+    };
+    const parallel = (thunks) => Promise.all(thunks.map(t => Promise.resolve().then(t)));
+    const pipeline = (items, ...stages) => Promise.all(items.map(async (item) => {
+      let prev = item;
+      for (const stage of stages) prev = await stage(prev);
+      return prev;
+    }));
+    await new AsyncFunction(...HOOKS, bodyOf(migrateSrc))(agent, parallel, pipeline, () => {}, () => {}, { pattern: 'p', transform: 't', maxSites: 5000 }, {}, async () => null);
+    return calls;
+  })();
+  assert.ok(m.length <= 1000, `ccc-migrate started ${m.length} agents`);
+
+  const auditSrc = fs.readFileSync(path.join(WF_DIR, 'ccc-prompt-audit.workflow.js'), 'utf8');
+  const files = Array.from({ length: 3000 }, (_, i) => `skills/s${i}/SKILL.md`);
+  const calls = [];
+  const agent = async (prompt, opts = {}) => {
+    calls.push(opts);
+    if (opts.phase === 'Check') return { file: 'f', kind: 'skill', lines: 10, findings: [1, 2, 3].map(n => ({ check: 'line-limit', line: n, evidence: 'e', fix: 'f' })) };
+    return { refuted: false, reason: 'ok' };
+  };
+  const parallel = (thunks) => Promise.all(thunks.map(t => Promise.resolve().then(t)));
+  const pipeline = (items, ...stages) => Promise.all(items.map(async (item) => {
+    let prev = item;
+    for (const stage of stages) prev = await stage(prev);
+    return prev;
+  }));
+  const res = await new AsyncFunction(...HOOKS, bodyOf(auditSrc))(agent, parallel, pipeline, () => {}, () => {}, { paths: files, maxFiles: 5000 }, {}, async () => null);
+  assert.ok(calls.length <= 1000, `ccc-prompt-audit started ${calls.length} agents`);
+  assert.ok(res.unverifiedFiles > 0, 'findings past the limit are reported as unverified, not dropped');
+  assert.strictEqual(res.files + res.unchecked.length, 3000);
+});

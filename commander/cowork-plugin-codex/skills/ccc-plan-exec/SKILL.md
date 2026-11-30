@@ -141,7 +141,7 @@ Run-it picker (step 4): 🟢 Run as planned / Edit the plan first (describe the 
 ## See also
 
 - `$ccc-plan` — one-time feature plan with evals
-- `$ccc-loop` — session-level loops: `/loop`, Routines, gated loops
+- `$ccc-loop` — session-level loops: `/loop`, cloud scheduled tasks, gated loops
 - `$ccc-fleet` — parallel fan-out with independent verifiers
 - `$ccc-orchestrate` — hand a goal file to a Codex or Sonnet executor
 
