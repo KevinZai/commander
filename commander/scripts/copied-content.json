@@ -30,7 +30,7 @@
       "file": "skills/ccc-design/frontend-design/SKILL.md",
       "vendor": "anthropic-skills",
       "license": "Apache-2.0",
-      "notes": "SKILL.md frontmatter states 'license: Apache 2.0. Based on Anthropic frontend-design skill.' LICENSE.txt present but NOTICE.md missing (Apache-2.0 requires NOTICE if upstream has one)."
+      "notes": "SKILL.md frontmatter states 'license: Apache 2.0. Based on Anthropic frontend-design skill.' LICENSE.txt copied from anthropics/skills e4bb5d96 (2026-11-30); listed in NOTICE.md. Upstream ships no NOTICE file."
     },
     {
       "file": "skills/ccc-design/theme-factory/SKILL.md",
