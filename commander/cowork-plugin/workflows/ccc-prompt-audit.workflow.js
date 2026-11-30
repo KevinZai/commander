@@ -26,7 +26,7 @@ const AGENT_LIMIT = 990
 const CHECKS = [
   { id: 'frontmatter', rule: 'Frontmatter parses as YAML. For a skill, `name` equals its directory name; for an agent, `name` equals the file basename. `description` is present. `model`, when present, is an alias (haiku, sonnet, opus, fable, inherit), never a dated or full id. `effort` is set. For agents, every tool the body tells the model to call appears in `tools`. For skills, `allowed-tools` is a no-prompt permission grant (unlisted tools stay callable): a model-invocable skill must not grant bare `Bash`, `Write` or `Edit`.' },
   { id: 'line-limit', rule: 'A SKILL.md is under 400 lines; an agent file is under 120 lines. Count with `wc -l`.' },
-  { id: 'stale-model', rule: 'No stale model name. Run: grep -nE "Fable [5]\\b|Opus [5]\\b|Sonnet [5]\\b|Haiku 4[.]5|claude-fable-[5]\\b|claude-opus-[5]\\b|claude-sonnet-[5]\\b|claude-haiku-4-[5]|GPT-5[.]|gpt-5[.]|Ter[r]a" <file>, and flag a bare "Sol" that is not "gpt-6-sol", "gpt-6.1-sol", or "GPT-6".' },
+  { id: 'stale-model', rule: 'No stale model name. Run: grep -nE "Fable [5]\\b|Opus [5]\\b|Sonnet [5]\\b|Haiku 4[.]5|claude-fable-[5]\\b|claude-opus-[5]\\b|claude-sonnet-[5]\\b|claude-haiku-4-[5]|GPT-5[.]|gpt-5[.]|Ter[r]a" <file>, and flag a bare "Sol" that is not "gpt-6-sol", "gpt-6.1-sol", "gpt-6.2-sol", or "GPT-6".' },
   { id: 'count-version-literal', rule: 'No count or version literal in the body. Run: grep -nE "\\b[0-9]{2,3} (skills|agents|handlers|hooks)\\b|v?7\\.[0-9]\\.[0-9]" <file>.' },
   { id: 'typed-menu', rule: 'No typed-letter menu ("Reply A/B/C", "type 1, 2 or 3") and no table standing in for a menu. Choices go through AskUserQuestion with 2-4 options.' },
   { id: 'pii', rule: 'No personal paths (/Users/<name>, /home/<name>), private hostnames, personal agent rosters, credentials, or the private service names listed in rule 12 of the standard.' },
@@ -111,7 +111,9 @@ const results = await pipeline(
       'If you cannot confirm it, answer refuted=true.\n' +
       `Check: ${f.check}\nRule: ${(CHECKS.find(c => c.id === f.check) || {}).rule}\nLine ${f.line}: ${f.evidence}`,
       { label: `verify:${r.file}:${f.line}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore', effort: 'high' }
-    ).then(v => ({ ...f, confirmed: !!v && v.refuted === false, verifierReason: v ? v.reason : 'verifier failed' }))
+    ).then(v => v
+      ? { ...f, confirmed: v.refuted === false, verifierReason: v.reason }
+      : { ...f, confirmed: false, unverified: true, verifierReason: 'verifier failed; not verified' })
   })).then(vs => ({ ...r, findings: vs.filter(Boolean) }))
 )
 

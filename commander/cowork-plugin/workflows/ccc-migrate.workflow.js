@@ -94,14 +94,17 @@ const results = await pipeline(
       `Try to refute the claim: confirm the transform landed, check that ${VERIFY}, and look for collateral damage (broken imports, syntax, adjacent behavior). ` +
       'If the worktree is missing or you cannot confirm the change, answer refuted=true.',
       { label: `verify:${r.file}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore', effort: 'high' }
-    ).then(v => ({ ...r, verified: !!v && v.refuted === false, verifierNote: v ? v.reason : 'verifier failed; treated as unverified' }))
+    ).then(v => v
+      ? { ...r, verified: v.refuted === false, verifierNote: v.reason }
+      : { ...r, verified: false, unverified: true, verifierNote: 'verifier failed; not verified' })
   }
 )
 
 const rows = results.map((r, i) => r || { file: sites[i].file, changed: false, verified: false, note: 'stage threw' })
 const ok = rows.filter(r => r.changed && r.verified)
-const failed = rows.filter(r => r.changed && !r.verified)
+const failed = rows.filter(r => r.changed && !r.verified && !r.unverified)
+const unverified = rows.filter(r => r.changed && r.unverified)
 const skipped = rows.filter(r => !r.changed)
-log(`Migrated ${ok.length}/${sites.length}: ${failed.length} failed verification, ${skipped.length} unchanged`)
+log(`Migrated ${ok.length}/${sites.length}: ${failed.length} failed verification, ${unverified.length} not verified, ${skipped.length} unchanged`)
 
-return { pattern, transform, sites: allSites.length, attempted: sites.length, ok: ok.length, failed, skipped, remaining, results: rows }
+return { pattern, transform, sites: allSites.length, attempted: sites.length, ok: ok.length, failed, unverified, skipped, remaining, results: rows }

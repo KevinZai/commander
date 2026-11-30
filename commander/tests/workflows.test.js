@@ -294,3 +294,59 @@ test('ccc-migrate and ccc-prompt-audit stay under the 1,000-agent run limit', as
   assert.ok(res.unverifiedFiles > 0, 'findings past the limit are reported as unverified, not dropped');
   assert.strictEqual(res.files + res.unchecked.length, 3000);
 });
+
+// A verifier that returns nothing (interrupted, API error) leaves a finding
+// unverified: never refuted, never passing. Codex review of PR #306, finding 1.
+async function runWithNullVerifier(name, args, override = {}) {
+  const src = fs.readFileSync(path.join(WF_DIR, `${name}.workflow.js`), 'utf8');
+  const agent = async (prompt, opts = {}) => {
+    if (opts.phase === 'Verify') return null;
+    if (override[opts.phase]) return override[opts.phase](opts);
+    const out = fill(opts.schema);
+    if (out && Array.isArray(out.findings)) out.findings = out.findings.map(f => ({ ...f, severity: 'critical' }));
+    return out;
+  };
+  const parallel = (thunks) => Promise.all(thunks.map(t => Promise.resolve().then(t)));
+  const pipeline = (items, ...stages) => Promise.all(items.map(async (item) => {
+    let prev = item;
+    for (const stage of stages) prev = await stage(prev);
+    return prev;
+  }));
+  return new AsyncFunction(...HOOKS, bodyOf(src))(agent, parallel, pipeline, () => {}, () => {}, args, {}, async () => null);
+}
+
+test('a failed verifier leaves findings unverified in ccc-prompt-audit', async () => {
+  const res = await runWithNullVerifier('ccc-prompt-audit', { paths: ['skills/a/SKILL.md'] }, {
+    Check: () => ({ file: 'skills/a/SKILL.md', kind: 'skill', lines: 10, findings: [{ check: 'line-limit', line: 3, evidence: 'e', fix: 'f' }] }),
+  });
+  assert.strictEqual(res.passing, 0);
+  assert.strictEqual(res.failing, 0);
+  assert.strictEqual(res.unverifiedFiles, 1);
+  assert.strictEqual(res.verdicts[0].verdict, 'unverified');
+  assert.strictEqual(res.verdicts[0].refuted, 0);
+  assert.strictEqual(res.verdicts[0].unverified.length, 1);
+});
+
+test('a failed verifier leaves findings unverified in ccc-audit', async () => {
+  const res = await runWithNullVerifier('ccc-audit', { dimensions: ['security'] });
+  const row = res.scorecard.find(d => d.dimension === 'security');
+  assert.strictEqual(row.refutedFindings, 0);
+  assert.strictEqual(row.unverifiedFindings, 1);
+  assert.strictEqual(res.unverified.length, 1);
+});
+
+test('a failed verifier keeps ccc-deep-review from approving', async () => {
+  const res = await runWithNullVerifier('ccc-deep-review', {});
+  assert.notStrictEqual(res.verdict, 'approve');
+  assert.ok(res.unverified.length > 0);
+  assert.ok(res.unverified.every(f => /verifier failed/.test(f.verifierReason || '')));
+});
+
+test('a failed verifier marks a ccc-migrate site unverified, not failed', async () => {
+  const res = await runWithNullVerifier('ccc-migrate', { pattern: 'p', transform: 't' }, {
+    Migrate: () => ({ file: 'a.js', changed: true, worktree: 'w', branch: 'b', note: '' }),
+  });
+  assert.strictEqual(res.ok, 0);
+  assert.strictEqual(res.failed.length, 0);
+  assert.strictEqual(res.unverified.length, 1);
+});
