@@ -37,7 +37,11 @@ const BUMPED_FILES = [
 ];
 
 // Text files carrying the release tag (TEXT_FILES in bump-version.js).
-const TEXT_FILES = ['install-remote.sh', path.join('guides', 'quickstart-beginner.md')];
+const TEXT_FILES = ['install-remote.sh', path.join('guides', 'quickstart-beginner.md'),
+  path.join('mintlify-docs', 'faq.mdx'), path.join('mintlify-docs', 'features', 'compatibility.mdx'),
+  path.join('mintlify-docs', 'introduction.mdx'), path.join('mintlify-docs', 'plugin', 'upgrade.mdx'),
+  path.join('mintlify-docs', 'quickstart.mdx'), path.join('mintlify-docs', 'why-ccc.mdx'),
+  path.join('.claude', 'product-marketing-context.md'), path.join('video', 'src', 'data', 'stats.ts')];
 
 const MARKETPLACE_REL = path.join('.claude-plugin', 'marketplace.json');
 
@@ -101,6 +105,12 @@ test('bump-version.js updates nested plugins[i].version in marketplace.json (tem
   assert.match(remote, /^CCC_SHIPPED_REF="v99\.99\.99-test"$/m);
   assert.doesNotMatch(remote, /\/commander\/v\d+\.\d+\.\d+\/install-remote\.sh/);
   assert.match(fs.readFileSync(path.join(tmp, 'guides', 'quickstart-beginner.md'), 'utf8'), /\/commander\/v99\.99\.99-test\/install-remote\.sh/);
+  // CC-2226 (M10): every doc that shows the pinned installer download follows the release too.
+  for (const rel of TEXT_FILES.slice(2)) {
+    const text = fs.readFileSync(path.join(tmp, rel), 'utf8');
+    assert.match(text, /\/commander\/v99\.99\.99-test\/install-remote\.sh/, rel);
+    assert.doesNotMatch(text, /\/commander\/v\d+\.\d+\.\d+\/install-remote\.sh/, rel);
+  }
   assert.ok(fs.statSync(path.join(tmp, 'install-remote.sh')).mode & 0o100, 'install-remote.sh stays executable');
 
   // stdout should mention the nested update (telemetry sanity)

@@ -77,7 +77,19 @@ var LOCKFILES = [
 var TEXT_FILES = [
   { path: path.join(ROOT, 'install-remote.sh'), patterns: [/^(CCC_SHIPPED_REF="v)[^"]+(")$/m, /(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] },
   { path: path.join(ROOT, 'guides', 'quickstart-beginner.md'), patterns: [/(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] },
-];
+].concat([
+  // Docs that show the release-pinned installer download (Codex deep audit M10, CC-2226).
+  ['mintlify-docs', 'faq.mdx'],
+  ['mintlify-docs', 'features', 'compatibility.mdx'],
+  ['mintlify-docs', 'introduction.mdx'],
+  ['mintlify-docs', 'plugin', 'upgrade.mdx'],
+  ['mintlify-docs', 'quickstart.mdx'],
+  ['mintlify-docs', 'why-ccc.mdx'],
+  ['.claude', 'product-marketing-context.md'],
+  ['video', 'src', 'data', 'stats.ts'],
+].map(function (parts) {
+  return { path: path.join.apply(path, [ROOT].concat(parts)), patterns: [/(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] };
+}));
 
 var plan = [];      // { path, beforeBytes, afterBytes, tempPath, summary[], mode }
 var errors = [];

@@ -150,7 +150,9 @@ if (flags.includes('--update')) {
       console.log('\n  Updated via npm.\n');
     } catch (e) {
       console.error('  npm update failed: ' + e.message);
-      console.log('  Try: curl -fsSL https://raw.githubusercontent.com/KevinZai/commander/main/install-remote.sh | bash\n');
+      // The release-pinned installer, never main piped into bash (Codex deep audit M10, CC-2226).
+      var pinV = require(path.join(__dirname, '..', 'package.json')).version;
+      console.log('  Try: curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v' + pinV + '/install-remote.sh && bash install-remote.sh\n');
       process.exit(1);
     }
     process.exit(0);
