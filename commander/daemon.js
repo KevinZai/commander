@@ -172,28 +172,8 @@ function runDream() {
 // stop() and isRunning() only trust a pid whose live identity matches, so a
 // recycled pid that now belongs to another process is never signalled.
 
-/**
- * { startTime, command } for a live pid, or null when it cannot be read.
- * Linux reads /proc (start time in clock ticks since boot); elsewhere `ps`.
- */
-function processIdentity(pid) {
-  pid = Number(pid);
-  if (!Number.isInteger(pid) || pid <= 0) return null;
-  try {
-    var stat = fs.readFileSync("/proc/" + pid + "/stat", "utf8");
-    // Field 2 (comm) is parenthesised and may contain spaces: split after it.
-    var rest = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-    var startTime = rest[19]; // field 22 overall
-    var command = fs.readFileSync("/proc/" + pid + "/cmdline", "utf8").split("\0").filter(Boolean).join(" ");
-    if (startTime && command) return { startTime: "proc:" + startTime, command: command };
-  } catch (_) {}
-  try {
-    var lstart = childProcess.execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }).trim();
-    var cmd = childProcess.execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }).trim();
-    if (lstart && cmd) return { startTime: "ps:" + lstart, command: cmd };
-  } catch (_) {}
-  return null;
-}
+// { startTime, command } for a live pid, or null (commander/lib/process-identity.js, shared with the MCP store locks).
+var processIdentity = require('./lib/process-identity').processIdentity;
 
 function writePidFile(pidFile) {
   pidFile = pidFile || PID_FILE;

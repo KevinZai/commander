@@ -337,6 +337,88 @@ describe('record stores: stale locks and live holders', () => {
   });
 });
 
+// Review of PR #308 (High 3, Medium 7). Stale-lock reclamation is serialized by an exclusive reclaim guard, and the
+// reclaimer re-reads the lock under it, so a reclaimer acting on an old observation never removes a lock another
+// writer has just created. The writer's ownership check and its store rename run under the same guard. A lock
+// records its holder's start time, so a pid reused by an unrelated live process no longer blocks writes forever;
+// when the identity cannot be read the holder is treated as live (never break a lock that may be in use).
+describe('stale lock reclamation', () => {
+  const lock = () => path.join(STORE, 'pinned-notes.json.lock');
+  const old = () => new Date(Date.now() - 60_000);
+  const { spawnSync } = require('node:child_process');
+  const deadPid = () => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout.trim();
+  afterEach(() => { server.deps.processIdentity = null; server.deps.storeWriteHook = null; });
+
+  it('two interleaved reclaimers: the second one never removes the first one\'s fresh lock', () => {
+    fs.mkdirSync(STORE, { recursive: true });
+    const stale = `${deadPid()}:0123456789abcdef`;
+    fs.writeFileSync(lock(), stale);
+    fs.utimesSync(lock(), old(), old());
+    // Both reclaimers observed the same stale lock. A reclaims first, then a writer creates its fresh lock.
+    assert.equal(server.reclaimStaleLock(lock(), stale), true, 'A removes the stale lock');
+    assert.equal(fs.existsSync(lock()), false);
+    fs.writeFileSync(lock(), `${process.pid}:fresh-token`);
+    // B acts on its earlier observation of the stale lock: it must leave the fresh one alone.
+    assert.equal(server.reclaimStaleLock(lock(), stale), false, 'B finds a different lock and backs off');
+    assert.equal(fs.readFileSync(lock(), 'utf8'), `${process.pid}:fresh-token`);
+    assert.equal(fs.existsSync(lock() + '.reclaim'), false, 'the reclaim guard is released');
+  });
+
+  it('a reclaimer waits while another live process holds the reclaim guard', () => {
+    fs.mkdirSync(STORE, { recursive: true });
+    const stale = `${deadPid()}:0123456789abcdef`;
+    fs.writeFileSync(lock(), stale);
+    fs.utimesSync(lock(), old(), old());
+    fs.writeFileSync(lock() + '.reclaim', `${process.ppid}:other-reclaimer`);
+    assert.equal(server.reclaimStaleLock(lock(), stale), false, 'no reclaim without the guard');
+    assert.equal(fs.readFileSync(lock(), 'utf8'), stale);
+    fs.rmSync(lock() + '.reclaim');
+  });
+
+  it('the ownership check and the store rename run under the reclaim guard', async () => {
+    let guardHeld = null;
+    server.deps.storeWriteHook = (file) => { guardHeld = fs.existsSync(file + '.lock.reclaim'); };
+    const r = await rpc('commander_notes_pin', { content: 'guarded write' });
+    assert.equal(r.isError, false, JSON.stringify(r.body));
+    assert.equal(guardHeld, true, 'no reclaimer can remove the lock between assertOwned and rename');
+    assert.equal(fs.existsSync(lock() + '.reclaim'), false);
+  });
+
+  it('a live pid whose start time differs from the lock\'s (pid reuse) does not block writes', async () => {
+    fs.mkdirSync(STORE, { recursive: true });
+    const recorded = Buffer.from('ps:Thu Jan  1 00:00:00 1970').toString('base64url');
+    fs.writeFileSync(lock(), `${process.ppid}:0123456789abcdef:${recorded}`);
+    fs.utimesSync(lock(), old(), old());
+    server.deps.processIdentity = (pid) => (Number(pid) === process.ppid ? { startTime: 'ps:Mon Nov 30 01:00:00 2026', command: 'x' } : null);
+    const ok = await rpc('commander_notes_pin', { content: 'after a reused pid' });
+    assert.equal(ok.isError, false, 'the recorded holder is gone even though its pid is live');
+  });
+
+  it('a live pid whose identity cannot be read keeps its lock (safe fallback)', async () => {
+    fs.mkdirSync(STORE, { recursive: true });
+    const recorded = Buffer.from('ps:Thu Jan  1 00:00:00 1970').toString('base64url');
+    const content = `${process.ppid}:0123456789abcdef:${recorded}`;
+    fs.writeFileSync(lock(), content);
+    fs.utimesSync(lock(), old(), old());
+    server.deps.processIdentity = () => null;
+    const held = await rpc('commander_notes_pin', { content: 'unverifiable holder' });
+    assert.equal(held.isError, true);
+    assert.match(held.body.error, /locked/);
+    assert.equal(fs.readFileSync(lock(), 'utf8'), content);
+  });
+
+  it('a lock written by this server records its start time', async () => {
+    let seen = null;
+    server.deps.processIdentity = (pid) => (Number(pid) === process.pid ? { startTime: 'ps:me', command: 'node' } : null);
+    server.deps.storeWriteHook = (file) => { seen = fs.readFileSync(file + '.lock', 'utf8'); };
+    const r = await rpc('commander_notes_pin', { content: 'identity recorded' });
+    assert.equal(r.isError, false);
+    const parts = seen.split(':');
+    assert.equal(Number(parts[0]), process.pid);
+    assert.equal(Buffer.from(parts[2], 'base64url').toString('utf8'), 'ps:me');
+  });
+});
+
 describe('JSON-RPC notifications', () => {
   it('never replies to a message without an id', async () => {
     const lines = [];

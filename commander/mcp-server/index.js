@@ -37,6 +37,7 @@ var pkg = require('../../package.json');
 var isOffline = require('../cowork-plugin/lib/network-mode').isOffline;
 var BRAND = require('../branding');
 var lane = require('../lib/lane');
+var processIdentity = require('../lib/process-identity').processIdentity;
 
 var SERVER_INFO = {
   name: 'commander',
@@ -239,15 +240,106 @@ function sleepSync(ms) {
  * stale fails instead of saving its older snapshot, and release removes the
  * lock only while it is still ours.
  */
-/** 'gone' (its writer's pid no longer runs), 'live', or 'unknown' (no readable pid), as in hooks/lib/atomic-json.mjs. */
-function lockHolder(lockFile) {
-  var pid;
-  try { pid = Number(String(fs.readFileSync(lockFile, 'utf8')).trim().split(':')[0]); } catch (_) { return 'unknown'; }
-  if (!Number.isInteger(pid) || pid <= 0) return 'unknown';
-  if (pid === process.pid) return 'live';
-  try { process.kill(pid, 0); return 'live'; } catch (err) { return err && err.code === 'ESRCH' ? 'gone' : 'live'; }
+// A lock's content is `<pid>:<random>[:<start time, base64url>]`. The start time (lib/process-identity.js) tells a
+// live holder from an unrelated process that has since been given the same pid (review of PR #308, Medium 7).
+function currentIdentity(pid) {
+  var fn = typeof deps.processIdentity === 'function' ? deps.processIdentity : processIdentity;
+  try { return fn(pid); } catch (_) { return null; }
 }
 
+var ownStartTime;
+function lockToken() {
+  if (ownStartTime === undefined || typeof deps.processIdentity === 'function') {
+    var id = currentIdentity(process.pid);
+    ownStartTime = id && id.startTime ? id.startTime : null;
+  }
+  var token = process.pid + ':' + crypto.randomBytes(8).toString('hex');
+  return ownStartTime ? token + ':' + Buffer.from(ownStartTime, 'utf8').toString('base64url') : token;
+}
+
+/**
+ * 'gone', 'live', or 'unknown' (no readable pid) for a lock's content, as in hooks/lib/atomic-json.mjs. A pid that
+ * no longer runs is gone. A running pid is gone only when the lock records a start time and the pid's current start
+ * time is readable and different (the pid was reused); when it cannot be read the holder counts as live, so a lock
+ * that may still be in use is never broken.
+ */
+function lockHolder(content) {
+  if (content == null) return 'unknown';
+  var parts = String(content).trim().split(':');
+  var pid = Number(parts[0]);
+  if (!Number.isInteger(pid) || pid <= 0) return 'unknown';
+  var recorded = null;
+  if (parts[2]) { try { recorded = Buffer.from(parts[2], 'base64url').toString('utf8'); } catch (_) { recorded = null; } }
+  if (pid !== process.pid) {
+    try { process.kill(pid, 0); } catch (err) { if (err && err.code === 'ESRCH') return 'gone'; }
+  }
+  if (!recorded) return 'live';
+  var now = currentIdentity(pid);
+  if (!now || !now.startTime) return 'live';
+  return now.startTime === recorded ? 'live' : 'gone';
+}
+
+function readLockOrNull(lockFile) {
+  try { return fs.readFileSync(lockFile, 'utf8'); } catch (_) { return null; }
+}
+
+/**
+ * Hold <lock>.reclaim, created with O_EXCL, while fn runs. Stale-lock removal and a writer's final ownership check
+ * plus store rename both run under it, so a reclaimer can never remove a lock between that check and the rename,
+ * and two reclaimers never both act on the same stale lock (review of PR #308, High 3). The guard is held for a
+ * few file operations; one whose holder is gone is removed after LOCK_STALE_MS. Returns null when it is busy.
+ */
+function withReclaimGuard(lockFile, fn) {
+  var guardFile = lockFile + '.reclaim';
+  var token = lockToken();
+  var fd;
+  try {
+    fd = fs.openSync(guardFile, 'wx', 0o600);
+  } catch (err) {
+    if (!err || err.code !== 'EEXIST') throw err;
+    var content = readLockOrNull(guardFile);
+    var age = 0;
+    try { age = Date.now() - fs.statSync(guardFile).mtimeMs; } catch (_) { return null; }
+    if (age > LOCK_STALE_MS && lockHolder(content) === 'gone' && readLockOrNull(guardFile) === content) {
+      try { fs.unlinkSync(guardFile); } catch (_) {}
+    }
+    return null;
+  }
+  try {
+    fs.writeSync(fd, token);
+    fs.closeSync(fd);
+    return { value: fn() };
+  } finally {
+    if (readLockOrNull(guardFile) === token) { try { fs.unlinkSync(guardFile); } catch (_) {} }
+  }
+}
+
+/**
+ * Remove lockFile only if it still holds `observed`, is older than LOCK_STALE_MS, and its holder is gone, all
+ * re-checked under the reclaim guard. True when it was removed.
+ */
+function reclaimStaleLock(lockFile, observed) {
+  var r = withReclaimGuard(lockFile, function () {
+    var content = readLockOrNull(lockFile);
+    if (content === null || content !== observed) return false;
+    var age;
+    try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (_) { return false; }
+    if (age <= LOCK_STALE_MS || lockHolder(content) === 'live') return false;
+    try { fs.unlinkSync(lockFile); return true; } catch (_) { return false; }
+  });
+  return Boolean(r && r.value);
+}
+
+/**
+ * Run fn(guard) while holding <file>.lock, created with O_EXCL so two servers
+ * (one per session) never interleave a read-modify-write. A lock older than
+ * LOCK_STALE_MS whose holder is gone is reclaimed under the reclaim guard; a
+ * live one is waited on for up to LOCK_WAIT_MS (on every retry path), then the
+ * call fails instead of losing a record. The lock holds a unique token:
+ * guard.commit(fn) re-reads it under the reclaim guard and runs the store
+ * rename there, so a writer whose lock was reclaimed fails instead of saving
+ * its older snapshot, and release removes the lock only while it is still ours.
+ */
 function withStoreLock(file, fn) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -255,7 +347,7 @@ function withStoreLock(file, fn) {
     throw new Error('Could not save ' + file + ': ' + err.message);
   }
   var lockFile = file + '.lock';
-  var token = process.pid + ':' + crypto.randomBytes(8).toString('hex');
+  var token = lockToken();
   var deadline = Date.now() + LOCK_WAIT_MS;
   var fd;
   for (;;) {
@@ -265,21 +357,36 @@ function withStoreLock(file, fn) {
       break;
     } catch (err) {
       if (!err || err.code !== 'EEXIST') throw new Error('Could not lock ' + file + ': ' + (err && err.message));
+      var observed = readLockOrNull(lockFile);
       var age = 0;
       try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (_) { sleepSync(5); continue; }
-      // An old lock is broken only when its holder is gone (or names no pid). A live writer paused past
+      // An old lock is reclaimed only when its holder is gone (or names no pid). A live writer paused past
       // LOCK_STALE_MS keeps it, so no other writer saves and acknowledges a record that the paused writer's
       // later rename would overwrite (CC-2226, ex CC-2207 L302-09).
-      if (age > LOCK_STALE_MS && lockHolder(lockFile) !== 'live') { try { fs.unlinkSync(lockFile); } catch (_) {} continue; }
+      if (observed !== null && age > LOCK_STALE_MS && lockHolder(observed) !== 'live' && reclaimStaleLock(lockFile, observed)) continue;
       sleepSync(25);
     }
   }
   function owned() {
-    try { return fs.readFileSync(lockFile, 'utf8') === token; } catch (_) { return false; }
+    return readLockOrNull(lockFile) === token;
   }
+  var lost = 'Lost the lock on ' + file + ' to another writer; nothing was saved, try again';
   var guard = {
     assertOwned: function () {
-      if (!owned()) throw new Error('Lost the lock on ' + file + ' to another writer; nothing was saved, try again');
+      if (!owned()) throw new Error(lost);
+    },
+    // Run the final check and the store rename under the reclaim guard, waiting for it within LOCK_WAIT_MS.
+    commit: function (fn2) {
+      var until = Date.now() + LOCK_WAIT_MS;
+      for (;;) {
+        var r = withReclaimGuard(lockFile, function () {
+          if (!owned()) throw new Error(lost);
+          return fn2();
+        });
+        if (r) return r.value;
+        if (Date.now() >= until) throw new Error('Store ' + file + ' is busy; nothing was saved, try again');
+        sleepSync(5);
+      }
     },
   };
   try {
@@ -299,7 +406,8 @@ function storeSnapshot(file) {
   }
 }
 
-// Right before the rename: the lock is still ours and the store is byte-identical to what was read.
+// Right before the rename: the lock is still ours and the store is byte-identical to what was read. Runs inside
+// guard.commit, so the reclaim guard is held from these checks through the rename.
 function assertWritable(file, guard, snapshot) {
   if (typeof deps.storeWriteHook === 'function') deps.storeWriteHook(file);
   guard.assertOwned();
@@ -328,14 +436,17 @@ function readStore(file) {
   return parsed;
 }
 
-/** Atomically write the list (temp file + rename), then confirm the record landed. beforeRename may veto. */
-function writeStore(file, records, id, beforeRename) {
+/**
+ * Atomically write the list (temp file + rename), then confirm the record landed. beforeRename may veto; with a
+ * lock guard, beforeRename and the rename run together under its reclaim guard.
+ */
+function writeStore(file, records, id, beforeRename, guard) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   var tmp = file + '.' + process.pid + '.' + crypto.randomBytes(4).toString('hex') + '.tmp';
   try {
     fs.writeFileSync(tmp, JSON.stringify(records, null, 2));
-    if (beforeRename) beforeRename();
-    fs.renameSync(tmp, file);
+    var finish = function () { if (beforeRename) beforeRename(); fs.renameSync(tmp, file); };
+    if (guard && typeof guard.commit === 'function') guard.commit(finish); else finish();
   } catch (err) {
     try { fs.unlinkSync(tmp); } catch (_) {}
     throw new Error('Could not save ' + file + ': ' + err.message);
@@ -350,7 +461,7 @@ function appendRecord(fileName, record) {
     var snapshot = storeSnapshot(file);
     var records = readStore(file);
     records.push(record);
-    writeStore(file, records, record.id, function () { assertWritable(file, guard, snapshot); });
+    writeStore(file, records, record.id, function () { assertWritable(file, guard, snapshot); }, guard);
     return file;
   });
 }
@@ -370,7 +481,7 @@ function updateRecordLocked(file, id, patch, guard) {
     return Object.assign({}, r, patch);
   });
   if (!found) throw new Error('Record ' + id + ' not found in ' + file);
-  writeStore(file, records, id, function () { assertWritable(file, guard, snapshot); });
+  writeStore(file, records, id, function () { assertWritable(file, guard, snapshot); }, guard);
 }
 
 function requireString(value, field) {
@@ -464,6 +575,8 @@ var deps = {
   linear: function () { return require('../integrations/linear'); },
   // Called inside the store lock right before the ownership and compare-and-swap checks; null in production.
   storeWriteHook: null,
+  // Process identity lookup for lock holders (lib/process-identity.js); null in production.
+  processIdentity: null,
 };
 
 // ─── Tool dispatch map ─────────────────────────────────────────
@@ -586,4 +699,5 @@ module.exports = {
   handleRequest: handleRequest,
   deps: deps,
   _store: { withStoreLock: withStoreLock },
+  reclaimStaleLock: reclaimStaleLock,
 };
