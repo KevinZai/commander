@@ -1,6 +1,6 @@
 # addyosmani-pack: ADD/SKIP decisions
 
-Upstream: [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at `39b723ceebf81474d0557c1fecd01eddab585563`, MIT (see [LICENSE.txt](LICENSE.txt)). Each of the 25 upstream skills was read and compared with Commander's plugin skills (`commander/cowork-plugin/skills/`) and toolkit skills (`skills/`). ADD means no Commander skill covers the practice; SKIP names the Commander skill that already does.
+Upstream: [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) at `e997ac5b9a74eab332d5e9793bb38a38c8cfdd74` (first copied at `39b723ce`), MIT (see [LICENSE.txt](LICENSE.txt)). Each of the 25 upstream skills was read and compared with Commander's plugin skills (`commander/cowork-plugin/skills/`) and toolkit skills (`skills/`). ADD means no Commander skill covers the practice; SKIP names the Commander skill that already does.
 
 | Upstream skill | Decision | Reason |
 |---|---|---|
@@ -66,3 +66,12 @@ Example-quality items in upstream text, for the next sync or an upstream issue:
 - `code-simplification`: one "clear" rewrite turns an object of `{ count }` records into a `Map` of numbers.
 - `api-and-interface-design`: the idempotency example keys stored responses by the client key alone; scope it by tenant or user.
 - `constraint-driven-development`: the guard splits `git ls-files` output on newlines (quoted non-ASCII names), and flags the shipped policy template's own prose and its own newly added file.
+
+## Upstream sync (2026-11-30, CC-2226)
+
+Pin moved from `39b723ce` to `e997ac5b` (57 upstream commits). The `LICENSE` file is byte-identical at both commits (MIT). Ten of the 13 copied skills are byte-identical upstream at both commits; three changed and were taken with a three-way merge that keeps the Source and Next step sections and every "CCC safety:" line:
+
+- `constraint-driven-development/references/floor-guard.md`: upstream now reports each finding as `file:line` (removed lines as `path:line (removed)`), never the line's text, and strips the tab git appends to some paths. That meets the earlier CCC safety rule, so the guard code is now upstream's; the MIT header stays, the contract line says "rule and location (file and line)", and one "CCC safety:" comment asks the next sync to keep findings text-free. A local run on a scratch repo with a placeholder value beside `gitleaks:allow`, a `test.skip` and a removed assertion printed only `[silenced-checker] a.js:2`, `[test-made-easier] a.test.js:1` and `[assertion-removed] a.test.js:1 (removed)`, and exited 1.
+- `doubt-driven-development/SKILL.md` and `observability-and-instrumentation/SKILL.md`: upstream now points at skill-local copies, `references/shared/orchestration-patterns.md` and `references/shared/observability-checklist.md`. Both copies are now shipped (byte-identical to upstream, and to upstream's root `references/` files at both commits), replacing the earlier links to the pinned commit. They are reference text only, with no install commands.
+- Upstream also added an `accessibility-engineering` skill. It is a candidate for a later pass, not added here (`/ccc-design` and `skills/accessibility-compliance` cover accessibility today).
+

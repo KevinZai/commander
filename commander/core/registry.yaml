@@ -3650,7 +3650,7 @@ skills:
     source: ecosystem
     domain: general
     tier: free
-    description: Use when building .NET 8 applications with minimal APIs, clean architecture, or cloud-native microservices. Invoke for Entity Framework Core, CQRS with MediatR, JWT authentication, AOT compilation.
+    description: Use when building .NET 10+ applications with minimal APIs, clean architecture, or cloud-native microservices. Invoke for Entity Framework Core, CQRS with MediatR, JWT authentication, AOT compilation.
   - id: elixir-expert
     name: elixir-expert
     path: skills/specialist-pack/elixir-expert/SKILL.md
@@ -3664,7 +3664,7 @@ skills:
     source: ecosystem
     domain: general
     tier: free
-    description: Use when developing firmware for microcontrollers, implementing RTOS applications, or optimizing power consumption. Invoke for STM32, ESP32, FreeRTOS, bare-metal, power optimization, real-time systems, configure peripherals, write interrupt handlers, implement DMA transfers, debug timing issues.
+    description: Use when developing firmware for microcontrollers, implementing RTOS applications, or optimizing power consumption. Invoke for STM32, FreeRTOS, bare-metal, power optimization, real-time systems, configure peripherals, write interrupt handlers, implement DMA transfers, debug timing issues.
   - id: fastapi-expert
     name: fastapi-expert
     path: skills/specialist-pack/fastapi-expert/SKILL.md
