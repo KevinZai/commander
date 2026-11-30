@@ -984,6 +984,29 @@ test('uninstall does not restore a displaced guard while settings.json still reg
   });
 });
 
+// Review of PR #308 (Medium 6): an unreadable settings.json was treated as empty, so a displaced script could be
+// restored while a surviving hook still registered its path. Only a missing settings.json counts as empty; any
+// other read failure keeps the entry and its backup and names the error.
+test('uninstall keeps a displaced file while settings.json cannot be read', { skip: process.platform === 'win32' || (process.getuid && process.getuid() === 0) }, () => {
+  withHome('ccc-install-unreadable-settings-', (home) => {
+    const claude = join(home, '.claude');
+    const guard = join(claude, 'hooks', 'careful-guard.js');
+    mkdirSync(join(claude, 'hooks'), { recursive: true });
+    const mine = 'process.exit(2) // a dormant guard of mine\n';
+    writeFileSync(guard, mine);
+    ok(install(home, ['--mode=full', '--skills=essential', '--replace-existing']), 'install');
+    const installed = readFileSync(guard, 'utf8');
+    const settingsPath = join(claude, 'settings.json');
+    require('node:fs').chmodSync(settingsPath, 0o000);
+    let res;
+    try { res = uninstall(home); } finally { require('node:fs').chmodSync(settingsPath, 0o600); }
+    assert.strictEqual(readFileSync(guard, 'utf8'), installed, 'not restored while settings.json is unreadable');
+    assert.match(res.stdout + res.stderr, /careful-guard\.js.*settings\.json could not be read/);
+    const manifest = readManifest(claude);
+    assert.ok(manifest.entries.some((e) => e.path === 'hooks/careful-guard.js' && e.backup && existsSync(e.backup)), 'entry and backup kept');
+  });
+});
+
 test('--mode=config fresh install registers no absent guards', () => {
   withHome('ccc-install-config-guards-', (home) => {
     const claude = join(home, '.claude');

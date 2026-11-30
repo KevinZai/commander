@@ -213,8 +213,12 @@ if (manifest && !manifestOwnerOk(manifest, ROOT, REAL_ROOT)) {
 }
 
 // Read once: a displaced file is not restored while settings.json still names its path (see the restore below).
+// Only a missing settings.json counts as empty; any other read failure keeps every displaced file (review of PR #308).
 var settingsText = '';
-try { settingsText = fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'); } catch (_e) { settingsText = ''; }
+var settingsReadError = null;
+try { settingsText = fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'); } catch (e) {
+  if (!e || e.code !== 'ENOENT') settingsReadError = (e && (e.code || e.message)) || 'unknown error';
+}
 
 if (manifest) {
   console.log('  Using the install manifest (CC Commander v' + manifest.version + ', ' + (manifest.entries || []).length + ' entries).');
@@ -258,6 +262,11 @@ if (manifest) {
     // settings.json is never edited here. When it still names this path (an older installer registered guards
     // unconditionally and an upgrade kept that settings.json), restoring the user's displaced script would start
     // running it under a registration the user never made: keep the entry and the backup (CC-2226, ex CC-2207 L302-04).
+    if (b && settingsReadError) {
+      result.kept.push(label(e) + ' (settings.json could not be read: ' + settingsReadError + '; fix it, then re-run uninstall to restore ' + e.backup + ')');
+      retained.unshift(e);
+      return;
+    }
     if (b && settingsText.indexOf('/' + e.path) !== -1) {
       result.kept.push(label(e) + ' (settings.json still registers it; remove that entry, then re-run uninstall to restore ' + e.backup + ')');
       retained.unshift(e);
