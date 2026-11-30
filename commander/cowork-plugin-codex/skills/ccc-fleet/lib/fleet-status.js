@@ -217,6 +217,17 @@ function writeCompletionMarker(workerId, completion, options = {}) {
     throw new TypeError('commit_hash must be a string or null');
   }
 
+  // A legacy marker whose literal worker id equals this id's hashed stem holds another worker's completion
+  // (CC-2226, ex CC-2207 L302-12): refuse instead of replacing it. A marker of this same worker is rewritten.
+  const existing = readRegularOrNull(markerPath);
+  if (existing !== null) {
+    let owner = null;
+    try { owner = JSON.parse(existing); } catch (_) { /* a malformed marker settles nothing: replace it */ }
+    if (owner && typeof owner === 'object' && owner.worker_id !== workerId) {
+      throw new Error(`refusing to overwrite ${markerPath}: it holds another worker's completion marker`);
+    }
+  }
+
   fs.writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: PRIVATE_FILE_MODE });
   fs.renameSync(tmpPath, markerPath);
   return { markerPath, payload };
@@ -246,45 +257,82 @@ function isTerminalStatus(status) {
   return typeof status === 'string' && TERMINAL_STATUSES.has(status.trim().toLowerCase().replace(/[\s-]+/g, '_'));
 }
 
-function readJsonOrNull(file) {
+// The stats of `file` when it is a regular file; null when it is missing or anything else (a FIFO, a device, a
+// directory or a symlink). Opening a FIFO with no writer blocks forever, so nothing here opens a non-regular file
+// (CC-2226, ex CC-2207 L302-14). Other lstat errors propagate.
+function regularStats(file) {
+  let stats;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    stats = fs.lstatSync(file);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return null;
+    throw err;
+  }
+  return stats.isFile() ? stats : null;
+}
+
+/** The text of `file` when it is a regular file; null when it is missing or not a regular file. */
+function readRegularOrNull(file) {
+  return regularStats(file) ? fs.readFileSync(file, 'utf8') : null;
+}
+
+function readJsonOrNull(file) {
+  const text = readRegularOrNull(file);
+  if (text === null) return null;
+  try {
+    return JSON.parse(text);
   } catch (err) {
     if (err instanceof SyntaxError) return null;   // a malformed marker settles nothing
     throw err;
   }
 }
 
-// Whether a run still has a worker that has not settled: its newest progress or status-marker status is not
-// terminal and it has no completion marker. Cleanup never prunes such a run, however old it looks (Codex #302
-// delta4): a slow worker that stops writing for a day is not a dead one. Read errors propagate to the caller.
+// Whether a run still has a worker that has not settled: its newest status is not terminal and it has no
+// completion marker. Cleanup never prunes such a run, however old it looks (Codex #302 delta4): a slow worker that
+// stops writing for a day is not a dead one. Read errors propagate to the caller.
+//
+// A worker's status comes from its last progress line and from its status marker. Progress lines carry no time,
+// so the newer source is told by mtime (CC-2226, ex CC-2207 L302-13/L302-17): a marker written after the progress
+// file's last append is newer than every progress line and wins. Otherwise the order is unknown and any
+// non-terminal status keeps the run (fail safe: a wrong guess only keeps a cache dir).
 function runHasUnsettledWorker(runDir) {
-  const latest = new Map();
-  let progress = '';
-  try {
-    progress = fs.readFileSync(path.join(runDir, PROGRESS_FILE), 'utf8');
-  } catch (err) {
-    if (!err || err.code !== 'ENOENT') throw err;
-  }
+  const latest = new Map();   // worker id -> { status, mtimeMs } (mtimeMs null for a progress line)
+  const progressFile = path.join(runDir, PROGRESS_FILE);
+  const progressStats = regularStats(progressFile);
+  const progress = progressStats ? fs.readFileSync(progressFile, 'utf8') : '';
   for (const line of progress.split('\n')) {
     if (!line.trim()) continue;
     let event;
     try { event = JSON.parse(line); } catch (_) { continue; }
     if (event && typeof event.worker_id === 'string' && typeof event.status === 'string') {
-      latest.set(event.worker_id, event.status);
+      latest.set(event.worker_id, { status: event.status, mtimeMs: null });
     }
   }
   const completed = new Set();
   for (const name of fs.readdirSync(runDir)) {
     const kind = name.endsWith('-complete.json') ? 'complete' : name.endsWith('-status.json') ? 'status' : null;
     if (!kind) continue;
-    const payload = readJsonOrNull(path.join(runDir, name));
+    const file = path.join(runDir, name);
+    const stats = regularStats(file);
+    if (!stats) continue;
+    const payload = readJsonOrNull(file);
     if (!payload || typeof payload !== 'object') continue;
     const id = typeof payload.worker_id === 'string' ? payload.worker_id : name.slice(0, -`-${kind}.json`.length);
-    if (kind === 'complete') completed.add(id);
-    else if (!latest.has(id)) latest.set(id, payload.status || payload.state || payload.phase);
+    if (kind === 'complete') {
+      completed.add(id);
+      continue;
+    }
+    const next = { status: payload.status || payload.state || payload.phase, mtimeMs: stats.mtimeMs };
+    const prev = latest.get(id);
+    if (!prev) { latest.set(id, next); continue; }
+    const prevMs = prev.mtimeMs === null ? progressStats.mtimeMs : prev.mtimeMs;
+    if (next.mtimeMs > prevMs) latest.set(id, next);
+    else if (next.mtimeMs === prevMs || prev.mtimeMs === null) {
+      // Same time, or a marker not newer than the progress file: order unknown, a non-terminal status wins.
+      if (!isTerminalStatus(next.status)) latest.set(id, next);
+    }
   }
-  for (const [id, status] of latest) {
+  for (const [id, { status }] of latest) {
     if (!completed.has(id) && !isTerminalStatus(status)) return true;
   }
   return false;
@@ -314,6 +362,14 @@ function pruneFleetTmp(options = {}) {
     throw err;
   }
   if (rootStats.isSymbolicLink()) throw new Error(`refusing to prune a symlinked fleet dir: ${root}`);
+  // The lane's <config dir>/commander is taken by pathname: a symlink there into another profile would let this
+  // lane prune that profile's runs (CC-2226, ex CC-2207 L302-05).
+  if (!options.root) {
+    const laneDir = laneState.stateDir(options.env);
+    if (fs.lstatSync(laneDir).isSymbolicLink()) {
+      throw new Error(`refusing to prune: the lane state dir is a symlink: ${laneDir}`);
+    }
+  }
   if (!rootStats.isDirectory()) throw new Error(`fleet prune root is not a directory: ${root}`);
   if (!options.root && (!isPrivateDir(base) || !isPrivateDir(root))) {
     throw new Error(`refusing to prune: fleet run store is not a private directory: ${root}`);

@@ -71,6 +71,20 @@ function firstNumber(...values) {
   return null;
 }
 
+// fleet-status.js names markers by a 32-hex hash of the worker id; older writers used the id itself.
+const HASHED_STEM = /^[0-9a-f]{32}$/;
+
+// When a marker was written: its completed_at / updated_at field when that parses, else the file's mtime.
+function markerTime(file, payload) {
+  const stamp = Date.parse(firstString(payload.completed_at, payload.completedAt, payload.updated_at, payload.updatedAt));
+  if (Number.isFinite(stamp)) return stamp;
+  try {
+    return fs.lstatSync(file).mtimeMs;
+  } catch (_) {
+    return 0;
+  }
+}
+
 function workerIdFromFilename(filename) {
   if (filename.endsWith(STATUS_SUFFIX)) {
     return filename.slice(0, -STATUS_SUFFIX.length);
@@ -277,7 +291,14 @@ function enrichWorkerFromWorktrees(worker, worktrees) {
 
 function collectJsonlProgress(stateDir, byId, skipped, fields) {
   const file = path.join(stateDir, 'worker-progress.jsonl');
-  if (!fs.existsSync(file)) return;
+  // Only a regular file is read: opening a FIFO with no writer would block forever (CC-2226, ex CC-2207 L302-14).
+  let stats;
+  try {
+    stats = fs.statSync(file);
+  } catch (_) {
+    return;
+  }
+  if (!stats.isFile()) return;
 
   const lines = fs.readFileSync(file, 'utf8').split('\n');
   lines.forEach((line, index) => {
@@ -323,11 +344,20 @@ function collectFleetState({ stateDir, env, fields } = {}) {
 
   if (stateDir) collectJsonlProgress(stateDir, byId, skipped, fields);
 
+  // Markers of one kind are merged oldest first, so the newest one wins (CC-2226, ex CC-2207 L302-11): a retry's
+  // hashed completion marker must beat an older legacy `<id>-complete.json` whose name happens to sort later.
   for (const suffix of [STATUS_SUFFIX, COMPLETE_SUFFIX]) {
-    for (const entry of entries.filter((item) => item.name.endsWith(suffix)).sort((a, b) => a.name.localeCompare(b.name))) {
+    const markers = [];
+    for (const entry of entries.filter((item) => item.name.endsWith(suffix))) {
       const file = path.join(stateDir, entry.name);
       const parsed = readJsonSafe(file, skipped);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      markers.push({ entry, file, parsed, at: markerTime(file, parsed) });
+    }
+    markers.sort((a, b) => (a.at - b.at)
+      || (HASHED_STEM.test(workerIdFromFilename(a.entry.name)) - HASHED_STEM.test(workerIdFromFilename(b.entry.name)))
+      || a.entry.name.localeCompare(b.entry.name));
+    for (const { entry, file, parsed } of markers) {
       const payload = pickFields(parsed, fields);
 
       const id = workerIdFromFilename(entry.name);
