@@ -312,6 +312,31 @@ describe('record stores: lane dir and locking', () => {
   });
 });
 
+// CC-2226 (ex CC-2207, L302-09): an old lock is broken only when its holder is gone. A live writer paused past
+// LOCK_STALE_MS (SIGSTOP, sleep, swap) keeps its lock, so no second writer saves and acknowledges a record that the
+// paused writer's later rename would overwrite. A lock without a readable pid still ages out.
+describe('record stores: stale locks and live holders', () => {
+  it('never breaks an old lock whose holder is still running; breaks one whose holder is gone', async () => {
+    fs.mkdirSync(STORE, { recursive: true });
+    const lock = path.join(STORE, 'pinned-notes.json.lock');
+    const old = new Date(Date.now() - 60_000);
+    fs.writeFileSync(lock, `${process.ppid}:0123456789abcdef`);   // the test runner's parent: alive
+    fs.utimesSync(lock, old, old);
+    const held = await rpc('commander_notes_pin', { content: 'blocked by a live holder' });
+    assert.equal(held.isError, true, 'a live holder keeps its lock however old it looks');
+    assert.match(held.body.error, /locked/);
+    assert.equal(fs.readFileSync(lock, 'utf8'), `${process.ppid}:0123456789abcdef`);
+
+    const { spawnSync } = require('node:child_process');
+    const deadPid = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout.trim();
+    fs.writeFileSync(lock, `${deadPid}:0123456789abcdef`);
+    fs.utimesSync(lock, old, old);
+    const ok = await rpc('commander_notes_pin', { content: 'after a dead holder' });
+    assert.equal(ok.isError, false, 'a lock whose holder exited is broken');
+    assert.equal(fs.existsSync(lock), false);
+  });
+});
+
 describe('JSON-RPC notifications', () => {
   it('never replies to a message without an id', async () => {
     const lines = [];

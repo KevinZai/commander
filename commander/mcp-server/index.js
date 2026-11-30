@@ -239,6 +239,15 @@ function sleepSync(ms) {
  * stale fails instead of saving its older snapshot, and release removes the
  * lock only while it is still ours.
  */
+/** 'gone' (its writer's pid no longer runs), 'live', or 'unknown' (no readable pid), as in hooks/lib/atomic-json.mjs. */
+function lockHolder(lockFile) {
+  var pid;
+  try { pid = Number(String(fs.readFileSync(lockFile, 'utf8')).trim().split(':')[0]); } catch (_) { return 'unknown'; }
+  if (!Number.isInteger(pid) || pid <= 0) return 'unknown';
+  if (pid === process.pid) return 'live';
+  try { process.kill(pid, 0); return 'live'; } catch (err) { return err && err.code === 'ESRCH' ? 'gone' : 'live'; }
+}
+
 function withStoreLock(file, fn) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -258,7 +267,10 @@ function withStoreLock(file, fn) {
       if (!err || err.code !== 'EEXIST') throw new Error('Could not lock ' + file + ': ' + (err && err.message));
       var age = 0;
       try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (_) { sleepSync(5); continue; }
-      if (age > LOCK_STALE_MS) { try { fs.unlinkSync(lockFile); } catch (_) {} continue; }
+      // An old lock is broken only when its holder is gone (or names no pid). A live writer paused past
+      // LOCK_STALE_MS keeps it, so no other writer saves and acknowledges a record that the paused writer's
+      // later rename would overwrite (CC-2226, ex CC-2207 L302-09).
+      if (age > LOCK_STALE_MS && lockHolder(lockFile) !== 'live') { try { fs.unlinkSync(lockFile); } catch (_) {} continue; }
       sleepSync(25);
     }
   }

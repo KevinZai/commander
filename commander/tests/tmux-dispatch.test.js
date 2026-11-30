@@ -47,12 +47,32 @@ function sendKeys(calls) {
   return calls.filter(function(c) { return c[0] === 'tmux' && c[1] === 'send-keys'; });
 }
 
-test('no task text sent when readiness times out', function() {
+function splitCall(calls) {
+  var split = calls.filter(function(c) { return c[0] === 'tmux' && c[1] === 'split-window'; });
+  assert.strictEqual(split.length, 1);
+  return split[0];
+}
+
+// CC-2226 (ex CC-2207, L302-01): Claude Code is the pane's own process, started by tmux with the task as an
+// argument (tmux runs a multi-argument shell-command directly, without sh -c). No launch line, task text or
+// Enter is ever typed into the pane, so there is no gap in which Claude can exit and leave a shell to receive
+// them. The readiness polls only confirm that Claude came up.
+function assertNothingTyped(fake, what) {
+  assert.deepStrictEqual(sendKeys(fake.calls), [], (what || '') + ': no send-keys call');
+}
+
+test('the task travels as Claude Code\'s argument, never as typed keys', function() {
+  var fake = fakeTmux(['claude', 'claude']);
+  var id = run(fake, 'write the release notes', null);
+  assert.ok(id);
+  assert.deepStrictEqual(splitCall(fake.calls).slice(-5), ['/usr/local/bin/claude', '--session-id', id, '--', 'write the release notes']);
+  assertNothingTyped(fake);
+});
+
+test('a pane where Claude Code never comes up returns null', function() {
   var fake = fakeTmux(['zsh']);
-  var id = run(fake, 'write the release notes', null, { maxPolls: 5 });
-  assert.strictEqual(id, null);
-  var typed = sendKeys(fake.calls).map(function(c) { return c.join(' '); }).join('\n');
-  assert.ok(typed.indexOf('release notes') === -1, 'task text must not be typed into a pane that never became ready:\n' + typed);
+  assert.strictEqual(run(fake, 'write the release notes', null, { maxPolls: 5 }), null);
+  assertNothingTyped(fake);
 });
 
 test('one non-shell poll is not enough; two consecutive are', function() {
@@ -60,22 +80,18 @@ test('one non-shell poll is not enough; two consecutive are', function() {
   var id = run(fake, 'do the thing', null, { maxPolls: 10 });
   assert.ok(id, 'dispatch returns a session id once ready');
   var polls = fake.calls.filter(function(c) { return c[1] === 'display-message' && c.indexOf('#{pane_current_command}') !== -1; });
-  // Five readiness polls plus the re-checks before the task text and before Enter.
-  assert.strictEqual(polls.length, 7);
-  var last = sendKeys(fake.calls).slice(-2);
-  assert.deepStrictEqual(last[0].slice(-3), ['-l', '--', 'do the thing']);
-  assert.deepStrictEqual(last[1].slice(-1), ['Enter']);
+  assert.strictEqual(polls.length, 5);
+  assertNothingTyped(fake);
 });
 
 test('targets the pane id', function() {
   var fake = fakeTmux(['claude', 'claude'], { paneId: '%42', panes: 3 });
   var id = run(fake, 'task', null);
   assert.ok(id);
-  var split = fake.calls.filter(function(c) { return c[1] === 'split-window'; });
-  assert.strictEqual(split.length, 1);
-  assert.ok(split[0].indexOf('-P') !== -1 && split[0].indexOf('#{pane_id}') !== -1, 'split-window prints the new pane id');
+  var split = splitCall(fake.calls);
+  assert.ok(split.indexOf('-P') !== -1 && split.indexOf('#{pane_id}') !== -1, 'split-window prints the new pane id');
   fake.calls.forEach(function(c) {
-    if (c[1] === 'send-keys' || c[1] === 'capture-pane') {
+    if (c[1] === 'capture-pane') {
       assert.strictEqual(c[c.indexOf('-t') + 1], '%42', c.join(' '));
     }
     if (c[1] === 'select-pane' && c.indexOf('-T') !== -1) {
@@ -87,28 +103,30 @@ test('targets the pane id', function() {
   });
 });
 
-test('a malformed pane id aborts without typing', function() {
+test('a malformed pane id aborts', function() {
   var fake = fakeTmux(['claude', 'claude'], { paneId: 'ccc:0.1' });
   assert.strictEqual(run(fake, 'task', null), null);
-  assert.strictEqual(sendKeys(fake.calls).length, 0);
+  assertNothingTyped(fake);
 });
 
-test('quotes the claude path', function() {
+test('the claude path is one argv element, never shell text', function() {
   var fake = fakeTmux(['claude', 'claude']);
-  var id = run(fake, 'task', null, { claudeBin: "/Users/a b/it's/claude" });
+  var id = run(fake, 'task', null, { claudeBin: "/Users/a b/it's/claude", cwd: '/work/my project' });
   assert.ok(id);
-  var launch = sendKeys(fake.calls)[0];
-  var line = launch[launch.length - 1];
-  assert.strictEqual(line, "'/Users/a b/it'\\''s/claude' --session-id " + id);
+  var split = splitCall(fake.calls);
+  var at = split.indexOf("/Users/a b/it's/claude");
+  assert.ok(at !== -1, split.join(' | '));
+  assert.deepStrictEqual(split.slice(at), ["/Users/a b/it's/claude", '--session-id', id, '--', 'task']);
+  assert.strictEqual(split[split.indexOf('-c') + 1], '/work/my project');
+  assert.ok(split.indexOf('-c') < at, 'tmux options come before the command');
 });
 
-test('resume launches the session without sending a task', function() {
+test('resume starts Claude Code with --resume and sends no task', function() {
   var fake = fakeTmux(['zsh']);
   var id = run(fake, null, 'abc-123');
   assert.strictEqual(id, 'abc-123');
-  var keys = sendKeys(fake.calls);
-  assert.strictEqual(keys.length, 2);
-  assert.strictEqual(keys[0][keys[0].length - 1], "'/usr/local/bin/claude' --resume abc-123 --continue");
+  assert.deepStrictEqual(splitCall(fake.calls).slice(-4), ['/usr/local/bin/claude', '--resume', 'abc-123', '--continue']);
+  assertNothingTyped(fake);
 });
 
 test('shellQuote handles plain and quoted input', function() {
@@ -124,13 +142,11 @@ test('isShell recognises login shells', function() {
   assert.ok(!tmuxDispatch.isShell('node'));
 });
 
-test('readiness is an allowlist: unlisted shells and REPLs never receive the task', function() {
-  ['ash', 'busybox', 'pwsh', 'elvish', 'xonsh', 'python3', 'vim', 'less'].forEach(function(cmd) {
+test('readiness is an allowlist: a pane running anything but Claude Code is not ready', function() {
+  ['ash', 'busybox', 'pwsh', 'elvish', 'xonsh', 'python3', 'vim', 'less', 'sleep'].forEach(function(cmd) {
     var fake = fakeTmux([cmd]);
-    var id = run(fake, 'rm -rf build', null, { maxPolls: 6 });
-    assert.strictEqual(id, null, cmd + ' must not count as ready');
-    var typed = sendKeys(fake.calls).map(function(c) { return c.join(' '); }).join('\n');
-    assert.ok(typed.indexOf('rm -rf build') === -1, cmd + ' received the task text');
+    assert.strictEqual(run(fake, 'rm -rf build', null, { maxPolls: 6 }), null, cmd + ' must not count as ready');
+    assertNothingTyped(fake, cmd);
   });
 });
 
@@ -144,50 +160,31 @@ test('isClaudeProcess accepts claude, the binary basename and native version nam
   assert.ok(!tmuxDispatch.isClaudeProcess(''));
 });
 
-test('a task starting with "-" is sent after "--" so tmux treats it as text', function() {
+test('a task starting with "-" follows "--", so Claude Code reads it as the prompt', function() {
   var fake = fakeTmux(['claude', 'claude']);
   var id = run(fake, '-t evil --flag', null);
   assert.ok(id);
-  var taskKeys = sendKeys(fake.calls).filter(function(c) { return c[c.length - 1] === '-t evil --flag'; });
-  assert.strictEqual(taskKeys.length, 1);
-  assert.deepStrictEqual(taskKeys[0].slice(-3), ['-l', '--', '-t evil --flag']);
+  assert.deepStrictEqual(splitCall(fake.calls).slice(-2), ['--', '-t evil --flag']);
 });
 
-test('Codex counterexample: sleep or elvish in the pane never count as ready', function() {
-  ['sleep', 'elvish'].forEach(function(cmd) {
-    var fake = fakeTmux([cmd, cmd, cmd, cmd]);
-    assert.strictEqual(run(fake, 'deploy prod', null, { maxPolls: 4 }), null, cmd);
-    assert.strictEqual(sendKeys(fake.calls).filter(function(c) { return c[c.length - 1] === 'deploy prod' || c[c.length - 1] === 'Enter'; }).length, 1, cmd + ': only the launch Enter is sent');
-  });
+test('control characters in the task are flattened and the task is capped', function() {
+  var fake = fakeTmux(['claude', 'claude']);
+  run(fake, 'line one\nline two\x1b[31m' + 'x'.repeat(5000), null);
+  var task = splitCall(fake.calls).slice(-1)[0];
+  assert.ok(!/[\x00-\x1f\x7f]/.test(task), JSON.stringify(task.slice(0, 40)));
+  assert.strictEqual(task.length, 4000);
 });
 
 test('a node REPL without the Claude Code screen is not ready', function() {
   var fake = fakeTmux(['node', 'node', 'node'], { screen: 'Welcome to Node.js v22.0.0.\n> ' });
   assert.strictEqual(run(fake, 'process.exit()', null, { maxPolls: 3 }), null);
-  var typed = sendKeys(fake.calls).map(function(c) { return c.join(' '); }).join('\n');
-  assert.ok(typed.indexOf('process.exit()') === -1, typed);
+  assertNothingTyped(fake);
 });
 
-test('Codex delta2 H8: node with stale Claude Code text on screen never receives the task', function() {
-  var fake = fakeTmux(['node', 'node', 'node', 'node']);
-  assert.strictEqual(run(fake, 'rm -rf build', null, { maxPolls: 4 }), null);
-  var typed = sendKeys(fake.calls).map(function(c) { return c.join(' '); }).join('\n');
-  assert.ok(typed.indexOf('rm -rf build') === -1, typed);
-});
-
-test('Codex delta2 H8: Claude exiting after the last poll aborts before the task is typed', function() {
-  // Two ready polls, then the pane falls back to the shell before delivery.
-  var fake = fakeTmux(['claude', 'claude', 'zsh']);
-  assert.strictEqual(run(fake, 'rm -rf build', null, { maxPolls: 4 }), null);
-  var typed = sendKeys(fake.calls).map(function(c) { return c.join(' '); }).join('\n');
-  assert.ok(typed.indexOf('rm -rf build') === -1, typed);
-});
-
-test('Codex delta2 H8: Claude exiting between the task text and Enter withholds Enter', function() {
-  var fake = fakeTmux(['claude', 'claude', 'claude', 'zsh']);
-  assert.strictEqual(run(fake, 'rm -rf build', null, { maxPolls: 4 }), null);
-  var keys = sendKeys(fake.calls);
-  var taskIdx = keys.findIndex(function(c) { return c[c.length - 1] === 'rm -rf build'; });
-  assert.ok(taskIdx !== -1, 'task text was typed while Claude was running');
-  assert.strictEqual(keys.slice(taskIdx + 1).filter(function(c) { return c[c.length - 1] === 'Enter'; }).length, 0, 'no Enter after Claude exited');
+test('Claude exiting at any point never leaves text or Enter for the pane\'s shell', function() {
+  [['claude', 'claude', 'zsh'], ['claude', 'zsh', 'zsh', 'zsh'], ['zsh', 'zsh']].forEach(function(seq) {
+    var fake = fakeTmux(seq);
+    run(fake, 'rm -rf build', null, { maxPolls: 4 });
+    assertNothingTyped(fake, seq.join(','));
+  });
 });

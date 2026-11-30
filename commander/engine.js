@@ -28,7 +28,8 @@ function inSplitMode() {
 }
 
 // Send a claude command to a new tmux pane instead of running headless.
-// The pane logic lives in lib/tmux-dispatch.js; null means nothing was sent.
+// The pane logic lives in lib/tmux-dispatch.js (Claude Code is the pane's process, the task its argument);
+// null means no pane was opened or Claude Code did not come up in it.
 var dispatchCounter = 0;
 
 function tmuxDispatch(task, resumeSessionId, cwd) {
