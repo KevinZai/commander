@@ -291,8 +291,11 @@ function readLockOrNull(lockFile) {
  */
 function publishExclusive(file, token) {
   var tmp = file + '.' + process.pid + '.' + crypto.randomBytes(6).toString('hex') + '.tmp';
-  fs.writeFileSync(tmp, token, { mode: 0o600, flag: 'wx' });
+  // Open exclusively first: once this succeeds the temp file is ours, so a failed token write (ENOSPC, say)
+  // is cleaned up below, and a temp file we did not create is never removed.
+  var tmpFd = fs.openSync(tmp, 'wx', 0o600);
   try {
+    try { fs.writeSync(tmpFd, token); } finally { fs.closeSync(tmpFd); }
     fs.linkSync(tmp, file);
     return true;
   } catch (err) {
