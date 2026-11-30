@@ -15,7 +15,7 @@ const CODEX_ADAPTER_DIR = path.join(ROOT, 'commander', 'adapters', 'codex');
 const CODEX_HOOK_EVENTS = [
   'PreToolUse', 'PermissionRequest', 'PostToolUse', 'PreCompact', 'PostCompact',
   'UserPromptSubmit', 'SubagentStop', 'Stop', 'SessionStart', 'SubagentStart',
-  'SessionEnd', 'Interrupt',
+  'SessionEnd', 'Interrupt', 'PreModelRequest', 'PostModelRequest',
 ];
 
 function adapterUrl(file) {
@@ -57,14 +57,16 @@ test('hooks-detector.js handles missing config.toml gracefully', async () => {
     runCodexVersion: false,
   });
 
-  // Codex hook surface: 12 events (platform facts §3.3).
+  // Codex hook surface: 14 events (platform facts §3.3).
   assert.equal(capabilities.codexVersion, '0.125.0');
   assert.deepEqual([...capabilities.supportedEvents].sort(), [
     'Interrupt',
     'PermissionRequest',
     'PostCompact',
+    'PostModelRequest',
     'PostToolUse',
     'PreCompact',
+    'PreModelRequest',
     'PreToolUse',
     'SessionEnd',
     'SessionStart',

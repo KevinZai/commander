@@ -78,13 +78,13 @@ For the full human report, run `codex doctor --all --no-color`.
 
 ### models
 
-1. Show the lineup and roles from [references/models.md](references/models.md): `gpt-6-astra` (deep, review, verify), `gpt-6.1-sol` (catalog default, default executor), `gpt-6-sol` (bounded implementation), `gpt-6-luna` (mechanical, high volume).
+1. Show the lineup and roles from [references/models.md](references/models.md): `gpt-6.2-astra` (deep, review, verify), `gpt-6.2-sol` (catalog default, default executor), `gpt-6-sol` (bounded implementation), `gpt-6-luna` (mechanical, high volume).
 2. Show what is configured:
    ```bash
    grep -nE '^\s*(model|model_reasoning_effort|review_model|model_provider)\s*=' "${CODEX_HOME:-$HOME/.codex}/config.toml" || echo "no model keys set (Codex uses its catalog default)"
    ```
    Only lines before the first `[table]` header are top-level; report keys found under a table (for example `[profiles.x]`) separately.
-3. Offer a change with AskUserQuestion (header "Codex model"): 🟢 **Keep current** — no change / **gpt-6.1-sol** — balanced default / **gpt-6-astra** — deepest, costlier / **gpt-6-luna** — fastest. Ask effort separately only if the user wants it (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`; `gpt-6-luna` stops at `max`).
+3. Offer a change with AskUserQuestion (header "Codex model"): 🟢 **Keep current** — no change / **gpt-6.2-sol** — balanced default / **gpt-6.2-astra** — deepest, costlier / **gpt-6-luna** — fastest. Ask effort separately only if the user wants it (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`; `gpt-6-luna` stops at `max`).
 4. On a change: back up, then Edit `config.toml`. Replace an existing top-level `model = "..."` line, or insert `model = "<id>"` above the first `[table]` header (or at the end of an empty file). Same for `model_reasoning_effort`. Never touch keys inside tables.
 5. Verify: `codex doctor --json --summary` shows `config.load` ok, and the `grep` from step 2 prints the new value. A live probe (`codex exec --skip-git-repo-check -m <id> "reply with exactly: OK"`) costs a model call; run it only if the user asks.
 
@@ -174,12 +174,12 @@ The pairing code is short-lived and grants control of this machine: show it to t
 Read-only; it changes nothing. Pick the target with AskUserQuestion (header "Review"): 🟢 **Uncommitted changes** / **Against a base branch** / **One commit**.
 
 ```bash
-codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6-astra"' --uncommitted
-codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6-astra"' --base <branch>
-codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6-astra"' --commit <sha>
+codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6.2-astra"' --uncommitted
+codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6.2-astra"' --base <branch>
+codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6.2-astra"' --commit <sha>
 ```
 
-Optional custom instructions go last as a quoted prompt. For JSONL events or a saved summary use `codex exec review --base <branch> -m gpt-6-astra --json --output-last-message <file>`. Use a Bash timeout of 300000 ms. Present the output verbatim, then add any disagreement as a separate note.
+Optional custom instructions go last as a quoted prompt. For JSONL events or a saved summary use `codex exec review --base <branch> -m gpt-6.2-astra --json --output-last-message <file>`. Use a Bash timeout of 300000 ms. Present the output verbatim, then add any disagreement as a separate note.
 
 ### update
 

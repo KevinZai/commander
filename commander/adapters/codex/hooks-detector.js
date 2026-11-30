@@ -7,17 +7,20 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-// Verified 2026-10-13 against docs/reference/platform-facts-2026-10.md §3.3
-// (Codex CLI 0.162.1). Codex supports exactly these 12 hook events. The
-// 2026-07-22 list had 10; Codex has since added SessionEnd and Interrupt.
-// Interrupt has no Claude Code equivalent (see CODEX_ONLY_HOOK_EVENTS and the
-// codex_only section of hook-event-map.json).
+// Verified 2026-11-30 against docs/reference/platform-facts-2026-10.md §3.3
+// (Codex CLI 0.171.0 local, 0.172.0 release notes; learn.chatgpt.com/docs/hooks).
+// Codex supports exactly these 14 hook events. The 2026-10-13 list had 12;
+// 0.164.0 added the observe-only PreModelRequest and PostModelRequest.
+// Interrupt, PreModelRequest and PostModelRequest have no Claude Code
+// equivalent (see CODEX_ONLY_HOOK_EVENTS and the codex_only section of
+// hook-event-map.json).
 //
 // Handler fields Codex understands: type (command | mcp_tool), command,
-// commandWindows, timeout, async (parsed but SKIPPED, so async handlers must
-// translate to synchronous), matcher, statusMessage, additionalContextLimit,
-// server/tool/input. Codex has no args, onFailure, if or once.
-export const CODEX_HOOK_EVENTS_VERIFIED_20261013 = Object.freeze([
+// commandWindows, timeout, async (background hooks in the current docs;
+// Commander still strips it, see hook-event-map.json schema_compat), matcher,
+// statusMessage, additionalContextLimit, server/tool/input. Codex has no
+// args, onFailure, if or once.
+export const CODEX_HOOK_EVENTS_VERIFIED_20261130 = Object.freeze([
   'SessionStart',
   'SubagentStart',
   'PreToolUse',
@@ -30,19 +33,24 @@ export const CODEX_HOOK_EVENTS_VERIFIED_20261013 = Object.freeze([
   'Stop',
   'SessionEnd',
   'Interrupt',
+  'PreModelRequest',
+  'PostModelRequest',
 ]);
 
-// Back-compat aliases -- existing callers import these names. Both now point
-// at the current verified set.
-export const CODEX_HOOK_EVENTS_VERIFIED_20260722 = CODEX_HOOK_EVENTS_VERIFIED_20261013;
-export const CODEX_HOOK_EVENTS_0125 = CODEX_HOOK_EVENTS_VERIFIED_20261013;
+// Back-compat aliases -- existing callers import these names. All point at
+// the current verified set.
+export const CODEX_HOOK_EVENTS_VERIFIED_20261013 = CODEX_HOOK_EVENTS_VERIFIED_20261130;
+export const CODEX_HOOK_EVENTS_VERIFIED_20260722 = CODEX_HOOK_EVENTS_VERIFIED_20261130;
+export const CODEX_HOOK_EVENTS_0125 = CODEX_HOOK_EVENTS_VERIFIED_20261130;
 
 // Codex events with no Claude Code counterpart; nothing in a Claude
 // hooks.json translates to them.
-export const CODEX_ONLY_HOOK_EVENTS = Object.freeze(['Interrupt']);
+export const CODEX_ONLY_HOOK_EVENTS = Object.freeze(['Interrupt', 'PreModelRequest', 'PostModelRequest']);
 
-// Handler fields Codex does not support. Commander's hooks.json never uses
-// them, so it mirrors to Codex unchanged.
+// Handler fields Codex does not support. translate.js strips them: the
+// advisory handlers' onFailure: "continue" and the two guard handlers'
+// onFailure: "block" (Claude Code only; on Codex a crash of those guards
+// fails open).
 export const CODEX_UNSUPPORTED_HANDLER_FIELDS = Object.freeze(['args', 'onFailure', 'if', 'once']);
 
 // Handler fields that pass through translation unchanged.
@@ -84,6 +92,7 @@ export const CLAUDE_EVENTS_DROPPED_BY_CODEX = Object.freeze([
   'WorktreeRemove',
   'PreModelSwitch',
   'PostModelSwitch',
+  'PreSkillShellCommand',
 ]);
 
 export function codexConfigPath(homeDir = os.homedir()) {
@@ -144,12 +153,12 @@ export function compareVersions(left, right) {
 
 export function supportedEventsForVersion(_codexVersion) {
   // No version threshold is documented for hook-event support (re-checked
-  // 2026-10-13 against platform facts §3.3) -- the
+  // 2026-11-30 against platform facts §3.3) -- the
   // prior version-gated split (a lesser "legacy" set below some Codex
   // version) was an unverified guess. Return the verified set
   // unconditionally; the codexVersion parameter is kept for API
   // compatibility and future use if a real threshold is ever documented.
-  return [...CODEX_HOOK_EVENTS_VERIFIED_20261013];
+  return [...CODEX_HOOK_EVENTS_VERIFIED_20261130];
 }
 
 export function detectCodexHookCapabilities(options = {}) {

@@ -1,6 +1,6 @@
 # Model Routing, Effort, and Context
 
-The user's selected model and effort are preserved. The tiers below say where delegated work is routed when a different tier materially helps; they never force a session switch. Use aliases in frontmatter and the Agent tool; aliases track the newest model in each line.
+The user's selected model and effort are preserved. The tiers below say where delegated work is routed when a different tier materially helps; they never force a session switch. Use aliases in frontmatter and the Agent tool; on the Anthropic API the aliases track the newest model in each line (on other providers some resolve to an earlier model).
 
 ## Model tiers
 
@@ -13,8 +13,8 @@ The user's selected model and effort are preserved. The tiers below say where de
 
 | Codex role | Model |
 |---|---|
-| Deep work and verification | `gpt-6-astra` |
-| Default executor | `gpt-6.1-sol` |
+| Deep work and verification | `gpt-6.2-astra` |
+| Default executor | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical or bulk steps | `gpt-6-luna` |
 

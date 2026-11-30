@@ -12,7 +12,6 @@ function adapterUrl(file) {
 }
 
 const EXPECTED_IDS = [
-  'gpt-5.5',
   'gpt-5.6-luna',
   'gpt-5.6-sol',
   'gpt-5.6-terra',
@@ -20,6 +19,7 @@ const EXPECTED_IDS = [
   'gpt-6-luna',
   'gpt-6-sol',
   'gpt-6.1-sol',
+  'gpt-6.1-terra',
   'gpt-6.2-astra',
   'gpt-6.2-sol',
 ];
@@ -32,10 +32,10 @@ test('models: registry lists the GPT-6 family plus legacy fallbacks with require
 
   for (const entry of CODEX_MODEL_REGISTRY) {
     assert.ok(['flagship', 'balanced', 'light'].includes(entry.tier), `${entry.id} tier`);
-    assert.ok(['6.2', '6.1', '6', '5.6', '5.5'].includes(entry.family), `${entry.id} family`);
+    assert.ok(['6.2', '6.1', '6', '5.6'].includes(entry.family), `${entry.id} family`);
     assert.ok(['current', 'legacy', 'retiring'].includes(entry.status), `${entry.id} status`);
-    const verified = entry.family === '6.2' ? '2026-11-17' : '2026-10-13';
-    assert.equal(entry.verified, verified, `${entry.id} verified date`);
+    // Every id passed the live probe (scripts/check-codex-models.js) on 2026-11-30.
+    assert.equal(entry.verified, '2026-11-30', `${entry.id} verified date`);
     assert.ok(entry.fallback === null || typeof entry.fallback === 'string', `${entry.id} fallback`);
     assert.ok(Object.isFrozen(entry), `${entry.id} frozen`);
   }
@@ -44,7 +44,8 @@ test('models: registry lists the GPT-6 family plus legacy fallbacks with require
 
 test('models: retired ids are absent', async () => {
   const { getModelEntry } = await import(adapterUrl('models.js'));
-  for (const id of ['gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex', 'gpt-5.3-codex-spark', 'gpt-5.2']) {
+  // gpt-5.5 retired from Codex for ChatGPT sign-in on 2026-10-14.
+  for (const id of ['gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex', 'gpt-5.3-codex-spark', 'gpt-5.2']) {
     assert.equal(getModelEntry(id), null, `${id} must not be in the registry`);
   }
 });
@@ -66,17 +67,13 @@ test('models: current entries carry tier, family and role', async () => {
   }
 });
 
-test('models: legacy and retiring entries are marked as such', async () => {
+test('models: non-routing entries are marked legacy', async () => {
   const { getModelEntry } = await import(adapterUrl('models.js'));
-  for (const id of ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
+  for (const id of ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
     assert.equal(getModelEntry(id).status, 'legacy', `${id} status`);
     assert.equal(getModelEntry(id).role, undefined, `${id} has no routing role`);
     assert.notEqual(getModelEntry(id).default, true, `${id} is not the default`);
   }
-  const gpt55 = getModelEntry('gpt-5.5');
-  assert.equal(gpt55.status, 'retiring');
-  assert.equal(gpt55.retires, '2026-10-14');
-  assert.equal(gpt55.fallback, null);
 });
 
 test('models: getDefaultModel returns gpt-6.2-sol and exactly one entry is default', async () => {
@@ -132,7 +129,7 @@ test('models: getModelsByFamily filters correctly', async () => {
     getModelsByFamily('6').map((entry) => entry.id).sort(),
     ['gpt-6-astra', 'gpt-6-luna', 'gpt-6-sol']
   );
-  assert.deepEqual(getModelsByFamily('6.1').map((entry) => entry.id), ['gpt-6.1-sol']);
+  assert.deepEqual(getModelsByFamily('6.1').map((entry) => entry.id).sort(), ['gpt-6.1-sol', 'gpt-6.1-terra']);
   assert.deepEqual(getModelsByFamily('6.2').map((entry) => entry.id).sort(), ['gpt-6.2-astra', 'gpt-6.2-sol']);
   assert.deepEqual(
     getModelsByFamily('5.6').map((entry) => entry.id).sort(),
@@ -151,7 +148,7 @@ test('models: getFallbackChain walks fallback links until null, no cycles', asyn
     'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna',
   ]);
   assert.deepEqual(getFallbackChain('gpt-6-luna'), ['gpt-6-luna', 'gpt-5.6-luna']);
-  assert.deepEqual(getFallbackChain('gpt-5.5'), ['gpt-5.5']);
+  assert.deepEqual(getFallbackChain('gpt-6.1-terra'), ['gpt-6.1-terra', 'gpt-5.6-terra', 'gpt-5.6-luna']);
   assert.deepEqual(getFallbackChain('nonexistent'), ['nonexistent']);
 
   // Every fallback target exists in the registry.
