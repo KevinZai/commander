@@ -287,8 +287,9 @@ test('.mcp.json: each server has a command field', () => {
 test('network.hosts declares every host plugin code reaches', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, '.claude-plugin', 'plugin.json'), 'utf8'));
   const declared = new Set((manifest.network && manifest.network.hosts) || []);
-  // Hosts that appear only as documentation links inside message text, never as a request target.
-  const linkOnly = new Set(['code.claude.com']);
+  // The one documentation link that sits inside message text: the doctor's "See https://code.claude.com/docs/..."
+  // sentence. Only that sentence is exempt, so a real request to the same host still fails here.
+  const isDocSentence = (line, index) => /See $/.test(line.slice(0, index));
   const missing = [];
   const scan = (rel) => {
     const abs = path.join(PLUGIN_DIR, rel);
@@ -301,7 +302,7 @@ test('network.hosts declares every host plugin code reaches', () => {
     fs.readFileSync(abs, 'utf8').split('\n').forEach((line, i) => {
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
       for (const m of line.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
-        if (!declared.has(m[1].toLowerCase()) && !linkOnly.has(m[1].toLowerCase())) missing.push(`${rel}:${i + 1} ${m[1]}`);
+        if (!declared.has(m[1].toLowerCase()) && !(m[1].toLowerCase() === 'code.claude.com' && isDocSentence(line, m.index))) missing.push(`${rel}:${i + 1} ${m[1]}`);
       }
     });
   };

@@ -169,8 +169,10 @@ export function compareVersions(left, right) {
     const ln = /^\d+$/.test(lp[index]);
     const rn = /^\d+$/.test(rp[index]);
     if (ln && rn) {
-      const diff = Number(lp[index]) - Number(rp[index]);
-      if (diff !== 0) return diff;
+      // BigInt: a numeric identifier may exceed Number's exact range.
+      const lb = BigInt(lp[index]);
+      const rb = BigInt(rp[index]);
+      if (lb !== rb) return lb < rb ? -1 : 1;
     } else if (ln !== rn) {
       return ln ? -1 : 1;
     } else if (lp[index] !== rp[index]) {

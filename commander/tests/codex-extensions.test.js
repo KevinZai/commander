@@ -127,6 +127,7 @@ test('hooks-detector.js compareVersions keeps minor and patch', async () => {
   assert.ok(compareVersions('0.164.0-alpha.1', '0.164.0-beta.1') < 0);
   assert.ok(compareVersions('0.165.0-alpha.1', '0.164.0') > 0);
   assert.equal(compareVersions('0.164.0+build.7', '0.164.0'), 0);
+  assert.ok(compareVersions('0.164.0-alpha.9007199254740992', '0.164.0-alpha.9007199254740993') < 0);
   const { supportedEventsForVersion } = await import(adapterUrl('hooks-detector.js'));
   assert.ok(!supportedEventsForVersion('0.164.0-alpha.1').includes('PreModelRequest'));
   assert.ok(supportedEventsForVersion('0.165.0-alpha.1').includes('PostModelRequest'));
