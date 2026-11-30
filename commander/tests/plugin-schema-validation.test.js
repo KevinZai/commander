@@ -279,3 +279,30 @@ test('.mcp.json: each server has a command field', () => {
     assert.ok(cfg.command, `MCP server ${name} must have command`);
   }
 });
+
+// Every host the plugin's own code reaches (workflows, hooks, lib, monitors,
+// scripts, .mcp.json) is declared in plugin.json network.hosts. Comment lines
+// and the cockpit's static link list are not calls. Codex review of PR #306,
+// finding 5.
+test('network.hosts declares every host plugin code reaches', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, '.claude-plugin', 'plugin.json'), 'utf8'));
+  const declared = new Set((manifest.network && manifest.network.hosts) || []);
+  const missing = [];
+  const scan = (rel) => {
+    const abs = path.join(PLUGIN_DIR, rel);
+    if (!fs.existsSync(abs)) return;
+    if (fs.statSync(abs).isDirectory()) {
+      for (const e of fs.readdirSync(abs)) if (e !== '_archive' && e !== 'tests' && e !== 'node_modules') scan(path.join(rel, e));
+      return;
+    }
+    if (!/\.(js|mjs|cjs|ts|tsx|json)$/.test(rel) || rel === path.join('scripts', 'build-cockpit.mjs')) return;
+    fs.readFileSync(abs, 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      for (const m of line.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
+        if (!declared.has(m[1].toLowerCase())) missing.push(`${rel}:${i + 1} ${m[1]}`);
+      }
+    });
+  };
+  ['workflows', 'hooks', 'lib', 'monitors', 'scripts', '.mcp.json'].forEach(scan);
+  assert.deepEqual(missing, []);
+});
