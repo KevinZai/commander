@@ -231,7 +231,7 @@ function sleepSync(ms) {
 }
 
 /**
- * Run fn(guard) while holding <file>.lock, created with O_EXCL so two servers
+ * Run fn(guard) while holding <file>.lock, published exclusively (publishExclusive) so two servers
  * (one per session) never interleave a read-modify-write. A lock older than
  * LOCK_STALE_MS is left by a dead writer and is broken; a live one is waited
  * on for up to LOCK_WAIT_MS (on every retry path), then the call fails instead
@@ -284,30 +284,57 @@ function readLockOrNull(lockFile) {
 }
 
 /**
- * Hold <lock>.reclaim, created with O_EXCL, while fn runs. Stale-lock removal and a writer's final ownership check
- * plus store rename both run under it, so a reclaimer can never remove a lock between that check and the rename,
- * and two reclaimers never both act on the same stale lock (review of PR #308, High 3). The guard is held for a
- * few file operations; one whose holder is gone is removed after LOCK_STALE_MS. Returns null when it is busy.
+ * Create `file` holding `token`, or return false when it already exists. The token is written to a unique temp file
+ * first and published with link(2), which fails with EEXIST when the file exists, so the file never exists empty
+ * or half-written: a crash between creating and writing it cannot leave a file that blocks every writer (review of
+ * PR #308, second pass). Where hard links are unsupported, an O_EXCL create plus write is the fallback.
+ */
+function publishExclusive(file, token) {
+  var tmp = file + '.' + process.pid + '.' + crypto.randomBytes(6).toString('hex') + '.tmp';
+  fs.writeFileSync(tmp, token, { mode: 0o600, flag: 'wx' });
+  try {
+    fs.linkSync(tmp, file);
+    return true;
+  } catch (err) {
+    if (err && err.code === 'EEXIST') return false;
+    if (!err || ['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV'].indexOf(err.code) === -1) throw err;
+    var fd;
+    try { fd = fs.openSync(file, 'wx', 0o600); } catch (e2) { if (e2 && e2.code === 'EEXIST') return false; throw e2; }
+    try { fs.writeSync(fd, token); } finally { fs.closeSync(fd); }
+    return true;
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) {}
+  }
+}
+
+/** The fixed recovery error for an abandoned reclaim guard. */
+function abandonedGuardError(guardFile) {
+  return new Error('Store lock guard ' + guardFile + ' was left behind by a writer that stopped (or it has been held '
+    + 'longer than ' + (LOCK_STALE_MS / 1000) + ' s). Stop every Commander session that writes this store, then '
+    + 'delete that file; nothing was saved.');
+}
+
+/**
+ * Hold <lock>.reclaim while fn runs. Stale-lock removal and a writer's final ownership check plus store rename both
+ * run under it, so a reclaimer can never remove a lock between that check and the rename, and two reclaimers never
+ * both act on the same stale lock (review of PR #308, High 3). The guard is removed only by the process that created
+ * it, by its own token. An abandoned guard (its holder is gone, it is older than LOCK_STALE_MS, or it holds no
+ * readable token past that age) is never removed automatically, since a breaker paused after reading it could
+ * later remove a live replacement; the write fails with a recovery message naming the file instead. Returns null
+ * when a live guard is held.
  */
 function withReclaimGuard(lockFile, fn) {
   var guardFile = lockFile + '.reclaim';
   var token = lockToken();
-  var fd;
-  try {
-    fd = fs.openSync(guardFile, 'wx', 0o600);
-  } catch (err) {
-    if (!err || err.code !== 'EEXIST') throw err;
+  if (!publishExclusive(guardFile, token)) {
     var content = readLockOrNull(guardFile);
     var age = 0;
-    try { age = Date.now() - fs.statSync(guardFile).mtimeMs; } catch (_) { return null; }
-    if (age > LOCK_STALE_MS && lockHolder(content) === 'gone' && readLockOrNull(guardFile) === content) {
-      try { fs.unlinkSync(guardFile); } catch (_) {}
-    }
+    try { age = Date.now() - fs.statSync(guardFile).mtimeMs; } catch (_) { return null; }   // just released
+    var holder = lockHolder(content);
+    if (age > LOCK_STALE_MS || holder === 'gone') throw abandonedGuardError(guardFile);
     return null;
   }
   try {
-    fs.writeSync(fd, token);
-    fs.closeSync(fd);
     return { value: fn() };
   } finally {
     if (readLockOrNull(guardFile) === token) { try { fs.unlinkSync(guardFile); } catch (_) {} }
@@ -331,7 +358,7 @@ function reclaimStaleLock(lockFile, observed) {
 }
 
 /**
- * Run fn(guard) while holding <file>.lock, created with O_EXCL so two servers
+ * Run fn(guard) while holding <file>.lock, published exclusively (publishExclusive) so two servers
  * (one per session) never interleave a read-modify-write. A lock older than
  * LOCK_STALE_MS whose holder is gone is reclaimed under the reclaim guard; a
  * live one is waited on for up to LOCK_WAIT_MS (on every retry path), then the
@@ -349,23 +376,21 @@ function withStoreLock(file, fn) {
   var lockFile = file + '.lock';
   var token = lockToken();
   var deadline = Date.now() + LOCK_WAIT_MS;
-  var fd;
   for (;;) {
     if (Date.now() >= deadline) throw new Error('Store ' + file + ' is locked by another writer; try again');
-    try {
-      fd = fs.openSync(lockFile, 'wx', 0o600);
-      break;
-    } catch (err) {
-      if (!err || err.code !== 'EEXIST') throw new Error('Could not lock ' + file + ': ' + (err && err.message));
-      var observed = readLockOrNull(lockFile);
-      var age = 0;
-      try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (_) { sleepSync(5); continue; }
-      // An old lock is reclaimed only when its holder is gone (or names no pid). A live writer paused past
-      // LOCK_STALE_MS keeps it, so no other writer saves and acknowledges a record that the paused writer's
-      // later rename would overwrite (CC-2226, ex CC-2207 L302-09).
-      if (observed !== null && age > LOCK_STALE_MS && lockHolder(observed) !== 'live' && reclaimStaleLock(lockFile, observed)) continue;
-      sleepSync(25);
+    var created;
+    try { created = publishExclusive(lockFile, token); } catch (err) {
+      throw new Error('Could not lock ' + file + ': ' + (err && err.message));
     }
+    if (created) break;
+    var observed = readLockOrNull(lockFile);
+    var age = 0;
+    try { age = Date.now() - fs.statSync(lockFile).mtimeMs; } catch (_) { sleepSync(5); continue; }
+    // An old lock is reclaimed only when its holder is gone (or names no pid). A live writer paused past
+    // LOCK_STALE_MS keeps it, so no other writer saves and acknowledges a record that the paused writer's
+    // later rename would overwrite (CC-2226, ex CC-2207 L302-09).
+    if (observed !== null && age > LOCK_STALE_MS && lockHolder(observed) !== 'live' && reclaimStaleLock(lockFile, observed)) continue;
+    sleepSync(25);
   }
   function owned() {
     return readLockOrNull(lockFile) === token;
@@ -390,8 +415,6 @@ function withStoreLock(file, fn) {
     },
   };
   try {
-    fs.writeSync(fd, token);
-    fs.closeSync(fd);
     return fn(guard);
   } finally {
     if (owned()) { try { fs.unlinkSync(lockFile); } catch (_) {} }
