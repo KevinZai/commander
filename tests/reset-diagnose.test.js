@@ -302,6 +302,34 @@ for (const dryRun of [false, true]) {
   });
 }
 
+// CC-2226 (ex CC-2207, L302-16): a regular file at ~/.claude/commander is not a state dir. It used to pass
+// preflight and fail the later identity check after the plugin purge and legacy-command removal (a partial
+// reset). It is refused before any change, --dry-run included.
+for (const dryRun of [false, true]) {
+  test(`a regular file at the CLI state dir path fails preflight before any change (dry run: ${dryRun})`, () => {
+    const sb = sandbox();
+    try {
+      const claude = path.join(sb.home, '.claude');
+      const market = path.join(claude, 'plugins', 'marketplaces', 'ccc-marketplace');
+      const legacyCmd = path.join(claude, 'commands', 'ccc-old.md');
+      fs.mkdirSync(market, { recursive: true });
+      fs.writeFileSync(path.join(market, 'plugin.json'), '{}\n');
+      fs.mkdirSync(path.dirname(legacyCmd), { recursive: true });
+      fs.writeFileSync(legacyCmd, 'legacy\n');
+      fs.writeFileSync(path.join(claude, 'commander'), 'not a directory\n');
+      const r = run(RESET, dryRun ? ['--full', '--dry-run'] : ['--full'], sb);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout + r.stderr, /commander is not a directory/);
+      assert.ok(fs.existsSync(path.join(market, 'plugin.json')), 'plugin files untouched');
+      assert.ok(fs.existsSync(legacyCmd), 'legacy command untouched');
+      assert.ok(!fs.existsSync(path.join(claude, 'backups')), 'no backup created');
+      assert.equal(fs.readFileSync(path.join(claude, 'commander'), 'utf8'), 'not a directory\n');
+    } finally {
+      fs.rmSync(sb.home, { recursive: true, force: true });
+    }
+  });
+}
+
 // Codex #302 delta4 H-race: the state dir is swapped for a symlink while it is being backed up. The reset
 // works from the directory it validated (cd -P once, same physical path and inode), re-checks the name right
 // before removal and aborts; the symlink target is never touched.

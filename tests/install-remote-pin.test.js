@@ -163,3 +163,34 @@ test('install-remote.sh pin mismatch says what was left behind', () => {
     assert.strictEqual(up.git(dir, 'rev-parse', 'HEAD'), up.rev('v1.0.0'));
   });
 });
+
+// CC-2226 (ex CC-2207, L302-08): CCC_INSTALL_CLI=1 used to npm-install the Claude Code CLI globally before the pin
+// checks, so a refused release still left a global package behind and the refusal said both "Nothing was ...
+// installed" and "The Claude Code CLI installed above stays installed". The CLI is installed only after the
+// checkout verifies.
+test('install-remote.sh installs the Claude Code CLI only after the pin checks pass', () => {
+  withHome((home) => {
+    const up = makeUpstream(home);
+    const bin = join(home, 'stubbin');
+    const npmLog = join(home, 'npm-calls.log');
+    mkdirSync(bin);
+    spawnSync('ln', ['-s', process.execPath, join(bin, 'node')]);
+    writeFileSync(join(bin, 'npm'), [
+      '#!/bin/sh',
+      `echo "$*" >> "${npmLog}"`,
+      `printf '#!/bin/sh\\necho stub claude\\n' > "${join(bin, 'claude')}" && chmod +x "${join(bin, 'claude')}"`,
+      '',
+    ].join('\n'), { mode: 0o755 });
+    const path = `${bin}:/usr/bin:/bin`;
+    const dir = join(home, '.cc-commander');
+    let r = run(home, { PATH: path, CCC_INSTALL_CLI: '1', CCC_REPO_URL: up.url, CCC_INSTALL_DIR: dir, CCC_REF: 'v1.2.0', CCC_EXPECTED_COMMIT: up.rev('v1.0.0') });
+    assert.notStrictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /CCC_EXPECTED_COMMIT/);
+    assert.ok(!existsSync(npmLog), 'npm was never run for a refused release');
+    assert.doesNotMatch(r.stdout, /stays installed/);
+    r = run(home, { PATH: path, CCC_INSTALL_CLI: '1', CCC_REPO_URL: up.url, CCC_INSTALL_DIR: dir, CCC_REF: 'v1.2.0', CCC_EXPECTED_COMMIT: up.rev('v1.2.0') });
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.ok(existsSync(npmLog), 'the CLI is installed once the checkout verifies');
+    assert.match(r.stdout, /STUB INSTALL/);
+  });
+});

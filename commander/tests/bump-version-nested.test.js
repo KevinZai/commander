@@ -133,3 +133,27 @@ test('bump-version.js refuses a version that is not strict X.Y.Z[-prerelease] an
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// CC-2226 (ex CC-2207, L302-10): the version names the git tag v<version> and install-remote.sh's default ref,
+// so a version git refuses as a tag (`git check-ref-format`: a component may not end in `.lock`) or whose
+// v-prefixed ref is longer than install-remote.sh's 128-character limit is refused, and nothing is written.
+test('bump-version.js refuses a version whose tag git or install-remote.sh would reject', function () {
+  const tmp = makeTempRoot();
+  try {
+    const before = fs.readFileSync(path.join(tmp, 'install-remote.sh'), 'utf8');
+    const tooLong = '1.2.3-' + 'a'.repeat(128 - 'v1.2.3-'.length + 1);   // v-ref of 129 characters
+    for (const bad of ['1.2.3-rc.lock', '1.2.3-lock.lock', tooLong]) {
+      const r = spawnSync(process.execPath, [BUMP, bad], { env: { ...process.env, BUMP_VERSION_ROOT: tmp }, encoding: 'utf8' });
+      assert.notStrictEqual(r.status, 0, bad);
+      assert.match(r.stderr, /tag/, bad);
+    }
+    assert.strictEqual(fs.readFileSync(path.join(tmp, 'install-remote.sh'), 'utf8'), before);
+    const longest = '1.2.3-' + 'a'.repeat(128 - 'v1.2.3-'.length);   // exactly 128
+    for (const ok of ['1.2.3-rc.1', '1.2.3-lockfile', longest]) {
+      const r = spawnSync(process.execPath, [BUMP, ok], { env: { ...process.env, BUMP_VERSION_ROOT: tmp }, encoding: 'utf8' });
+      assert.strictEqual(r.status, 0, ok + ': ' + r.stderr);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
