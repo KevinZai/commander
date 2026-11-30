@@ -783,7 +783,8 @@ test('checkCodeMode: telemetry and cloud-provider blockers lift with 2.1.329 and
   var v332 = at('2.1.332');
   assert.strictEqual(v332.status, 'ok', v332.message);
   var unknown = at(null);
-  assert.match(unknown.message, /fine on 2\.1\.331\+/);
+  assert.match(unknown.message, /CLAUDE_CODE_USE_BEDROCK[^;]*needs Claude Code 2\.1\.331\+/);
+  assert.doesNotMatch(unknown.message, /will not start/);
   // A gateway and tracing block on every version.
   var gw = diag.checkCodeMode(root, {
     homeDir: path.join(root, 'home'),
@@ -793,6 +794,31 @@ test('checkCodeMode: telemetry and cloud-provider blockers lift with 2.1.329 and
   assert.strictEqual(gw.status, 'warn');
   assert.match(gw.message, /gateway/);
   assert.match(gw.message, /tracing/);
+});
+
+// When `claude --version` cannot be read, a setting that only blocks older
+// versions is a version requirement, not a blocker. Codex review of PR #306,
+// finding 4.
+test('checkCodeMode: unknown version reports version requirements, not blockers', function () {
+  var root = buildGoodFixture();
+  var at = function (env) {
+    return diag.checkCodeMode(root, { homeDir: path.join(root, 'home'), env: env, claudeVersion: null });
+  };
+  var r = at({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', DISABLE_TELEMETRY: '1' });
+  assert.strictEqual(r.status, 'warn');
+  assert.doesNotMatch(r.message, /will not start/);
+  assert.match(r.message, /could not read `claude --version`/);
+  assert.match(r.message, /DISABLE_TELEMETRY[^;]*needs Claude Code 2\.1\.329\+/);
+  // A confirmed blocker still says it will not start, and the version
+  // requirement stays a separate note.
+  var both = at({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', DISABLE_TELEMETRY: '1', CLAUDE_CODE_USE_GATEWAY: '1' });
+  assert.match(both.message, /will not start[^]*CLAUDE_CODE_USE_GATEWAY/);
+  assert.doesNotMatch(both.message.split('will not start')[1].split('Depending on the version')[0], /DISABLE_TELEMETRY/);
+  assert.match(both.message, /Depending on the version[^]*DISABLE_TELEMETRY/);
+  // Code Mode off: no "would not start" for a version-only requirement.
+  var off = at({ DISABLE_TELEMETRY: '1' });
+  assert.strictEqual(off.status, 'ok');
+  assert.doesNotMatch(off.message, /would not start/);
 });
 
 test('checkCodeMode: too old a version is a blocker', function () {

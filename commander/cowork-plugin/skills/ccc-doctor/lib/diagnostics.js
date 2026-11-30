@@ -981,11 +981,14 @@ function checkCodeMode(root, options) {
   if (headers && /(^|\n|,)\s*(authorization|x-api-key)\s*:/i.test(String(headers.v))) {
     blockers.push('ANTHROPIC_CUSTOM_HEADERS carries an Authorization or X-Api-Key header (' + headers.where + ')');
   }
-  // A blocker that a newer version lifts: none when the installed version
-  // meets `min`, a conditional note when the version is unknown.
+  // A blocker that a newer version lifts: nothing when the installed version
+  // meets `min`, a blocker when it is older, and a version requirement (not a
+  // blocker) when `claude --version` could not be read.
+  var requirements = [];
   function versionGated(min, text) {
     if (version && versionAtLeast(version, min)) return;
-    blockers.push(text + (version ? ' (needs ' : ' (fine on ') + min.join('.') + '+)');
+    if (version) blockers.push(text + ' (needs ' + min.join('.') + '+)');
+    else requirements.push(text + ' — needs Claude Code ' + min.join('.') + '+');
   }
   CODE_MODE_TRACING_VARS.forEach(function (name) {
     var v = value(name);
@@ -1016,17 +1019,18 @@ function checkCodeMode(root, options) {
 
   var summary = flagText + ' · ' + versionText;
   var docs = 'See https://code.claude.com/docs/en/code-mode#code-mode-doesnt-start. The doctor reports only; it changes no setting.';
+  var reqText = requirements.length ? '. Depending on the version: ' + requirements.join('; ') : '';
   if (!requested) {
     return ok(
       'code-mode',
-      'Code Mode off (' + summary + ')' + (blockers.length ? '. If turned on it would not start: ' + blockers.join('; ') : '')
+      'Code Mode off (' + summary + ')' + (blockers.length ? '. If turned on it would not start: ' + blockers.join('; ') : '') + reqText
     );
   }
   if (blockers.length) {
-    return warn('code-mode', 'Code Mode requested but will not start (' + summary + '): ' + blockers.join('; '), docs);
+    return warn('code-mode', 'Code Mode requested but will not start (' + summary + '): ' + blockers.join('; ') + reqText, docs);
   }
   if (!version) {
-    return warn('code-mode', 'Code Mode requested (' + summary + '); could not read `claude --version` to confirm 2.1.323+', docs);
+    return warn('code-mode', 'Code Mode requested (' + summary + '); could not read `claude --version` to confirm 2.1.323+' + reqText, docs);
   }
   return ok(
     'code-mode',
