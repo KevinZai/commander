@@ -99,7 +99,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 | `claude plugin validate ./commander/cowork-plugin --strict` | done | Passed 2026-11-18. |
 | `claude plugin validate <mirror> --strict` | done | Passed on the built mirror; re-run on the exact mirror commit. |
 | Install from a local marketplace, start a session | todo | Needs Kevin's machine, then `/ccc-doctor`. |
-| `claude plugin eval` | todo | Eight eval cases exist under `commander/cowork-plugin/evals/`; a run spends model usage, so it needs Kevin's go-ahead. |
+| `claude plugin eval` | todo | 13 eval cases exist under `commander/cowork-plugin/evals/` (one directory each; `tests/directory-submission-doc.test.js` keeps this count honest); a run spends model usage, so it needs Kevin's go-ahead. |
 | Portal Validate | todo | Needs a paid claude.ai plan and the mirror repo. |
 
 ### Security and data handling (portal "Data handling" step and the scan)
@@ -108,8 +108,8 @@ Answers drawn from the README "Data & network" table and `PRIVACY.html`:
 
 | Question | Answer from the repo |
 |---|---|
-| Reads or stores personal data | Local state only, under `~/.claude/commander/` (session notes, knowledge base). No credentials read; the secret-leak guard blocks key literals in tool input. |
-| Sends data to other services | Off by default: usage events (anonymous id, hook and skill names, timings) to `mcp.commanderplugin.com`, only when `CCC_TELEMETRY=1`. On by default: a session-start update check (GET of the public `plugin.json`; `CCC_OFFLINE=1` disables it) and the bundled MCP servers fetched through `npx -y` from npm. Opt-in: CI status through the user's own `gh` login. |
+| Reads or stores personal data | Local state only: shared state (session records, knowledge base, analytics logs, `config.json`) under `<config dir>/commander/` (`~/.claude/commander/` by default), and hook-private state (nudge markers, routing state) under `${CLAUDE_PLUGIN_DATA}` when the host sets it. One optional credential: the `mcp_token` userConfig value, marked sensitive, which Claude Code keeps in the user's credential store rather than `settings.json` and which is sent only as the bearer token to the hosted MCP endpoint. No other credentials are read; the secret-leak guard blocks key literals in tool input. |
+| Sends data to other services | Off by default: usage events (anonymous id, hook and skill names, timings, and a once-per-install `first_result` event naming the flagship skill and the seconds since first run) to `mcp.commanderplugin.com`, only when telemetry is turned on (`CCC_TELEMETRY=1` or the `telemetry` userConfig option). The hosted endpoint does not accept `first_result` yet (CC-2194). On by default: a session-start update check (GET of the public `plugin.json`; `CCC_OFFLINE=1` disables it) and the bundled MCP servers fetched through `npx -y` from npm. Opt-in: CI status through the user's own `gh` login. |
 | Retention | Not stated in the repo. Kevin to confirm the analytics retention setting before answering. |
 | Intended for people under 18 | No; a developer tool. |
 | Safety posture | The permission gate denies every force-push and remote-delete form; PR workflows open drafts and merge only through the full gate; `"disableAllHooks": true` turns all hooks off. |
@@ -144,4 +144,4 @@ Limits: 10 submissions per organization per 24 hours; one submission per reposit
 
 ## Todo summary
 
-Directory route: create the mirror repo and secret; pick the icon; capture and embed screenshots; run the portal Validate and fix findings; accept the directory policy; confirm telemetry retention; run the local install and the eval. Before tagging: add a CHANGELOG line for the Code Mode work (see `listing-copy.md`).
+Directory route: create the mirror repo and secret; pick the icon; capture and embed screenshots; run the portal Validate and fix findings; accept the directory policy; confirm telemetry retention; run the local install and the eval.
