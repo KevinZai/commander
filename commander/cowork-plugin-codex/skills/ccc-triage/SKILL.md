@@ -84,7 +84,7 @@ With 15 or more open items, or when the user wants per-item analysis (reproducti
 
   ```bash
   gh pr diff <n> > "<scratchpad>/pr-<n>.diff"
-  codex exec --sandbox read-only --skip-git-repo-check -m gpt-6-astra \
+  codex exec --sandbox read-only --skip-git-repo-check -m gpt-6.2-astra \
     "Review the unified diff in <scratchpad>/pr-<n>.diff. Report findings as path:line, severity, fix."
   ```
 

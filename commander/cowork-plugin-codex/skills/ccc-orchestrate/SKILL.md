@@ -88,8 +88,8 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
    Every criterion must be checkable by a diff read or a command. "Code is cleaner" is not a criterion.
 
 4. **Pick the executor** when the choice is still open. Ask with AskUserQuestion (header "Executor"); on Codex, ask the same options as a numbered plain-text question:
-   - 🟢 **Codex GPT-6.1 Sol** — default executor; different runtime, different failure modes
-   - **Codex GPT-6 Astra** — deepest Codex model; slower and costlier
+   - 🟢 **Codex GPT-6.2 Sol** — default executor; different runtime, different failure modes
+   - **Codex GPT-6.2 Astra** — deepest Codex model; slower and costlier
    - **Codex GPT-6 Luna** — mechanical edits with exact steps
    - **Sonnet subagent** — stays in Claude; no Codex needed
 

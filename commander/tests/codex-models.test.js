@@ -169,3 +169,29 @@ test('models: remapModel (translate.js) emits only registry ids and passes unkno
   }
   assert.equal(remapModel('some-future-model-id'), 'some-future-model-id');
 });
+
+// Plugin-source skills, rules and the plugin README route Codex work to the
+// registry's current targets; legacy ids appear only in the registry's own
+// fallback note. Codex review of PR #306, finding 3.
+test('plugin source routes Codex work to the registry deep and default ids', async () => {
+  const fs = require('node:fs');
+  const { CODEX_ROUTING } = await import(adapterUrl('models.js'));
+  const PLUGIN = path.join(__dirname, '..', 'cowork-plugin');
+  const ALLOWED = new Set([path.join('skills', 'ccc-codex', 'references', 'models.md')]);
+  const legacy = /\bgpt-6-astra\b|\bgpt-6\.1-sol\b|GPT-6 Astra|GPT-6\.1 Sol/;
+  const hits = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'tests') walk(p); continue; }
+      if (!/\.(md|js|mjs|json|tsx?)$/.test(e.name)) continue;
+      const rel = path.relative(PLUGIN, p);
+      if (ALLOWED.has(rel) || rel.startsWith('workflows' + path.sep + 'ccc-prompt-audit')) continue;
+      fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => { if (legacy.test(line)) hits.push(`${rel}:${i + 1}`); });
+    }
+  };
+  walk(PLUGIN);
+  assert.deepEqual(hits, [], `legacy Codex ids used as live routing:\n${hits.join('\n')}`);
+  assert.equal(CODEX_ROUTING.deep, 'gpt-6.2-astra');
+  assert.equal(CODEX_ROUTING.default, 'gpt-6.2-sol');
+});
