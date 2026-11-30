@@ -37,17 +37,20 @@ jobs:
           BODY_FILE: ${{ runner.temp }}/vendor-pr-body.md
         run: |
           set -euo pipefail
-          # Held by policy: never bumped automatically (see docs/UPSTREAMS.md).
-          HOLD="vendor/claude-code-ultimate-guide"
+          # Shared hold list, licence pattern and gates (tested in tests/vendor-workflows.test.js).
+          . "$GITHUB_WORKSPACE/scripts/vendor-gates.sh"
           DATE_STR="$(date -u +%Y-%m-%d)"
           echo "date=$DATE_STR" >> "$GITHUB_OUTPUT"
           UPDATED_COUNT=0
           UPDATED_LIST=""
+          UPDATED_PATHS=""
           FLAGGED=0
           ERRORS=0
-          # A changed licence file (LICENSE*, LICENCE*, COPYING*, NOTICE*, *-LICENSE.txt,
-          # files under a licenses/ directory) holds the bump for a human review.
-          LICENCE_RE='(^|/)licen[cs]es?/|(^|/)([^/]*[-_])?(licen[cs]e|copying|notice)s?([-_][^/.]*)?(\.(md|txt|rst))?$'
+          START_SHA="$(git rev-parse HEAD)"
+          # Read the submodule list up front: a failed read stops the job instead of
+          # looking like a run with nothing to update.
+          PATHS_FILE="$RUNNER_TEMP/vendor-paths"
+          vendor_paths > "$PATHS_FILE"
 
           {
             echo "## Vendor submodule audit — $DATE_STR"
@@ -56,11 +59,14 @@ jobs:
             echo "|-----------|---------|---------|--------|"
           } > "$BODY_FILE"
           row() { echo "| \`$1\` | \`$2\` | \`$3\` | $4 |" >> "$BODY_FILE"; }
+          # Undo a failed update: unstage the gitlink and put the submodule back on its pin.
+          restore() {
+            git reset --quiet -- "$1" > /dev/null 2>&1 || true
+            git -C "$1" checkout --quiet --detach "$2" > /dev/null 2>&1 || true
+          }
 
-          while read -r KEY SUB_PATH; do
-            NAME="${KEY#submodule.}"
-            NAME="${NAME%.path}"
-            if [ "$SUB_PATH" = "$HOLD" ]; then
+          while read -r NAME SUB_PATH; do
+            if [ "$SUB_PATH" = "$VENDOR_HOLD" ]; then
               row "$SUB_PATH" "-" "-" "held by policy; not checked"
               continue
             fi
@@ -89,28 +95,36 @@ jobs:
             if [ "$NEW_SHA" = "$OLD_SHA" ]; then
               continue
             fi
-            if ! git -C "$SUB_PATH" merge-base --is-ancestor "$OLD_SHA" "$NEW_SHA"; then
-              row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "held: \`$BRANCH\` is not a fast-forward of the pin"
-              FLAGGED=$((FLAGGED + 1))
-              continue
-            fi
-            LICENCE_FILES="$(git -C "$SUB_PATH" diff --name-only "$OLD_SHA" "$NEW_SHA" | grep -iE "$LICENCE_RE" | head -5 | tr '\n' ' ' || true)"
-            if [ -n "$LICENCE_FILES" ]; then
-              row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "held: licence files changed (${LICENCE_FILES% }); review before bumping"
-              FLAGGED=$((FLAGGED + 1))
-              continue
-            fi
+            GATE=0
+            GATE_OUT="$(vendor_gate "$SUB_PATH" "$OLD_SHA" "$NEW_SHA")" || GATE=$?
+            case "$GATE" in
+              0) ;;
+              10)
+                row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "held: \`$BRANCH\` is not a fast-forward of the pin"
+                FLAGGED=$((FLAGGED + 1))
+                continue ;;
+              11)
+                row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "held: licence files changed ($(printf '%s\n' "$GATE_OUT" | sed -n '1,5p' | tr '\n' ' ' | sed 's/ $//')); review before bumping"
+                FLAGGED=$((FLAGGED + 1))
+                continue ;;
+              *)
+                row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "error: could not compare the pin with \`$BRANCH\`"
+                ERRORS=$((ERRORS + 1))
+                continue ;;
+            esac
             if git -C "$SUB_PATH" checkout --quiet --detach "$NEW_SHA" \
-              && git add "$SUB_PATH" \
+              && git add -- "$SUB_PATH" \
               && git commit --quiet -m "chore(vendor): update $NAME $OLD_SHORT..$NEW_SHORT"; then
               row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "updated: $(git -C "$SUB_PATH" rev-list --count "$OLD_SHA..$NEW_SHA") new commit(s) on \`$BRANCH\`"
               UPDATED_COUNT=$((UPDATED_COUNT + 1))
               UPDATED_LIST="$UPDATED_LIST $NAME"
+              UPDATED_PATHS="$UPDATED_PATHS$SUB_PATH"$'\n'
             else
-              row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "error: checkout or commit failed"
+              restore "$SUB_PATH" "$OLD_SHA"
+              row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "error: checkout, staging or commit failed; left on the pin"
               ERRORS=$((ERRORS + 1))
             fi
-          done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')
+          done < "$PATHS_FILE"
 
           {
             echo ""
@@ -125,9 +139,21 @@ jobs:
           echo "flagged=$FLAGGED" >> "$GITHUB_OUTPUT"
           echo "errors=$ERRORS" >> "$GITHUB_OUTPUT"
 
-          # A run that updated nothing but hit errors or held bumps must not pass.
-          if [ "$UPDATED_COUNT" -eq 0 ] && [ $((ERRORS + FLAGGED)) -gt 0 ]; then
-            echo "::error::No submodule updated: $ERRORS error(s), $FLAGGED held for review. See the job summary."
+          # The PR must hold exactly the reported updates: the commits since checkout touch only
+          # the updated gitlinks and nothing else is staged or modified. Checked before any exit
+          # so a broken tree is reported even when other errors occurred.
+          if ! vendor_tree_matches "$UPDATED_PATHS" "$START_SHA"; then
+            echo "::error::The working tree or the new commits do not match the report; no PR is opened."
+            exit 1
+          fi
+          # Any error means a submodule could not be checked or updated: no PR from this run.
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "::error::$ERRORS submodule error(s); no PR is opened. See the job summary."
+            exit 1
+          fi
+          # A run that updated nothing but held bumps must not pass.
+          if [ "$UPDATED_COUNT" -eq 0 ] && [ "$FLAGGED" -gt 0 ]; then
+            echo "::error::No submodule updated: $FLAGGED held for review. See the job summary."
             exit 1
           fi
 
@@ -152,8 +178,8 @@ jobs:
           commit-message: |
             chore(vendor): weekly submodule update ${{ steps.audit.outputs.date }}
 
-      - name: Fail when a submodule errored or was held
-        if: steps.audit.outputs.errors != '0' || steps.audit.outputs.flagged != '0'
+      - name: Fail when a submodule was held for review
+        if: steps.audit.outputs.flagged != '0'
         run: |
-          echo "::error::${{ steps.audit.outputs.errors }} submodule error(s) and ${{ steps.audit.outputs.flagged }} held for review; the PR (if any) lists them."
+          echo "::error::${{ steps.audit.outputs.flagged }} submodule(s) held for review; the PR lists them."
           exit 1
