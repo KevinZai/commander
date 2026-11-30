@@ -38,6 +38,7 @@ The following plugin skills are adapted from [t3dotgg/tstack](https://github.com
 Vendor packages under `vendor/` are git submodules, each under its own license; the full table is in `vendor/LICENSE`.
 
 - claude-code-playground (`vendor/claude-code-playground`, https://github.com/anthropics/claude-code-playground) — owned by Anthropic, PBC — Apache License 2.0. Upstream describes it as an Anthropic DevRel playground, provided as-is and not an official Anthropic product.
+- mengto-skills (`vendor/mengto-skills`, https://github.com/MengTo/Skills) — MIT. From the pin recorded in `docs/UPSTREAMS.md` (2026-11-30), some of its demo folders also hold three.js files under their MIT text and Geist font files (Copyright (c) 2023 Vercel) under the SIL Open Font License 1.1. `vendor/` is not part of the npm package and CC Commander copies none of these assets into its own tree, so no OFL-1.1 material is redistributed.
 
 ## MIT-Derived Skills (ponytail)
 

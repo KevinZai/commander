@@ -1,6 +1,6 @@
 ---
 name: ui-ux-pro-max
-description: AI-powered design intelligence — 192 reasoning rules, 80 UI styles, 74 font pairings
+description: AI-powered design intelligence — 194 reasoning rules, 80 UI styles, 74 font pairings
 category: design
 triggers:
   - design system
@@ -26,14 +26,14 @@ Or as a Claude Code plugin: `/plugin marketplace add nextlevelbuilder/ui-ux-pro-
 
 ## What's Included
 
-- **192** industry-specific reasoning rules, with a matching color palette per product type
+- **194** industry-specific reasoning rules, with a matching color palette per product type
 - **80** searchable UI styles (51 active)
 - **74** font pairings
-- **120** UX guidelines, including resilient text layout and IME-safe Enter shortcuts
+- **141** UX guidelines, including resilient text layout, IME-safe Enter shortcuts, web maps and form error handling
 - **25** chart type recommendations
 - **22** tech stacks
 
-Counts are from the upstream README on 2026-11-18; check it for current numbers.
+Counts are from the upstream README on 2026-11-30 (commit `968fb31`); check it for current numbers.
 
 ## How It Works
 

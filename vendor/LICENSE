@@ -13,18 +13,18 @@ The authoritative terms are the LICENSE file inside each submodule.
 | claude-reflect | BayramAnnakov/claude-reflect | MIT |
 | claude-skills | alirezarezvani/claude-skills | MIT |
 | compound-engineering | EveryInc/compound-engineering-plugin | MIT |
-| everything-claude-code | affaan-m/everything-claude-code | MIT |
+| everything-claude-code | affaan-m/ECC (formerly affaan-m/everything-claude-code) | MIT |
 | graphify | Graphify-Labs/graphify (formerly safishamsi/graphify) | Apache-2.0 (relicensed; earlier MIT contributions keep LICENSE-MIT, see its NOTICE) |
 | gstack | garrytan/gstack | MIT (with Apache-2.0 derived files listed in its NOTICE.md) |
 | mattpocock-skills | mattpocock/skills | MIT |
-| mengto-skills | MengTo/Skills | MIT |
+| mengto-skills | MengTo/Skills | MIT (its demo assets also carry three.js MIT texts and Geist fonts under SIL OFL-1.1; not redistributed by CC Commander) |
 | oh-my-claudecode | Yeachan-Heo/oh-my-claudecode | MIT |
 | repomix | yamadashy/repomix | MIT |
 | rtk | rtk-ai/rtk | Apache-2.0 |
 | superpowers | obra/superpowers | MIT |
 | ui-ux-pro-max-skill | nextlevelbuilder/ui-ux-pro-max-skill | MIT |
 
-Summary (20 submodules, verified 2026-11-18 from each LICENSE file at the pinned commit):
+Summary (20 submodules, verified 2026-11-30 from each LICENSE file at the pinned commit):
 16 MIT, 3 Apache-2.0, 1 CC-BY-SA-4.0.
 CC-BY-SA-4.0 is a share-alike license: material adapted from
 claude-code-ultimate-guide must keep attribution and the same terms.

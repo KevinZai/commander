@@ -1,35 +1,39 @@
 # Upstream sources
 
-Every skill, script or package CC Commander takes from another open-source project, with its license, the version we ship and what the last sync did. Checked 2026-11-18 against each upstream's default (or tracked) branch. License compatibility was confirmed from each upstream's LICENSE file at the new commit.
+Every skill, script or package CC Commander takes from another open-source project, with its license, the version we ship and what the last sync did. Checked 2026-11-30 against each upstream's default (or tracked) branch. License compatibility was confirmed from each upstream's LICENSE file at the new commit.
 
 Vendor submodules are listed with their full terms in `vendor/LICENSE`; content copied into our tree is listed in `commander/scripts/copied-content.json`, which `node commander/scripts/audit-licenses.js --check` reads.
 
 ## Vendor submodules (`vendor/`)
 
+Checked 2026-11-30. "Was" is the pin before this pass and "Now" the pin after it. Every bump was checked locally: the new commit is a fast-forward of the old pin, every licence-like file (`LICENSE*`, `NOTICE*`, `COPYING*`) has the same blob at both commits, and the `license` fields in `package.json`, `pyproject.toml`, `Cargo.toml` and `.claude-plugin/plugin.json` did not change. The one exception is MengTo/Skills, which added per-demo licence files (see its row).
+
 | Submodule | Upstream | License | Was | Now | Commits pulled | Action |
 |---|---|---|---|---|---|---|
-| acpx | openclaw/acpx | MIT | v0.19.5 `95adbc5` | v0.22.0 `48c1615` | 99 | Bumped |
+| acpx | openclaw/acpx | MIT | v0.22.0 `48c1615` | v0.23.0+3 `170985b` | 13 | Bumped |
 | caliber-ai-setup | caliber-ai-org/ai-setup | MIT | `f5dbc00` | same | 0 | Already at HEAD |
-| claude-code-best-practice | shanraisshan/claude-code-best-practice | MIT | `70185ea` | `1496dcc` | 419 | Bumped |
+| claude-code-best-practice | shanraisshan/claude-code-best-practice | MIT | `1496dcc` | `6b856cc` | 115 | Bumped |
 | claude-code-playground | anthropics/claude-code-playground | Apache-2.0 | `569c528` | same | 0 | Already at HEAD |
 | claude-code-prompts | repowise-dev/claude-code-prompts | MIT | `989fc0e` | same | 0 | Already at HEAD |
-| claude-code-ultimate-guide | FlorianBruniaux/claude-code-ultimate-guide | CC-BY-SA-4.0 | v3.44.1 `f499217` | kept | (137 available) | Held: registry policy pins share-alike content; bump only after a re-audit |
-| claude-hud | jarrodwatts/claude-hud | MIT | v0.11.2 `02d73c4` | v0.15.3 `9d2b6fa` | 50 | Bumped |
+| claude-code-ultimate-guide | FlorianBruniaux/claude-code-ultimate-guide | CC-BY-SA-4.0 | v3.44.1 `f499217` | kept | (180 available; head v3.46.0+36 `71b3787`, LICENSE unchanged) | Held: registry policy pins share-alike content; bump only after a re-audit |
+| claude-hud | jarrodwatts/claude-hud | MIT | package 0.15.3 `9d2b6fa` | package 0.17.1 `936d537` (newest tag v0.15.0) | 10 | Bumped; its published advisories were all fixed by 0.15.0 |
 | claude-reflect | BayramAnnakov/claude-reflect | MIT | v3.3.1 `b6c4232` | same | 0 | Already at HEAD |
-| claude-skills | alirezarezvani/claude-skills | MIT | v2.12.0 `19392f7` | v2.14.14 `f8593c4` | 304 | Bumped |
-| compound-engineering | EveryInc/compound-engineering-plugin | MIT | v3.30.5 `50532b0` | v3.38.1 `f9970d8` | 186 | Bumped |
-| everything-claude-code | affaan-m/everything-claude-code | MIT | `b92f181` | `3f14a10` | 1055 | Bumped; `/ccc-ecc` paths (`skills/`, `agents/`, `scripts/hooks/`) and the four scripts it names still exist |
-| graphify | Graphify-Labs/graphify, formerly safishamsi/graphify (branch `v8`) | Apache-2.0 (our records said MIT; upstream was already Apache-2.0 at the old pin) | v0.9.88 `a9860f7` | v0.9.112 `340268a` | 774 | Bumped; license corrected in `vendor/LICENSE`, registry and `skills/graphify`; wrapper skill rewritten for the current CLI; submodule URL moved to the new org |
-| gstack | garrytan/gstack | MIT (+ Apache-2.0 and MIT derived files in its NOTICE.md) | `dbf400e` | v1.100.0.0 `33b1a96` | 780 | Bumped; NOTICE gained MIT entries only; mapped skills (`make-pdf`, `open-gstack-browser`, `setup-browser-cookies`) still exist |
-| mattpocock-skills | mattpocock/skills | MIT | v1.3.1 `49dd158` | v1.3.2 `5863806` | 10 | Bumped; registry note corrected (`to-prd` was removed upstream) |
-| mengto-skills | MengTo/Skills | MIT | `83a47fe` | `3cc9345` | 18 | Bumped; all 25 looks and 5 capture workflows that `ccc-design/looks` and `capture` route to still exist |
-| oh-my-claudecode | Yeachan-Heo/oh-my-claudecode | MIT | v5.7.1 `7eb8f08` | v5.8.6 `dec7e41` | 887 | Bumped; registry note corrected (`bridge/team.js` and `skills/omc-teams` are gone; runtime is `src/team/`) |
-| repomix | yamadashy/repomix | MIT | v1.18.1 `55c6de6` | v1.19.0 `813a886` | 274 | Bumped |
-| rtk | rtk-ai/rtk (branch `master`) | Apache-2.0 | v0.51.0 `e001f77` | `e288a18` | 550 | Bumped; LICENSE changed only its copyright line |
-| superpowers | obra/superpowers | MIT | v7.0.0 `bb92a77` | v7.0.2 `22f0b46` | 3 | Bumped; `systematic-debugging/SKILL.md` unchanged upstream |
-| ui-ux-pro-max-skill | nextlevelbuilder/ui-ux-pro-max-skill | MIT | v2.15.0 `7246805` | `e59ff37` | 28 | Bumped; wrapper skill's install command and counts fixed |
+| claude-skills | alirezarezvani/claude-skills | MIT | v2.14.14 `f8593c4` | v2.14.19 `b0f2dfc` | 71 | Bumped |
+| compound-engineering | EveryInc/compound-engineering-plugin | MIT | v3.38.1+ `f9970d8` | v3.39.0 `bea80fc` | 19 | Bumped; upstream dropped its antigravity converter, which Commander does not use |
+| everything-claude-code | affaan-m/ECC (renamed from affaan-m/everything-claude-code) | MIT | `3f14a10` | `4adeee6` (v2.2.3+) | 188 | Bumped; `.gitmodules` URL and text references moved to affaan-m/ECC, path kept; `/ccc-ecc` paths (`skills/`, `agents/`, `scripts/hooks/`, `hooks/hooks.json`) and the four scripts the commands name still exist |
+| graphify | Graphify-Labs/graphify (branch `v8`) | Apache-2.0 (+ LICENSE-MIT and NOTICE, unchanged) | v0.9.112 `340268a` | v0.9.123 `5d962d2` | 259 | Bumped; clears GHSA-g6c9-j4vm-mwq4 (high, graphifyy >=0.9.50 <0.9.115). The wrapper's CLI commands are unchanged |
+| gstack | garrytan/gstack | MIT (+ Apache-2.0 and MIT derived files in its NOTICE.md, unchanged) | v1.100.0.0+ `33b1a96` | v1.104.5.0+17 `79b482f` (VERSION 1.105.2.0) | 304 | Bumped; upstream removed `cso` and `verify`, which Commander does not use; mapped skills (`make-pdf`, `open-gstack-browser`, `setup-browser-cookies`), `office-hours`, `qa` and `docs/designs/DESIGN_TOOLS_V1.md` still exist |
+| mattpocock-skills | mattpocock/skills | MIT | v1.3.2+ `5863806` | v1.3.2+ `255351f` | 15 | Bumped; `grill-me`, `to-spec` and `implement-spec` still exist |
+| mengto-skills | MengTo/Skills | MIT; demo assets now also carry three.js MIT texts and Geist fonts under SIL OFL-1.1 | `3cc9345` | `93b6c19` | 29 | Bumped; all 25 looks and 5 capture workflows still exist. The OFL-1.1 fonts are flagged: see the note below |
+| oh-my-claudecode | Yeachan-Heo/oh-my-claudecode | MIT | v5.8.6+ `dec7e41` | v5.8.9 `b8fe868` | 281 | Bumped; `skills/team`, `skills/autoresearch` and `src/team/` still exist |
+| repomix | yamadashy/repomix | MIT | v1.19.0+ `813a886` | v1.19.0+ `3ab8d1f` | 29 | Bumped |
+| rtk | rtk-ai/rtk (branch `master`) | Apache-2.0 | v1.2.0 `e288a18` | v1.2.1 `d0f0399` | 150 | Bumped; keeps tracking `master` (the default branch, `develop`, carries prereleases); registry note corrected (there is no NOTICE file upstream) |
+| superpowers | obra/superpowers | MIT | v7.0.2 `22f0b46` | same | 0 | Already at HEAD |
+| ui-ux-pro-max-skill | nextlevelbuilder/ui-ux-pro-max-skill | MIT | v2.15.0+ `e59ff37` | v2.15.0+ `968fb31` | 28 | Bumped; wrapper counts updated to 194 reasoning rules and 141 UX guidelines |
 
-All 15 bumps are fast-forwards of the old pin.
+All 14 bumps are fast-forwards of the old pin.
+
+**MengTo/Skills fonts (SIL OFL-1.1).** The new pin adds 18 Geist `.woff2` font files (Copyright (c) 2023 Vercel, SIL Open Font License 1.1). Five demo folders under `agent-skills/web-design/` (`dither-ascii-ink-hover`, `generate-ledger-logo-register`, `neoclassical-ledger-ui`, `painted-product-showcase`, `scroll-scrubbed-object-handoff`) carry 15 of them with a `Font-LICENSE.txt`; `agent-skills/video-editing/making-of-film/assets/starter/fonts/` carries three more with no licence file beside them. The 19 new `THREE-LICENSE.txt`-style files are the three.js MIT text. CC Commander does not redistribute any of this: `vendor/` is excluded from the npm package (only `vendor/LICENSE` ships, checked with `npm pack --dry-run`), and the `looks` and `capture` routers read only `SKILL.md` files. Do not copy a MengTo demo font into Commander's own tree.
 
 ## Content copied or adapted into our tree
 
