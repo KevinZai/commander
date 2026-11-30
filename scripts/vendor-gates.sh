@@ -6,7 +6,7 @@
 # Held by policy: never bumped automatically (see docs/UPSTREAMS.md).
 VENDOR_HOLD="vendor/claude-code-ultimate-guide"
 
-# Licence-like paths, matched case-insensitively against `git diff --name-only` output:
+# Licence-like paths, matched case-insensitively against `git diff --name-only -z` paths:
 # - a file named LICENSE, LICENCE, COPYING or NOTICE (optionally plural), alone or followed by
 #   any extension or suffix after '.', '-' or '_' (LICENSE.html, LICENSE-MIT, NOTICE.md,
 #   COPYING.LESSER). This errs towards holding: license-check.js is held too, licensed.md is not;
@@ -15,12 +15,22 @@ VENDOR_HOLD="vendor/claude-code-ultimate-guide"
 # - any file under a licenses/ or licences/ directory.
 VENDOR_LICENCE_RE='(^|/)licen[cs]es?/|(^|/)(licen[cs]e|copying|notice)s?([._-][^/]*)?$|(^|/)[^/]*[-_](licen[cs]e|copying|notice)s?(\.[a-z0-9]+)?$'
 
-# vendor_paths: print "<name> <path>" for every submodule in .gitmodules.
+# vendor_paths: print "<name><TAB><path>" for every submodule in .gitmodules. Records are read
+# NUL-delimited, so a submodule name or path containing a space stays intact.
 # Fails (non-zero) when .gitmodules cannot be read or lists no submodule, so a broken read
 # can never look like "nothing to update".
 vendor_paths() {
-  local out
-  out="$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')" || {
+  local out rec key name
+  out="$(
+    git config -z -f .gitmodules --get-regexp '^submodule\..*\.path$' | {
+      while IFS= read -r -d '' rec; do
+        key="${rec%%$'\n'*}"
+        name="${key#submodule.}"
+        printf '%s\t%s\n' "${name%.path}" "${rec#*$'\n'}"
+      done
+    }
+    exit "${PIPESTATUS[0]}"
+  )" || {
     echo "vendor_paths: could not read submodule paths from .gitmodules" >&2
     return 1
   }
@@ -28,7 +38,7 @@ vendor_paths() {
     echo "vendor_paths: .gitmodules lists no submodules" >&2
     return 1
   fi
-  printf '%s\n' "$out" | sed -E 's/^submodule\.(.*)\.path (.*)$/\1 \2/'
+  printf '%s\n' "$out"
 }
 
 # vendor_gate <path> <old-sha> <new-sha>: decide whether a bump may be taken.
@@ -44,7 +54,12 @@ vendor_gate() {
     1) return 10 ;;
     *) return 2 ;;
   esac
-  changed="$(git -C "$path" diff --no-renames --name-only "$old" "$new")" || return 2
+  # -z: raw paths. Without it git quotes a path with non-ASCII or special characters
+  # ("caf\303\251/LICENSE"), and the closing quote would defeat the end-anchored pattern.
+  changed="$(
+    git -C "$path" diff --no-renames --name-only -z "$old" "$new" | tr '\0' '\n'
+    exit "${PIPESTATUS[0]}"
+  )" || return 2
   licence="$(printf '%s\n' "$changed" | grep -iE "$VENDOR_LICENCE_RE" || true)"
   if [ -n "$licence" ]; then
     printf '%s\n' "$licence"

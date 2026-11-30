@@ -39,7 +39,7 @@ jobs:
           HELD=0
           ERRORS=0
 
-          while read -r NAME SUB_PATH; do
+          while IFS=$'\t' read -r NAME SUB_PATH; do
             if [ "$SUB_PATH" = "$VENDOR_HOLD" ]; then
               continue
             fi

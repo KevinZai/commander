@@ -150,6 +150,21 @@ test('licence pattern: any extension after LICENSE/LICENCE/COPYING/NOTICE, not l
   assert.deepStrictEqual(r.stdout.split('\n').filter(Boolean), hit);
 });
 
+test('vendor_paths keeps a submodule name that contains a space', () => {
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ccc-vendor-paths-'));
+  try {
+    fs.writeFileSync(path.join(tmp, '.gitmodules'),
+      '[submodule "fixture alias"]\n\tpath = vendor/alias\n\turl = https://example.invalid/a.git\n' +
+      '[submodule "vendor/plain"]\n\tpath = vendor/plain\n\turl = https://example.invalid/b.git\n');
+    const r = spawnSync('bash', ['-c', '. "$1"; vendor_paths', 'x', path.join(root, 'scripts/vendor-gates.sh')],
+      { cwd: tmp, encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.strictEqual(r.stdout, 'fixture alias\tvendor/alias\nvendor/plain\tvendor/plain\n');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('both workflows source the shared gates and carry no inline licence pattern', () => {
   for (const wf of ['vendor-update.yml', 'upstream-sync.yml']) {
     const text = fs.readFileSync(path.join(root, '.github/workflows', wf), 'utf8');
@@ -194,6 +209,25 @@ test('vendor-update: a LICENSE.html change is held', () => {
   assert.strictEqual(r.outputs.updated_count, '0');
   assert.strictEqual(r.outputs.flagged, '1');
   assert.match(r.body, /vendor\/ff.*licence files changed \(LICENSE\.html\)/);
+  assert.deepStrictEqual(committedSince(fx), []);
+});
+
+// Codex re-check of PR #307: git quotes a non-ASCII path unless -z is used.
+test('vendor-update: a licence change under a non-ASCII path is held', () => {
+  const fx = fixture({
+    advance: false,
+    extra: ({ up }) => {
+      fs.mkdirSync(path.join(up, 'ff', 'caf\u00e9'), { recursive: true });
+      fs.writeFileSync(path.join(up, 'ff', 'caf\u00e9', 'LICENSE'), 'new terms\n');
+      git(path.join(up, 'ff'), 'add', '-A');
+      git(path.join(up, 'ff'), 'commit', '-qm', 'add LICENSE.html');
+    },
+  });
+  const r = run(fx, ...VU);
+  assert.notStrictEqual(r.status, 0, 'nothing updated and one held: the step fails');
+  assert.strictEqual(r.outputs.updated_count, '0');
+  assert.strictEqual(r.outputs.flagged, '1');
+  assert.match(r.body, /vendor\/ff.*licence files changed \(caf/);
   assert.deepStrictEqual(committedSince(fx), []);
 });
 
@@ -264,6 +298,24 @@ test('upstream-sync: a LICENSE.html change is held', () => {
     extra: ({ up }) => {
       fs.writeFileSync(path.join(up, 'ff', 'LICENSE.html'), '<p>new terms</p>\n');
       git(path.join(up, 'ff'), 'add', 'LICENSE.html');
+      git(path.join(up, 'ff'), 'commit', '-qm', 'add LICENSE.html');
+    },
+  });
+  const r = run(fx, ...US);
+  assert.notStrictEqual(r.status, 0, r.log);
+  assert.strictEqual(r.outputs.has_updates, 'false');
+  assert.strictEqual(head(fx, 'vendor/ff'), fx.pins['vendor/ff']);
+  assert.deepStrictEqual(unstaged(fx), []);
+});
+
+// Codex re-check of PR #307: git quotes a non-ASCII path unless -z is used.
+test('upstream-sync: a licence change under a non-ASCII path is held', () => {
+  const fx = fixture({
+    advance: false,
+    extra: ({ up }) => {
+      fs.mkdirSync(path.join(up, 'ff', 'caf\u00e9'), { recursive: true });
+      fs.writeFileSync(path.join(up, 'ff', 'caf\u00e9', 'LICENSE'), 'new terms\n');
+      git(path.join(up, 'ff'), 'add', '-A');
       git(path.join(up, 'ff'), 'commit', '-qm', 'add LICENSE.html');
     },
   });

@@ -65,7 +65,7 @@ jobs:
             git -C "$1" checkout --quiet --detach "$2" > /dev/null 2>&1 || true
           }
 
-          while read -r NAME SUB_PATH; do
+          while IFS=$'\t' read -r NAME SUB_PATH; do
             if [ "$SUB_PATH" = "$VENDOR_HOLD" ]; then
               row "$SUB_PATH" "-" "-" "held by policy; not checked"
               continue
