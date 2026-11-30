@@ -261,6 +261,44 @@ test('a stored root saved in a non-canonical form is refused', { skip: process.p
   assert.match(r.error, /\/private\/var\/tmp/);
 });
 
+// Review of PR #308 (second pass, Medium): the stored root is compared with its realpath exactly. Trimming a trailing
+// separator refused a POSIX directory whose name ends in a literal backslash, a Windows drive root (C:\) and a UNC
+// share root (\\server\share\). BS is a backslash, built at runtime.
+var BS = String.fromCharCode(92);
+
+test('a canonical POSIX root whose name ends in a backslash is accepted', { skip: process.platform === 'win32' }, function() {
+  var dir = path.join(fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'bs-'))), 'odd' + BS);
+  fs.mkdirSync(dir);
+  var imported = projectRoot.normalizeRoot(dir);
+  assert.strictEqual(imported, dir, 'import keeps the literal backslash');
+  var r = projectRoot.checkStoredRoot(imported);
+  assert.strictEqual(r.error, null);
+  assert.strictEqual(r.dir, dir);
+});
+
+test('canonical Windows drive and UNC share roots are accepted (simulated win32 filesystem)', function(t) {
+  var realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  var native = fs.realpathSync.native;
+  var stat = fs.statSync;
+  var lstat = fs.lstatSync;
+  var roots = ['C:' + BS, BS + BS + 'server' + BS + 'share' + BS, 'C:' + BS + 'work' + BS + 'repo'];
+  Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+  fs.realpathSync.native = function(p) { if (roots.indexOf(p) !== -1) return p; throw new Error('ENOENT: ' + p); };
+  fs.statSync = function() { return { isDirectory: function() { return true; } }; };
+  fs.lstatSync = function() { return { isSymbolicLink: function() { return false; } }; };
+  t.after(function() {
+    Object.defineProperty(process, 'platform', realPlatform);
+    fs.realpathSync.native = native;
+    fs.statSync = stat;
+    fs.lstatSync = lstat;
+  });
+  roots.forEach(function(root) {
+    var r = projectRoot.checkStoredRoot(root);
+    assert.strictEqual(r.error, null, root + ': ' + r.error);
+    assert.strictEqual(r.dir, root);
+  });
+});
+
 test('the YOLO loop and open-project store and use the absolute root', function() {
   var src = fs.readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
   var yolo = src.slice(src.indexOf('async yoloLoop()'));

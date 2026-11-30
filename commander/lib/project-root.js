@@ -57,7 +57,8 @@ function normalizeRoot(dir, base) {
 // current directory) and still exist. Returns { dir } or { error }.
 function checkStoredRoot(dir, label) {
   var what = label || 'Imported project';
-  if (!path.isAbsolute(String(dir))) {
+  var P = process.platform === 'win32' ? path.win32 : path;
+  if (!P.isAbsolute(String(dir))) {
     return { dir: null, error: what + ' path is not absolute (' + dir + '); re-import it with Open project.' };
   }
   // A stored root is canonical when it is saved, so one that is now a symlink was swapped after the fact: refuse
@@ -75,7 +76,10 @@ function checkStoredRoot(dir, label) {
   // a parent directory was swapped for a symlink after it was saved, or the value predates canonical storage (an
   // older release could save /var/tmp, which macOS resolves to /private/var/tmp); either way it is refused rather
   // than rebound to whatever it resolves to now (review of PR #308, High 2).
-  var stored = String(dir).replace(/(.)[\\/]+$/, '$1');
+  // Compared as is: no separator trimming (it would change a root such as C:\ or a UNC share root) and no
+  // backslash handling on POSIX, where a backslash is an ordinary file name character. Windows paths compare
+  // case-insensitively.
+  var stored = String(dir);
   var same = process.platform === 'win32' ? stored.toLowerCase() === real.toLowerCase() : stored === real;
   if (!same) {
     return { dir: null, error: what + ' path ' + dir + ' now resolves to ' + real
