@@ -69,10 +69,41 @@ test('the task travels as Claude Code\'s argument, never as typed keys', functio
   assertNothingTyped(fake);
 });
 
-test('a pane where Claude Code never comes up returns null', function() {
+// Review of PR #308 (Medium 5): once split-window has started Claude Code with the task, the task has been handed
+// over whether or not the screen is seen during polling. Reporting "not sent" and dropping the session id invited
+// a duplicate retry, so the ids are kept and readiness is reported as unconfirmed.
+test('a pane whose Claude Code is not seen ready keeps its ids and reports readiness as unconfirmed', function() {
   var fake = fakeTmux(['zsh']);
-  assert.strictEqual(run(fake, 'write the release notes', null, { maxPolls: 5 }), null);
+  var out = [];
+  var r = tmuxDispatch.launch('write the release notes', null, {
+    exec: fake.exec, sleep: function() {}, claudeBin: '/usr/local/bin/claude', authCheck: false, maxPolls: 5,
+    write: function(t) { out.push(t); },
+  });
+  assert.ok(r && r.sessionId, 'the session id is kept');
+  assert.strictEqual(r.paneId, '%7');
+  assert.strictEqual(r.ready, false);
+  assert.deepStrictEqual(splitCall(fake.calls).slice(-2), ['--', 'write the release notes'], 'the task was handed over');
+  assert.doesNotMatch(out.join(''), /not sent|did not start/);
+  assert.match(out.join(''), /unconfirmed/);
+  var fake2 = fakeTmux(['zsh']);
+  var id2 = run(fake2, 'write the release notes', null, { maxPolls: 5 });
+  var split2 = splitCall(fake2.calls);
+  assert.strictEqual(id2, split2[split2.indexOf('--session-id') + 1], 'dispatch() returns the session id too');
   assertNothingTyped(fake);
+  assertNothingTyped(fake2);
+});
+
+test('engine split dispatch keeps the session id and says readiness is unconfirmed, never "not sent"', function() {
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'engine.js'), 'utf8');
+  assert.doesNotMatch(src, /did not start in a new pane, so the task was not sent/);
+  assert.match(src, /launched\.ready === false/);
+  assert.match(src, /unconfirmed/);
+});
+
+test('no pane at all (split-window failed) returns null from launch and dispatch', function() {
+  var fake = fakeTmux(['claude'], { paneId: 'bogus' });
+  assert.strictEqual(tmuxDispatch.launch('t', null, { exec: fake.exec, sleep: function() {}, claudeBin: 'claude', authCheck: false, write: function() {} }), null);
+  assert.strictEqual(run(fakeTmux(['claude'], { paneId: 'bogus' }), 't', null), null);
 });
 
 test('one non-shell poll is not enough; two consecutive are', function() {
@@ -145,7 +176,8 @@ test('isShell recognises login shells', function() {
 test('readiness is an allowlist: a pane running anything but Claude Code is not ready', function() {
   ['ash', 'busybox', 'pwsh', 'elvish', 'xonsh', 'python3', 'vim', 'less', 'sleep'].forEach(function(cmd) {
     var fake = fakeTmux([cmd]);
-    assert.strictEqual(run(fake, 'rm -rf build', null, { maxPolls: 6 }), null, cmd + ' must not count as ready');
+    var r = tmuxDispatch.launch('rm -rf build', null, { exec: fake.exec, sleep: function() {}, claudeBin: '/usr/local/bin/claude', authCheck: false, maxPolls: 6, write: function() {} });
+    assert.strictEqual(r.ready, false, cmd + ' must not count as ready');
     assertNothingTyped(fake, cmd);
   });
 });
@@ -177,7 +209,8 @@ test('control characters in the task are flattened and the task is capped', func
 
 test('a node REPL without the Claude Code screen is not ready', function() {
   var fake = fakeTmux(['node', 'node', 'node'], { screen: 'Welcome to Node.js v22.0.0.\n> ' });
-  assert.strictEqual(run(fake, 'process.exit()', null, { maxPolls: 3 }), null);
+  var r = tmuxDispatch.launch('process.exit()', null, { exec: fake.exec, sleep: function() {}, claudeBin: '/usr/local/bin/claude', authCheck: false, maxPolls: 3, write: function() {} });
+  assert.strictEqual(r.ready, false);
   assertNothingTyped(fake);
 });
 
@@ -186,5 +219,63 @@ test('Claude exiting at any point never leaves text or Enter for the pane\'s she
     var fake = fakeTmux(seq);
     run(fake, 'rm -rf build', null, { maxPolls: 4 });
     assertNothingTyped(fake, seq.join(','));
+  });
+});
+
+// Review of PR #308 (Low 8): tmux reads an argv element that ends in ";" as a command separator, so a task ending
+// in ";" lost it. An element ending in ";" gets one backslash before that ";", which tmux turns back into ";".
+// BS is a backslash, built at runtime so no escape sequence is involved.
+var BS = String.fromCharCode(92);
+
+test('tmuxArg escapes only a trailing semicolon', function() {
+  assert.strictEqual(tmuxDispatch.tmuxArg('run the tests;'), 'run the tests' + BS + ';');
+  assert.strictEqual(tmuxDispatch.tmuxArg(';'), BS + ';');
+  assert.strictEqual(tmuxDispatch.tmuxArg('h' + BS + ';'), 'h' + BS + BS + ';');
+  assert.strictEqual(tmuxDispatch.tmuxArg('a;b'), 'a;b');
+  assert.strictEqual(tmuxDispatch.tmuxArg('plain'), 'plain');
+  var fake = fakeTmux(['claude', 'claude']);
+  run(fake, 'deploy it;', null, { cwd: '/work/odd;' });
+  var split = splitCall(fake.calls);
+  assert.strictEqual(split[split.length - 1], 'deploy it' + BS + ';');
+  assert.strictEqual(split[split.indexOf('-c') + 1], '/work/odd' + BS + ';');
+});
+
+// A real tmux server on a private socket, with an inert receiver in place of Claude Code that records its argv.
+var hasTmux = (function() {
+  try { require('child_process').execFileSync('tmux', ['-V'], { stdio: 'ignore' }); return process.platform !== 'win32'; } catch (_e) { return false; }
+})();
+
+test('a real tmux passes tasks ending in ";" to the pane process unchanged', { skip: !hasTmux }, function(t) {
+  var fs = require('fs');
+  var os = require('os');
+  var path = require('path');
+  var cp = require('child_process');
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-tmux-semi-'));
+  var out = path.join(dir, 'argv.json');
+  var recv = path.join(dir, 'recv.js');
+  fs.writeFileSync(recv, '#!' + process.execPath + '\nrequire("fs").writeFileSync(' + JSON.stringify(out) + ', JSON.stringify(process.argv.slice(2)));\n');
+  fs.chmodSync(recv, 0o755);
+  var socket = 'ccc-semi-' + process.pid;
+  var exec = function(cmd, args) {
+    var a = cmd === 'tmux' ? ['-L', socket].concat(args) : args;
+    return cp.execFileSync(cmd, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  };
+  exec('tmux', ['new-session', '-d', '-s', 'semi', '-x', '120', '-y', '30']);
+  t.after(function() {
+    try { exec('tmux', ['kill-server']); } catch (_e) { /* already gone */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  var tasks = ['run the tests;', 'x' + BS + ';', ';;', 'a;b'];
+  tasks.forEach(function(task) {
+    try { fs.unlinkSync(out); } catch (_e) { /* first run */ }
+    var r = tmuxDispatch.launch(task, null, {
+      exec: exec, sleep: function() {}, write: function() {}, claudeBin: recv, authCheck: false,
+      sessionName: 'semi', maxPolls: 1, pollMs: 1,
+    });
+    assert.ok(r && r.paneId, 'a pane was created for ' + JSON.stringify(task));
+    var start = Date.now();
+    while (!fs.existsSync(out) && Date.now() - start < 5000) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    var argv = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.deepStrictEqual(argv.slice(-2), ['--', task]);
   });
 });

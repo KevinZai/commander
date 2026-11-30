@@ -29,12 +29,13 @@ function inSplitMode() {
 
 // Send a claude command to a new tmux pane instead of running headless.
 // The pane logic lives in lib/tmux-dispatch.js (Claude Code is the pane's process, the task its argument);
-// null means no pane was opened or Claude Code did not come up in it.
+// It returns { sessionId, paneId, ready } once a pane was started (ready false: Claude Code was not seen, but the
+// task was handed over), or null when no pane was opened.
 var dispatchCounter = 0;
 
 function tmuxDispatch(task, resumeSessionId, cwd) {
   dispatchCounter++;
-  return require('./lib/tmux-dispatch').dispatch(task, resumeSessionId, {
+  return require('./lib/tmux-dispatch').launch(task, resumeSessionId, {
     sessionName: process.env.CCC_TMUX_SESSION || 'ccc',
     paneTitle: 'claude-' + dispatchCounter,
     cwd: cwd
@@ -536,15 +537,21 @@ class KitCommander {
 
       if (inSplitMode()) {
         // Split mode: launch interactive Claude Code session the user can take over
-        var claudeSessionId = tmuxDispatch(fullTask, null, root.dir);
-        if (claudeSessionId) {
-          state.updateSession(session.id, { claudeSessionId: claudeSessionId });
-          process.stdout.write('\x0a  ' + tui.boldText('Dispatched to Claude pane \u2192', tui.getTheme().primary) + '\x0a');
-          process.stdout.write('  ' + tui.dimText('Dispatched to pane ' + dispatchCounter + '. Ctrl+A \u2192 to switch.') + '\x0a');
+        var launched = tmuxDispatch(fullTask, null, root.dir);
+        if (launched) {
+          // The task went to Claude Code with split-window, so the ids are kept even when its screen was not seen.
+          state.updateSession(session.id, { claudeSessionId: launched.sessionId, paneId: launched.paneId });
+          if (launched.ready === false) {
+            tmuxStatus('DISPATCHED (UNCONFIRMED)');
+            process.stdout.write('\x0a  ' + tui.dimText('Sent to pane ' + launched.paneId + ', readiness unconfirmed: check that pane before dispatching again.') + '\x0a');
+          } else {
+            process.stdout.write('\x0a  ' + tui.boldText('Dispatched to Claude pane \u2192', tui.getTheme().primary) + '\x0a');
+            process.stdout.write('  ' + tui.dimText('Dispatched to pane ' + dispatchCounter + '. Ctrl+A \u2192 to switch.') + '\x0a');
+          }
           state.completeSession(session.id, 'dispatched');
         } else {
           tmuxStatus('DISPATCH FAILED');
-          process.stdout.write('\x0a  Dispatch failed: Claude Code did not start in a new pane, so the task was not sent.\x0a');
+          process.stdout.write('\x0a  Dispatch failed: no Claude pane was opened, so the task was not sent.\x0a');
           state.completeSession(session.id, 'error');
         }
       } else {
@@ -622,15 +629,21 @@ class KitCommander {
 
       if (inSplitMode()) {
         // Split mode: launch interactive Claude Code session the user can take over
-        var claudeSessionId = tmuxDispatch(fullTask, null, root.dir);
-        if (claudeSessionId) {
-          state.updateSession(session.id, { claudeSessionId: claudeSessionId });
-          process.stdout.write('\x0a  ' + tui.boldText('Dispatched to Claude pane \u2192', tui.getTheme().primary) + '\x0a');
-          process.stdout.write('  ' + tui.dimText('Dispatched to pane ' + dispatchCounter + '. Ctrl+A \u2192 to switch.') + '\x0a');
+        var launched = tmuxDispatch(fullTask, null, root.dir);
+        if (launched) {
+          // The task went to Claude Code with split-window, so the ids are kept even when its screen was not seen.
+          state.updateSession(session.id, { claudeSessionId: launched.sessionId, paneId: launched.paneId });
+          if (launched.ready === false) {
+            tmuxStatus('DISPATCHED (UNCONFIRMED)');
+            process.stdout.write('\x0a  ' + tui.dimText('Sent to pane ' + launched.paneId + ', readiness unconfirmed: check that pane before dispatching again.') + '\x0a');
+          } else {
+            process.stdout.write('\x0a  ' + tui.boldText('Dispatched to Claude pane \u2192', tui.getTheme().primary) + '\x0a');
+            process.stdout.write('  ' + tui.dimText('Dispatched to pane ' + dispatchCounter + '. Ctrl+A \u2192 to switch.') + '\x0a');
+          }
           state.completeSession(session.id, 'dispatched');
         } else {
           tmuxStatus('DISPATCH FAILED');
-          process.stdout.write('\x0a  Dispatch failed: Claude Code did not start in a new pane, so the task was not sent.\x0a');
+          process.stdout.write('\x0a  Dispatch failed: no Claude pane was opened, so the task was not sent.\x0a');
           state.completeSession(session.id, 'error');
         }
       } else {
