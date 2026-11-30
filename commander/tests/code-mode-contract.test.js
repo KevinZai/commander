@@ -1,10 +1,13 @@
 // Code Mode contract (8.2). Code Mode (CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1) needs an interactive terminal and a
 // signed-in account, so CI cannot start it without secrets. This test pins what it requires of the plugin's
-// hooks instead (code.claude.com/docs/en/code-mode, read 2026-11-18):
-//  - UserPromptSubmit hooks also run on background code output, with `source: "poll_event"`; they must not
-//    block it (or inject into it).
-//  - Every tool call from code goes through PreToolUse, and a hook that fails or times out refuses the call:
-//    every PreToolUse handler has a timeout, the advisory ones set onFailure: "continue" and pass on bad input.
+// hooks instead (code.claude.com/docs/en/code-mode, read 2026-11-30):
+//  - On 2.1.323-2.1.327, UserPromptSubmit hooks also run on background code output, with
+//    `source: "poll_event"`; they must not block it (or inject into it). From 2.1.328 they no longer receive
+//    code output; the poll_event pass-through stays for the older versions.
+//  - Every tool call from code goes through PreToolUse. A hook that times out refuses the call unless it sets
+//    onFailure: "continue"; since 2.1.329 another failure goes on to permission checks unless it sets "block".
+//    Every PreToolUse handler has a timeout, the advisory ones set "continue" and pass on bad input, and the
+//    safety ones set "block".
 //  - The code itself is a `REPL` tool call (tool_input.code), and the secret guard scans it.
 // scripts/code-mode-smoke.js runs the same checks by hand and can launch a real Code Mode session.
 

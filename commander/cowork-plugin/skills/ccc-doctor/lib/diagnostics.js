@@ -883,19 +883,27 @@ function checkSecretPatterns(root) {
 
 // Source: https://code.claude.com/docs/en/code-mode (Requirements, "Code Mode
 // doesn't start") and env-vars "Features that need feature-flag fetching",
-// read 2026-11-18. Report only: this check never changes a setting.
+// read 2026-11-30 (Claude Code 2.1.332). Report only: this check never
+// changes a setting. Some blockers are lifted by newer versions:
+//  - feature-flag fetching off, or OpenTelemetry events/metrics on: 2.1.329+
+//  - a cloud provider (Bedrock, Agent Platform/Vertex, Foundry, Claude
+//    Platform on AWS, other cloud providers): 2.1.331+
+// A gateway or proxy and OpenTelemetry tracing block on every version.
 var CODE_MODE_MIN = [2, 1, 323];
 var CODE_MODE_TEAMS_MIN = [2, 1, 326];
+var CODE_MODE_TELEMETRY_MIN = [2, 1, 329];
+var CODE_MODE_CLOUD_MIN = [2, 1, 331];
 var CODE_MODE_PROVIDER_VARS = [
   'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
   'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_MANTLE',
-  'CLAUDE_CODE_USE_GATEWAY',
 ];
+var CODE_MODE_GATEWAY_VARS = ['CLAUDE_CODE_USE_GATEWAY'];
 var CODE_MODE_FLAG_FETCH_VARS = [
   'DISABLE_TELEMETRY', 'DO_NOT_TRACK', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
   'CLAUDE_CODE_DISABLE_FEATURE_FLAGS', 'DISABLE_GROWTHBOOK',
 ];
-var CODE_MODE_OTEL_VARS = ['CLAUDE_CODE_ENABLE_TELEMETRY', 'ENABLE_BETA_TRACING_DETAILED'];
+var CODE_MODE_OTEL_VARS = ['CLAUDE_CODE_ENABLE_TELEMETRY'];
+var CODE_MODE_TRACING_VARS = ['CLAUDE_CODE_ENHANCED_TELEMETRY_BETA', 'ENABLE_ENHANCED_TELEMETRY_BETA', 'ENABLE_BETA_TRACING_DETAILED'];
 
 function parseVersion(text) {
   var m = /(\d+)\.(\d+)\.(\d+)/.exec(String(text || ''));
@@ -973,19 +981,33 @@ function checkCodeMode(root, options) {
   if (headers && /(^|\n|,)\s*(authorization|x-api-key)\s*:/i.test(String(headers.v))) {
     blockers.push('ANTHROPIC_CUSTOM_HEADERS carries an Authorization or X-Api-Key header (' + headers.where + ')');
   }
+  // A blocker that a newer version lifts: none when the installed version
+  // meets `min`, a conditional note when the version is unknown.
+  function versionGated(min, text) {
+    if (version && versionAtLeast(version, min)) return;
+    blockers.push(text + (version ? ' (needs ' : ' (fine on ') + min.join('.') + '+)');
+  }
+  CODE_MODE_TRACING_VARS.forEach(function (name) {
+    var v = value(name);
+    if (v && isOnValue(v.v)) blockers.push('OpenTelemetry tracing: ' + name + ' is set (' + v.where + ')');
+  });
   CODE_MODE_OTEL_VARS.forEach(function (name) {
     var v = value(name);
-    if (v && isOnValue(v.v)) blockers.push('OpenTelemetry export: ' + name + ' is set (' + v.where + ')');
+    if (v && isOnValue(v.v)) versionGated(CODE_MODE_TELEMETRY_MIN, 'OpenTelemetry export: ' + name + ' is set (' + v.where + ')');
   });
   CODE_MODE_FLAG_FETCH_VARS.forEach(function (name) {
     var v = value(name);
     // CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC disables traffic for any non-empty value, even 0.
     var on = v && (name === 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC' ? String(v.v).trim() !== '' : isOnValue(v.v));
-    if (on) blockers.push(name + ' turns off feature-flag fetching (' + v.where + ')');
+    if (on) versionGated(CODE_MODE_TELEMETRY_MIN, name + ' turns off feature-flag fetching (' + v.where + ')');
   });
   CODE_MODE_PROVIDER_VARS.forEach(function (name) {
     var v = value(name);
-    if (v && isOnValue(v.v)) blockers.push(name + ' is set; Code Mode works only directly with the Anthropic API (' + v.where + ')');
+    if (v && isOnValue(v.v)) versionGated(CODE_MODE_CLOUD_MIN, name + ' is set (' + v.where + '), and Code Mode on a cloud provider');
+  });
+  CODE_MODE_GATEWAY_VARS.forEach(function (name) {
+    var v = value(name);
+    if (v && isOnValue(v.v)) blockers.push(name + ' is set (' + v.where + '), and Code Mode is not offered through a gateway');
   });
   var baseUrl = value('ANTHROPIC_BASE_URL');
   if (baseUrl && String(baseUrl.v).trim() && !/^https:\/\/api\.anthropic\.com\/?$/i.test(String(baseUrl.v).trim())) {

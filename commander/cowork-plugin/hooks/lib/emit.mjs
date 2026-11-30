@@ -5,6 +5,12 @@
  *   1. `systemMessage`        — rendered to the USER in the transcript
  *   2. `hookSpecificOutput.additionalContext` — injected into the MODEL's context
  *
+ * Some events discard `systemMessage`: PreCompact, PostCompact, ConfigChange,
+ * InstructionsLoaded, Notification, SessionEnd, Setup, MessageDisplay,
+ * WorktreeCreate/WorktreeRemove, Elicitation/ElicitationResult. A handler on
+ * those events logs to a file and prints emitSilent() instead. An async hook's
+ * systemMessage goes to Claude on the next turn, not to the user.
+ *
  * Undocumented top-level keys (`status`, `output`, …) are stripped by the
  * harness and never render anywhere. Every CCC hook that wants to say
  * something MUST route through these helpers — enforced by
@@ -15,13 +21,12 @@
 // hookSpecificOutput block; any other value gets the ENTIRE hook output
 // rejected ("Hook JSON output validation failed"), which is how the
 // PostCompact-class bug shipped (see post-compact-recovery.js).
-// Source: docs/reference/platform-facts-2026-10.md §2.2 (Claude Code 2.1.296,
-// verified 2026-10-13) — every event in its hookSpecificOutput table except the
+// Source: docs/reference/platform-facts-2026-10.md §2.2 (Claude Code 2.1.332,
+// verified 2026-11-30) — every event in its hookSpecificOutput table except the
 // side-effect-only row (Setup, Notification, SessionEnd, PostCompact,
 // InstructionsLoaded, StopFailure, CwdChanged, DirectoryAdded, FileChanged,
 // WorktreeRemove). This guard only covers SET MEMBERSHIP — handlers still own
-// passing the event they were actually invoked with, and the fields they put
-// next to additionalContext must be ones that event accepts.
+// passing the event they were actually invoked with.
 export const VALID_HOOKSPECIFIC_EVENTS = new Set([
   'PreToolUse',
   'PermissionRequest',
@@ -46,6 +51,24 @@ export const VALID_HOOKSPECIFIC_EVENTS = new Set([
   'TeammateIdle',
   'PreCompact',
   'ConfigChange',
+  'PreSkillShellCommand',
+]);
+
+// The subset whose hookSpecificOutput documents `additionalContext` (hooks
+// reference, fetched 2026-11-30). The other events above take a decision,
+// a path or display text, not context, so emitModel/emitBoth degrade for them.
+export const ADDITIONAL_CONTEXT_EVENTS = new Set([
+  'SessionStart',
+  'SubagentStart',
+  'PostModelSwitch',
+  'UserPromptSubmit',
+  'UserPromptExpansion',
+  'PreToolUse',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'PostToolBatch',
+  'Stop',
+  'SubagentStop',
 ]);
 
 /** Message for the USER (transcript). */
@@ -60,9 +83,9 @@ export function emitUser(message, extra = {}) {
 
 /** Context for the MODEL (invisible to the user). */
 export function emitModel(hookEventName, additionalContext, extra = {}) {
-  if (!VALID_HOOKSPECIFIC_EVENTS.has(hookEventName)) {
-    // Not a valid hookSpecificOutput.hookEventName — degrade to the emitSilent
-    // shape rather than shipping output the harness will reject wholesale.
+  if (!ADDITIONAL_CONTEXT_EVENTS.has(hookEventName)) {
+    // Not an event whose hookSpecificOutput takes additionalContext — degrade
+    // to the emitSilent shape rather than ship output the harness rejects.
     return emitSilent(extra);
   }
   return {
@@ -78,8 +101,8 @@ export function emitModel(hookEventName, additionalContext, extra = {}) {
 
 /** Same content on both channels (user sees it AND the model can act on it). */
 export function emitBoth(hookEventName, message, modelContext, extra = {}) {
-  if (!VALID_HOOKSPECIFIC_EVENTS.has(hookEventName)) {
-    // Not a valid hookSpecificOutput.hookEventName — degrade to the emitUser
+  if (!ADDITIONAL_CONTEXT_EVENTS.has(hookEventName)) {
+    // Not an event whose hookSpecificOutput takes additionalContext — degrade to the emitUser
     // shape (keep systemMessage, drop hookSpecificOutput) rather than shipping
     // output the harness will reject wholesale.
     return emitUser(message, extra);

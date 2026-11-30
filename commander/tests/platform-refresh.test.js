@@ -112,13 +112,21 @@ test('stale-claude-md-nudge writes its marker under CLAUDE_PLUGIN_DATA and honou
   const repo = path.join(home, 'repo');
   fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'package.json'), '{}');
-  const run = () => spawnSync(process.execPath, [path.join(PLUGIN, 'hooks', 'stale-claude-md-nudge.js')], {
-    input: JSON.stringify({ hook_event_name: 'InstructionsLoaded', cwd: repo, session_id: 's' }),
+  const run = (event = 'SessionStart') => spawnSync(process.execPath, [path.join(PLUGIN, 'hooks', 'stale-claude-md-nudge.js')], {
+    input: JSON.stringify({ hook_event_name: event, cwd: repo, session_id: 's' }),
     encoding: 'utf8',
     cwd: repo,
     env: { PATH: process.env.PATH, HOME: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude'), CLAUDE_PLUGIN_DATA: data, CCC_TELEMETRY: '0' },
   });
   const laneDir = path.join(home, '.claude', 'commander');
+
+  // InstructionsLoaded discards systemMessage, so that path prints silent JSON
+  // and must not spend the once-a-day marker (hooks docs, 2026-11-30).
+  const silent = run('InstructionsLoaded');
+  assert.equal(silent.status, 0, silent.stderr);
+  assert.doesNotMatch(silent.stdout, /systemMessage/);
+  assert.ok(!fs.existsSync(data) || fs.readdirSync(data).every((f) => !f.startsWith('claudemd-nudge-')), 'InstructionsLoaded writes no marker');
+
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /No CLAUDE\.md/);

@@ -167,11 +167,11 @@ test('hooks.json: every command path exists on disk', () => {
 });
 
 test('hooks.json: every event name is a valid Claude Code lifecycle', () => {
-  // Claude Code hook events (33) — docs/reference/platform-facts-2026-10.md §2.2,
-  // CLI 2.1.296, verified 2026-10-13.
+  // Claude Code hook events (34) — docs/reference/platform-facts-2026-10.md §2.2,
+  // CLI 2.1.332, verified 2026-11-30.
   const valid = new Set([
     'SessionStart', 'Setup', 'UserPromptSubmit', 'UserPromptExpansion',
-    'PreToolUse', 'PermissionRequest', 'PermissionDenied', 'PostToolUse',
+    'PreSkillShellCommand', 'PreToolUse', 'PermissionRequest', 'PermissionDenied', 'PostToolUse',
     'PostToolUseFailure', 'PostToolBatch', 'Notification', 'MessageDisplay',
     'SubagentStart', 'SubagentStop', 'TaskCreated', 'TaskCompleted',
     'Stop', 'StopFailure', 'TeammateIdle', 'InstructionsLoaded',
@@ -180,7 +180,7 @@ test('hooks.json: every event name is a valid Claude Code lifecycle', () => {
     'PreModelSwitch', 'PostModelSwitch', 'Elicitation', 'ElicitationResult',
     'SessionEnd',
   ]);
-  assert.equal(valid.size, 33);
+  assert.equal(valid.size, 34);
   const events = Object.keys(hooksJson.hooks || {});
   const invalid = events.filter(e => !valid.has(e));
   assert.deepEqual(invalid, [], `Unknown lifecycle events: ${invalid.join(', ')}`);

@@ -8,6 +8,11 @@
  *   ~/.claude/commander/handoff-<session>.json
  *   { ts, sessionId, cwd, branch, todos, projectState, toolCalls }
  *
+ * Prints only silent JSON: Claude Code discards a PreCompact hook's
+ * `systemMessage` (code.claude.com/docs/en/hooks#precompact, fetched
+ * 2026-11-30), and plain-text stdout would become compaction instructions.
+ * The user-facing re-orientation comes from the SessionStart(compact) path.
+ *
  * Never blocks compaction. Always exits 0 (fail open). The old blocked-states
  * check (executing/writing/committing) was unreachable — no code ever wrote
  * those states — and has been removed.
@@ -15,7 +20,7 @@
  * Core free forever — no license check, no tier gating.
  */
 import { track } from '../lib/telemetry.mjs';
-import { emitUser } from './lib/emit.mjs';
+import { emitSilent } from './lib/emit.mjs';
 import { sessionKey } from './lib/session-key.mjs';
 // project-state.json / last-suggestion.json moved to per-project dirs in the
 // v7.3.0 suggest migration — reuse the writer's own slug/path helpers so this
@@ -95,9 +100,7 @@ async function main() {
     await mkdir(CCC_DIR, { recursive: true });
     await writeFile(handoffFile, JSON.stringify(snapshot, null, 2));
 
-    process.stdout.write(JSON.stringify(emitUser(
-      `📦 CCC handoff snapshot written: ${handoffFile} (branch ${branch || '?'}, ${todos.length} todo lines)`
-    )) + '\n');
+    process.stdout.write(JSON.stringify(emitSilent()) + '\n');
   } catch {
     // On any error, allow compaction (fail open)
     process.stdout.write(JSON.stringify({ continue: true }) + '\n');
