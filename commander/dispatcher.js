@@ -385,6 +385,8 @@ function inlineAgentDefinition(name) {
     if (fm[key] === undefined) return;
     def[key] = key === 'maxTurns' && /^\d+$/.test(fm[key]) ? Number(fm[key]) : fm[key];
   });
+  // Not part of the inline definition (`--agents` has no isolation field); dispatch() refuses on it.
+  Object.defineProperty(def, 'isolation', { value: fm.isolation ? String(fm.isolation) : null, enumerable: false });
   return def;
 }
 
@@ -413,6 +415,12 @@ function dispatch(task, options) {
     inlineAgent = inlineAgentDefinition(agent);
     if (!inlineAgent) {
       throw new Error('Agent "' + agent + '" is not a shipped Commander agent; a bare dispatch cannot discover other agents');
+    }
+    // `--agents` cannot carry isolation, and this dispatcher does not provision worktrees, so an agent that asks
+    // for one would edit the caller's checkout (Codex review of PR #308, High 1). Refuse until it can.
+    if (inlineAgent.isolation) {
+      throw new Error('Agent "' + agent + '" requires isolation: ' + inlineAgent.isolation + ', which a bare dispatch cannot provide; '
+        + 'run it from Claude Code (the Agent tool or /ccc-fleet), which creates the worktree.');
     }
   }
   var stream = options.stream !== false;

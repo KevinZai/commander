@@ -85,6 +85,19 @@ test('a bare dispatch with a shipped agent passes its definition inline with --a
   assert.strictEqual(unbare.args.indexOf('--agents'), -1, 'without --bare Claude Code discovers the agent itself');
 });
 
+// Codex review of PR #308 (High 1): `--agents` carries no isolation, so a bare dispatch of an agent whose
+// definition sets `isolation: worktree` (qa-engineer: Write/Edit/Bash, "works in an isolated worktree") would run
+// in the caller's checkout. It is refused until the dispatcher provisions a worktree.
+test('a bare dispatch refuses an agent whose definition requires worktree isolation', function() {
+  var src = fs.readFileSync(path.join(__dirname, '..', 'cowork-plugin', 'agents', 'qa-engineer.md'), 'utf8');
+  assert.match(src, /^isolation:\s*worktree\s*$/m, 'precondition: qa-engineer asks for a worktree');
+  assert.throws(function() {
+    dispatcher.dispatch('break it', { agent: 'qa-engineer', sync: false, bare: true, stream: false });
+  }, /qa-engineer.*isolation: worktree.*cannot provide/);
+  var r = dispatcher.dispatch('review it', { agent: 'reviewer', sync: false, bare: true, stream: false });
+  assert.ok(r.args.indexOf('--agents') !== -1, 'an agent without isolation still dispatches');
+});
+
 test('the MCP dispatch hint puts the task after "--" and keeps --agent', function() {
   var hint = server.HANDLERS.commander_invoke_agent({ name: 'reviewer', task: '--help' });
   assert.deepStrictEqual(hint.dispatch.argv, ['--dispatch', '--agent', 'reviewer', '--', '--help']);
