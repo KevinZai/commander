@@ -18,7 +18,10 @@ test('buildActivation reports activation as unavailable, never as zero', async (
   const a = buildActivation();
   assert.strictEqual(a.available, false);
   assert.strictEqual(a.reason, ACTIVATION_UNAVAILABLE_REASON);
-  assert.match(a.reason, /process-local counter/);
+  // CC-2226: the hosted allowlist (apps/mcp-server-cloud/src/routes/events.ts) has no first_result, so the
+  // endpoint answers 400 for it; the reason must not say the event is accepted or counted.
+  assert.match(a.reason, /does not accept first_result/);
+  assert.doesNotMatch(a.reason, /process-local counter/);
   for (const key of ['installs', 'first_results', 'rate', 'median_seconds_to_first_result', 'by_skill']) {
     assert.strictEqual(a[key], null, `activation.${key} is null`);
   }
@@ -59,4 +62,6 @@ test('docs/stats.json carries the activation and weekly active fields', async ()
   for (const key of Object.keys(emptyStats(''))) assert.ok(key in stats, `docs/stats.json has ${key}`);
   for (const key of ['available', 'reason', 'installs', 'first_results', 'rate', 'by_skill']) assert.ok(key in stats.activation, `activation.${key}`);
   assert.strictEqual(stats.activation.available, false, 'the committed copy does not claim an activation figure');
+  const { ACTIVATION_UNAVAILABLE_REASON } = await modP;
+  assert.strictEqual(stats.activation.reason, ACTIVATION_UNAVAILABLE_REASON, 'the committed copy carries the current reason');
 });
