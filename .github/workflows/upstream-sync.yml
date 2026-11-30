@@ -34,14 +34,13 @@ jobs:
             echo "## Submodule Updates" > /tmp/pr-body.md
             echo "" >> /tmp/pr-body.md
 
-            # foreach runs this script with sh (dash on the runner): POSIX only, no ${VAR:0:7} (CC-2226).
             git submodule foreach --quiet '
               LOCAL=$(git rev-parse HEAD@{1} 2>/dev/null || echo "unknown")
               REMOTE=$(git rev-parse HEAD)
               if [ "$LOCAL" != "$REMOTE" ] && [ "$LOCAL" != "unknown" ]; then
                 echo "### $name" >> /tmp/pr-body.md
                 echo "" >> /tmp/pr-body.md
-                echo "Updated from \`$(echo "$LOCAL" | cut -c1-7)\` to \`$(echo "$REMOTE" | cut -c1-7)\`" >> /tmp/pr-body.md
+                echo "Updated from \`${LOCAL:0:7}\` to \`${REMOTE:0:7}\`" >> /tmp/pr-body.md
                 echo "" >> /tmp/pr-body.md
                 git log --oneline $LOCAL..$REMOTE | head -20 | sed "s/^/- /" >> /tmp/pr-body.md
                 echo "" >> /tmp/pr-body.md
