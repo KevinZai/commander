@@ -368,6 +368,46 @@ test('pruneFleetTmp lets the newer of a progress line and a status marker decide
   assert.ok(fs.existsSync(unknownOrder.runDir), 'an unknown order with a running status keeps the run');
 });
 
+// Review of PR #308 (High 4): with running progress newest (t=30), a running status marker at t=10 and a terminal
+// one at t=20, visiting the t=10 marker first replaced the progress time with 10, and the t=20 marker then won, so a
+// live run was pruned. The newest status marker per worker is picked first and compared with progress once. Both
+// marker name orders (which decide readdir order) and both time assignments are tried.
+test('pruneFleetTmp keeps a run whose progress is newer than every status marker, in any marker order', (t) => {
+  const { env } = lane(t);
+  const day = 24 * 60 * 60 * 1000;
+  const at = (dir, name, ago) => fs.utimesSync(path.join(dir, name), (Date.now() - ago) / 1000, (Date.now() - ago) / 1000);
+  const cases = [];
+  for (const [first, second] of [['a-status.json', 'b-status.json'], ['b-status.json', 'a-status.json']]) {
+    // first: running marker (older), second: terminal marker (newer); progress newest of all.
+    const r = fleet.startFleetRun({ env });
+    fleet.emitFleetWorkerProgress({ worker_id: 'w1', status: 'running' }, { env, runId: r.runId, stream: quiet });
+    fs.writeFileSync(path.join(r.runDir, first), JSON.stringify({ worker_id: 'w1', status: 'running' }));
+    fs.writeFileSync(path.join(r.runDir, second), JSON.stringify({ worker_id: 'w1', status: 'done' }));
+    at(r.runDir, first, 5 * day);
+    at(r.runDir, second, 4 * day);
+    at(r.runDir, fleet.PROGRESS_FILE, 3 * day);
+    fs.utimesSync(r.runDir, (Date.now() - 3 * day) / 1000, (Date.now() - 3 * day) / 1000);
+    cases.push(r);
+  }
+  // Control: the newest marker is terminal and newer than progress, in both name orders: the run is settled.
+  const settled = [];
+  for (const [older, newer] of [['a-status.json', 'b-status.json'], ['b-status.json', 'a-status.json']]) {
+    const r = fleet.startFleetRun({ env });
+    fleet.emitFleetWorkerProgress({ worker_id: 'w1', status: 'running' }, { env, runId: r.runId, stream: quiet });
+    fs.writeFileSync(path.join(r.runDir, older), JSON.stringify({ worker_id: 'w1', status: 'running' }));
+    fs.writeFileSync(path.join(r.runDir, newer), JSON.stringify({ worker_id: 'w1', status: 'done' }));
+    at(r.runDir, fleet.PROGRESS_FILE, 5 * day);
+    at(r.runDir, older, 4 * day);
+    at(r.runDir, newer, 3 * day);
+    fs.utimesSync(r.runDir, (Date.now() - 3 * day) / 1000, (Date.now() - 3 * day) / 1000);
+    settled.push(r);
+  }
+  fleet.startFleetRun({ env }); // a later run is current
+  const { removed } = fleet.pruneFleetTmp({ env });
+  for (const r of cases) assert.ok(fs.existsSync(r.runDir), 'newer running progress keeps the run: ' + r.runDir);
+  assert.deepEqual(removed.map(real).sort(), settled.map((r) => real(r.runDir)).sort());
+});
+
 // CC-2226 (ex CC-2207, L302-14): a FIFO (or any non-regular file) named like a progress file or marker must not
 // block cleanup: opening a FIFO with no writer waits forever.
 test('pruneFleetTmp does not block on a FIFO in an old run', { skip: !POSIX }, (t) => {

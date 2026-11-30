@@ -294,9 +294,12 @@ function readJsonOrNull(file) {
 // A worker's status comes from its last progress line and from its status marker. Progress lines carry no time,
 // so the newer source is told by mtime (CC-2226, ex CC-2207 L302-13/L302-17): a marker written after the progress
 // file's last append is newer than every progress line and wins. Otherwise the order is unknown and any
-// non-terminal status keeps the run (fail safe: a wrong guess only keeps a cache dir).
+// non-terminal status keeps the run (fail safe: a wrong guess only keeps a cache dir). The newest status marker per
+// worker is chosen first (equal times: a non-terminal one), and only that one is compared with the progress line,
+// so the order markers are visited in cannot replace the progress time with an older marker's (review of PR #308).
 function runHasUnsettledWorker(runDir) {
   const latest = new Map();   // worker id -> { status, mtimeMs } (mtimeMs null for a progress line)
+  const markers = new Map();  // worker id -> newest status marker { status, mtimeMs }
   const progressFile = path.join(runDir, PROGRESS_FILE);
   const progressStats = regularStats(progressFile);
   const progress = progressStats ? fs.readFileSync(progressFile, 'utf8') : '';
@@ -323,14 +326,16 @@ function runHasUnsettledWorker(runDir) {
       continue;
     }
     const next = { status: payload.status || payload.state || payload.phase, mtimeMs: stats.mtimeMs };
-    const prev = latest.get(id);
-    if (!prev) { latest.set(id, next); continue; }
-    const prevMs = prev.mtimeMs === null ? progressStats.mtimeMs : prev.mtimeMs;
-    if (next.mtimeMs > prevMs) latest.set(id, next);
-    else if (next.mtimeMs === prevMs || prev.mtimeMs === null) {
-      // Same time, or a marker not newer than the progress file: order unknown, a non-terminal status wins.
-      if (!isTerminalStatus(next.status)) latest.set(id, next);
+    const seen = markers.get(id);
+    if (!seen || next.mtimeMs > seen.mtimeMs || (next.mtimeMs === seen.mtimeMs && !isTerminalStatus(next.status))) {
+      markers.set(id, next);
     }
+  }
+  for (const [id, marker] of markers) {
+    const fromProgress = latest.get(id);
+    if (!fromProgress || marker.mtimeMs > progressStats.mtimeMs) { latest.set(id, marker); continue; }
+    // A marker not newer than the progress file: order unknown, a non-terminal status wins.
+    if (!isTerminalStatus(marker.status)) latest.set(id, marker);
   }
   for (const [id, { status }] of latest) {
     if (!completed.has(id) && !isTerminalStatus(status)) return true;
