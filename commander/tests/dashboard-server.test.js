@@ -6,10 +6,13 @@ import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import test from 'node:test';
 
+import { pathToFileURL } from 'node:url';
+
 import {
   createServer,
   DEFAULT_PORT,
   HOST,
+  isEntryPoint,
   startServer,
 } from '../../dashboard/server.js';
 
@@ -226,4 +229,22 @@ test('missing sessions directory returns an empty list', async () => {
   const response = await dispatch(server, '/api/sessions');
   assert.equal(response.statusCode, 200);
   assert.deepEqual(JSON.parse(response.body), []);
+});
+
+// CC-2210 (CC-2226): `node dashboard/server.js` compared import.meta.url (which percent-encodes a space as %20)
+// with a raw `file://${argv[1]}`, so from any path with a space the server never started and printed nothing.
+test('the entry-point check matches a script path with a space or reached through a symlink', async () => {
+  const dir = path.join(tmpRoot, 'dir with space');
+  await fs.mkdir(dir, { recursive: true });
+  const file = path.join(dir, 'server.js');
+  await fs.writeFile(file, '// entry\n', 'utf8');
+  const real = await fs.realpath(file);
+  const url = pathToFileURL(real).href;
+  assert.ok(url.includes('%20'), 'the module URL percent-encodes the space');
+  assert.equal(isEntryPoint(url, file), true);
+  const link = path.join(tmpRoot, 'linked-server.js');
+  await fs.symlink(file, link);
+  assert.equal(isEntryPoint(url, link), true, 'a symlinked script path names the same module');
+  assert.equal(isEntryPoint(url, path.join(tmpRoot, 'other.js')), false);
+  assert.equal(isEntryPoint(url, undefined), false);
 });
