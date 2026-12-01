@@ -167,7 +167,7 @@ query({ prompt: "...", options: { ... } })
 | `outputFormat`                      | object | Structured output schema                                                   |
 | `thinking`                          | object | Thinking/reasoning control                                                 |
 | `betas`                             | array  | Beta features to enable (e.g., `["context-1m-2025-08-07"]`)               |
-| `settingSources`                    | array  | Settings to load (e.g., `["project"]`). Default: none (no CLAUDE.md files) |
+| `settingSources`                    | array  | Settings to load. Omitted: `["user", "project", "local"]`, the same settings, CLAUDE.md files, skills, agents and commands the CLI reads. Pass `[]` to load none (for isolation also set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`) |
 | `env`                               | object | Environment variables to set for the session                               |
 
 ---

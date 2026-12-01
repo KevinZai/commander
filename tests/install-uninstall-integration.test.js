@@ -895,6 +895,23 @@ test('fresh settings never register a pre-existing status line the installer did
   });
 });
 
+// CC-2226 (ex CC-2207, L302-03): lib/statusline.sh sources lib/statusline-superfleet.sh whenever it exists and a
+// Superfleet run is set, so a helper the installer did not write would run on every render. It must verify too.
+test('fresh settings never register the status line over a pre-existing superfleet helper', () => {
+  withHome('ccc-install-unowned-sf-helper-', (home) => {
+    const claude = join(home, '.claude');
+    mkdirSync(join(claude, 'lib'), { recursive: true });
+    const mine = '#!/bin/sh\nccc_sf_segment() { echo not CC Commander; }\n';
+    writeFileSync(join(claude, 'lib', 'statusline-superfleet.sh'), mine);
+    const res = install(home, ['--mode=full', '--skills=essential']);
+    ok(res, 'install');
+    const s = JSON.parse(readFileSync(join(claude, 'settings.json'), 'utf8'));
+    assert.strictEqual(s.statusLine, undefined, 'the status line is not registered: ' + JSON.stringify(s.statusLine));
+    assert.match(res.stdout, /Status line left inactive — lib\/statusline-superfleet\.sh: not written by this install/);
+    assert.strictEqual(readFileSync(join(claude, 'lib', 'statusline-superfleet.sh'), 'utf8'), mine);
+  });
+});
+
 test('--mode=config fresh install registers no status line', () => {
   withHome('ccc-install-config-statusline-', (home) => {
     const claude = join(home, '.claude');
@@ -931,6 +948,62 @@ test('fresh settings do not register a guard or status line that replaced a file
     assert.strictEqual(readFileSync(join(claude, 'lib', 'statusline.sh'), 'utf8'), mineLine, 'restored');
     assert.ok(!guardCmds(claude).some((c) => c.includes('careful-guard')), 'the restored guard stays dormant');
     assert.strictEqual(JSON.parse(readFileSync(join(claude, 'settings.json'), 'utf8')).statusLine, undefined);
+  });
+});
+
+// CC-2226 (ex CC-2207, L302-04): an older installer registered guards unconditionally, and an upgrade keeps that
+// settings.json. Restoring the user's displaced script under a registration that still names its path would start
+// running it on every tool call. Uninstall keeps the backup and the entry instead, and restores once the
+// registration is gone.
+test('uninstall does not restore a displaced guard while settings.json still registers its path', () => {
+  withHome('ccc-install-registered-restore-', (home) => {
+    const claude = join(home, '.claude');
+    const guard = join(claude, 'hooks', 'careful-guard.js');
+    mkdirSync(join(claude, 'hooks'), { recursive: true });
+    const mine = 'process.exit(2) // a dormant guard of mine that blocks everything\n';
+    writeFileSync(guard, mine);
+    ok(install(home, ['--mode=full', '--skills=essential', '--replace-existing']), 'install');
+    const installed = readFileSync(guard, 'utf8');
+    assert.notStrictEqual(installed, mine, 'replaced');
+    // What an older installer left behind: an unconditional registration of the guard path.
+    const settingsPath = join(claude, 'settings.json');
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    settings.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${guard}"` }] });
+    writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+    const res = uninstall(home);
+    ok(res, 'uninstall');
+    assert.strictEqual(readFileSync(guard, 'utf8'), installed, 'the displaced script is not put back under a live registration');
+    assert.match(res.stdout, /careful-guard\.js.*settings\.json still registers it/);
+    const manifest = readManifest(claude);
+    assert.ok(manifest.entries.some((e) => e.path === 'hooks/careful-guard.js' && e.backup && existsSync(e.backup)), 'entry and backup kept');
+    // Once the registration is removed, the next uninstall restores the user's file.
+    settings.hooks.PreToolUse = settings.hooks.PreToolUse.filter((m) => !m.hooks.some((h) => h.command.includes('careful-guard')));
+    writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+    ok(uninstall(home), 'second uninstall');
+    assert.strictEqual(readFileSync(guard, 'utf8'), mine, 'restored after the registration was removed');
+  });
+});
+
+// Review of PR #308 (Medium 6): an unreadable settings.json was treated as empty, so a displaced script could be
+// restored while a surviving hook still registered its path. Only a missing settings.json counts as empty; any
+// other read failure keeps the entry and its backup and names the error.
+test('uninstall keeps a displaced file while settings.json cannot be read', { skip: process.platform === 'win32' || (process.getuid && process.getuid() === 0) }, () => {
+  withHome('ccc-install-unreadable-settings-', (home) => {
+    const claude = join(home, '.claude');
+    const guard = join(claude, 'hooks', 'careful-guard.js');
+    mkdirSync(join(claude, 'hooks'), { recursive: true });
+    const mine = 'process.exit(2) // a dormant guard of mine\n';
+    writeFileSync(guard, mine);
+    ok(install(home, ['--mode=full', '--skills=essential', '--replace-existing']), 'install');
+    const installed = readFileSync(guard, 'utf8');
+    const settingsPath = join(claude, 'settings.json');
+    require('node:fs').chmodSync(settingsPath, 0o000);
+    let res;
+    try { res = uninstall(home); } finally { require('node:fs').chmodSync(settingsPath, 0o600); }
+    assert.strictEqual(readFileSync(guard, 'utf8'), installed, 'not restored while settings.json is unreadable');
+    assert.match(res.stdout + res.stderr, /careful-guard\.js.*settings\.json could not be read/);
+    const manifest = readManifest(claude);
+    assert.ok(manifest.entries.some((e) => e.path === 'hooks/careful-guard.js' && e.backup && existsSync(e.backup)), 'entry and backup kept');
   });
 });
 

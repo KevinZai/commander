@@ -6,16 +6,16 @@ Source of truth: `docs/reference/platform-facts-2026-10.md` §3.1 in the Command
 
 | Model id | Role in Commander | Notes |
 |---|---|---|
-| `gpt-6-astra` | Deep work, review, verification | Most capable; costliest |
-| `gpt-6.1-sol` | Default executor | Codex catalog default |
-| `gpt-6-sol` | Bounded implementation | Complex coding at lower cost than Astra |
+| `gpt-6.2-astra` | Deep work, review, verification | Most capable; costliest; default effort `low` |
+| `gpt-6.2-sol` | Default executor | Codex catalog default since 0.171.0; default effort `low` |
+| `gpt-6-sol` | Bounded implementation | Complex coding at lower cost |
 | `gpt-6-luna` | Mechanical, high-volume edits | Fastest; effort up to `max`, not `ultra` |
 
-Previous-generation ids stay in the registry for fallback only; never set them as defaults.
+`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra` and the previous-generation ids stay in the registry for fallback only; never set them as defaults. `commander/adapters/codex/models.js` lists them and the ids retired for ChatGPT sign-in.
 
 ## Fallbacks
 
-When a model is unavailable, `getFallbackChain(id)` in `commander/adapters/codex/models.js` gives the order to try: Astra falls back through GPT-6.1 Sol and GPT-6 Sol; Luna falls back to the previous Luna.
+When a model is unavailable, `getFallbackChain(id)` in `commander/adapters/codex/models.js` gives the order to try: `gpt-6.2-astra` falls back to `gpt-6.2-sol`, then `gpt-6-sol` and the previous generation; `gpt-6-luna` falls back to the previous Luna.
 
 ## Claude tier to Codex model
 
@@ -23,11 +23,11 @@ Commander's Codex mirror maps agent `model:` aliases this way (`resolveClaudeTie
 
 | Claude alias | Codex model |
 |---|---|
-| `fable` | `gpt-6-astra` |
-| `opus` | `gpt-6.1-sol` |
+| `fable` | `gpt-6.2-astra` |
+| `opus` | `gpt-6.2-sol` |
 | `sonnet` | `gpt-6-sol` |
 | `haiku` | `gpt-6-luna` |
-| `inherit` or unset | `gpt-6.1-sol` |
+| `inherit` or unset | `gpt-6.2-sol` |
 
 ## Reasoning effort
 

@@ -125,5 +125,5 @@ contract WellDocumentedContract {
 
 - Repo: https://github.com/wshobson/agents
 - Path: `plugins/blockchain-web3/skills/solidity-security/`
-- Pinned sha: `9c61ab243def98f72da12abd41cfcf5bcd91af9d`
+- Pinned sha: `c96b5f6552dba32e4492307493ee613581430715`
 - License: MIT, full text in `LICENSE.txt` beside this file (also at `skills/specialist-pack/licenses/wshobson_agents-LICENSE.txt`)

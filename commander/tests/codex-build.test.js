@@ -27,7 +27,7 @@ const { resolveClaudeTier } = await import(
 const CODEX_HOOK_EVENTS = new Set([
   'PreToolUse', 'PermissionRequest', 'PostToolUse', 'PreCompact', 'PostCompact',
   'UserPromptSubmit', 'SubagentStop', 'Stop', 'SessionStart', 'SubagentStart',
-  'SessionEnd', 'Interrupt',
+  'SessionEnd', 'Interrupt', 'PreModelRequest', 'PostModelRequest',
 ]);
 
 async function runBuild(outputDir) {

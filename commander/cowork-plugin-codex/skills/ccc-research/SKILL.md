@@ -53,7 +53,7 @@ Restate the question in one sentence, the depth (overview, detailed, exhaustive)
 
   ```bash
   codex review --uncommitted                                   # code changes in the working tree
-  codex exec --json -m gpt-6-astra --sandbox read-only "$(cat review-prompt.md)" < /dev/null   # a document or decision
+  codex exec --json -m gpt-6.2-astra --sandbox read-only "$(cat review-prompt.md)" < /dev/null   # a document or decision
   ```
 
   Reviewers never see each other's output. Report agreements, single-reviewer findings and contradictions separately.
@@ -63,7 +63,7 @@ Restate the question in one sentence, the depth (overview, detailed, exhaustive)
   find "<path>" -type f -not -path '*/node_modules/*' -not -path '*/.git/*' -exec cat {} + | wc -c | awk '{print int($1/4)" est. tokens"}'
   ```
 
-  Under roughly 800K estimated tokens, read it directly. Above that, reduce (filter with `rg -l`, drop generated and vendored files), then chunk on semantic boundaries with one subagent per chunk returning conclusions only. Mechanical work over a large surface goes to `codex exec -m gpt-6.1-sol` inside an isolated worktree, with the diff reviewed before merge. State what was dropped.
+  Under roughly 800K estimated tokens, read it directly. Above that, reduce (filter with `rg -l`, drop generated and vendored files), then chunk on semantic boundaries with one subagent per chunk returning conclusions only. Mechanical work over a large surface goes to `codex exec -m gpt-6.2-sol` inside an isolated worktree, with the diff reviewed before merge. State what was dropped.
 - **Other surfaces**: connected channels (opt-in connectors such as Discord or Telegram) for community sentiment, and user-uploaded files, only when the user points to them. They are absent by default.
 
 ### 4. Research before build (non-trivial features)

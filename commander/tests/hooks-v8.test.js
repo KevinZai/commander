@@ -88,10 +88,11 @@ describe('hooks.json v8 registrations', () => {
     }
   });
 
-  // Code Mode refuses a tool call whose PreToolUse hook fails or times out, even with onFailure unset
-  // (code.claude.com/docs/en/code-mode#tool-call-refused-by-a-hook). Advisory handlers opt out with
-  // onFailure: "continue"; the safety handlers keep failing closed. scripts/build-codex.js strips the
-  // field from the Codex mirror (Codex has no onFailure, facts §3.3).
+  // Code Mode refuses a tool call whose PreToolUse hook times out with onFailure unset; since 2.1.329 a
+  // hook that fails another way goes on to permission checks (code.claude.com/docs/en/code-mode, read
+  // 2026-11-30). Advisory handlers set onFailure: "continue"; the safety handlers set "block" so both
+  // cases refuse. scripts/build-codex.js strips the field from the Codex mirror (Codex has no onFailure,
+  // facts §3.3).
   const SAFETY = new Set(['orchestrator/pre-tool-use-dispatcher.js', 'config-protection.js', 'permission-gate.js']);
   const fileOf = (h) => /\/hooks\/([\w./-]+\.js)"$/.exec(h.command)[1];
 
@@ -364,5 +365,69 @@ describe('stale-claude-md-nudge.js (FileChanged) + SessionStart watchPaths', () 
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout.split('\n').filter(Boolean).pop());
     assert.ok(!(out.hookSpecificOutput && out.hookSpecificOutput.watchPaths));
+  });
+});
+
+// Events that discard systemMessage (code.claude.com/docs/en/hooks, fetched
+// 2026-11-30): the handlers log to a file and print silent JSON, and they read
+// the input fields each event actually carries.
+describe('handlers on events that discard systemMessage (CC-2226)', () => {
+  const lastJson = (stdout) => JSON.parse(stdout.split('\n').filter(Boolean).pop());
+
+  it('fleet-notify logs notification_type, title and message and prints no systemMessage', () => {
+    const home = tempDir('ccc-v8-notify-');
+    const r = runHook('fleet-notify.js', {
+      session_id: 'n1', hook_event_name: 'Notification',
+      message: 'Claude needs your permission\nto run Bash', title: 'Permission', notification_type: 'permission_prompt',
+    }, { home });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!('systemMessage' in lastJson(r.stdout)), 'Notification discards systemMessage');
+    const rows = readJsonl(path.join(home, '.claude', 'commander', 'fleet', 'notifications.jsonl'));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].type, 'permission_prompt');
+    assert.equal(rows[0].title, 'Permission');
+    assert.equal(rows[0].message, 'Claude needs your permission to run Bash', 'CR/LF stripped');
+    assert.ok(!('source' in rows[0]), 'Notification input has no source field');
+  });
+
+  it('config-protection on ConfigChange logs a sensitive settings change and prints silent JSON', () => {
+    const home = tempDir('ccc-v8-cfgchg-');
+    const r = runHook('config-protection.js', {
+      session_id: 'c1', hook_event_name: 'ConfigChange', source: 'project_settings', file_path: '/work/.claude/settings.json',
+    }, { home });
+    assert.equal(r.status, 0, r.stderr);
+    const out = lastJson(r.stdout);
+    assert.ok(!('systemMessage' in out) && !('decision' in out), 'never blocks, prints nothing ConfigChange discards');
+    const rows = readJsonl(path.join(home, '.claude', 'commander', 'analytics', 'config-changes.jsonl'));
+    assert.deepEqual([rows[0].source, rows[0].file, rows[0].session_id], ['project_settings', 'settings.json', 'c1']);
+  });
+
+  it('config-protection on ConfigChange ignores a non-sensitive file', () => {
+    const home = tempDir('ccc-v8-cfgchg2-');
+    const r = runHook('config-protection.js', {
+      hook_event_name: 'ConfigChange', source: 'skills', file_path: '/work/.claude/skills/x/SKILL.md',
+    }, { home });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!fs.existsSync(path.join(home, '.claude', 'commander', 'analytics', 'config-changes.jsonl')));
+  });
+
+  it('pre-compact writes its handoff snapshot and prints silent JSON', () => {
+    const home = tempDir('ccc-v8-precompact-');
+    const r = runHook('pre-compact.js', { session_id: 'pc1', hook_event_name: 'PreCompact', trigger: 'auto' }, { home });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!('systemMessage' in lastJson(r.stdout)), 'PreCompact discards systemMessage');
+    const files = fs.readdirSync(path.join(home, '.claude', 'commander')).filter((f) => f.startsWith('handoff-'));
+    assert.equal(files.length, 1, 'handoff snapshot written');
+  });
+
+  it('SessionEnd handlers finish well inside the 1.5 s budget plugin timeouts cannot raise', () => {
+    const home = tempDir('ccc-v8-sessionend-');
+    for (const file of ['session-save.js', 'session-end.js']) {
+      const started = Date.now();
+      const r = runHook(file, { session_id: 'se1', hook_event_name: 'SessionEnd', reason: 'exit' }, { home });
+      const elapsed = Date.now() - started;
+      assert.equal(r.status, 0, `${file}: ${r.stderr}`);
+      assert.ok(elapsed < 1500, `${file} took ${elapsed} ms; SessionEnd hooks share a 1.5 s budget`);
+    }
   });
 });

@@ -145,7 +145,11 @@ const CLAUSE_VERB = String.raw`(?:write|add|run|review|fix|debug|build|create|ma
 // prefer" continue the new clause instead of closing a prohibition list (Codex #302 delta4); any other word
 // after ", or"/", nor" is read as a verb, since verbs are an open class (Codex #302 delta3 NM3).
 const NOT_A_VERB = String.raw`(?:in|into|on|onto|at|with|without|within|by|for|from|to|of|as|via|using|per|over|under|after|before|during|until|unless|than|like|if|when|whenever|where|wherever|whether|whichever|whatever|while|otherwise|else|alternatively|preferably|ideally|possibly|perhaps|maybe|even|also|just|only|so|not|both|either|neither|the|a|an|my|our|your|its|their|this|that|these|those|any|some|it|you|we|they|me|us|them|anything|something)`;
-const LIST_TAIL = String.raw`(?![^.!?;]*?,\s*(?:or|nor)\s+(?!${NOT_A_VERB}\b)\w)`;
+// Adverbs that can stand between ", or" and a verb: ", or even deploy a release" still closes a prohibition list
+// (CC-2226, ex CC-2207 L302-15), while ", or even in JavaScript" still continues the clause. They stay in
+// NOT_A_VERB, so an adverb that is not followed by a verb never closes the list.
+const LIST_ADVERB = String.raw`(?:even|also|just|only|perhaps|maybe|possibly|preferably|ideally|alternatively)`;
+const LIST_TAIL = String.raw`(?![^.!?;]*?,\s*(?:or|nor)\s+(?:${LIST_ADVERB}\s+)*(?!${NOT_A_VERB}\b)\w)`;
 const NEGATION_END = String.raw`(?=[.!?;]|\s[-\u2013\u2014]+\s|\b(?:but|instead|just|only|rather|then)\b|,\s*now\b|,\s*${CLAUSE_VERB}\s+(?:the|a|an|my|our|your|this|that|these|those|some|unit|it|me|up|all)\b${LIST_TAIL}|$)`;
 const COMMAND_POSITION = String.raw`(?:^|(?:[.!?;:,(]|\s[-\u2013\u2014]+)\s*|\b(?:and|but|so|then|please|pls|also|or)\s+)`;
 // "don't skip", "never forget to", "you shouldn't avoid": two negations make a request.

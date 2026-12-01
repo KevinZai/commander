@@ -12,7 +12,7 @@ export const STATS = {
   author: "Kevin Z",
   site: "kevinz.ai",
   github: "github.com/KevinZai/commander",
-  installCmd: "curl -fsSL https://raw.githubusercontent.com/KevinZai/commander/main/install-remote.sh | bash",
+  installCmd: "curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.7/install-remote.sh && bash install-remote.sh",
 };
 
 export const DOMAINS = [

@@ -8,7 +8,7 @@
 
 ## Desktop Plugin Commands (v8.1.7)
 
-CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Install once via **Settings → Plugin Marketplace → Add from GitHub** (`KevinZai/commander`). 93 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
+CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`). 93 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
 
 > **Cowork Desktop and Claude Code Desktop are the same app, two UI modes.** The plugin works identically in both.
 
@@ -19,16 +19,16 @@ CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plug
 | `/ccc-codex` | Manage the Codex CLI from Claude: `doctor`, models, plugins and marketplaces, MCP servers, Commander agents as Codex TOML subagents, Codex Cloud, remote control, `codex review`, `codex update`, `config.toml` (every write asked, backed up, verified with `codex doctor --json`) |
 | Commander HUD mod | Band above the prompt: Fable state · running agents · tool-call budget · update pill. `/ccc-hud`, `/ccc-hud on`, `/ccc-hud off`, `/ccc-hud status` — runs without a model turn. Claude Code 2.1.287+ (Desktop 2.1.286+) |
 | Plugin workflows | `/commander:ccc-audit` · `/commander:ccc-deep-review` · `/commander:ccc-fleet-run` · `/commander:ccc-migrate` · `/commander:ccc-prompt-audit` · `/commander:ccc-release-audit` |
-| Plugin evals | `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3` (cases: hub, plan, review, doctor, fable, update, suggest, codex) |
+| Plugin evals | `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases that use Bash or Write need `--allow-tools Write Bash` (cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray) |
 | New hook events | PermissionDenied · PreModelSwitch · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
 | Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.5) default · `sonnet` (Sonnet 5.5) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6-astra` · `gpt-6.1-sol` · `gpt-6-sol` · `gpt-6-luna` |
 
 ### Plugin Installation
 
-**Via Desktop GUI (recommended):**
-1. Open **Settings → Plugin Marketplace**
-2. Click **Add from GitHub** → enter `KevinZai/commander`
-3. Find `commander` → click **Install**
+**Via the Claude app (recommended):**
+1. Open **Customize → Plugins**
+2. Click **Add → Add marketplace** → enter `KevinZai/commander`
+3. Find `commander` → click **Add** (it syncs into Claude Code as `commander@synced`)
 
 **Via CLI (one step, Claude Code 2.1.292+):**
 ```bash

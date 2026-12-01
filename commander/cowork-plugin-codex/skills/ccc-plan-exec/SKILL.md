@@ -136,12 +136,12 @@ Run-it picker (step 4): 🟢 Run as planned / Edit the plan first (describe the 
 - Never switch the lead session's model; delegate capable work with an explicit `model`.
 - Never advance past a step without its independent verify.
 - Never run a code-writing loop outside its worktree, and never merge, push or delete the loop branch or worktree; those need the user's explicit go-ahead.
-- On Codex: ask the tier question in plain text, and run steps with `codex exec -m <model> --cd <worktree>` (`gpt-6-luna` for guided, `gpt-6.1-sol` for assisted, `gpt-6-astra` for power) instead of `Agent`/`Workflow`.
+- On Codex: ask the tier question in plain text, and run steps with `codex exec -m <model> --cd <worktree>` (`gpt-6-luna` for guided, `gpt-6.2-sol` for assisted, `gpt-6.2-astra` for power) instead of `Agent`/`Workflow`.
 
 ## See also
 
 - `$ccc-plan` — one-time feature plan with evals
-- `$ccc-loop` — session-level loops: `/loop`, Routines, gated loops
+- `$ccc-loop` — session-level loops: `/loop`, cloud scheduled tasks, gated loops
 - `$ccc-fleet` — parallel fan-out with independent verifiers
 - `$ccc-orchestrate` — hand a goal file to a Codex or Sonnet executor
 

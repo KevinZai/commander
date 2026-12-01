@@ -54,7 +54,7 @@ git log --oneline -10
 - Review what was discussed, attempted and decided.
 - Note every error hit and whether it was resolved.
 - Record the current test/build result if relevant. Use the result already observed this session; if none was observed, write "not run this session" rather than claiming a status.
-- If an orchestration is in flight (`$ccc-orchestrate`, `$ccc-plan-exec`, a Workflow run, a Routine or a `/loop`), capture the exact phase/step the executor is on and how to inspect it (`/workflows`, `/schedule`), not just the overall goal.
+- If an orchestration is in flight (`$ccc-orchestrate`, `$ccc-plan-exec`, a Workflow run, a cloud scheduled task or a `/loop`), capture the exact phase/step the executor is on and how to inspect it (`/workflows`, `/schedule`), not just the overall goal.
 
 If `git` fails because the directory is not a repository, skip the git commands and list touched files from the conversation.
 

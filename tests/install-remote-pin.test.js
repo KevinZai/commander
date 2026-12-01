@@ -163,3 +163,50 @@ test('install-remote.sh pin mismatch says what was left behind', () => {
     assert.strictEqual(up.git(dir, 'rev-parse', 'HEAD'), up.rev('v1.0.0'));
   });
 });
+
+// CC-2226 (ex CC-2207, L302-08): CCC_INSTALL_CLI=1 used to npm-install the Claude Code CLI globally before the pin
+// checks, so a refused release still left a global package behind and the refusal said both "Nothing was ...
+// installed" and "The Claude Code CLI installed above stays installed". The CLI is installed only after the
+// checkout verifies.
+test('install-remote.sh installs the Claude Code CLI only after the pin checks pass', () => {
+  withHome((home) => {
+    const up = makeUpstream(home);
+    const bin = join(home, 'stubbin');
+    const npmLog = join(home, 'npm-calls.log');
+    mkdirSync(bin);
+    spawnSync('ln', ['-s', process.execPath, join(bin, 'node')]);
+    writeFileSync(join(bin, 'npm'), [
+      '#!/bin/sh',
+      `echo "$*" >> "${npmLog}"`,
+      `printf '#!/bin/sh\\necho stub claude\\n' > "${join(bin, 'claude')}" && chmod +x "${join(bin, 'claude')}"`,
+      '',
+    ].join('\n'), { mode: 0o755 });
+    const path = `${bin}:/usr/bin:/bin`;
+    const dir = join(home, '.cc-commander');
+    let r = run(home, { PATH: path, CCC_INSTALL_CLI: '1', CCC_REPO_URL: up.url, CCC_INSTALL_DIR: dir, CCC_REF: 'v1.2.0', CCC_EXPECTED_COMMIT: up.rev('v1.0.0') });
+    assert.notStrictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /CCC_EXPECTED_COMMIT/);
+    assert.ok(!existsSync(npmLog), 'npm was never run for a refused release');
+    assert.doesNotMatch(r.stdout, /stays installed/);
+    r = run(home, { PATH: path, CCC_INSTALL_CLI: '1', CCC_REPO_URL: up.url, CCC_INSTALL_DIR: dir, CCC_REF: 'v1.2.0', CCC_EXPECTED_COMMIT: up.rev('v1.2.0') });
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.ok(existsSync(npmLog), 'the CLI is installed once the checkout verifies');
+    assert.match(r.stdout, /STUB INSTALL/);
+  });
+});
+
+// CC-2226 (Codex deep audit M10 remainder): no shipped surface tells users to pipe the installer from `main` into
+// bash (it runs whatever main holds before any tag check). They download the release-pinned script, as the
+// beginner guide does, and the pinned tag tracks package.json (scripts/bump-version.js rewrites it). site/ deploys
+// on merge and is tracked separately; docs/reference/ and CHANGELOG.md are historical.
+test('no shipped surface pipes main/install-remote.sh to bash, and pinned installer refs match the release', () => {
+  const root = join(__dirname, '..');
+  const pathspecs = ['--', '.', ':!site', ':!vendor', ':!docs/reference', ':!CHANGELOG.md', ':!tests/install-remote-pin.test.js'];
+  const mainPipe = spawnSync('git', ['grep', '-n', '-e', 'commander/main/install-remote.sh', ...pathspecs], { cwd: root, encoding: 'utf8' });
+  assert.strictEqual(mainPipe.stdout, '', 'still pipes main:\n' + mainPipe.stdout);
+  const version = require(join(root, 'package.json')).version;
+  const pinned = spawnSync('git', ['grep', '-h', '-o', '-E', 'commander/v[0-9][^/ ]*/install-remote\\.sh', ...pathspecs], { cwd: root, encoding: 'utf8' });
+  const refs = Array.from(new Set(pinned.stdout.split('\n').filter(Boolean)));
+  assert.ok(refs.length > 0, 'the pinned form is used somewhere');
+  assert.deepStrictEqual(refs, [`commander/v${version}/install-remote.sh`]);
+});

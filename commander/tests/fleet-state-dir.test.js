@@ -338,3 +338,131 @@ test('pruneFleetTmp skips an unreadable run and still prunes the others', (t) =>
   assert.match(skipped[0].reason, /EACCES/);
   assert.ok(realReaddir(path.dirname(unreadable.runDir)).includes(path.basename(unreadable.runDir)));
 });
+
+// CC-2226 (ex CC-2207, L302-13/L302-17): a worker's progress line and its status marker can disagree. The newer
+// one decides: a status marker written after the progress file's last append is newer than every progress line.
+// When the order cannot be told (the marker is not newer than the progress file), any non-terminal status keeps
+// the run (fail safe).
+test('pruneFleetTmp lets the newer of a progress line and a status marker decide', (t) => {
+  const { env } = lane(t);
+  const day = 24 * 60 * 60 * 1000;
+  const setTimes = (dir, progressAgo, markerAgo) => {
+    fs.utimesSync(path.join(dir, fleet.PROGRESS_FILE), (Date.now() - progressAgo) / 1000, (Date.now() - progressAgo) / 1000);
+    fs.utimesSync(path.join(dir, 'w1-status.json'), (Date.now() - markerAgo) / 1000, (Date.now() - markerAgo) / 1000);
+    fs.utimesSync(dir, (Date.now() - 3 * day) / 1000, (Date.now() - 3 * day) / 1000);
+  };
+  const run = (progressStatus, markerStatus, progressAgo, markerAgo) => {
+    const r = fleet.startFleetRun({ env });
+    fleet.emitFleetWorkerProgress({ worker_id: 'w1', status: progressStatus }, { env, runId: r.runId, stream: quiet });
+    fs.writeFileSync(path.join(r.runDir, 'w1-status.json'), JSON.stringify({ worker_id: 'w1', status: markerStatus }));
+    setTimes(r.runDir, progressAgo, markerAgo);
+    return r;
+  };
+  const finishedByMarker = run('running', 'done', 4 * day, 3 * day);   // L302-13: was kept forever
+  const restarted = run('complete', 'running', 4 * day, 3 * day);      // L302-17: was pruned while running
+  const unknownOrder = run('complete', 'running', 3 * day, 4 * day);   // marker older than the file: order unknown
+  fleet.startFleetRun({ env }); // a later run is current
+  const { removed } = fleet.pruneFleetTmp({ env });
+  assert.deepEqual(removed.map(real), [real(finishedByMarker.runDir)]);
+  assert.ok(fs.existsSync(restarted.runDir), 'a newer running status marker keeps the run');
+  assert.ok(fs.existsSync(unknownOrder.runDir), 'an unknown order with a running status keeps the run');
+});
+
+// Review of PR #308 (High 4): with running progress newest (t=30), a running status marker at t=10 and a terminal
+// one at t=20, visiting the t=10 marker first replaced the progress time with 10, and the t=20 marker then won, so a
+// live run was pruned. The newest status marker per worker is picked first and compared with progress once. Both
+// marker name orders (which decide readdir order) and both time assignments are tried.
+test('pruneFleetTmp keeps a run whose progress is newer than every status marker, in any marker order', (t) => {
+  const { env } = lane(t);
+  const day = 24 * 60 * 60 * 1000;
+  const at = (dir, name, ago) => fs.utimesSync(path.join(dir, name), (Date.now() - ago) / 1000, (Date.now() - ago) / 1000);
+  const cases = [];
+  for (const [first, second] of [['a-status.json', 'b-status.json'], ['b-status.json', 'a-status.json']]) {
+    // first: running marker (older), second: terminal marker (newer); progress newest of all.
+    const r = fleet.startFleetRun({ env });
+    fleet.emitFleetWorkerProgress({ worker_id: 'w1', status: 'running' }, { env, runId: r.runId, stream: quiet });
+    fs.writeFileSync(path.join(r.runDir, first), JSON.stringify({ worker_id: 'w1', status: 'running' }));
+    fs.writeFileSync(path.join(r.runDir, second), JSON.stringify({ worker_id: 'w1', status: 'done' }));
+    at(r.runDir, first, 5 * day);
+    at(r.runDir, second, 4 * day);
+    at(r.runDir, fleet.PROGRESS_FILE, 3 * day);
+    fs.utimesSync(r.runDir, (Date.now() - 3 * day) / 1000, (Date.now() - 3 * day) / 1000);
+    cases.push(r);
+  }
+  // Control: the newest marker is terminal and newer than progress, in both name orders: the run is settled.
+  const settled = [];
+  for (const [older, newer] of [['a-status.json', 'b-status.json'], ['b-status.json', 'a-status.json']]) {
+    const r = fleet.startFleetRun({ env });
+    fleet.emitFleetWorkerProgress({ worker_id: 'w1', status: 'running' }, { env, runId: r.runId, stream: quiet });
+    fs.writeFileSync(path.join(r.runDir, older), JSON.stringify({ worker_id: 'w1', status: 'running' }));
+    fs.writeFileSync(path.join(r.runDir, newer), JSON.stringify({ worker_id: 'w1', status: 'done' }));
+    at(r.runDir, fleet.PROGRESS_FILE, 5 * day);
+    at(r.runDir, older, 4 * day);
+    at(r.runDir, newer, 3 * day);
+    fs.utimesSync(r.runDir, (Date.now() - 3 * day) / 1000, (Date.now() - 3 * day) / 1000);
+    settled.push(r);
+  }
+  fleet.startFleetRun({ env }); // a later run is current
+  const { removed } = fleet.pruneFleetTmp({ env });
+  for (const r of cases) assert.ok(fs.existsSync(r.runDir), 'newer running progress keeps the run: ' + r.runDir);
+  assert.deepEqual(removed.map(real).sort(), settled.map((r) => real(r.runDir)).sort());
+});
+
+// CC-2226 (ex CC-2207, L302-14): a FIFO (or any non-regular file) named like a progress file or marker must not
+// block cleanup: opening a FIFO with no writer waits forever.
+test('pruneFleetTmp does not block on a FIFO in an old run', { skip: !POSIX }, (t) => {
+  const { env } = lane(t);
+  const fifoRun = fleet.startFleetRun({ env });
+  const markerFifoRun = fleet.startFleetRun({ env });
+  fleet.startFleetRun({ env });
+  const { execFileSync, spawnSync } = require('node:child_process');
+  execFileSync('mkfifo', [path.join(fifoRun.runDir, fleet.PROGRESS_FILE)]);
+  execFileSync('mkfifo', [path.join(markerFifoRun.runDir, 'w1-complete.json')]);
+  const old = (Date.now() - 3 * 24 * 60 * 60 * 1000) / 1000;
+  for (const dir of [fifoRun.runDir, markerFifoRun.runDir]) {
+    for (const f of fs.readdirSync(dir)) fs.utimesSync(path.join(dir, f), old, old);
+    fs.utimesSync(dir, old, old);
+  }
+  const script = 'const r = require(process.argv[1]).pruneFleetTmp({ env: JSON.parse(process.argv[2]) });'
+    + 'process.stdout.write(JSON.stringify(r));';
+  const child = spawnSync(process.execPath, ['-e', script, require.resolve('../cowork-plugin/skills/ccc-fleet/lib/fleet-status.js'), JSON.stringify(env)], {
+    encoding: 'utf8', timeout: 15000,
+  });
+  assert.equal(child.signal, null, 'cleanup returned instead of hanging on the FIFO');
+  assert.equal(child.status, 0, child.stderr);
+  const result = JSON.parse(child.stdout);
+  assert.deepEqual(result.removed.map(real).sort(), [real(fifoRun.runDir), real(markerFifoRun.runDir)].sort());
+});
+
+// CC-2226 (ex CC-2207, L302-12): a legacy marker whose literal worker id happens to equal another id's hashed
+// stem is never overwritten by that other worker's completion.
+test('writeCompletionMarker refuses to overwrite a marker that belongs to another worker', (t) => {
+  const { env } = lane(t);
+  const { runId, runDir } = fleet.startFleetRun({ env });
+  const stem = fleet.markerStem('w1');
+  const legacy = path.join(runDir, `${stem}-complete.json`);
+  fs.writeFileSync(legacy, JSON.stringify({ exit_code: 0 }));   // legacy marker: no worker_id, id is the filename
+  assert.throws(() => fleet.writeCompletionMarker('w1', { exit_code: 1 }, { env, runId }), /another worker/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(legacy, 'utf8')), { exit_code: 0 }, 'the legacy marker is intact');
+  assert.deepEqual(fs.readdirSync(runDir).filter((n) => n.endsWith('.tmp')), [], 'no temp file is left behind');
+  // The same worker may still rewrite its own marker (a retry).
+  const other = fleet.startFleetRun({ env });
+  fleet.writeCompletionMarker('w1', { exit_code: 1 }, { env, runId: other.runId });
+  const again = fleet.writeCompletionMarker('w1', { exit_code: 0 }, { env, runId: other.runId });
+  assert.equal(again.payload.exit_code, 0);
+});
+
+// CC-2226 (ex CC-2207, L302-05): the lane's commander dir is taken by pathname; when it is a symlink into another
+// profile, cleanup must refuse instead of pruning that profile's runs.
+test('pruneFleetTmp refuses when the lane commander dir is a symlink to another profile', { skip: !POSIX }, (t) => {
+  const { home, env } = lane(t);
+  const otherEnv = { HOME: home, CCC_CONFIG_DIR: path.join(home, 'other-lane') };
+  const otherOld = fleet.startFleetRun({ env: otherEnv });
+  fleet.startFleetRun({ env: otherEnv });
+  const old = (Date.now() - 3 * 24 * 60 * 60 * 1000) / 1000;
+  fs.utimesSync(otherOld.runDir, old, old);
+  fs.mkdirSync(path.join(home, 'lane'), { recursive: true });
+  fs.symlinkSync(path.join(home, 'other-lane', 'commander'), path.join(home, 'lane', 'commander'));
+  assert.throws(() => fleet.pruneFleetTmp({ env }), /symlink/);
+  assert.ok(fs.existsSync(otherOld.runDir), "the other profile's run survives");
+});

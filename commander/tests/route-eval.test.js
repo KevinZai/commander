@@ -225,7 +225,8 @@ test('a negated directive never routes; a described failure still does', async (
   // without a comma belongs to the new clause, so that clause is still a request.
   for (const p of ['Do not write documentation, write unit tests for my code, or deploy anything',
     'Never deploy, add the tests, nor ship the release',
-    'Do not write documentation, write unit tests for my code, or publish a release']) {
+    'Do not write documentation, write unit tests for my code, or publish a release',
+    'Do not write documentation, write unit tests for my code, or even deploy a release']) {
     assert.ok(!fires(p), `prohibited list fired: ${p}`);
   }
   // Codex delta4: ", or" closes the list only before a verb; before a preposition or adverb ("in", "with",
@@ -266,4 +267,7 @@ test('worker tasks apply the same negation rules as prompts (route-task path)', 
   assert.notStrictEqual(top('You should not write unit tests here'), 'ccc-testing');
   assert.strictEqual(top('Skip deployment, then write unit tests for my code'), 'ccc-testing');
   assert.strictEqual(top("don't skip the unit tests - write unit tests for auth"), 'ccc-testing');
+  // CC-2226 (ex CC-2207 L302-15): an adverb between ", or" and the verb still closes a prohibition list.
+  assert.notStrictEqual(top('Do not write documentation, write unit tests for my code, or even deploy a release'), 'ccc-testing');
+  assert.strictEqual(top('Do not write documentation, write unit tests for my code in Python, or even in JavaScript if you prefer'), 'ccc-testing');
 });

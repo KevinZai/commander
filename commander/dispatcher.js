@@ -347,6 +347,49 @@ function recordDispatchAccounting(task, options) {
   } catch(_e) {}
 }
 
+// `--bare` skips subagent discovery (Claude Code CLI reference), so `--agent <name>` alone names an agent the bare
+// session cannot find. A shipped agent's definition is passed inline with `--agents`, which bare mode accepts
+// (CC-2226, ex CC-2207 L302-07). Only fields that need nothing discovered are carried: skills, memory, persona,
+// color and isolation are left out.
+var SHIPPED_AGENTS_DIR = path.join(__dirname, 'cowork-plugin', 'agents');
+var INLINE_AGENT_FIELDS = ['description', 'tools', 'disallowedTools', 'model', 'effort', 'maxTurns'];
+
+function unquote(v) {
+  var t = v.trim();
+  if (t.length >= 2 && t[0] === '"' && t[t.length - 1] === '"') {
+    try { return JSON.parse(t); } catch (_e) { return t.slice(1, -1); }
+  }
+  if (t.length >= 2 && t[0] === "'" && t[t.length - 1] === "'") return t.slice(1, -1).replace(/''/g, "'");
+  return t;
+}
+
+/** The shipped agent `name` as an `--agents` definition, or null when no such agent ships. */
+function inlineAgentDefinition(name) {
+  var src;
+  try { src = fs.readFileSync(path.join(SHIPPED_AGENTS_DIR, name + '.md'), 'utf8'); } catch (_e) { return null; }
+  var m = src.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (!m) return null;
+  var fm = {};
+  var listKey = null;
+  m[1].split(/\r?\n/).forEach(function(line) {
+    var item = line.match(/^\s+-\s+(.*)$/);
+    if (item && listKey) { fm[listKey].push(unquote(item[1])); return; }
+    var kv = line.match(/^([A-Za-z][A-Za-z0-9_-]*):\s*(.*)$/);
+    if (!kv) { listKey = null; return; }
+    if (kv[2].trim() === '') { listKey = kv[1]; fm[listKey] = []; return; }
+    listKey = null;
+    fm[kv[1]] = unquote(kv[2]);
+  });
+  var def = { prompt: src.slice(m[0].length).trim() };
+  INLINE_AGENT_FIELDS.forEach(function(key) {
+    if (fm[key] === undefined) return;
+    def[key] = key === 'maxTurns' && /^\d+$/.test(fm[key]) ? Number(fm[key]) : fm[key];
+  });
+  // Not part of the inline definition (`--agents` has no isolation field); dispatch() refuses on it.
+  Object.defineProperty(def, 'isolation', { value: fm.isolation ? String(fm.isolation) : null, enumerable: false });
+  return def;
+}
+
 function dispatch(task, options) {
   if (!options) options = {};
   var sync = options.sync !== undefined ? options.sync : true;
@@ -366,6 +409,19 @@ function dispatch(task, options) {
   var agent = options.agent;
   if (agent !== undefined && agent !== null && (typeof agent !== 'string' || !require('./lib/dispatch-args').AGENT_RE.test(agent))) {
     throw new Error('Invalid agent name: ' + String(agent));
+  }
+  var inlineAgent = null;
+  if (agent && bare) {
+    inlineAgent = inlineAgentDefinition(agent);
+    if (!inlineAgent) {
+      throw new Error('Agent "' + agent + '" is not a shipped Commander agent; a bare dispatch cannot discover other agents');
+    }
+    // `--agents` cannot carry isolation, and this dispatcher does not provision worktrees, so an agent that asks
+    // for one would edit the caller's checkout (Codex review of PR #308, High 1). Refuse until it can.
+    if (inlineAgent.isolation) {
+      throw new Error('Agent "' + agent + '" requires isolation: ' + inlineAgent.isolation + ', which a bare dispatch cannot provide; '
+        + 'run it from Claude Code (the Agent tool or /ccc-fleet), which creates the worktree.');
+    }
   }
   var stream = options.stream !== false;
   var costCeiling = options.costCeiling != null ? parseFloat(options.costCeiling) : null;
@@ -417,6 +473,11 @@ function dispatch(task, options) {
   }
   if (maxBudgetUsd) args.push('--max-budget-usd', String(maxBudgetUsd));
   if (name) args.push('--name', name);
+  if (inlineAgent) {
+    var defs = {};
+    defs[agent] = inlineAgent;
+    args.push('--agents', JSON.stringify(defs));
+  }
   if (agent) args.push('--agent', agent);
   if (worktree) args.push('--worktree', worktree);
   if (jsonSchema) args.push('--json-schema', JSON.stringify(jsonSchema));
@@ -424,7 +485,7 @@ function dispatch(task, options) {
   if (systemPrompt) args.push('--append-system-prompt', JSON.stringify(systemPrompt));
 
   var command = 'claude';
-  if (!sync) return { command: command + ' ' + args.join(' '), async: true };
+  if (!sync) return { command: command + ' ' + args.join(' '), args: args, async: true };
 
   var env = childEnv(process.env);
 

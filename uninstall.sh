@@ -212,6 +212,14 @@ if (manifest && !manifestOwnerOk(manifest, ROOT, REAL_ROOT)) {
   console.error('  ✗ the install manifest does not belong to ' + ROOT + '. Nothing was removed.'); process.exitCode = 1; return;
 }
 
+// Read once: a displaced file is not restored while settings.json still names its path (see the restore below).
+// Only a missing settings.json counts as empty; any other read failure keeps every displaced file (review of PR #308).
+var settingsText = '';
+var settingsReadError = null;
+try { settingsText = fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'); } catch (e) {
+  if (!e || e.code !== 'ENOENT') settingsReadError = (e && (e.code || e.message)) || 'unknown error';
+}
+
 if (manifest) {
   console.log('  Using the install manifest (CC Commander v' + manifest.version + ', ' + (manifest.entries || []).length + ' entries).');
   var touchedDirs = new Set(manifest.dirs || []);
@@ -251,6 +259,19 @@ if (manifest) {
     var b = e.backup && lst(e.backup);
     // The install replaced a file of the user's; without that backup, removing the active file would lose both.
     if (e.backup && !b) { result.kept.push(label(e) + ' (its recorded backup ' + e.backup + ' is missing)'); retained.unshift(e); return; }
+    // settings.json is never edited here. When it still names this path (an older installer registered guards
+    // unconditionally and an upgrade kept that settings.json), restoring the user's displaced script would start
+    // running it under a registration the user never made: keep the entry and the backup (CC-2226, ex CC-2207 L302-04).
+    if (b && settingsReadError) {
+      result.kept.push(label(e) + ' (settings.json could not be read: ' + settingsReadError + '; fix it, then re-run uninstall to restore ' + e.backup + ')');
+      retained.unshift(e);
+      return;
+    }
+    if (b && settingsText.indexOf('/' + e.path) !== -1) {
+      result.kept.push(label(e) + ' (settings.json still registers it; remove that entry, then re-run uninstall to restore ' + e.backup + ')');
+      retained.unshift(e);
+      return;
+    }
     if (apply) {
       if (b) restoreOver(e.backup, abs);
       else fs.unlinkSync(abs);

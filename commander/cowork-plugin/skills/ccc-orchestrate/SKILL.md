@@ -29,8 +29,8 @@ The orchestrator is the calling session (the `fable` or `opus` tier, whichever t
 
 | Executor id | Runs on | Use for |
 |---|---|---|
-| `codex-gpt-6-astra` | `codex exec -m gpt-6-astra` | deep work: migrations, tricky concurrency, security-sensitive changes |
-| `codex-gpt-6.1-sol` | `codex exec -m gpt-6.1-sol` | default implementation executor |
+| `codex-gpt-6.2-astra` | `codex exec -m gpt-6.2-astra` | deep work: migrations, tricky concurrency, security-sensitive changes |
+| `codex-gpt-6.2-sol` | `codex exec -m gpt-6.2-sol` | default implementation executor |
 | `codex-gpt-6-luna` | `codex exec -m gpt-6-luna` | mechanical, high-volume edits with exact steps |
 | `codex-cloud` | `codex cloud exec --env <id>` | long tasks that should run off this machine; needs a Codex Cloud environment and a pushed branch |
 | `sonnet-subagent` | Agent tool, `model: sonnet` | stays inside Claude; use when Codex is absent or a single-vendor trail is wanted |
@@ -55,7 +55,7 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
    goal: <slug>
    created: <ISO date>
    orchestrator: <calling session model id>
-   executor: codex-gpt-6-astra | codex-gpt-6.1-sol | codex-gpt-6-luna | codex-cloud | sonnet-subagent
+   executor: codex-gpt-6.2-astra | codex-gpt-6.2-sol | codex-gpt-6-luna | codex-cloud | sonnet-subagent
    worktree: <absolute worktree path from step 5>
    ---
 
@@ -88,8 +88,8 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
    Every criterion must be checkable by a diff read or a command. "Code is cleaner" is not a criterion.
 
 4. **Pick the executor** when the choice is still open. Ask with AskUserQuestion (header "Executor"); on Codex, ask the same options as a numbered plain-text question:
-   - 🟢 **Codex GPT-6.1 Sol** — default executor; different runtime, different failure modes
-   - **Codex GPT-6 Astra** — deepest Codex model; slower and costlier
+   - 🟢 **Codex GPT-6.2 Sol** — default executor; different runtime, different failure modes
+   - **Codex GPT-6.2 Astra** — deepest Codex model; slower and costlier
    - **Codex GPT-6 Luna** — mechanical edits with exact steps
    - **Sonnet subagent** — stays in Claude; no Codex needed
 
@@ -106,13 +106,13 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
 
 6. **Execute.**
 
-   Local Codex (`codex-gpt-6-astra`, `codex-gpt-6.1-sol`, `codex-gpt-6-luna`):
+   Local Codex (`codex-gpt-6.2-astra`, `codex-gpt-6.2-sol`, `codex-gpt-6-luna`):
    ```bash
    codex exec --json --output-last-message /tmp/ccc-orchestrate/<slug>.result.md \
      --sandbox workspace-write --cd "<worktree>" -m <model-id> - \
      < /tmp/ccc-orchestrate/<slug>.md > /tmp/ccc-orchestrate/<slug>.events.jsonl
    ```
-   Use a Bash timeout that fits the task (up to 600000 ms in the foreground; run longer tasks in the background and poll). The final report is in `<slug>.result.md`; `<slug>.events.jsonl` holds the event stream (`item.completed` items of type `command_execution` show what ran). Do not add `--dangerously-bypass-approvals-and-sandbox`, API-key auth, or `danger-full-access`.
+   Use a Bash timeout that fits the task (up to 600000 ms in the foreground; run longer tasks in the background and poll). Since Codex 0.169.0, `codex exec` in an untrusted directory runs without the project's `.codex/config.toml`, its MCP servers and its hooks; if the worktree's project is not trusted yet, ask the user to trust it once (an interactive `codex` session there, or `--trust`, which persists) rather than adding `--trust` on their behalf. The final report is in `<slug>.result.md`; `<slug>.events.jsonl` holds the event stream (`item.completed` items of type `command_execution` show what ran). Do not add `--dangerously-bypass-approvals-and-sandbox`, API-key auth, or `danger-full-access`.
 
    Codex Cloud (`codex-cloud`): the branch must exist on the remote, and pushing needs the user's authorization in this conversation.
    ```bash

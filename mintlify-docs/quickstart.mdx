@@ -29,7 +29,7 @@ The fastest path to CC Commander v8.1.7: one command inside any Claude Code sess
   </Step>
 </Steps>
 
-**On Desktop without a terminal:** Settings → Plugin Marketplace → Add from GitHub → `KevinZai/commander` → install `commander`.
+**In the Claude app without a terminal:** Customize → Plugins → Add → Add marketplace → `KevinZai/commander` → add `commander`.
 
 **What you get:** 93 plugin skills, 23 specialist sub-agents, 28 lifecycle hooks × 47 handlers, 6 plugin workflows, the Commander HUD mod, 2 bundled MCP servers. All core free forever — no caps, no feature gating. A hosted-infrastructure Pro tier is planned later — all content stays free forever.
 
@@ -48,7 +48,7 @@ These paths are for developers who want full CLI control or prefer staying insid
     You use `claude` in your terminal and want the full interactive CLI binary.
 
     ```bash
-    curl -fsSL https://raw.githubusercontent.com/KevinZai/commander/main/install-remote.sh | bash
+    curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.7/install-remote.sh && bash install-remote.sh
     ```
 
     <Note>
@@ -70,7 +70,7 @@ These paths are for developers who want full CLI control or prefer staying insid
     You don't want a separate CLI binary. Just skills + commands inside Claude Code sessions.
 
     ```bash
-    curl -fsSL https://raw.githubusercontent.com/KevinZai/commander/main/install-remote.sh | bash
+    curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.7/install-remote.sh && bash install-remote.sh
     ```
 
     Then in any Claude Code session:

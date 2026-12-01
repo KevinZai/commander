@@ -37,7 +37,11 @@ const BUMPED_FILES = [
 ];
 
 // Text files carrying the release tag (TEXT_FILES in bump-version.js).
-const TEXT_FILES = ['install-remote.sh', path.join('guides', 'quickstart-beginner.md')];
+const TEXT_FILES = ['install-remote.sh', path.join('guides', 'quickstart-beginner.md'),
+  path.join('mintlify-docs', 'faq.mdx'), path.join('mintlify-docs', 'features', 'compatibility.mdx'),
+  path.join('mintlify-docs', 'introduction.mdx'), path.join('mintlify-docs', 'plugin', 'upgrade.mdx'),
+  path.join('mintlify-docs', 'quickstart.mdx'), path.join('mintlify-docs', 'why-ccc.mdx'),
+  path.join('.claude', 'product-marketing-context.md'), path.join('video', 'src', 'data', 'stats.ts')];
 
 const MARKETPLACE_REL = path.join('.claude-plugin', 'marketplace.json');
 
@@ -101,6 +105,12 @@ test('bump-version.js updates nested plugins[i].version in marketplace.json (tem
   assert.match(remote, /^CCC_SHIPPED_REF="v99\.99\.99-test"$/m);
   assert.doesNotMatch(remote, /\/commander\/v\d+\.\d+\.\d+\/install-remote\.sh/);
   assert.match(fs.readFileSync(path.join(tmp, 'guides', 'quickstart-beginner.md'), 'utf8'), /\/commander\/v99\.99\.99-test\/install-remote\.sh/);
+  // CC-2226 (M10): every doc that shows the pinned installer download follows the release too.
+  for (const rel of TEXT_FILES.slice(2)) {
+    const text = fs.readFileSync(path.join(tmp, rel), 'utf8');
+    assert.match(text, /\/commander\/v99\.99\.99-test\/install-remote\.sh/, rel);
+    assert.doesNotMatch(text, /\/commander\/v\d+\.\d+\.\d+\/install-remote\.sh/, rel);
+  }
   assert.ok(fs.statSync(path.join(tmp, 'install-remote.sh')).mode & 0o100, 'install-remote.sh stays executable');
 
   // stdout should mention the nested update (telemetry sanity)
@@ -129,6 +139,30 @@ test('bump-version.js refuses a version that is not strict X.Y.Z[-prerelease] an
     const ok = spawnSync(process.execPath, [BUMP, '8.2.0-beta.1'], { env: { ...process.env, BUMP_VERSION_ROOT: tmp }, encoding: 'utf8' });
     assert.strictEqual(ok.status, 0, ok.stderr);
     assert.match(fs.readFileSync(path.join(tmp, 'install-remote.sh'), 'utf8'), /^CCC_SHIPPED_REF="v8\.2\.0-beta\.1"$/m);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// CC-2226 (ex CC-2207, L302-10): the version names the git tag v<version> and install-remote.sh's default ref,
+// so a version git refuses as a tag (`git check-ref-format`: a component may not end in `.lock`) or whose
+// v-prefixed ref is longer than install-remote.sh's 128-character limit is refused, and nothing is written.
+test('bump-version.js refuses a version whose tag git or install-remote.sh would reject', function () {
+  const tmp = makeTempRoot();
+  try {
+    const before = fs.readFileSync(path.join(tmp, 'install-remote.sh'), 'utf8');
+    const tooLong = '1.2.3-' + 'a'.repeat(128 - 'v1.2.3-'.length + 1);   // v-ref of 129 characters
+    for (const bad of ['1.2.3-rc.lock', '1.2.3-lock.lock', tooLong]) {
+      const r = spawnSync(process.execPath, [BUMP, bad], { env: { ...process.env, BUMP_VERSION_ROOT: tmp }, encoding: 'utf8' });
+      assert.notStrictEqual(r.status, 0, bad);
+      assert.match(r.stderr, /tag/, bad);
+    }
+    assert.strictEqual(fs.readFileSync(path.join(tmp, 'install-remote.sh'), 'utf8'), before);
+    const longest = '1.2.3-' + 'a'.repeat(128 - 'v1.2.3-'.length);   // exactly 128
+    for (const ok of ['1.2.3-rc.1', '1.2.3-lockfile', longest]) {
+      const r = spawnSync(process.execPath, [BUMP, ok], { env: { ...process.env, BUMP_VERSION_ROOT: tmp }, encoding: 'utf8' });
+      assert.strictEqual(r.status, 0, ok + ': ' + r.stderr);
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

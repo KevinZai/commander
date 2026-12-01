@@ -2,7 +2,7 @@
 
 Checked against Codex CLI help output. When a flag here is rejected, run `codex <subcommand> --help` and trust that output.
 
-Global options (any subcommand): `-c key=value` (TOML value override), `--enable <feature>`, `--disable <feature>`. Root and `codex exec`: `-p/--profile <name>`, `-m/--model`, `-s/--sandbox`, `-C/--cd`. Root only: `-a/--ask-for-approval`, `--remote <addr>`.
+Global options (any subcommand): `-c key=value` (TOML value override), `--enable <feature>`, `--disable <feature>`. Root and `codex exec`: `-p/--profile <name>`, `-m/--model`, `-s/--sandbox`, `-C/--cd`, `--remote <addr>` (`codex exec` since 0.171.0). Root only: `-a/--ask-for-approval`. `codex exec` and `codex review` also take `--trust`, which saves trust for the project and persists; since 0.169.0 an untrusted directory keeps project config and MCP servers off even with `--sandbox workspace-write`. The live model catalog: `codex debug models`.
 
 | Area | Command | Writes state | Notes |
 |---|---|---|---|

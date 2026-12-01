@@ -1,10 +1,13 @@
 'use strict';
 
-// Split-mode dispatch: open a new tmux pane to the right of the CCC menu,
-// start an interactive Claude Code session in it, and type the task once
-// Claude Code is running. Every pane command targets the pane id that
-// split-window printed, so a pane the user focused meanwhile never receives
-// the launch line or the task text.
+// Split-mode dispatch: open a new tmux pane to the right of the CCC menu with
+// an interactive Claude Code session as the pane's own process and the task as
+// its initial prompt. tmux runs a multi-argument shell-command directly
+// (execvp, no sh -c), so nothing is ever typed into the pane: when Claude Code
+// exits the pane closes, and no shell can receive task text or an Enter
+// (CC-2226, ex CC-2207 L302-01; before, the launch line, the task and Enter
+// were separate send-keys calls with a gap after each check). Every pane
+// command targets the pane id that split-window printed.
 //
 // exec and sleep are injectable so tests can drive the flow with a fake tmux.
 
@@ -111,12 +114,21 @@ function waitForClaude(exec, sleep, paneId, maxPolls, pollMs, claudeBin) {
   return false;
 }
 
+// tmux reads an argv element that ends in ";" as a command separator (`cmd1 ; cmd2`). One backslash before that
+// final ";" makes tmux keep it as a literal ";" (tmux 3.x; checked with a real server and an inert receiver,
+// review of PR #308). Nothing else in an element is special to tmux's argv parser.
+function tmuxArg(value) {
+  var v = String(value);
+  return v.charAt(v.length - 1) === ';' ? v.slice(0, -1) + '\\;' : v;
+}
+
 /**
- * Dispatch a task (or resume a session) into a new tmux pane.
- * Returns the Claude session id, or null when the pane could not be created,
- * Claude Code never became ready, or authentication failed.
+ * Start Claude Code with a task (or resume a session) in a new tmux pane.
+ * Returns { sessionId, paneId, ready } once the pane exists: ready is true when Claude Code was seen, false when
+ * it was not (unconfirmed, the task was still handed over) and null for a resume, which is not polled. Returns
+ * null when no pane was created or authentication failed.
  */
-function dispatch(task, resumeSessionId, options) {
+function launch(task, resumeSessionId, options) {
   var o = options || {};
   var exec = o.exec || defaultExec;
   var sleep = o.sleep || defaultSleep;
@@ -126,6 +138,7 @@ function dispatch(task, resumeSessionId, options) {
   var sessionName = o.sessionName || 'ccc';
   var paneTitle = o.paneTitle || 'claude';
   var crypto = require('crypto');
+  var launched = null;
 
   try {
     var claudeBin = o.claudeBin || require('../claude-finder').resolve();
@@ -146,37 +159,32 @@ function dispatch(task, resumeSessionId, options) {
       ? ['split-window', '-h', '-t', sessionName, '-l', '75%', '-P', '-F', '#{pane_id}']
       : ['split-window', '-h', '-t', sessionName + ':.' + (paneCount - 1), '-P', '-F', '#{pane_id}'];
     // Start the pane in the imported project's directory, so Claude Code loads its CLAUDE.md.
-    if (o.cwd) splitArgs.push('-c', String(o.cwd));
-    var paneId = String(exec('tmux', splitArgs)).trim();
+    if (o.cwd) splitArgs.push('-c', tmuxArg(o.cwd));
+    // The command, as separate arguments after every tmux option: tmux executes it directly. The task follows
+    // "--", so Claude Code reads a task that starts with "-" as the prompt, not as an option.
+    var claudeArgs = resumeSessionId
+      ? ['--resume', sessionId, '--continue']
+      : ['--session-id', sessionId];
+    if (!resumeSessionId) {
+      var safeTask = String(task || '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 4000);
+      if (safeTask.trim()) claudeArgs.push('--', safeTask);
+    }
+    var paneId = String(exec('tmux', splitArgs.concat([claudeBin], claudeArgs).map(function(arg, i) { return i < splitArgs.length ? arg : tmuxArg(arg); }))).trim();
     if (!/^%\d+$/.test(paneId)) return null;
+    launched = { sessionId: sessionId, paneId: paneId, ready: false };
 
     exec('tmux', ['select-pane', '-t', paneId, '-T', paneTitle]);
 
-    var launch = shellQuote(claudeBin) + (resumeSessionId
-      ? ' --resume ' + sessionId + ' --continue'
-      : ' --session-id ' + sessionId);
-    exec('tmux', ['send-keys', '-t', paneId, '-l', launch]);
-    exec('tmux', ['send-keys', '-t', paneId, 'Enter']);
-
+    // The task was handed to Claude Code by split-window itself, so from here on the pane and session ids are kept
+    // whatever the polls see (review of PR #308, Medium 5): a missed screen is reported as unconfirmed readiness,
+    // never as an unsent task, so nobody retries into a duplicate run.
+    var ready = null;
     if (!resumeSessionId) {
-      if (!waitForClaude(exec, sleep, paneId, maxPolls, pollMs, claudeBin)) {
-        write('\n  Claude Code did not start in pane ' + paneId + '; the task was not sent.\n');
-        return null;
+      ready = waitForClaude(exec, sleep, paneId, maxPolls, pollMs, claudeBin);
+      if (!ready) {
+        write('\n  Claude Code was started in pane ' + paneId + ' with the task, but its screen was not seen during the'
+          + ' readiness check (readiness unconfirmed). Look at the pane before dispatching the task again.\n');
       }
-      var safeTask = String(task || '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 4000);
-      // Claude can exit between the last poll and delivery: re-check the
-      // foreground command right before the text and again before Enter.
-      if (!paneRunsClaude(exec, paneId, claudeBin)) {
-        write('\n  Claude Code exited in pane ' + paneId + '; the task was not sent.\n');
-        return null;
-      }
-      // "--" ends tmux option parsing so a task starting with "-" is literal text.
-      exec('tmux', ['send-keys', '-t', paneId, '-l', '--', safeTask]);
-      if (!paneRunsClaude(exec, paneId, claudeBin)) {
-        write('\n  Claude Code exited in pane ' + paneId + ' before Enter; the task was not submitted.\n');
-        return null;
-      }
-      exec('tmux', ['send-keys', '-t', paneId, 'Enter']);
     }
 
     // Return focus to the menu pane and rebalance.
@@ -186,13 +194,21 @@ function dispatch(task, resumeSessionId, options) {
       exec('tmux', ['resize-pane', '-t', sessionName + ':.0', '-x', '35']);
     } catch (_e) { /* best effort */ }
 
-    return sessionId;
+    return { sessionId: sessionId, paneId: paneId, ready: ready };
   } catch (_e) {
-    return null;
+    return launched || null;
   }
 }
 
+/** The Claude session id once a pane was started with it (readiness confirmed or not), or null when none was. */
+function dispatch(task, resumeSessionId, options) {
+  var r = launch(task, resumeSessionId, options);
+  return r ? r.sessionId : null;
+}
+
 module.exports = {
+  launch: launch,
+  tmuxArg: tmuxArg,
   dispatch: dispatch,
   shellQuote: shellQuote,
   isShell: isShell,

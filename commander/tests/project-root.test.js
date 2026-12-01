@@ -114,7 +114,9 @@ test('normalizeRoot resolves .. after a symlink physically, as supplied', { skip
   var expected = path.join(parent, 'real');
   assert.strictEqual(projectRoot.normalizeRoot(link + '/..'), expected);
   assert.strictEqual(projectRoot.normalizeRoot('link-to-inner/..', tmp), expected);
-  assert.strictEqual(projectRoot.checkStoredRoot(link + '/..').dir, expected);
+  // A stored root must already be canonical (review of PR #308, High 2): a non-canonical one is refused, not re-resolved.
+  assert.strictEqual(projectRoot.checkStoredRoot(link + '/..').dir, null);
+  assert.strictEqual(projectRoot.checkStoredRoot(expected).dir, expected);
 });
 
 // Codex #302 delta4 M-windows: on win32 `C:repo` is relative to drive C's current directory, not to the
@@ -124,7 +126,11 @@ test('a Windows drive-relative project path or base is refused, never joined to 
   var real = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
   t.after(function() { Object.defineProperty(process, 'platform', real); });
-  assert.throws(function() { projectRoot.normalizeRoot('C:repo', 'C:\\work'); }, /drive-relative/);
+  // CC-2226 (ex CC-2207, L302-20): on the base's own drive `C:repo` means <base>\\repo, as before #302; only a
+  // drive-relative path on another drive (whose current directory is unknown) is refused.
+  assert.throws(function() { projectRoot.normalizeRoot('C:repo', 'C:\\work'); }, /does not exist: C:\\work\\repo$/);
+  assert.throws(function() { projectRoot.normalizeRoot('c:repo', 'C:\\work'); }, /does not exist: C:\\work\\repo$/);
+  assert.throws(function() { projectRoot.normalizeRoot('D:repo', 'C:\\work'); }, /drive-relative/);
   assert.throws(function() { projectRoot.normalizeRoot('d:', 'C:\\work'); }, /drive-relative/);
   assert.throws(function() { projectRoot.normalizeRoot('repo', 'C:work'); }, /drive-relative/);
   // A fully qualified path is not drive-relative; here it simply does not exist.
@@ -191,6 +197,106 @@ test('a legacy session without a bound root resumes in the active project', asyn
   var calls = stubDispatch();
   await quietly(function() { return quietEngine().resumeSession(state.getSession(session.id)); });
   assert.strictEqual(calls[0].options.cwd, dirB);
+});
+
+// CC-2226 (ex CC-2207, L302-02): a session saved before binding with no Claude session id would start a fresh,
+// editable "Continue:" run in whatever project is active now. It is refused instead.
+test('a legacy session with neither a bound root nor a Claude session id is refused', async function() {
+  state.updateState({ activeProject: { dir: dirB, name: 'project-b' } });
+  var session = state.createSession({ task: 'legacy unbound', project: null });
+  var calls = stubDispatch();
+  var out = await quietly(function() { return quietEngine().resumeSession(state.getSession(session.id)); });
+  assert.strictEqual(calls.length, 0, 'nothing dispatched into the active project');
+  assert.match(out, /predates project binding/);
+});
+
+// CC-2226 (ex CC-2207, L302-02): "Start fresh with a summary" restarts the task where the session ran, not in the
+// project that happens to be active now.
+test('a summary restart runs in the session\'s bound root, not the active project', async function() {
+  state.updateState({ activeProject: { dir: dirB, name: 'project-b' }, user: { level: 'power' } });
+  var session = state.createSession({ task: 'summary restart', project: null });
+  state.updateSession(session.id, { projectDir: dirA });
+  state.updateState({ activeSession: session.id });
+  var calls = stubDispatch();
+  var actions = require('../actions/session');
+  await quietly(function() { return actions.resume_with_summary(quietEngine(), require('../tui'), state); });
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(calls[0].options.cwd, dirA);
+  var restarted = state.listSessions().find(function(s) { return /Continue: summary restart/.test(s.task); });
+  assert.strictEqual(restarted.projectDir, dirA);
+});
+
+// CC-2226 (ex CC-2207, L302-02): a stored root is canonical when it is saved; one that is now a symlink was
+// replaced after the fact and is refused instead of being rebound to the link's target.
+test('a stored root that has become a symlink is refused', { skip: process.platform === 'win32' }, function() {
+  var stored = mkProject('swapped');
+  var elsewhere = mkProject('elsewhere');
+  fs.rmSync(stored, { recursive: true, force: true });
+  fs.symlinkSync(elsewhere, stored);
+  var r = projectRoot.checkStoredRoot(stored, 'Session project');
+  assert.strictEqual(r.dir, null);
+  assert.match(r.error, /symlink/);
+});
+
+// Review of PR #308 (High 2): checking only the last component let a session resume in another project after a
+// PARENT directory was swapped for a symlink. A stored root is the canonical path saved at import or dispatch, so
+// it must resolve to itself; anything else (a swapped parent, or a non-canonical value an older release stored,
+// such as /var/tmp on macOS) is refused with a re-import message instead of silently rebinding.
+test('a stored root whose parent has become a symlink is refused', { skip: process.platform === 'win32' }, function() {
+  var base = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'parent-swap-')));
+  fs.mkdirSync(path.join(base, 'a', 'proj'), { recursive: true });
+  fs.mkdirSync(path.join(base, 'b', 'proj'), { recursive: true });
+  var stored = path.join(base, 'a', 'proj');
+  assert.strictEqual(projectRoot.checkStoredRoot(stored).dir, stored, 'canonical and untouched: accepted');
+  fs.renameSync(path.join(base, 'a'), path.join(base, 'a-moved'));
+  fs.symlinkSync(path.join(base, 'b'), path.join(base, 'a'));
+  var r = projectRoot.checkStoredRoot(stored, 'Session project');
+  assert.strictEqual(r.dir, null);
+  assert.match(r.error, /resolves to .*b[\\/]proj.*re-import/i);
+});
+
+test('a stored root saved in a non-canonical form is refused', { skip: process.platform !== 'darwin' }, function() {
+  var r = projectRoot.checkStoredRoot('/var/tmp', 'Imported project');
+  assert.strictEqual(r.dir, null);
+  assert.match(r.error, /\/private\/var\/tmp/);
+});
+
+// Review of PR #308 (second pass, Medium): the stored root is compared with its realpath exactly. Trimming a trailing
+// separator refused a POSIX directory whose name ends in a literal backslash, a Windows drive root (C:\) and a UNC
+// share root (\\server\share\). BS is a backslash, built at runtime.
+var BS = String.fromCharCode(92);
+
+test('a canonical POSIX root whose name ends in a backslash is accepted', { skip: process.platform === 'win32' }, function() {
+  var dir = path.join(fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'bs-'))), 'odd' + BS);
+  fs.mkdirSync(dir);
+  var imported = projectRoot.normalizeRoot(dir);
+  assert.strictEqual(imported, dir, 'import keeps the literal backslash');
+  var r = projectRoot.checkStoredRoot(imported);
+  assert.strictEqual(r.error, null);
+  assert.strictEqual(r.dir, dir);
+});
+
+test('canonical Windows drive and UNC share roots are accepted (simulated win32 filesystem)', function(t) {
+  var realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  var native = fs.realpathSync.native;
+  var stat = fs.statSync;
+  var lstat = fs.lstatSync;
+  var roots = ['C:' + BS, BS + BS + 'server' + BS + 'share' + BS, 'C:' + BS + 'work' + BS + 'repo'];
+  Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+  fs.realpathSync.native = function(p) { if (roots.indexOf(p) !== -1) return p; throw new Error('ENOENT: ' + p); };
+  fs.statSync = function() { return { isDirectory: function() { return true; } }; };
+  fs.lstatSync = function() { return { isSymbolicLink: function() { return false; } }; };
+  t.after(function() {
+    Object.defineProperty(process, 'platform', realPlatform);
+    fs.realpathSync.native = native;
+    fs.statSync = stat;
+    fs.lstatSync = lstat;
+  });
+  roots.forEach(function(root) {
+    var r = projectRoot.checkStoredRoot(root);
+    assert.strictEqual(r.error, null, root + ': ' + r.error);
+    assert.strictEqual(r.dir, root);
+  });
 });
 
 test('the YOLO loop and open-project store and use the absolute root', function() {

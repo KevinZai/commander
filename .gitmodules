@@ -6,7 +6,7 @@
 	url = https://github.com/shanraisshan/claude-code-best-practice.git
 [submodule "vendor/everything-claude-code"]
 	path = vendor/everything-claude-code
-	url = https://github.com/affaan-m/everything-claude-code.git
+	url = https://github.com/affaan-m/ECC.git
 [submodule "vendor/superpowers"]
 	path = vendor/superpowers
 	url = https://github.com/obra/superpowers.git

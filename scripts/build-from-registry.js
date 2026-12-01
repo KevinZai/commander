@@ -371,7 +371,7 @@ function generateRegistry(root) {
     { id: 'vendor:gstack', name: 'gstack', license: 'MIT', path: 'vendor/gstack', status: 'map', router: '/ccc-learn', note: '[C:vendor:gstack] PDF generation (make-pdf/SKILL.md) + browser sidebar REPL (open-gstack-browser/SKILL.md) + cookie mgmt (setup-browser-cookies/SKILL.md). Route via /ccc-learn > Browser & PDF tools.' },
     // [C:vendor:ecc] — MIT — Multi-agent observability dashboard (ecc2 Rust board + Python dashboard + hook collection)
     { id: 'vendor:ecc', name: 'everything-claude-code', license: 'MIT', path: 'vendor/everything-claude-code', status: 'map', router: '/ccc-learn', note: '[C:vendor:ecc] Observability: ecc_dashboard.py (Python), ecc2/ (Rust board), hooks/ (PreToolUse/PostToolUse/Stop collection). Route via /ccc-learn > Observability & hooks.' },
-    // [C:vendor:ohmy] — MIT — Team-aware git worktree orchestration (v5.8.6, team/autoresearch skills)
+    // [C:vendor:ohmy] — MIT — Team-aware git worktree orchestration (v5.8.9, team/autoresearch skills)
     { id: 'vendor:ohmy', name: 'oh-my-claudecode', license: 'MIT', path: 'vendor/oh-my-claudecode', status: 'map', router: '/ccc-fleet', note: '[C:vendor:ohmy] Team worktrees: skills/team + skills/autoresearch; team runtime in src/team/ (bridge/team.js and skills/omc-teams were removed upstream). Route via /ccc-fleet > Team worktree management.' },
     // REFERENCE-ONLY — vendor present but no user-facing skill mapping (consider drop in v4.2)
     { id: 'vendor:acpx', name: 'acpx', license: 'MIT', path: 'vendor/acpx', status: 'reference-only', note: 'ACP protocol patterns; 2 skills already mapped (acpx, acpx-patterns). Consider drop in v4.2.' },
@@ -387,7 +387,7 @@ function generateRegistry(root) {
     { id: 'vendor:superpowers', name: 'superpowers', license: 'MIT', path: 'vendor/superpowers', status: 'reference-only', note: 'Codex integration + writing skills; 2 skills adapted (ccc-agent-writing, ccc-systematic-debugging). Consider drop in v4.2.' },
     { id: 'vendor:ui-ux-pro-max-skill', name: 'ui-ux-pro-max-skill', license: 'MIT', path: 'vendor/ui-ux-pro-max-skill', status: 'reference-only', note: 'UI/UX Three.js skills; no user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:claude-reflect', name: 'claude-reflect', license: 'MIT', path: 'vendor/claude-reflect', status: 'reference-only', note: 'Reflection/migration patterns; at upstream HEAD. No user-facing mapping. Consider drop in v4.2.' },
-    { id: 'vendor:rtk', name: 'rtk', license: 'Apache-2.0', path: 'vendor/rtk', status: 'reference-only', note: 'RTK token-kill CLI; Apache-2.0 with NOTICE.md. No user-facing mapping. Consider drop in v4.2.' },
+    { id: 'vendor:rtk', name: 'rtk', license: 'Apache-2.0', path: 'vendor/rtk', status: 'reference-only', note: 'RTK token-kill CLI; Apache-2.0 (no NOTICE file upstream). No user-facing mapping. Consider drop in v4.2.' },
     // PINNED — do not bump (license constraints)
     { id: 'vendor:claude-mem', name: 'claude-mem', license: 'Apache-2.0', path: null, status: 'external', note: 'External opt-in, not a submodule and not bundled. Apache-2.0 since 2026 (earlier releases AGPL-3.0); bundling needs Kevin\'s decision and an Apache NOTICE section.' },
     { id: 'vendor:claude-code-ultimate-guide', name: 'claude-code-ultimate-guide', license: 'CC-BY-SA-4.0', path: 'vendor/claude-code-ultimate-guide', status: 'pinned', note: 'CC-BY-SA-4.0 — content license, derivatives must share-alike. Stay pinned.' },

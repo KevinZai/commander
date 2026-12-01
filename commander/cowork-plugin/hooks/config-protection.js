@@ -5,16 +5,20 @@
  * PreToolUse: blocks modifications to linter/formatter config files. Agents
  * frequently modify these to make checks pass instead of fixing the actual
  * code. This hook steers the agent back to fixing the source.
- * ConfigChange: surfaces harness settings-file changes (settings.json /
- * settings.local.json / hooks) so mid-session permission or hook drift is
- * visible instead of silent.
+ * ConfigChange: records harness settings-file changes (settings.json /
+ * settings.local.json / hooks) in analytics/config-changes.jsonl so
+ * mid-session permission or hook drift leaves a trace. It prints nothing:
+ * Claude Code discards a ConfigChange hook's systemMessage
+ * (code.claude.com/docs/en/hooks#configchange, fetched 2026-11-30).
  * Adapted from ECC vendor (CommonJS → ESM).
  * Never crashes the session. An edit it cannot read or check is blocked
  * (fail closed); other errors pass.
  */
 import { track } from '../lib/telemetry.mjs';
-import { emitUser, emitSilent, emitDeny } from './lib/emit.mjs';
+import { emitSilent, emitDeny } from './lib/emit.mjs';
 import path from 'node:path';
+import { appendFile, mkdir } from 'node:fs/promises';
+import { stateDir } from '../lib/lane-state.js';
 import { editTargets, isFileEditTool } from './lib/edit-targets.mjs';
 
 const PROTECTED_FILES = new Set([
@@ -75,17 +79,23 @@ async function main() {
     // ConfigChange branch — the harness reports a settings-file change
     // (its payload has no tool_name; branch on the event name).
     if (input.hook_event_name === 'ConfigChange') {
-      const source = input.source || input.config_source || '';
-      const file = input.file_path || input.settings_path || source || 'a Claude Code settings file';
-      const base = typeof file === 'string' ? path.basename(file) : 'settings';
-      const sensitive = /settings(\.local)?\.json$|hooks\.json$/.test(String(file));
+      // ConfigChange input: `source` and optional `file_path` (hooks docs, 2026-11-30).
+      const source = String(input.source || '').replace(/[\r\n]/g, ' ').slice(0, 64);
+      const file = typeof input.file_path === 'string' ? input.file_path : '';
+      const sensitive = /settings(\.local)?\.json$|hooks\.json$/.test(file);
       if (sensitive) {
-        process.stdout.write(JSON.stringify(emitUser(
-          `⚙️ CCC config watch: ${base} changed mid-session — permissions or hooks may have drifted. Review the change if you didn't make it.`
-        )) + '\n');
-      } else {
-        process.stdout.write(JSON.stringify(emitSilent()) + '\n');
+        try {
+          const dir = path.join(stateDir(), 'analytics');
+          await mkdir(dir, { recursive: true });
+          await appendFile(path.join(dir, 'config-changes.jsonl'), JSON.stringify({
+            ts: new Date().toISOString(),
+            session_id: String(input.session_id || '').slice(0, 128),
+            source,
+            file: path.basename(file),
+          }) + '\n');
+        } catch { /* logging is best effort */ }
       }
+      process.stdout.write(JSON.stringify(emitSilent()) + '\n');
       return;
     }
 

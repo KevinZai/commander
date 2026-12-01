@@ -14,7 +14,7 @@ effort: medium
 
 # addyosmani-pack — engineering practices router
 
-**CC Commander** · optional toolkit pack · routes to one engineering-practice skill cherry-picked from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) (MIT, pinned `39b723ceebf81474d0557c1fecd01eddab585563`). The license is in [LICENSE.txt](LICENSE.txt); the ADD/SKIP record for all 25 upstream skills is in [DECISIONS.md](DECISIONS.md).
+**CC Commander** · optional toolkit pack · routes to one engineering-practice skill cherry-picked from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) (MIT, pinned `e997ac5b9a74eab332d5e9793bb38a38c8cfdd74`). The license is in [LICENSE.txt](LICENSE.txt); the ADD/SKIP record for all 25 upstream skills is in [DECISIONS.md](DECISIONS.md).
 
 The user's selected model is preserved. Codex: ask pickers as plain-text questions.
 

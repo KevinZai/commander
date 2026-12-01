@@ -77,8 +77,14 @@ const reviewed = await pipeline(
       'If you cannot confirm it, answer refuted=true.\n' +
       `Dimension: ${review.key}\nFinding: ${f.severity} | ${f.title} @ ${f.file}\nEvidence: ${f.evidence}`,
       { label: `verify:${f.file}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore', effort: 'high' }
-    ).then(v => ({ ...f, dimension: review.key, confirmed: !!v && v.refuted === false, verifierReason: v ? v.reason : 'verifier failed' }))
-  )).then(vs => ({ ...review, findings: vs.filter(Boolean) }))
+    ).then(v => v
+      ? { ...f, dimension: review.key, confirmed: v.refuted === false, verifierReason: v.reason }
+      : { ...f, dimension: review.key, confirmed: false, unverified: true, verifierReason: 'verifier failed; not verified' })
+  )).then(vs => {
+    // A finding whose verifier returned nothing is unverified, not refuted.
+    const done = vs.filter(Boolean)
+    return { ...review, findings: done.filter(f => !f.unverified), unverified: review.unverified.concat(done.filter(f => f.unverified)), verifierFailed: done.some(f => f.unverified) }
+  })
 )
 
 const dims = reviewed.filter(Boolean)
@@ -89,7 +95,8 @@ const grouped = SEVERITY_ORDER.reduce((acc, s) => {
 }, {})
 const blockers = grouped.critical.length + grouped.high.length
 const uncovered = dims.filter(d => !d.covered).map(d => d.key)
-const verdict = blockers > 0 ? 'request-changes' : (confirmed.length || uncovered.length ? 'comment' : 'approve')
+const verifierFailed = dims.some(d => d.verifierFailed)
+const verdict = blockers > 0 ? 'request-changes' : (confirmed.length || uncovered.length || verifierFailed ? 'comment' : 'approve')
 const unverified = dims.flatMap(d => d.unverified.map(f => ({ ...f, dimension: d.key })))
 
 return { base: BASE, verdict, blockers, total: confirmed.length, bySeverity: grouped, uncovered, unverified }

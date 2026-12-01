@@ -210,3 +210,20 @@ test('collectFleetState merges complete markers over status markers', () => {
   assert.equal(state.workers[0].status, 'failed');
   assert.equal(state.workers[0].commit, 'db13e8496b0db429c161ab598b295173243cd6bf');
 });
+
+// CC-2226 (ex CC-2207, L302-11): after an upgrade a retry writes a hashed completion marker next to the legacy
+// `<id>-complete.json`. The newest completion wins, not the one whose filename sorts last.
+test('collectFleetState lets the newest completion marker win over a legacy one', () => {
+  const fleet = require('../cowork-plugin/skills/ccc-fleet/lib/fleet-status.js');
+  const root = mkTmp();
+  writeComplete(root, 'w1', { exit_code: 0 });   // legacy marker, no completed_at
+  const hourAgo = (Date.now() - 60 * 60 * 1000) / 1000;
+  fs.utimesSync(path.join(root, 'w1-complete.json'), hourAgo, hourAgo);
+  fleet.writeCompletionMarker('w1', { exit_code: 1 }, { root });
+  const state = collectFleetState({ stateDir: root });
+  const w1 = state.workers.filter((w) => w.id === 'w1');
+  assert.equal(w1.length, 1);
+  assert.equal(w1[0].status, 'failed');
+  assert.equal(w1[0].exitCode, 1);
+  fs.rmSync(root, { recursive: true, force: true });
+});

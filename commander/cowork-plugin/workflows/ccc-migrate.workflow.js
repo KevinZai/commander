@@ -13,13 +13,17 @@ export const meta = {
 //   pattern: string     what to find
 //   transform: string   how to change each site
 //   verify?: string     how to confirm a site (default: the file parses and its tests pass)
-//   maxSites?: number   sites migrated in this run (default 200, max 1000); the rest are returned as remaining
+//   maxSites?: number   sites migrated in this run (default 200, max 450); the rest are returned as remaining
+//
+// A run may start at most 1,000 agents (code.claude.com/docs/en/workflows, fetched
+// 2026-11-30). Each site costs a worker and a verifier, plus one discovery agent,
+// so 450 sites (901 agents) stays under the limit.
 if (!args || !args.pattern || !args.transform) {
   throw new Error('ccc-migrate requires args: { pattern, transform, verify?, maxSites? }')
 }
 const { pattern, transform } = args
 const VERIFY = args.verify || 'the file still parses and the existing tests that cover it pass'
-const MAX_SITES = Math.max(1, Math.min(1000, args.maxSites || 200))
+const MAX_SITES = Math.max(1, Math.min(450, args.maxSites || 200))
 
 const SITES_SCHEMA = {
   type: 'object',
@@ -90,14 +94,17 @@ const results = await pipeline(
       `Try to refute the claim: confirm the transform landed, check that ${VERIFY}, and look for collateral damage (broken imports, syntax, adjacent behavior). ` +
       'If the worktree is missing or you cannot confirm the change, answer refuted=true.',
       { label: `verify:${r.file}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore', effort: 'high' }
-    ).then(v => ({ ...r, verified: !!v && v.refuted === false, verifierNote: v ? v.reason : 'verifier failed; treated as unverified' }))
+    ).then(v => v
+      ? { ...r, verified: v.refuted === false, verifierNote: v.reason }
+      : { ...r, verified: false, unverified: true, verifierNote: 'verifier failed; not verified' })
   }
 )
 
 const rows = results.map((r, i) => r || { file: sites[i].file, changed: false, verified: false, note: 'stage threw' })
 const ok = rows.filter(r => r.changed && r.verified)
-const failed = rows.filter(r => r.changed && !r.verified)
+const failed = rows.filter(r => r.changed && !r.verified && !r.unverified)
+const unverified = rows.filter(r => r.changed && r.unverified)
 const skipped = rows.filter(r => !r.changed)
-log(`Migrated ${ok.length}/${sites.length}: ${failed.length} failed verification, ${skipped.length} unchanged`)
+log(`Migrated ${ok.length}/${sites.length}: ${failed.length} failed verification, ${unverified.length} not verified, ${skipped.length} unchanged`)
 
-return { pattern, transform, sites: allSites.length, attempted: sites.length, ok: ok.length, failed, skipped, remaining, results: rows }
+return { pattern, transform, sites: allSites.length, attempted: sites.length, ok: ok.length, failed, unverified, skipped, remaining, results: rows }

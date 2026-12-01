@@ -37,7 +37,7 @@ const REQUIRED_AGENT_FIELDS = [
   'sandbox_mode',
   'developer_instructions',
 ];
-// Codex hook surface (platform facts §3.3, 12 events). The build may emit any
+// Codex hook surface (platform facts §3.3, 14 events). The build may emit any
 // subset; the base five must always be present.
 const BASE_CODEX_HOOK_EVENTS = [
   'SessionStart',
@@ -55,6 +55,8 @@ const VALID_CODEX_HOOK_EVENTS = new Set([
   'PostCompact',
   'SessionEnd',
   'Interrupt',
+  'PreModelRequest',
+  'PostModelRequest',
 ]);
 // Claude-only events with no Codex counterpart.
 const DROPPED_CLAUDE_HOOK_EVENTS = ['Notification', 'PostToolUseFailure', 'PostToolBatch', 'StopFailure'];

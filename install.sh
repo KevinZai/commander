@@ -1184,8 +1184,15 @@ var statusInactive = null;
 if (cfg.statusLine && typeof cfg.statusLine.command === 'string') {
   var sl = /\$HOME\/\.claude\/lib\/([\w.-]+)/.exec(cfg.statusLine.command);
   var slWhy = sl ? installedProblem('lib', sl[1], 'lib') : null;
+  var slFile = sl ? sl[1] : null;
+  // statusline.sh sources lib/statusline-superfleet.sh whenever that file exists and a Superfleet run is set, so the
+  // helper must verify too (CC-2226, ex CC-2207 L302-03).
+  if (!slWhy && sl && sl[1] === 'statusline.sh') {
+    slWhy = installedProblem('lib', 'statusline-superfleet.sh', 'lib');
+    if (slWhy) slFile = 'statusline-superfleet.sh';
+  }
   if (slWhy) {
-    statusInactive = 'lib/' + sl[1] + ': ' + slWhy;
+    statusInactive = 'lib/' + slFile + ': ' + slWhy;
     delete cfg.statusLine;
   } else {
     cfg.statusLine.command = cfg.statusLine.command.split('$HOME/.claude/lib/').join(path.join(root, 'lib').replace(/[\\"$`]/g, '\\$&') + '/');
