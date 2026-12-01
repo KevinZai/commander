@@ -32,7 +32,7 @@ const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const TRACKED_REPOS = [
   'anthropics/claude-code',
   'anthropics/claude-plugins-official',
-  'affaan-m/everything-claude-code',
+  'affaan-m/ECC',
   'code-yeongyu/oh-my-openagent',
   'thedotmack/claude-mem',
   'NousResearch/hermes-agent',

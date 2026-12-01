@@ -21,31 +21,114 @@ jobs:
 
       - name: Check for submodule updates
         id: check
+        env:
+          BODY_FILE: ${{ runner.temp }}/upstream-sync-body.md
         run: |
-          git submodule update --remote --init
-          CHANGES=$(git diff --name-only)
-          if [ -z "$CHANGES" ]; then
-            echo "has_updates=false" >> $GITHUB_OUTPUT
-            echo "No submodule updates found"
+          set -euo pipefail
+          # Shared hold list, licence pattern and gates (tested in tests/vendor-workflows.test.js).
+          . "$GITHUB_WORKSPACE/scripts/vendor-gates.sh"
+          # Read the submodule list up front: a failed read stops the job.
+          PATHS_FILE="$RUNNER_TEMP/vendor-paths"
+          vendor_paths > "$PATHS_FILE"
+          BUMPS_FILE="$RUNNER_TEMP/upstream-sync-bumps.md"
+          HELD_FILE="$RUNNER_TEMP/upstream-sync-held.md"
+          : > "$BUMPS_FILE"
+          : > "$HELD_FILE"
+          BUMPED=0
+          BUMPED_PATHS=""
+          HELD=0
+          ERRORS=0
+
+          while IFS=$'\t' read -r NAME SUB_PATH; do
+            if [ "$SUB_PATH" = "$VENDOR_HOLD" ]; then
+              continue
+            fi
+            OLD_SHA="$(git rev-parse "HEAD:$SUB_PATH")"
+            OLD_SHORT="$(git rev-parse --short "$OLD_SHA")"
+            # Moves the submodule to the tip of its .gitmodules branch (default: upstream HEAD).
+            if ! git submodule update --quiet --remote --init -- "$SUB_PATH"; then
+              git -C "$SUB_PATH" checkout --quiet --detach "$OLD_SHA" > /dev/null 2>&1 || true
+              echo "- \`$SUB_PATH\`: error: could not update" >> "$HELD_FILE"
+              ERRORS=$((ERRORS + 1))
+              continue
+            fi
+            NEW_SHA="$(git -C "$SUB_PATH" rev-parse HEAD)"
+            if [ "$NEW_SHA" = "$OLD_SHA" ]; then
+              continue
+            fi
+            NEW_SHORT="$(git -C "$SUB_PATH" rev-parse --short "$NEW_SHA")"
+            GATE=0
+            GATE_OUT="$(vendor_gate "$SUB_PATH" "$OLD_SHA" "$NEW_SHA")" || GATE=$?
+            if [ "$GATE" -eq 0 ]; then
+              {
+                echo "### $NAME"
+                echo ""
+                echo "Updated from \`$OLD_SHORT\` to \`$NEW_SHORT\`"
+                echo ""
+                git -C "$SUB_PATH" log --oneline -n 20 "$OLD_SHA..$NEW_SHA" | sed "s/^/- /"
+                echo ""
+              } >> "$BUMPS_FILE"
+              BUMPED=$((BUMPED + 1))
+              BUMPED_PATHS="$BUMPED_PATHS$SUB_PATH"$'\n'
+              continue
+            fi
+            # Not taken: put the submodule back on its pin so the PR cannot carry it.
+            if ! git -C "$SUB_PATH" checkout --quiet --detach "$OLD_SHA"; then
+              echo "- \`$SUB_PATH\`: error: could not return to the pin \`$OLD_SHORT\`" >> "$HELD_FILE"
+              ERRORS=$((ERRORS + 1))
+              continue
+            fi
+            case "$GATE" in
+              10)
+                echo "- \`$SUB_PATH\`: held at \`$OLD_SHORT\`: \`$NEW_SHORT\` is not a fast-forward of the pin" >> "$HELD_FILE"
+                HELD=$((HELD + 1)) ;;
+              11)
+                echo "- \`$SUB_PATH\`: held at \`$OLD_SHORT\`: licence files changed ($(printf '%s\n' "$GATE_OUT" | sed -n '1,5p' | tr '\n' ' ' | sed 's/ $//'))" >> "$HELD_FILE"
+                HELD=$((HELD + 1)) ;;
+              *)
+                echo "- \`$SUB_PATH\`: error: could not compare \`$OLD_SHORT\` with \`$NEW_SHORT\`" >> "$HELD_FILE"
+                ERRORS=$((ERRORS + 1)) ;;
+            esac
+          done < "$PATHS_FILE"
+
+          {
+            echo "## Submodule Updates"
+            echo ""
+            echo "Each update is a fast-forward of the old pin with no licence-file change. \`$VENDOR_HOLD\` is held by policy and was not checked."
+            echo ""
+            cat "$BUMPS_FILE"
+            if [ -s "$HELD_FILE" ]; then
+              echo "## Held for review or failed"
+              echo ""
+              cat "$HELD_FILE"
+            fi
+          } > "$BODY_FILE"
+          cat "$BODY_FILE" >> "$GITHUB_STEP_SUMMARY"
+          echo "held=$HELD" >> "$GITHUB_OUTPUT"
+          echo "errors=$ERRORS" >> "$GITHUB_OUTPUT"
+
+          # The PR step commits every working-tree change, so the tree must hold exactly the
+          # reported bumps (unstaged gitlinks only, nothing staged).
+          if ! vendor_tree_matches "$BUMPED_PATHS"; then
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "::error::The working tree does not match the report; no PR is opened."
+            exit 1
+          fi
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "::error::$ERRORS submodule error(s); no PR is opened. See the job summary."
+            exit 1
+          fi
+          if [ "$BUMPED" -gt 0 ]; then
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+            echo "Bumps: $(printf '%s' "$BUMPED_PATHS" | tr '\n' ' ')"
           else
-            echo "has_updates=true" >> $GITHUB_OUTPUT
-            echo "Updates found in: $CHANGES"
-
-            echo "## Submodule Updates" > /tmp/pr-body.md
-            echo "" >> /tmp/pr-body.md
-
-            git submodule foreach --quiet '
-              LOCAL=$(git rev-parse HEAD@{1} 2>/dev/null || echo "unknown")
-              REMOTE=$(git rev-parse HEAD)
-              if [ "$LOCAL" != "$REMOTE" ] && [ "$LOCAL" != "unknown" ]; then
-                echo "### $name" >> /tmp/pr-body.md
-                echo "" >> /tmp/pr-body.md
-                echo "Updated from \`${LOCAL:0:7}\` to \`${REMOTE:0:7}\`" >> /tmp/pr-body.md
-                echo "" >> /tmp/pr-body.md
-                git log --oneline $LOCAL..$REMOTE | head -20 | sed "s/^/- /" >> /tmp/pr-body.md
-                echo "" >> /tmp/pr-body.md
-              fi
-            '
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "No submodule updates taken"
+            if [ "$HELD" -gt 0 ]; then
+              echo "::error::No submodule updated: $HELD held for review. See the job summary."
+              exit 1
+            fi
           fi
 
       - name: Create Pull Request
@@ -55,7 +138,13 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: 'chore: update submodules to latest upstream'
           title: 'chore: weekly submodule sync'
-          body-path: /tmp/pr-body.md
+          body-path: ${{ runner.temp }}/upstream-sync-body.md
           branch: chore/upstream-sync
           delete-branch: true
           labels: dependencies,automated
+
+      - name: Fail when a submodule was held for review
+        if: steps.check.outputs.held != '0'
+        run: |
+          echo "::error::${{ steps.check.outputs.held }} submodule(s) held for review; the PR lists them."
+          exit 1

@@ -9,15 +9,20 @@ The following skills contain code adapted from Apache-2.0 licensed sources:
 - brand-guidelines — derived from Anthropic official skills
 - canvas-design — derived from Anthropic official skills
 - claude-api — derived from Anthropic official skills
+- frontend-design (`skills/ccc-design/frontend-design`) — derived from Anthropic official skills
 - internal-comms — derived from Anthropic official skills
 - slack-gif-creator — derived from Anthropic official skills
 - theme-factory — derived from Anthropic official skills
 - webapp-testing — derived from Anthropic official skills
 - web-artifacts-builder — derived from Anthropic official skills
 
-Each skill directory contains the full Apache 2.0 LICENSE.txt file with complete terms. These skills are redistributed under the same Apache-2.0 license.
+Each skill directory contains the full Apache 2.0 LICENSE.txt file with complete terms, copied from anthropics/skills at `e4bb5d96` (2026-11-16) with upstream's `Copyright 2026 Anthropic, PBC.` line where upstream has one. These skills are redistributed under the same Apache-2.0 license.
 
 For full license text and notices from upstream projects, see the LICENSE.txt file in each skill's directory.
+
+### Fonts under the SIL Open Font License 1.1 (canvas-design)
+
+`skills/ccc-design/canvas-design/canvas-fonts/` holds 54 TrueType font files in 27 families, copied unchanged with the rest of Anthropic's canvas-design skill (all 81 files byte-identical to anthropics/skills at `e4bb5d96`, checked 2026-11-30). The fonts are not Apache-2.0: each family is licensed under the SIL Open Font License 1.1, and its `<Family>-OFL.txt` beside the font files carries the copyright notice and full licence text. They ship in the npm package. OFL-1.1 allows bundling and redistributing the fonts with software, provided each font keeps its copyright notice and licence and is not sold by itself.
 
 ## MIT-Derived Skills (tstack)
 
@@ -38,6 +43,7 @@ The following plugin skills are adapted from [t3dotgg/tstack](https://github.com
 Vendor packages under `vendor/` are git submodules, each under its own license; the full table is in `vendor/LICENSE`.
 
 - claude-code-playground (`vendor/claude-code-playground`, https://github.com/anthropics/claude-code-playground) — owned by Anthropic, PBC — Apache License 2.0. Upstream describes it as an Anthropic DevRel playground, provided as-is and not an official Anthropic product.
+- mengto-skills (`vendor/mengto-skills`, https://github.com/MengTo/Skills) — MIT. From the pin recorded in `docs/UPSTREAMS.md` (2026-11-30), some of its demo folders also hold three.js files under their MIT text and Geist font files (Copyright (c) 2023 Vercel) under the SIL Open Font License 1.1. `vendor/` is not part of the npm package and CC Commander copies none of these assets into its own tree, so none of MengTo's fonts are redistributed. (The OFL-1.1 fonts that do ship are canvas-design's; see above.)
 
 ## MIT-Derived Skills (ponytail)
 
@@ -59,11 +65,11 @@ These toolkit skills only describe how to install and route to upstream projects
 
 ## MIT-Derived Skills (addyosmani-pack)
 
-`skills/addyosmani-pack/` holds 13 skills copied from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), pinned at `39b723ceebf81474d0557c1fecd01eddab585563`. MIT License, Copyright (c) 2025 Addy Osmani; the full text is in `skills/addyosmani-pack/LICENSE.txt`. CC Commander changes are marked "CCC safety:" (git-workflow-and-versioning, constraint-driven-development and its floor-guard reference, browser-testing-with-devtools, doubt-driven-development). `DECISIONS.md` lists the 12 upstream skills left out and the Commander skill covering each.
+`skills/addyosmani-pack/` holds 13 skills copied from [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), pinned at `e997ac5b9a74eab332d5e9793bb38a38c8cfdd74`. MIT License, Copyright (c) 2025 Addy Osmani; the full text is in `skills/addyosmani-pack/LICENSE.txt`. CC Commander changes are marked "CCC safety:" (git-workflow-and-versioning, constraint-driven-development and its floor-guard reference, browser-testing-with-devtools, doubt-driven-development). `DECISIONS.md` lists the 12 upstream skills left out and the Commander skill covering each.
 
 ## MIT-Derived Skills (specialist-pack)
 
-`skills/specialist-pack/` holds 24 skills cherry-picked from four MIT repositories, with each license in `skills/specialist-pack/licenses/`: [Jeffallan/claude-skills](https://github.com/Jeffallan/claude-skills) at `67c1961b180dc92cf08983344627109e983e8f51` (18 skills), [wshobson/agents](https://github.com/wshobson/agents) at `9c61ab243def98f72da12abd41cfcf5bcd91af9d` (4), [VoltAgent/awesome-claude-code-subagents](https://github.com/VoltAgent/awesome-claude-code-subagents) at `ed74d115b7fb7026a22a4f816a8e3250f425e3b4` (1, converted from a subagent to a skill) and [levnikolaevich/claude-code-skills](https://github.com/levnikolaevich/claude-code-skills) at `809845957a79a8e470d97a794ab7f19fa4f246b7` (1). `DECISIONS.md` lists what was added, skipped and edited. Local changes are marked "CCC safety:" in chaos-engineer, solidity-security, kubernetes-specialist and gitops-workflow; each sub-skill folder carries its source license; other fixes are listed in `skills/specialist-pack/DECISIONS.md`.
+`skills/specialist-pack/` holds 24 skills cherry-picked from four MIT repositories, with each license in `skills/specialist-pack/licenses/`: [Jeffallan/claude-skills](https://github.com/Jeffallan/claude-skills) at `f0bd7caf859d265bcb7399a491f7ebdf87d7fc5c` (18 skills), [wshobson/agents](https://github.com/wshobson/agents) at `c96b5f6552dba32e4492307493ee613581430715` (4), [VoltAgent/awesome-claude-code-subagents](https://github.com/VoltAgent/awesome-claude-code-subagents) at `ed74d115b7fb7026a22a4f816a8e3250f425e3b4` (1, converted from a subagent to a skill) and [levnikolaevich/claude-code-skills](https://github.com/levnikolaevich/claude-code-skills) at `809845957a79a8e470d97a794ab7f19fa4f246b7` (1). `DECISIONS.md` lists what was added, skipped and edited. Local changes are marked "CCC safety:" in chaos-engineer, solidity-security, kubernetes-specialist and gitops-workflow; each sub-skill folder carries its source license; other fixes are listed in `skills/specialist-pack/DECISIONS.md`.
 
 ## MIT-Derived Skills (jezweb-pack)
 

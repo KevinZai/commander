@@ -11,7 +11,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: fullstack-guardian, fastapi-expert, test-master, django-storages-s3
+  related-skills: fullstack-guardian, fastapi-expert, test-master, django-storages-s3, flask-expert
 ---
 
 # Django Expert
@@ -174,6 +174,6 @@ Maintained by [@jeffallan](https://github.com/jeffallan), Principal Consultant a
 ## Source
 
 - Repo: https://github.com/Jeffallan/claude-skills
-- Path: `skills/django-expert/`
-- Pinned sha: `67c1961b180dc92cf08983344627109e983e8f51`
+- Path: `plugin/skills/django-expert/`
+- Pinned sha: `f0bd7caf859d265bcb7399a491f7ebdf87d7fc5c`
 - License: MIT, full text in `LICENSE.txt` beside this file (also at `skills/specialist-pack/licenses/Jeffallan_claude-skills-LICENSE.txt`)
