@@ -29,6 +29,16 @@ if (!STRICT_SEMVER.test(version)) {
   if (version.indexOf('+') !== -1) process.stderr.write('  Build metadata (+...) is not supported: release tags and install-remote.sh refs cannot carry it.\n');
   process.exit(1);
 }
+// The tag v<version> must also be a ref git creates and install-remote.sh accepts (CC-2226, ex CC-2207 L302-10).
+// Strict semver leaves only two ways to fail: a ref component ending in `.lock`, which `git check-ref-format`
+// rejects, and a ref longer than install-remote.sh's 128-character CCC_REF limit.
+var TAG = 'v' + version;
+if (/\.lock$/.test(TAG) || TAG.length > 128) {
+  process.stderr.write('ERROR: the release tag ' + JSON.stringify(TAG) + ' would be refused: '
+    + (TAG.length > 128 ? 'longer than the 128 characters install-remote.sh accepts' : 'git does not allow a tag ending in ".lock"')
+    + '\n');
+  process.exit(1);
+}
 
 var MANIFESTS = [
   path.join(ROOT, 'package.json'),
@@ -67,7 +77,19 @@ var LOCKFILES = [
 var TEXT_FILES = [
   { path: path.join(ROOT, 'install-remote.sh'), patterns: [/^(CCC_SHIPPED_REF="v)[^"]+(")$/m, /(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] },
   { path: path.join(ROOT, 'guides', 'quickstart-beginner.md'), patterns: [/(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] },
-];
+].concat([
+  // Docs that show the release-pinned installer download (Codex deep audit M10, CC-2226).
+  ['mintlify-docs', 'faq.mdx'],
+  ['mintlify-docs', 'features', 'compatibility.mdx'],
+  ['mintlify-docs', 'introduction.mdx'],
+  ['mintlify-docs', 'plugin', 'upgrade.mdx'],
+  ['mintlify-docs', 'quickstart.mdx'],
+  ['mintlify-docs', 'why-ccc.mdx'],
+  ['.claude', 'product-marketing-context.md'],
+  ['video', 'src', 'data', 'stats.ts'],
+].map(function (parts) {
+  return { path: path.join.apply(path, [ROOT].concat(parts)), patterns: [/(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] };
+}));
 
 var plan = [];      // { path, beforeBytes, afterBytes, tempPath, summary[], mode }
 var errors = [];

@@ -124,6 +124,13 @@ if [[ $FULL -eq 1 ]]; then
     fail "Replace the link with the directory it points to, or remove the link yourself, then re-run."
     exit 1
   fi
+  # A regular file (or anything else that is not a directory) would pass here and fail the identity re-check
+  # only after the plugin purge, leaving a partial reset (CC-2226, ex CC-2207 L302-16).
+  if [[ -e "$STATE_DIR" && ! -d "$STATE_DIR" ]]; then
+    fail "$STATE_DIR is not a directory; nothing was changed."
+    fail "Move or remove that file yourself, then re-run."
+    exit 1
+  fi
   if [[ -d "$STATE_DIR" ]]; then
     STATE_PHYS="$(cd -P "${HOME}/.claude" && pwd -P)/commander"
     STATE_INODE="$(inode_of "$STATE_DIR")"

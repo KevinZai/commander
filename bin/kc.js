@@ -58,6 +58,7 @@ if (flags.includes('--help') || flags.includes('-h')) {
   console.log('  --savings    Estimated savings vs all-Opus baseline (today / month / all-time)');
   console.log('  --repair     Fix corrupt state');
   console.log('  --simple     Menu-only mode (no tmux split)');
+  console.log('  --split      Tmux split mode even when config.json sets launchMode "simple"');
   console.log('  --update     Pull latest + reinstall');
   console.log('  --dispatch   Headless: ccc --dispatch [--agent NAME --json --model X --max-turns N --budget N --cwd PATH] -- "task"');
   console.log('  --list-skills  List all skills (add --json for JSON)');
@@ -150,7 +151,9 @@ if (flags.includes('--update')) {
       console.log('\n  Updated via npm.\n');
     } catch (e) {
       console.error('  npm update failed: ' + e.message);
-      console.log('  Try: curl -fsSL https://raw.githubusercontent.com/KevinZai/commander/main/install-remote.sh | bash\n');
+      // The release-pinned installer, never main piped into bash (Codex deep audit M10, CC-2226).
+      var pinV = require(path.join(__dirname, '..', 'package.json')).version;
+      console.log('  Try: curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v' + pinV + '/install-remote.sh && bash install-remote.sh\n');
       process.exit(1);
     }
     process.exit(0);
@@ -907,22 +910,23 @@ if (flags.includes('--dispatch')) {
   }
 }
 if (!dispatching) {
-  if (flags.includes('--simple') || process.env.CCC_TMUX_SESSION || process.env.CCC_SIMPLE) {
-    // Simple mode: menu only (also used when already inside tmux split)
+  // --simple/--split, CCC_SIMPLE, CCC_TMUX_SESSION (already inside the split), a terminal, and the launchMode
+  // saved by /ccc-settings in the lane's config.json decide the mode (CC-2211; commander/lib/launch-mode.js).
+  var launchConfig = {};
+  try { launchConfig = JSON.parse(fs.readFileSync(require(path.join(__dirname,'..','commander','lib','lane')).readable('config.json'), 'utf8')) || {}; } catch (_e) { launchConfig = {}; }
+  var mode = require(path.join(__dirname,'..','commander','lib','launch-mode')).launchMode({
+    flags: flags, env: process.env, config: launchConfig, isTTY: Boolean(process.stdout.isTTY),
+  });
+  if (mode === 'simple') {
+    // Simple mode: menu only (also used when already inside tmux split or without a terminal)
     var KitCommander = require(path.join(__dirname,'..','commander','engine'));
     new KitCommander().start().catch(function(err) { console.error('CC Commander error:', err.message); process.exit(1); });
   } else {
-    // Default: launch tmux split mode
+    // Split mode: launch tmux split
     var cp2 = require('child_process');
     var splitScript = path.join(__dirname, 'ccc-split.sh');
     try {
-      if (!process.stdout.isTTY) {
-        // Not a terminal (piped/scripted) — fall back to simple
-        var KitCommander2 = require(path.join(__dirname,'..','commander','engine'));
-        new KitCommander2().start().catch(function(err) { console.error('CC Commander error:', err.message); process.exit(1); });
-      } else {
-        cp2.execFileSync('bash', [splitScript], { stdio: 'inherit' });
-      }
+      cp2.execFileSync('bash', [splitScript], { stdio: 'inherit' });
     } catch(_e) {
       // tmux not available — fall back to simple
       var KitCommander3 = require(path.join(__dirname,'..','commander','engine'));

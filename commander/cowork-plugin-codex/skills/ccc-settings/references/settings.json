@@ -44,7 +44,7 @@
     {
       "key": "m",
       "label": "Change launch mode",
-      "description": "Simple or Advanced (split)",
+      "description": "Tmux split (default) or simple single pane",
       "action": "settings_launch_mode"
     },
     {

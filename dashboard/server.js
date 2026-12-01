@@ -365,7 +365,18 @@ function startServer(options = {}) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Whether the module at moduleUrl is the script node was started with. The URL percent-encodes characters such as a
+// space, so it is compared as a path, and argv[1] is resolved through any symlink (CC-2210, CC-2226).
+function isEntryPoint(moduleUrl, argv1) {
+  if (!argv1) return false;
+  try {
+    return fileURLToPath(moduleUrl) === fs.realpathSync(argv1);
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint(import.meta.url, process.argv[1])) {
   startServer()
     .then((server) => {
       const address = server.address();
@@ -387,6 +398,7 @@ export {
   HOST,
   VERSION,
   createServer,
+  isEntryPoint,
   isSafeSessionFilename,
   listSessions,
   readSessionFile,

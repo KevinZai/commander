@@ -7,8 +7,9 @@
 //
 // Activation (the 90-day leading signal) is reported as UNAVAILABLE. The
 // plugin sends its once-per-install `first_result` event (lib/activation.mjs)
-// to the hosted /v1/events endpoint, which only bumps a process-local counter
-// and discards the event (apps/mcp-server-cloud/src/routes/events.ts). Nothing
+// to the hosted /v1/events endpoint, which does not accept it yet: the event
+// allowlist in apps/mcp-server-cloud/src/routes/events.ts has no first_result,
+// so the endpoint answers 400 "Invalid or disallowed event name". Nothing
 // reaches PostHog, so a query here would always read zero. activation carries
 // null figures and a reason until a retained, privacy-compatible aggregate
 // exists (an open decision for Kevin). The north-star figure,
@@ -40,7 +41,7 @@ export const ACTIVATION_METRICS = {
 };
 
 export const ACTIVATION_UNAVAILABLE_REASON =
-  'first_result goes to the hosted /v1/events endpoint, which keeps only a process-local counter and discards the event; no retained aggregate exists for this report to read.';
+  'the hosted /v1/events endpoint does not accept first_result yet (its event allowlist rejects it), so the event is never stored; no retained aggregate exists for this report to read.';
 
 function posthogQuery(apiKey) {
   return async function query(hql) {

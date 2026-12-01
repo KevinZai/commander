@@ -89,22 +89,6 @@ if [[ -n "$PINNED_COMMIT" ]]; then
   PINNED_COMMIT="$(printf '%s' "$PINNED_COMMIT" | tr '[:upper:]' '[:lower:]')"
 fi
 
-# ── Claude Code CLI ──────────────────────────────────────────────────────────
-# Never installed globally without an explicit opt-in.
-
-if command -v claude &>/dev/null; then
-  echo -e "  ${GREEN}✓${NC} Claude Code CLI found"
-elif [[ "${CCC_INSTALL_CLI:-}" == "1" ]]; then
-  echo -e "  ${AMBER}!${NC} Claude Code CLI not found. Running: npm install -g @anthropic-ai/claude-code"
-  npm install -g @anthropic-ai/claude-code
-  command -v claude &>/dev/null || fail "Failed to install Claude Code CLI. Try: npm install -g @anthropic-ai/claude-code"
-  echo -e "  ${GREEN}✓${NC} Claude Code CLI installed"
-  CLI_INSTALLED=1
-else
-  echo -e "  ${AMBER}!${NC} Claude Code CLI not found. Install it from https://code.claude.com"
-  echo -e "    ${DIM}(or re-run with CCC_INSTALL_CLI=1 to npm install it globally). Continuing with the kit.${NC}"
-fi
-
 # ── Resolve the release to install ───────────────────────────────────────────
 
 if [[ "$REF" == "latest" ]]; then
@@ -154,7 +138,7 @@ git -C "$INSTALL_DIR" fetch --quiet --depth 1 origin "$FETCH_SPEC" 2>/dev/null \
 FETCHED="$(git -C "$INSTALL_DIR" rev-parse --verify 'FETCH_HEAD^{commit}')"
 # Checked before checkout, so a mismatch leaves the working tree as it was.
 # What a refusal at this point leaves behind: no checkout and no install, but possibly a new checkout dir holding
-# the fetched objects and a Claude Code CLI installed above (Codex #302).
+# the fetched objects (Codex #302). The Claude Code CLI is installed only later, after these checks.
 left_behind() {
   local note="Nothing was checked out or installed; "
   if [[ "${CREATED_DIR:-0}" == "1" ]]; then
@@ -162,7 +146,6 @@ left_behind() {
   else
     note+="$INSTALL_DIR stays at its previous commit (the fetched objects are kept in its .git)."
   fi
-  [[ "${CLI_INSTALLED:-0}" == "1" ]] && note+=" The Claude Code CLI installed above stays installed."
   printf '%s' "$note"
 }
 if [[ -n "$EXPECTED_COMMIT" && "$FETCHED" != "$EXPECTED_COMMIT" ]]; then
@@ -192,6 +175,22 @@ done
 echo -e "  ${GREEN}✓${NC} Source: ${WHITE}${origin}${NC} @ ${WHITE}${REF}${NC}"
 echo -e "  ${GREEN}✓${NC} Commit: ${WHITE}${COMMIT}${NC}"
 echo -e "    ${DIM}(origin and commit checked; compare the commit with the release page — no signature is verified)${NC}"
+
+# ── Claude Code CLI ──────────────────────────────────────────────────────────
+# Never installed globally without an explicit opt-in, and only after the checkout above verified, so a refused
+# release leaves no global package behind (CC-2226, ex CC-2207 L302-08).
+
+if command -v claude &>/dev/null; then
+  echo -e "  ${GREEN}✓${NC} Claude Code CLI found"
+elif [[ "${CCC_INSTALL_CLI:-}" == "1" ]]; then
+  echo -e "  ${AMBER}!${NC} Claude Code CLI not found. Running: npm install -g @anthropic-ai/claude-code"
+  npm install -g @anthropic-ai/claude-code
+  command -v claude &>/dev/null || fail "Failed to install Claude Code CLI. Try: npm install -g @anthropic-ai/claude-code"
+  echo -e "  ${GREEN}✓${NC} Claude Code CLI installed"
+else
+  echo -e "  ${AMBER}!${NC} Claude Code CLI not found. Install it from https://code.claude.com"
+  echo -e "    ${DIM}(or re-run with CCC_INSTALL_CLI=1 to npm install it globally). Continuing with the kit.${NC}"
+fi
 
 # ── Run the installer ────────────────────────────────────────────────────────
 

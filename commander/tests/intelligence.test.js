@@ -474,5 +474,10 @@ test('every dispatch path binds cwd to the imported project directory', function
   var id = require('../lib/tmux-dispatch').dispatch('t', null, { exec: exec, sleep: function() {}, write: function() {}, claudeBin: 'claude', authCheck: false, cwd: '/tmp/proj dir' });
   assert.ok(id);
   var split = calls.find(function(a) { return a[0] === 'split-window'; });
-  assert.deepStrictEqual(split.slice(-2), ['-c', '/tmp/proj dir']);
+  // The pane's start directory is a tmux option, so it comes before the Claude Code command line (CC-2226,
+  // ex CC-2207 L302-01: split-window now runs `claude --session-id <id> -- <task>` as the pane's process).
+  var c = split.indexOf('-c');
+  assert.ok(c !== -1, JSON.stringify(split));
+  assert.strictEqual(split[c + 1], '/tmp/proj dir');
+  assert.ok(c < split.indexOf('claude'), 'tmux options precede the command');
 });

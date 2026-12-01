@@ -39,7 +39,10 @@ module.exports = {
   },
 
   async settings_launch_mode(_engine, _tui, _state, _choice) {
-    process.stdout.write('\x0a  Use "ccc --split" to launch in tmux tab mode.\x0a');
+    // CC-2211: bin/kc.js reads launchMode from the lane's config.json (commander/lib/launch-mode.js).
+    process.stdout.write('\x0a  ccc starts in tmux split mode when a terminal and tmux are available.'
+      + '\x0a  Set "launchMode": "simple" in config.json (or /ccc-settings) for a single pane;'
+      + '\x0a  "ccc --simple" and "ccc --split" override it for one launch.\x0a');
     return { next: 'settings' };
   },
 

@@ -60,7 +60,7 @@ For each setting, ask as below. Value pickers list the 🟢 option first; put th
 | Auto-routing | Picker: 🟢 auto (clear matches run the skill, close ones show a menu; default) / always (power user: likely matches run their skill too, weak ones get a one-line hint, and subagents get matching skills) / suggest (always a menu, never auto-runs) / off (no routing and no what-next menu). Read by the routing hook from the next prompt on; a `CCC_ROUTE_MODE` environment variable overrides it, so mention it when set | `routeMode` |
 | Theme (CLI-only) | Picker: 🟢 Claude Anthropic (default) / OLED Black / Matrix / Surprise me. Apply with `ccc --theme <name>` when available, else it takes effect on the next `ccc` launch | `theme` |
 | Animations (CLI-only) | Picker: 🟢 enable (default) / disable (for slow terminals, screen readers or CI). Disabling also means `CC_NO_ANIMATION=1` in the shell profile; print the line for the user to add | `animations` |
-| Launch mode (CLI-only) | Picker: 🟢 simple (single pane, default) / advanced (tabbed tmux split, `ccc --split`) | `launchMode` |
+| Launch mode (CLI-only) | Picker: 🟢 split (tmux split when a terminal and tmux are available; default) / simple (menu in a single pane, like `ccc --simple`). Write `"split"` or `"simple"`. `ccc --simple`, `ccc --split` and `CCC_SIMPLE=1` override it for one launch | `launchMode` |
 
 File shape (placeholders, not real values):
 
@@ -71,7 +71,7 @@ File shape (placeholders, not real values):
   "routeMode": "auto",
   "theme": "claude-anthropic",
   "animations": true,
-  "launchMode": "simple",
+  "launchMode": "split",
   "linear": { "teamId": "<team key>", "projectId": "<project slug>" }
 }
 ```
@@ -190,7 +190,7 @@ options:
   - label: "Animations"
     description: "Currently: <animations>; disabling also needs CC_NO_ANIMATION=1."
   - label: "Launch mode"
-    description: "Currently: <launchMode>; simple single pane or tmux split."
+    description: "Currently: <launchMode>; tmux split (default) or simple single pane."
 ```
 
 Claude Code settings:

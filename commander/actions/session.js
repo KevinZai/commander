@@ -33,7 +33,8 @@ module.exports = {
   async resume_with_summary(engine, tui, state, _choice) {
     try {
       var act = state.getActiveSession();
-      if (act) { state.completeSession(act.id, 'restarted'); await engine.executeBuild('Continue: ' + act.task); }
+      // Restart where the session ran (CC-2226, ex CC-2207 L302-02); a legacy unbound session uses the active project.
+      if (act) { state.completeSession(act.id, 'restarted'); await engine.executeBuild('Continue: ' + act.task, { projectDir: act.projectDir }); }
     } catch(_e) {
       process.stdout.write('\x0a  Error: ' + (_e.message || 'Unknown error') + '\x0a');
       try { require('../error-logger').log(_e, 'resume_with_summary'); } catch(_) {}

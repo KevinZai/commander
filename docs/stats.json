@@ -10,7 +10,7 @@
   "weekly_active_installs": 0,
   "activation": {
     "available": false,
-    "reason": "first_result goes to the hosted /v1/events endpoint, which keeps only a process-local counter and discards the event; no retained aggregate exists for this report to read.",
+    "reason": "the hosted /v1/events endpoint does not accept first_result yet (its event allowlist rejects it), so the event is never stored; no retained aggregate exists for this report to read.",
     "window_days": 30,
     "installs": null,
     "first_results": null,
