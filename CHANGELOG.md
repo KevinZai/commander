@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [8.1.8] - 2026-12-01
 
 ### Added
 - **Platform facts refreshed to Claude Code 2.1.332, Agent SDK 0.3.332 and Codex 0.172.0 (CC-2226).** `docs/reference/platform-facts-2026-10.md` now lists 34 hook events (`PreSkillShellCommand`, 2.1.332), the six events where `if` applies, `onFailure` on mcp_tool hooks (2.1.328) and its exceptions, the SessionEnd 1.5 s budget, matcher rules, exit codes, the 10,000-character cap, the events that discard `systemMessage`, the corrected TaskCompleted/TeammateIdle row, the 2.1.328-2.1.331 Code Mode changes, manifest `$schema`, `engines`, `network` and `optionalDependencies`, reserved names, required userConfig `title`/`description`, the full `claude plugin` subcommand list, workflow limits (1,000 agents per run, 4,096 items per call, concurrency 1-256), the six eval grader types and flags, Opus 4.5's deprecation, the thinking rule for current models, per-provider aliases, Claude Code's `medium` default effort, GPT-6.2 Codex routing, `gpt-6.1-terra`, `gpt-5.5` retired for ChatGPT sign-in, Codex's 14 hook events, `exec` flags, project trust and feature flags. Sources and fetch dates are cited per section.
