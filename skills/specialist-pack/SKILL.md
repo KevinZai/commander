@@ -26,7 +26,7 @@ Each lives at `${CLAUDE_SKILL_DIR}/<sub-skill>/SKILL.md` (repo fallback: `skills
 - `nestjs-expert` — NestJS modules, controllers, DTOs, guards, interceptors, testing
 - `angular-architect` — Angular 17+ standalone components, signals, NgRx, RxJS, routing
 - `spring-boot-engineer` — Spring Boot 3.x, Spring Security 6, Data JPA, WebFlux
-- `dotnet-core-expert` — .NET 8 minimal APIs, clean architecture, EF Core, cloud-native services
+- `dotnet-core-expert` — .NET 10 minimal APIs, clean architecture, EF Core, cloud-native services (flags MediatR's licence before adding it)
 - `cpp-pro` — modern C++20/23, templates, memory and performance, CMake
 - `elixir-expert` — Elixir, OTP supervision, GenServer, Phoenix and LiveView
 - `graphql-architect` — GraphQL schemas, Apollo Federation, subscriptions, DataLoader

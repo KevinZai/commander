@@ -22,7 +22,7 @@ The directory reads one plugin folder from a GitHub repository (the folder that 
 - Publisher: `.github/workflows/publish-directory-mirror.yml` pushes a fast-forward commit to `KevinZai/cc-commander-plugin` after a green Release run for a `v*` tag. It needs the public repo to exist and a `MIRROR_PUSH_TOKEN` secret; until then the publish job fails on purpose.
 - The mirror renames the plugin to `cc-commander` (display name "CC Commander"), rewrites the `commander:` namespace to `cc-commander:`, writes a listing description with counts read from disk (and fails if it says "Fable"), drops the nested mod manifest and `tests/`, and adds `LICENSE` plus a marker file.
 
-Alternative: submit `KevinZai/commander` with plugin path `commander/cowork-plugin`. The portal's size limits (50 MiB archive, 10,000 files) apply to the whole repository, and the repo is far past the file limit (the ecosystem catalog under `skills/` alone is over 1,400 files). The mirror stays the right choice, and it is one more reason for `cli-split-plan.md`.
+Alternative: submit `KevinZai/commander` with plugin path `commander/cowork-plugin`. The portal's size limits (50 MiB archive, 256 MiB unpacked, 10,000 files and folders) apply to the whole repository. Measured on 2026-11-30 with `git archive HEAD`, the monorepo fits them (35 MiB gzipped, 4,221 files, 1,664 folders; submodule contents are not in the archive). The mirror stays the right choice for its own name, namespace and a review surface that holds only the plugin.
 
 ## Pre-submission checklist mapped to the repo
 

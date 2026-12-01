@@ -50,7 +50,10 @@ async function refresh($: EngineInterface): Promise<void> {
       live.root = `${configDir.replace(/\/+$/, '')}/commander`
       live.legacyRoot = `${legacy}/commander`
     }
-    const key = sessionKey(await $.env.get('CLAUDE_SESSION_ID'))
+    // The cost hooks name their file after the hook input's session_id, which is
+    // the session's id: $.session.id (mods API). The env var is a fallback.
+    const id = await $.session.id().catch(() => undefined)
+    const key = sessionKey(typeof id === 'string' && id !== '' ? id : await $.env.get('CLAUDE_SESSION_ID'))
     const [state, starts, stops, cost, update, now] = await Promise.all([
       // state.json is user state: read the legacy copy until the lane has its own.
       readCached($, 'state.json').then(text =>
@@ -94,7 +97,10 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Answers its own command: no Claude turn, nothing for the model to read.
+  // Answers its own command without starting a Claude turn. With `immediate` set
+  // and no `isTextDisplayOnly`, Claude can still read the summary text
+  // (code.claude.com/docs/en/plugins/mods/api, fetched 2026-11-30); it is a short
+  // status line with nothing private in it.
   on('command.run', { command: 'ccc-hud' }, async ($, e) => {
     const arg = (e.args ?? '').trim().toLowerCase()
     if (arg === 'off') live.isHidden = true

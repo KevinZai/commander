@@ -64,6 +64,21 @@
       "sensitive": true
     }
   },
+  "network": {
+    "hosts": [
+      "raw.githubusercontent.com",
+      "registry.npmjs.org",
+      "context7.com",
+      "commanderplugin.com",
+      "mcp.commanderplugin.com",
+      "commander-mcp.fly.dev",
+      "api.github.com",
+      "github.com",
+      "api.linear.app",
+      "api.telegram.org",
+      "127.0.0.1"
+    ]
+  },
   "experimental": {
     "monitors": "./monitors/monitors.json"
   },

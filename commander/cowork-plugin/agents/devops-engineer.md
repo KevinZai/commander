@@ -15,7 +15,6 @@ tools:
   - Grep
 skills:
   - ccc-devops
-  - ccc-ci
 maxTurns: 40
 ---
 

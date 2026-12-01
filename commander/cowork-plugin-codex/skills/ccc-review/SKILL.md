@@ -104,7 +104,7 @@ Workflow({
 
 It reviews security 35%, correctness 25%, performance 25%, maintainability 15%, and returns only verified findings with a verdict.
 
-**Branch review, built-in engine.** Invoke the built-in review with the Skill tool: `skill: "code-review"`, `args: "--max-findings all"` (a number caps the list). Carry its verdicts into the report in step 7; a finding it returns without a verdict is PLAUSIBLE.
+**Branch review, built-in engine.** Invoke the built-in review with the Skill tool: `skill: "code-review"`, `args: "--max-findings all"` (a number caps the list). Carry its verdicts into the report in step 7; a finding it returns without a verdict is PLAUSIBLE. Since Claude Code 2.1.329 it reports only bugs and CLAUDE.md violations, labelled Important, Pre-existing or Nit: map Important to 🟠 High (🔴 Critical if it is a security or data-loss bug), list Pre-existing findings in their own "Pre-existing" group, and keep Nit as ℹ️ Nit. It no longer covers cleanups; offer the built-in `/simplify` for reuse and simplification.
 
 **Security audit.**
 

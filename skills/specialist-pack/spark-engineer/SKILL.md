@@ -118,7 +118,7 @@ df_cleaned.unpersist()  # Release when done
 ### MUST DO
 - Use DataFrame API over RDD for structured data processing
 - Define explicit schemas for production pipelines
-- Partition data appropriately (200-1000 partitions per executor core)
+- Size partitions by data volume (roughly 128-256MB each as a rule of thumb, at least 2-3 tasks per core in the cluster) and leave AQE on to coalesce shuffle partitions
 - Cache intermediate results only when reused multiple times
 - Use broadcast joins for small dimension tables (<200MB)
 - Handle data skew with salting or custom partitioning
@@ -162,6 +162,6 @@ Maintained by [@jeffallan](https://github.com/jeffallan), Principal Consultant a
 ## Source
 
 - Repo: https://github.com/Jeffallan/claude-skills
-- Path: `skills/spark-engineer/`
-- Pinned sha: `67c1961b180dc92cf08983344627109e983e8f51`
+- Path: `plugin/skills/spark-engineer/`
+- Pinned sha: `f0bd7caf859d265bcb7399a491f7ebdf87d7fc5c`
 - License: MIT, full text in `LICENSE.txt` beside this file (also at `skills/specialist-pack/licenses/Jeffallan_claude-skills-LICENSE.txt`)

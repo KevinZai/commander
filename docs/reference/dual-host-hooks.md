@@ -11,12 +11,12 @@ One set of Node hook scripts and one `hooks/hooks.json` serve both hosts. This p
 | Plugin root | Codex sets `PLUGIN_ROOT` and `PLUGIN_DATA`, plus `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` as compatibility aliases. Claude Code sets only the `CLAUDE_*` pair. `${CLAUDE_PLUGIN_ROOT}` therefore resolves on both hosts and is never rewritten. |
 | Manifest | `.codex-plugin/plugin.json` declares `"hooks": "./hooks.json"`; the Claude plugin loads `hooks/hooks.json` by convention. |
 | Events | Codex supports a subset of Claude Code's events. Claude-only events are dropped from the mirror (`commander/adapters/codex/hook-event-map.json`). |
-| Handler fields | Codex has no `args`, `onFailure`, `if` or `once`, and skips `async` handlers. Translation strips `onFailure` (the advisory handlers set `"continue"` for Claude Code's Code Mode) and `async`, and clamps the timeout so the handler still runs, synchronously. |
+| Handler fields | Codex has no `args`, `onFailure`, `if` or `once`. Translation strips `onFailure`: the advisory handlers' `"continue"` and the `"block"` on the PreToolUse dispatcher (secret guard) and `config-protection`, which therefore fail closed on Claude Code only; on Codex a crash or timeout of either guard lets the call go ahead. Current Codex docs run `async` handlers in the background (checked 2026-11-30), but earlier releases skipped them, so translation still strips `async` and clamps the timeout so the handler runs synchronously on every version. |
 | Output | Use fields both hosts accept: `continue`, `suppressOutput`, `systemMessage`, `hookSpecificOutput.additionalContext` on UserPromptSubmit, and top-level `decision: "block"` + `reason` on Stop. |
 | Host detection | A hook that must behave differently branches on `PLUGIN_ROOT` (set = Codex) or the mirror path. The routing hook uses `detectHost()` in `hooks/lib/route-scorer.mjs`; `CCC_SOURCE_APP=codex\|claude-code` overrides it. |
 | Menus | The routing hook (`intent-classifier.js`) asks Claude Code for `AskUserQuestion` (up to 4 options, 🟢 first) and Codex for `request_user_input` (up to 3 options, "(Recommended)" first) with `$ccc-*` names. `CCC_ROUTE_MENU=list` asks for a numbered list on either host. |
 
-A new hook is dual-host if it uses the quoted command form, reads only the common input fields (`session_id`, `cwd`, `hook_event_name`, `transcript_path`), emits only the output fields above, and branches on the host for anything host-specific. `commander/tests/dual-host-hooks.test.js` checks this contract for the routing hook.
+A new hook is dual-host if it uses the quoted command form, reads only the common input fields both hosts send (`session_id`, `cwd`, `hook_event_name`, `transcript_path`; Claude Code adds more, see platform facts §2.2), emits only the output fields above, and branches on the host for anything host-specific. `commander/tests/dual-host-hooks.test.js` checks this contract for the routing hook.
 
 ## Codex one-time hook trust
 

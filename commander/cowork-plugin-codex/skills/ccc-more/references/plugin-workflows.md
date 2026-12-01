@@ -13,8 +13,8 @@ Every workflow starts parallel agents and returns one structured result to the s
 | `/commander:ccc-audit` | Repo health scorecard: one finder per dimension, each finding adversarially verified | `target` (`.`), `dimensions` (any of quality, security, performance, deps, tests, docs, ci; default all), `maxPerDimension` (12) | `/ccc-xray full` |
 | `/commander:ccc-deep-review` | Branch review against a base ref, severity-grouped verdict, findings refuted or confirmed | `base` (`main`), `maxPerDimension` (15) | `/ccc-review` |
 | `/commander:ccc-fleet-run` | Multi-agent run: fan-out with verifiers, pipeline, judge panel, or debate | `mode` (`fanout` · `pipeline` · `judge` · `debate`, required); `tasks` (fanout, pipeline ≥ 2) or `task` (judge, debate); `attempts` (3), `lenses` | `/ccc-fleet` (Agent-based flow) |
-| `/commander:ccc-migrate` | Site-by-site migration, each site transformed in its own worktree and checked by a skeptic | `pattern`, `transform` (required); `verify`, `maxSites` (200) | `/ccc-fleet` migration path |
-| `/commander:ccc-prompt-audit` | Per-file verdict of plugin prompts against `docs/PROMPT-STANDARD.md`; read-only | `root` (`commander/cowork-plugin`), `paths`, `standard`, `maxFiles` (400) | none; say so |
+| `/commander:ccc-migrate` | Site-by-site migration, each site transformed in its own worktree and checked by a skeptic | `pattern`, `transform` (required); `verify`, `maxSites` (200, max 450) | `/ccc-fleet` migration path |
+| `/commander:ccc-prompt-audit` | Per-file verdict of plugin prompts against `docs/PROMPT-STANDARD.md`; read-only | `root` (`commander/cowork-plugin`), `paths`, `standard`, `maxFiles` (400, max 500) | none; say so |
 | `/commander:ccc-release-audit` | Go or no-go with blockers after running every repository release gate; read-only | `version`, `skipTests`, `postRelease`, `repo`, `site` | none; say so |
 
 Notes:

@@ -17,7 +17,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: true
-          fetch-depth: 1
+          # Full history in the superproject and the submodules: the fast-forward and
+          # licence checks below compare the pinned commit with the new one.
+          fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -31,93 +33,135 @@ jobs:
 
       - name: Audit submodules + capture report
         id: audit
+        env:
+          BODY_FILE: ${{ runner.temp }}/vendor-pr-body.md
         run: |
           set -euo pipefail
-          REPORT_FILE="$(mktemp)"
-          echo "" > "$REPORT_FILE"
-          UPDATED_COUNT=0
-          UPDATED_LIST=""
+          # Shared hold list, licence pattern and gates (tested in tests/vendor-workflows.test.js).
+          . "$GITHUB_WORKSPACE/scripts/vendor-gates.sh"
           DATE_STR="$(date -u +%Y-%m-%d)"
           echo "date=$DATE_STR" >> "$GITHUB_OUTPUT"
+          UPDATED_COUNT=0
+          UPDATED_LIST=""
+          UPDATED_PATHS=""
+          FLAGGED=0
+          ERRORS=0
+          START_SHA="$(git rev-parse HEAD)"
+          # Read the submodule list up front: a failed read stops the job instead of
+          # looking like a run with nothing to update.
+          PATHS_FILE="$RUNNER_TEMP/vendor-paths"
+          vendor_paths > "$PATHS_FILE"
 
-          while IFS= read -r line; do
-            # Skip empty lines and uninitialized submodules (lines starting with -)
-            [ -z "$line" ] && continue
-            case "$line" in
-              -*) continue ;;
-            esac
-
-            # Extract path (second field) — works for both " sha path (ref)" and "+sha path (ref)"
-            SUB_PATH=$(echo "$line" | awk '{print $2}')
-            [ -z "$SUB_PATH" ] && continue
-            [ ! -d "$SUB_PATH" ] && continue
-
-            (
-              cd "$SUB_PATH"
-              OLD_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
-              git fetch --quiet origin 2>/dev/null || git fetch --quiet || true
-              DEFAULT_BRANCH=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@' || echo main)
-              NEW_SHA=$(git rev-parse --short "origin/$DEFAULT_BRANCH" 2>/dev/null || echo "$OLD_SHA")
-              echo "$SUB_PATH|$OLD_SHA|$NEW_SHA|$DEFAULT_BRANCH"
-            ) >> "$REPORT_FILE" || true
-          done < <(git submodule status)
-
-          # Build PR body
           {
             echo "## Vendor submodule audit — $DATE_STR"
             echo ""
-            echo "| Submodule | Old SHA | New SHA | Compare |"
-            echo "|-----------|---------|---------|---------|"
-          } > pr-body.md
+            echo "| Submodule | Old SHA | New SHA | Result |"
+            echo "|-----------|---------|---------|--------|"
+          } > "$BODY_FILE"
+          row() { echo "| \`$1\` | \`$2\` | \`$3\` | $4 |" >> "$BODY_FILE"; }
+          # Undo a failed update: unstage the gitlink and put the submodule back on its pin.
+          restore() {
+            git reset --quiet -- "$1" > /dev/null 2>&1 || true
+            git -C "$1" checkout --quiet --detach "$2" > /dev/null 2>&1 || true
+          }
 
-          while IFS='|' read -r sub_path old_sha new_sha branch; do
-            [ -z "$sub_path" ] && continue
-            if [ "$old_sha" != "$new_sha" ] && [ "$new_sha" != "unknown" ]; then
-              # Get remote URL for compare link
-              REMOTE_URL=$(git -C "$sub_path" config --get remote.origin.url 2>/dev/null || echo "")
-              # Normalise SSH URL to HTTPS for compare link
-              COMPARE_URL=$(echo "$REMOTE_URL" | sed -e 's@^git@@' -e 's@^:@https://@' -e 's@\.git$@@' -e 's@^git+@@')
-              if [ -n "$COMPARE_URL" ]; then
-                COMPARE="[${old_sha}...${new_sha}](${COMPARE_URL}/compare/${old_sha}...${new_sha})"
-              else
-                COMPARE="${old_sha}...${new_sha}"
-              fi
-              echo "| \`$sub_path\` | \`$old_sha\` | \`$new_sha\` | $COMPARE |" >> pr-body.md
-
-              # Apply the update
-              if git submodule update --remote --rebase "$sub_path"; then
-                git add "$sub_path"
-                git commit -m "chore(vendor): update $(basename "$sub_path") ${old_sha}..${new_sha}" || true
-                UPDATED_COUNT=$((UPDATED_COUNT + 1))
-                UPDATED_LIST="$UPDATED_LIST $(basename "$sub_path")"
-              fi
+          while IFS=$'\t' read -r NAME SUB_PATH; do
+            if [ "$SUB_PATH" = "$VENDOR_HOLD" ]; then
+              row "$SUB_PATH" "-" "-" "held by policy; not checked"
+              continue
             fi
-          done < "$REPORT_FILE"
+            OLD_SHA="$(git rev-parse "HEAD:$SUB_PATH")"
+            OLD_SHORT="$(git rev-parse --short "$OLD_SHA")"
+            if [ ! -e "$SUB_PATH/.git" ]; then
+              row "$SUB_PATH" "$OLD_SHORT" "-" "error: submodule not checked out"
+              ERRORS=$((ERRORS + 1))
+              continue
+            fi
+            # Track the branch .gitmodules names; otherwise the upstream default branch.
+            BRANCH="$(git config -f .gitmodules --get "submodule.$NAME.branch" || true)"
+            if [ -z "$BRANCH" ]; then
+              BRANCH="$(git -C "$SUB_PATH" ls-remote --symref origin HEAD | awk '/^ref:/ { sub("refs/heads/", "", $2); print $2; exit }' || true)"
+            fi
+            if [ "$(git -C "$SUB_PATH" rev-parse --is-shallow-repository)" = "true" ]; then
+              git -C "$SUB_PATH" fetch --quiet --unshallow origin || true
+            fi
+            if [ -z "$BRANCH" ] || ! git -C "$SUB_PATH" fetch --quiet origin "$BRANCH"; then
+              row "$SUB_PATH" "$OLD_SHORT" "-" "error: could not fetch \`${BRANCH:-the default branch}\`"
+              ERRORS=$((ERRORS + 1))
+              continue
+            fi
+            NEW_SHA="$(git -C "$SUB_PATH" rev-parse FETCH_HEAD)"
+            NEW_SHORT="$(git -C "$SUB_PATH" rev-parse --short "$NEW_SHA")"
+            if [ "$NEW_SHA" = "$OLD_SHA" ]; then
+              continue
+            fi
+            GATE=0
+            GATE_OUT="$(vendor_gate "$SUB_PATH" "$OLD_SHA" "$NEW_SHA")" || GATE=$?
+            case "$GATE" in
+              0) ;;
+              10)
+                row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "held: \`$BRANCH\` is not a fast-forward of the pin"
+                FLAGGED=$((FLAGGED + 1))
+                continue ;;
+              11)
+                row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "held: licence files changed ($(printf '%s\n' "$GATE_OUT" | sed -n '1,5p' | tr '\n' ' ' | sed 's/ $//')); review before bumping"
+                FLAGGED=$((FLAGGED + 1))
+                continue ;;
+              *)
+                row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "error: could not compare the pin with \`$BRANCH\`"
+                ERRORS=$((ERRORS + 1))
+                continue ;;
+            esac
+            if git -C "$SUB_PATH" checkout --quiet --detach "$NEW_SHA" \
+              && git add -- "$SUB_PATH" \
+              && git commit --quiet -m "chore(vendor): update $NAME $OLD_SHORT..$NEW_SHORT"; then
+              row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "updated: $(git -C "$SUB_PATH" rev-list --count "$OLD_SHA..$NEW_SHA") new commit(s) on \`$BRANCH\`"
+              UPDATED_COUNT=$((UPDATED_COUNT + 1))
+              UPDATED_LIST="$UPDATED_LIST $NAME"
+              UPDATED_PATHS="$UPDATED_PATHS$SUB_PATH"$'\n'
+            else
+              restore "$SUB_PATH" "$OLD_SHA"
+              row "$SUB_PATH" "$OLD_SHORT" "$NEW_SHORT" "error: checkout, staging or commit failed; left on the pin"
+              ERRORS=$((ERRORS + 1))
+            fi
+          done < "$PATHS_FILE"
 
           {
             echo ""
-            echo "**Submodules updated:** $UPDATED_COUNT"
+            echo "**Submodules updated:** $UPDATED_COUNT · **held for review:** $FLAGGED · **errors:** $ERRORS"
             echo ""
-            echo "Generated by \`.github/workflows/vendor-update.yml\` — this PR is opened weekly. Review and merge if the changes are clean; close if not."
-          } >> pr-body.md
+            echo "Each update is a fast-forward of the old pin with no licence-file change. Generated by \`.github/workflows/vendor-update.yml\`; review and merge if the changes are clean, close if not."
+          } >> "$BODY_FILE"
+          cat "$BODY_FILE" >> "$GITHUB_STEP_SUMMARY"
 
           echo "updated_count=$UPDATED_COUNT" >> "$GITHUB_OUTPUT"
           echo "updated_list=$UPDATED_LIST" >> "$GITHUB_OUTPUT"
+          echo "flagged=$FLAGGED" >> "$GITHUB_OUTPUT"
+          echo "errors=$ERRORS" >> "$GITHUB_OUTPUT"
+
+          # The PR must hold exactly the reported updates: the commits since checkout touch only
+          # the updated gitlinks and nothing else is staged or modified. Checked before any exit
+          # so a broken tree is reported even when other errors occurred.
+          if ! vendor_tree_matches "$UPDATED_PATHS" "$START_SHA"; then
+            echo "::error::The working tree or the new commits do not match the report; no PR is opened."
+            exit 1
+          fi
+          # Any error means a submodule could not be checked or updated: no PR from this run.
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "::error::$ERRORS submodule error(s); no PR is opened. See the job summary."
+            exit 1
+          fi
+          # A run that updated nothing but held bumps must not pass.
+          if [ "$UPDATED_COUNT" -eq 0 ] && [ "$FLAGGED" -gt 0 ]; then
+            echo "::error::No submodule updated: $FLAGGED held for review. See the job summary."
+            exit 1
+          fi
 
       - name: Run sanity audits
         if: steps.audit.outputs.updated_count != '0'
         run: |
           node scripts/audit-frontmatter.js --check
           node scripts/audit-counts.js --check
-
-      - name: Check for changes
-        id: changes
-        run: |
-          if git diff --quiet HEAD~${{ steps.audit.outputs.updated_count }} 2>/dev/null && [ "${{ steps.audit.outputs.updated_count }}" = "0" ]; then
-            echo "has_changes=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_changes=true" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Open PR with vendor updates
         if: steps.audit.outputs.updated_count != '0'
@@ -127,9 +171,15 @@ jobs:
           branch: vendor/weekly-update-${{ steps.audit.outputs.date }}
           delete-branch: true
           title: "chore(vendor): weekly submodule update ${{ steps.audit.outputs.date }}"
-          body-path: pr-body.md
+          body-path: ${{ runner.temp }}/vendor-pr-body.md
           labels: |
             vendor:auto
             dependencies
           commit-message: |
             chore(vendor): weekly submodule update ${{ steps.audit.outputs.date }}
+
+      - name: Fail when a submodule was held for review
+        if: steps.audit.outputs.flagged != '0'
+        run: |
+          echo "::error::${{ steps.audit.outputs.flagged }} submodule(s) held for review; the PR lists them."
+          exit 1

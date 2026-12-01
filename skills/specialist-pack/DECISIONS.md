@@ -6,8 +6,8 @@ Batch D of the MIT skill integration. 24 specialist skills cherry-picked from fo
 
 | Source | Commit | License copy |
 |---|---|---|
-| Jeffallan/claude-skills | `67c1961b180dc92cf08983344627109e983e8f51` | `licenses/Jeffallan_claude-skills-LICENSE.txt` |
-| wshobson/agents | `9c61ab243def98f72da12abd41cfcf5bcd91af9d` | `licenses/wshobson_agents-LICENSE.txt` |
+| Jeffallan/claude-skills | `f0bd7caf859d265bcb7399a491f7ebdf87d7fc5c` (first copied at `67c1961b`) | `licenses/Jeffallan_claude-skills-LICENSE.txt` |
+| wshobson/agents | `c96b5f6552dba32e4492307493ee613581430715` (first copied at `9c61ab24`) | `licenses/wshobson_agents-LICENSE.txt` |
 | VoltAgent/awesome-claude-code-subagents | `ed74d115b7fb7026a22a4f816a8e3250f425e3b4` | `licenses/VoltAgent_awesome-claude-code-subagents-LICENSE.txt` |
 | levnikolaevich/claude-code-skills | `809845957a79a8e470d97a794ab7f19fa4f246b7` | `licenses/levnikolaevich_claude-code-skills-LICENSE.txt` |
 
@@ -121,3 +121,17 @@ These are example-quality issues in upstream reference material. The marked bloc
 - `godot-gdscript-patterns/references/advanced-patterns.md`: the save system uses one published encryption password.
 - `solidity-security`: the example calls `deposit()`, which neither `SecureBank` version defines, and the overflow test accepts any revert.
 - Missing `legacy-modernizer` references in the FastAPI, NestJS and GraphQL migration guides (GraphQL also names `federation-guide.md`; the bundled file is `federation.md`). Angle-bracket version and digest placeholders are intentional and must be filled in before running.
+
+## Upstream sync (2026-11-30, CC-2226)
+
+Both licences were re-checked at the new commits: the Jeffallan and wshobson `LICENSE` files are byte-identical to the first-copied commits, every Jeffallan skill still carries `license: MIT`, and the four wshobson `plugin.json` files still declare MIT (game-development only bumped its version). Each changed file was taken with a three-way merge (base = first-copied commit, ours = our copy, theirs = new commit), so the Source and Next step sections and every "CCC safety:" or fix line above are kept. All merges were clean.
+
+- Jeffallan/claude-skills `67c1961b` to `f0bd7caf`. Upstream moved every skill from `skills/<name>/` to `plugin/skills/<name>/`; the Source paths follow. Seven of the 18 copied skills changed upstream; the other 11 are byte-identical at both commits.
+  - `dotnet-core-expert` (SKILL.md, `references/clean-architecture.md`): warns that MediatR v13+ is RPL-1.5 or commercial (v12.5.0 is the last Apache-2.0 release) and asks the user before adding it; baseline moves to .NET 10 and C# 14; related skills gain `csharp-developer` (not shipped here).
+  - `embedded-systems` (SKILL.md, `references/microcontroller-programming.md`): the TIM2 handler clears the update flag by writing 0 instead of a read-modify-write, the blink example uses the 16 MHz HSI reset clock with matching PSC/ARR, PA5's mode field is cleared before it is set, and ESP32 leaves the triggers.
+  - `game-developer` (SKILL.md and four references): Unity examples use the built-in `ObjectPool<T>`, a `PlayerController` that compiles against the new Input System, and corrected netcode interpolation.
+  - `spark-engineer` (SKILL.md, `references/partitioning-caching.md`): partition sizing follows the Spark tuning guide (2-3 tasks per core, 128-256 MB as a rule of thumb, keep AQE on).
+  - `angular-architect` (SKILL.md, `references/components.md`): `@for` with `track`, `DestroyRef` import, official docs link.
+  - `django-expert`, `fastapi-expert`: frontmatter `related-skills` gains `flask-expert` (not shipped here).
+- wshobson/agents `9c61ab24` to `c96b5f65`. Only `godot-gdscript-patterns` changed: `references/advanced-patterns.md` types the parsed JSON as `Variant` (inferring from a Variant fails to parse in Godot 4) and `references/details.md` defines the `die()` it calls. `gitops-workflow`, `solidity-security` and `bash-defensive-patterns` are byte-identical at both commits.
+- VoltAgent `ed74d115` and levnikolaevich `80984595` are unchanged upstream.

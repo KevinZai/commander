@@ -2,11 +2,12 @@
  * code-mode.mjs — helpers for Claude Code's Code Mode (experimental, CLI only).
  *
  * In Code Mode, Claude writes JavaScript that makes many tool calls in one step. Two things change for hooks:
- *  - When code can run in the background, UserPromptSubmit command/http/mcp_tool hooks also run on the code's
- *    output, with `source: "poll_event"` in their input. Those turns are not a user prompt: CCC hooks must not log
- *    them as prompts, inject context into them, or block them.
+ *  - On Claude Code 2.1.323-2.1.327, when code can run in the background, UserPromptSubmit command/http/mcp_tool
+ *    hooks also run on the code's output, with `source: "poll_event"` in their input. Those turns are not a user
+ *    prompt: CCC hooks must not log them as prompts, inject context into them, or block them. From 2.1.328
+ *    UserPromptSubmit hooks no longer receive code output; isCodeModePoll stays for the older versions.
  *  - The code itself is a `REPL` tool call whose program is in `tool_input.code`.
- * Source: https://code.claude.com/docs/en/code-mode (read 2026-11-18).
+ * Source: https://code.claude.com/docs/en/code-mode (read 2026-11-30).
  */
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

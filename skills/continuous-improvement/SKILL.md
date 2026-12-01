@@ -40,7 +40,7 @@ These repos are checked for new releases on every scan:
 
 - `anthropics/claude-code` -- official CLI updates
 - `anthropics/claude-plugins-official` -- official plugin directory
-- `affaan-m/everything-claude-code` -- ECC updates
+- `affaan-m/ECC` (formerly `affaan-m/everything-claude-code`) -- ECC updates
 - `code-yeongyu/oh-my-openagent` -- multi-model patterns
 - `thedotmack/claude-mem` -- memory compression
 - `NousResearch/hermes-agent` -- self-improving agent patterns

@@ -7,17 +7,20 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-// Verified 2026-10-13 against docs/reference/platform-facts-2026-10.md §3.3
-// (Codex CLI 0.162.1). Codex supports exactly these 12 hook events. The
-// 2026-07-22 list had 10; Codex has since added SessionEnd and Interrupt.
-// Interrupt has no Claude Code equivalent (see CODEX_ONLY_HOOK_EVENTS and the
-// codex_only section of hook-event-map.json).
+// Verified 2026-11-30 against docs/reference/platform-facts-2026-10.md §3.3
+// (Codex CLI 0.171.0 local, 0.172.0 release notes; learn.chatgpt.com/docs/hooks).
+// Codex supports exactly these 14 hook events. The 2026-10-13 list had 12;
+// 0.164.0 added the observe-only PreModelRequest and PostModelRequest.
+// Interrupt, PreModelRequest and PostModelRequest have no Claude Code
+// equivalent (see CODEX_ONLY_HOOK_EVENTS and the codex_only section of
+// hook-event-map.json).
 //
 // Handler fields Codex understands: type (command | mcp_tool), command,
-// commandWindows, timeout, async (parsed but SKIPPED, so async handlers must
-// translate to synchronous), matcher, statusMessage, additionalContextLimit,
-// server/tool/input. Codex has no args, onFailure, if or once.
-export const CODEX_HOOK_EVENTS_VERIFIED_20261013 = Object.freeze([
+// commandWindows, timeout, async (background hooks in the current docs;
+// Commander still strips it, see hook-event-map.json schema_compat), matcher,
+// statusMessage, additionalContextLimit, server/tool/input. Codex has no
+// args, onFailure, if or once.
+export const CODEX_HOOK_EVENTS_VERIFIED_20261130 = Object.freeze([
   'SessionStart',
   'SubagentStart',
   'PreToolUse',
@@ -30,19 +33,24 @@ export const CODEX_HOOK_EVENTS_VERIFIED_20261013 = Object.freeze([
   'Stop',
   'SessionEnd',
   'Interrupt',
+  'PreModelRequest',
+  'PostModelRequest',
 ]);
 
-// Back-compat aliases -- existing callers import these names. Both now point
-// at the current verified set.
-export const CODEX_HOOK_EVENTS_VERIFIED_20260722 = CODEX_HOOK_EVENTS_VERIFIED_20261013;
-export const CODEX_HOOK_EVENTS_0125 = CODEX_HOOK_EVENTS_VERIFIED_20261013;
+// Back-compat aliases -- existing callers import these names. All point at
+// the current verified set.
+export const CODEX_HOOK_EVENTS_VERIFIED_20261013 = CODEX_HOOK_EVENTS_VERIFIED_20261130;
+export const CODEX_HOOK_EVENTS_VERIFIED_20260722 = CODEX_HOOK_EVENTS_VERIFIED_20261130;
+export const CODEX_HOOK_EVENTS_0125 = CODEX_HOOK_EVENTS_VERIFIED_20261130;
 
 // Codex events with no Claude Code counterpart; nothing in a Claude
 // hooks.json translates to them.
-export const CODEX_ONLY_HOOK_EVENTS = Object.freeze(['Interrupt']);
+export const CODEX_ONLY_HOOK_EVENTS = Object.freeze(['Interrupt', 'PreModelRequest', 'PostModelRequest']);
 
-// Handler fields Codex does not support. Commander's hooks.json never uses
-// them, so it mirrors to Codex unchanged.
+// Handler fields Codex does not support. translate.js strips them: the
+// advisory handlers' onFailure: "continue" and the two guard handlers'
+// onFailure: "block" (Claude Code only; on Codex a crash of those guards
+// fails open).
 export const CODEX_UNSUPPORTED_HANDLER_FIELDS = Object.freeze(['args', 'onFailure', 'if', 'once']);
 
 // Handler fields that pass through translation unchanged.
@@ -84,6 +92,7 @@ export const CLAUDE_EVENTS_DROPPED_BY_CODEX = Object.freeze([
   'WorktreeRemove',
   'PreModelSwitch',
   'PostModelSwitch',
+  'PreSkillShellCommand',
 ]);
 
 export function codexConfigPath(homeDir = os.homedir()) {
@@ -133,23 +142,67 @@ export function compareVersions(left, right) {
   const b = parseCodexVersion(right);
   if (!a || !b) return 0;
 
-  const aParts = a.split(/[.+-]/)[0].split('.').map(Number);
-  const bParts = b.split(/[.+-]/)[0].split('.').map(Number);
+  // Build metadata (+...) is ignored. Major, minor and patch are compared first; when they match,
+  // a prerelease (0.164.0-alpha.1) sorts before its release (0.164.0), as in semver.
+  const split = (v) => {
+    const core = v.split('+')[0];
+    const dash = core.indexOf('-');
+    return {
+      nums: (dash === -1 ? core : core.slice(0, dash)).split('.').map(Number),
+      pre: dash === -1 ? null : core.slice(dash + 1),
+    };
+  };
+  const l = split(a);
+  const r = split(b);
   for (let index = 0; index < 3; index += 1) {
-    const diff = (aParts[index] || 0) - (bParts[index] || 0);
+    const diff = (l.nums[index] || 0) - (r.nums[index] || 0);
     if (diff !== 0) return diff;
+  }
+  if (l.pre === r.pre) return 0;
+  if (l.pre === null) return 1;
+  if (r.pre === null) return -1;
+  const lp = l.pre.split('.');
+  const rp = r.pre.split('.');
+  for (let index = 0; index < Math.max(lp.length, rp.length); index += 1) {
+    if (lp[index] === undefined) return -1;
+    if (rp[index] === undefined) return 1;
+    const ln = /^\d+$/.test(lp[index]);
+    const rn = /^\d+$/.test(rp[index]);
+    if (ln && rn) {
+      // BigInt: a numeric identifier may exceed Number's exact range.
+      const lb = BigInt(lp[index]);
+      const rb = BigInt(rp[index]);
+      if (lb !== rb) return lb < rb ? -1 : 1;
+    } else if (ln !== rn) {
+      return ln ? -1 : 1;
+    } else if (lp[index] !== rp[index]) {
+      return lp[index] < rp[index] ? -1 : 1;
+    }
   }
   return 0;
 }
 
-export function supportedEventsForVersion(_codexVersion) {
-  // No version threshold is documented for hook-event support (re-checked
-  // 2026-10-13 against platform facts §3.3) -- the
-  // prior version-gated split (a lesser "legacy" set below some Codex
-  // version) was an unverified guess. Return the verified set
-  // unconditionally; the codexVersion parameter is kept for API
-  // compatibility and future use if a real threshold is ever documented.
-  return [...CODEX_HOOK_EVENTS_VERIFIED_20261013];
+// Events with a documented first release: PreModelRequest and PostModelRequest
+// arrived in Codex 0.164.0 (release notes, #55144). No threshold is documented
+// for the other twelve, so they are not gated.
+export const CODEX_EVENT_MIN_VERSION = Object.freeze({
+  PreModelRequest: '0.164.0',
+  PostModelRequest: '0.164.0',
+});
+
+function eventAvailable(event, codexVersion) {
+  const min = CODEX_EVENT_MIN_VERSION[event];
+  // Unknown version: assume the current verified surface.
+  if (!min || !parseCodexVersion(codexVersion)) return true;
+  return compareVersions(codexVersion, min) >= 0;
+}
+
+export function supportedEventsForVersion(codexVersion) {
+  return CODEX_HOOK_EVENTS_VERIFIED_20261130.filter(event => eventAvailable(event, codexVersion));
+}
+
+export function codexOnlyEventsForVersion(codexVersion) {
+  return CODEX_ONLY_HOOK_EVENTS.filter(event => eventAvailable(event, codexVersion));
 }
 
 export function detectCodexHookCapabilities(options = {}) {
@@ -162,7 +215,7 @@ export function detectCodexHookCapabilities(options = {}) {
     codexVersion,
     supportedEvents: supportedEventsForVersion(codexVersion),
     droppedFromClaude: [...CLAUDE_EVENTS_DROPPED_BY_CODEX],
-    codexOnlyEvents: [...CODEX_ONLY_HOOK_EVENTS],
+    codexOnlyEvents: codexOnlyEventsForVersion(codexVersion),
   };
 }
 

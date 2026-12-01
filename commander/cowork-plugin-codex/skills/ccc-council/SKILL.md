@@ -30,7 +30,7 @@ The user's session model is preserved; only the delegates use other models. Upst
 1. **Prepare what the council reviews.** Before an audit of your own change, address outstanding PR comments, fix known issues and run the relevant checks, so the delegates review the updated implementation rather than findings you already know. CCC safety: this applies only when the user asked for fixes or a calling workflow owns the change; otherwise list the known issues in the brief instead of editing. Skip fixes to code the user plans to discard.
 2. **Resolve members.** If the user's instructions name members, use those. Otherwise use one strong model from each of three providers at high reasoning effort:
    - Claude: an Agent tool subagent on `opus` or `fable`.
-   - OpenAI: `codex exec -m gpt-6-astra -s read-only --output-last-message <file> "<request>"`. Check `command -v codex` first.
+   - OpenAI: `codex exec -m gpt-6.2-astra -s read-only --output-last-message <file> "<request>"`. Check `command -v codex` first.
    - Third provider: opt-in only. Use a flagship model from a third provider the user has configured (for example a CLI they name). Do not guess a provider and do not install anything.
 3. **Handle a missing member.** CCC safety: if a member is unavailable (no Codex, not signed in, no third provider configured), report which and why, then run with the members you have, labelled clearly as an incomplete council (for example "Council (2 of 3 providers: third provider not configured)"). Never substitute another model and never imply three providers reviewed.
 4. **Brief the delegates.** Give each the request and relevant context (diff command, intent, out-of-scope). For review or feedback, keep delegates read-only: no edits, commits, pushes or PR comments. Start them in parallel.
@@ -46,7 +46,7 @@ The user's session model is preserved; only the delegates use other models. Upst
    | Delegate | Round 1 | Round 2 |
    | --- | --- | --- |
    | Claude (opus) | 7/10 | 9/10 |
-   | OpenAI (gpt-6-astra) | 8/10 | 10/10 |
+   | OpenAI (gpt-6.2-astra) | 8/10 | 10/10 |
    | Third provider | 7/10 | 9/10 |
    ```
 

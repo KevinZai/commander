@@ -8,22 +8,23 @@
  *
  * Reads this session's live record (sessions/active-session-<session_id>.json,
  * hooks/lib/active-session.mjs) and session-state.json.
- * Emits an orientation status message so the model knows it returned from
- * context compaction. Always exits 0. Keep output ≤3 lines to avoid wasting tokens.
+ * On the SessionStart(compact) path it returns an orientation message so the
+ * model and the user know the session came back from compaction; the
+ * orchestrator's mergeResponses() mirrors it into the SessionStart
+ * additionalContext. Always exits 0. Keep output ≤3 lines to avoid wasting tokens.
  *
- * IMPORTANT: 'PostCompact' is not in the harness's hookSpecificOutput.hookEventName
- * allowlist (see hooks/lib/emit.mjs VALID_HOOKSPECIFIC_EVENTS), so the standalone
- * PostCompact path must use emitUser (systemMessage only) — emitBoth here would get
- * its entire output rejected by the harness validator on every compaction. No model
- * context is lost: on the SessionStart-orchestrator path, mergeResponses() in
- * hooks/orchestrator/session-start-orchestrator.js already mirrors systemMessage into
- * the merged SessionStart additionalContext.
+ * The standalone PostCompact path prints silent JSON only. Claude Code discards
+ * a PostCompact hook's `systemMessage` and `continue`, and PostCompact accepts
+ * no hookSpecificOutput (code.claude.com/docs/en/hooks#postcompact, fetched
+ * 2026-11-30), so nothing this path could print reaches the user or the model.
+ * SessionStart fires with source "compact" after every compaction and carries
+ * the re-orientation instead.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { stateDir } from '../lib/lane-state.js';
 import { fileURLToPath } from 'node:url';
-import { emitUser } from './lib/emit.mjs';
+import { emitUser, emitSilent } from './lib/emit.mjs';
 import { sessionKey } from './lib/session-key.mjs';
 import { readActiveSession } from './lib/active-session.mjs';
 
@@ -38,6 +39,8 @@ export async function run({ input: _input, env = process.env, cwd: _cwd } = {}) 
   // print "Context compacted" (#209). The standalone PostCompact hook has no
   // SessionStart source, so it always emits.
   const input = _input && typeof _input === 'object' ? _input : {};
+  // PostCompact discards systemMessage (see header): stay silent there.
+  if (input.hook_event_name === 'PostCompact') return emitSilent();
   const isSessionStart = input.hook_event_name === 'SessionStart' || typeof input.source === 'string';
   if (isSessionStart && input.source !== 'compact') {
     return { continue: true, suppressOutput: true };
@@ -65,8 +68,6 @@ export async function run({ input: _input, env = process.env, cwd: _cwd } = {}) 
       if (state.activeSkill) parts.push(`skill=${state.activeSkill}`);
       if (parts.length) stateInfo = ` [${parts.join(', ')}]`;
     } catch {}
-    // 'PostCompact' isn't in the harness's hookSpecificOutput allowlist — emit
-    // systemMessage only (see file header + hooks/lib/emit.mjs).
     return emitUser(`CCC: Context compacted — re-orienting. ${sessionInfo}${stateInfo}`);
   } catch {
     return { continue: true };

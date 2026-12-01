@@ -362,6 +362,6 @@ After setting up context, confirm:
 ## Source
 
 - Upstream: [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), path `skills/context-engineering/`
-- Pinned commit: `39b723ceebf81474d0557c1fecd01eddab585563`
+- Pinned commit: `e997ac5b9a74eab332d5e9793bb38a38c8cfdd74`
 - License: MIT, Copyright (c) 2025 Addy Osmani. The full text is in `LICENSE.txt` beside this file (and at the root of `skills/addyosmani-pack/`).
 - Copied unchanged into CC Commander except for this section and any lines marked "CCC safety:".

@@ -44,10 +44,10 @@ Make the most minimal changes that satisfy the reviewer. Watch for scope creep a
 
    The change is base to working tree in those paths, with untracked files. Use one diff command in every round. State intent and out-of-scope in 1-2 sentences. Run the covering checks and do not send code this change breaks. Note missing or pre-failing checks in the brief.
 
-2. **Start the reviewer.** CCC safety: the reviewer is OpenAI through the Codex CLI and runs read-only; no other provider is substituted. Check `command -v codex`. If it is missing, report the blocker and stop. Use `gpt-6.1-sol` unless the user names another model (role names and fallbacks live in `commander/adapters/codex/models.js`). Write the brief (step 3) to a file, then run:
+2. **Start the reviewer.** CCC safety: the reviewer is OpenAI through the Codex CLI and runs read-only; no other provider is substituted. Check `command -v codex`. If it is missing, report the blocker and stop. Use `gpt-6.2-sol` unless the user names another model (role names and fallbacks live in `commander/adapters/codex/models.js`). Write the brief (step 3) to a file, then run:
 
    ```
-   codex exec -m gpt-6.1-sol -s read-only --output-last-message <reply-file> "<brief>"
+   codex exec -m gpt-6.2-sol -s read-only --output-last-message <reply-file> "<brief>"
    ```
 
    Read `<reply-file>` for the reply. Inside Codex itself, run the reviewer as a subagent or a second `codex exec`. If the model is rejected or Codex is not signed in, report the blocker; never fall back to a non-OpenAI model. Do not edit scoped files while the review runs, and do not start a second reviewer. A timeout, error or empty reply is not approval: on failure, confirm the process stopped, then restart with the ledger.
