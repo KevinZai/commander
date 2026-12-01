@@ -11,9 +11,9 @@
  *   codex exec -m <id> "reply OK"
  * and reports PASS / FAIL / TIMEOUT in a table.
  *
- * Exit code: 0 only if every `status: 'current'` entry passes (the GPT-6
- * routing targets: gpt-6-astra, gpt-6.1-sol, gpt-6-sol, gpt-6-luna).
- * `legacy` and `retiring` entries (GPT-5.6 family, gpt-5.5) are warn-only —
+ * Exit code: 0 only if every `status: 'current'` entry passes (the routing
+ * targets, read from CODEX_ROUTING in models.js).
+ * `legacy` and `retiring` entries are warn-only —
  * a failure there is printed but never flips the exit code, since Commander
  * routing no longer targets them directly (they're fallback-chain entries).
  * Ids and sources: docs/reference/platform-facts-2026-10.md §3.1.

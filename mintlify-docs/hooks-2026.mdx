@@ -54,9 +54,9 @@ Claude Code exposes five events beyond the 28 Commander registers. Each is skipp
 - **`Setup`** had only a no-op license check, removed because it spent a process and checked nothing. Core is free forever.
 - **`PostToolBatch`** delivers a `tool_calls[]` array with no top-level `tool_name`, so the knowledge-capture handler registered there recorded nothing. `PostToolUse` already captures each call.
 
-## Codex mirror: 12 events
+## Codex mirror: 14 events
 
-The generated Codex plugin (`commander/cowork-plugin-codex/`) carries the handlers for the 12 events Codex CLI supports: `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `Stop`, `SessionStart`, `SessionEnd` and `Interrupt`. Events Codex lacks are dropped by `scripts/build-codex.js` using `hook-event-map.json`. Timeouts ship in seconds, `SessionEnd` is capped at Codex's 3-second limit, and `Interrupt` has no Claude source, so no handler is mapped to it. Codex treats plugin hooks as untrusted until you review them with `/hooks`.
+Codex CLI fires hooks on 14 events (verified 2026-11-30): `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `Stop`, `SessionStart`, `SessionEnd`, `Interrupt`, `PreModelRequest` and `PostModelRequest`. The generated Codex plugin (`commander/cowork-plugin-codex/`) carries handlers for the first 11. Events Codex lacks are dropped by `scripts/build-codex.js` using `hook-event-map.json`. Timeouts ship in seconds, `SessionEnd` is capped at Codex's 3-second limit, and `Interrupt`, `PreModelRequest` and `PostModelRequest` have no Claude source, so no handler is mapped to them. Codex treats plugin hooks as untrusted until you review them with `/hooks`.
 
 ## Handler conventions
 

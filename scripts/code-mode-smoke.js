@@ -6,12 +6,12 @@
  * Code Mode (CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1, Claude Code v2.1.323+) needs an interactive terminal and a
  * signed-in subscription or Console account, so CI cannot start it without secrets. This script runs the
  * part a machine can check, using the real hooks.json commands:
- *   1. every UserPromptSubmit handler, fed `source: "poll_event"` (Code Mode output), passes it silently
- *      and never blocks it;
+ *   1. every UserPromptSubmit handler, fed `source: "poll_event"` (Code Mode output, sent to these hooks
+ *      only on 2.1.323-2.1.327), passes it silently and never blocks it;
  *   2. every PreToolUse handler, fed a `REPL` call and a compound `cd 'app' && git push`, answers within its
  *      timeout with a decision or a pass, and the advisory ones also pass on malformed input;
  *   3. a key literal inside REPL code is denied.
- * Source: code.claude.com/docs/en/code-mode (read 2026-11-18).
+ * Source: code.claude.com/docs/en/code-mode (read 2026-11-30).
  *
  * Usage:
  *   node scripts/code-mode-smoke.js            # hook checks only (no network, no account)

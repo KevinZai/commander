@@ -202,13 +202,15 @@ for (const block of response.content) {
 
 ## Tool Choice
 
+Opus 5.5, Sonnet 5.5 and the Fable models return a 400 error for forced tool use (`tool_choice` type `any` or `tool`). Use `auto`, say in the prompt when the tool should be called, and set `strict: true` on the tool definition so its input matches the schema.
+
 ```typescript
 const response = await client.messages.create({
   model: "claude-opus-5-5",
   max_tokens: 1024,
-  tools: tools,
-  tool_choice: { type: "tool", name: "get_weather" },
-  messages: [{ role: "user", content: "What's the weather in Paris?" }],
+  tools: tools, // each tool defined with strict: true
+  tool_choice: { type: "auto" },
+  messages: [{ role: "user", content: "Use get_weather: what's the weather in Paris?" }],
 });
 ```
 

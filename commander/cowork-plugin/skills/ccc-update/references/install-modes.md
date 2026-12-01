@@ -39,7 +39,7 @@ account into a per-session folder under
 marketplace clone and no `installed_plugins.json` entry by design, so the
 `claude plugin marketplace` CLI sequence has nothing to update.
 
-1. Desktop → Settings → Plugin Marketplace → update (or reinstall) the `commander` entry.
+1. Claude app → Customize → Plugins → open `commander` → **Check for updates** on its marketplace (or remove and add it again).
 2. Fully quit the app (Cmd+Q, not closing the window) and relaunch.
 3. If Desktop still shows the old version: remove the plugin at claude.ai (web), quit Desktop with Cmd+Q, then reinstall.
 
@@ -67,7 +67,7 @@ matches the latest version from Step 1.
 Point at the install guide, not `/ccc-doctor`:
 
 - Claude Code: `/plugin marketplace add KevinZai/commander`, then `/plugin install commander@commander-hub`.
-- Desktop: Settings → Plugin Marketplace → Add from GitHub → `KevinZai/commander`.
+- Claude app, claude.ai or Cowork: Customize → Plugins → Add → Add marketplace → `KevinZai/commander`.
 
 ## Update did not apply
 

@@ -24,7 +24,7 @@ disable-model-invocation: true
 ## When to use / when not to
 
 - Use for a well-specified build that can run for hours with an automated test suite as its bar.
-- Use **Monitor & Maintain** for recurring work (CI watch, doc updater); it is safer than a one-shot YOLO run. For recurring cadence beyond one night, use `/ccc-loop` and a Routine.
+- Use **Monitor & Maintain** for recurring work (CI watch, doc updater); it is safer than a one-shot YOLO run. For recurring cadence beyond one night, use `/ccc-loop` and a cloud scheduled task.
 - Do not use for work that needs continuous creative input, or for deploys and releases (use `/ccc-ship`).
 - To approve permission prompts from a phone while it runs, pair with `/ccc-nightwatch`.
 
@@ -91,19 +91,19 @@ node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console
 3. Load relevant lessons: `ls -t "$CCC_STATE"/knowledge/*.json 2>/dev/null | head -5`, and read the ones that match the task.
 4. Night Mode start time — ask with AskUserQuestion:
    - 🟢 **Start now in this session** — leave the session open; the run stops at 8 hours of wall-clock time.
-   - **One-time Routine at a set time** — invoke the `schedule` skill to create a one-time Routine. It runs in a fresh cloud session against the pushed repository, so the branch must be pushed first. Creating the Routine and pushing each need the user's go now.
+   - **One-time cloud scheduled task at a set time** — invoke the `schedule` skill to create a one-time cloud scheduled task (formerly a Routine). It runs in a fresh cloud session against the pushed repository, so the branch must be pushed first. Creating the task and pushing each need the user's go now.
      1. Push the branch, then confirm it reached the remote (the command prints a ref line; empty output means the push failed):
         ```bash
         git push -u origin night/<task-slug>
         git ls-remote --heads origin night/<task-slug>
         ```
-     2. Create the Routine with the `schedule` skill, then confirm it with the `schedule` skill's list action: the new Routine appears with the chosen one-time run time. If it is missing, report that and do not claim the build is scheduled.
+     2. Create the cloud scheduled task with the `schedule` skill, then confirm it with the `schedule` skill's list action: the new task appears with the chosen one-time run time. If it is missing, report that and do not claim the build is scheduled.
 
 ### 4. Build in cycles (YOLO loop)
 
 Ask how many cycles (3, 🟢 5, or 10). For each cycle:
 
-1. **Build.** Delegate to the `builder` agent with the Agent tool: `model: "opus"` for planning, `model: "sonnet"` for execution, `effort: "xhigh"`, max 100 turns. Self-testing is mandatory: write tests, run the spec's test command, fix failures before moving on. Codex: `codex exec --json -m gpt-6.1-sol` with the same prompt.
+1. **Build.** Delegate to the `builder` agent with the Agent tool: `model: "opus"` for planning, `model: "sonnet"` for execution, `effort: "xhigh"`, max 100 turns. Self-testing is mandatory: write tests, run the spec's test command, fix failures before moving on. Codex: `codex exec --json -m gpt-6.2-sol` with the same prompt.
 2. **Review gate (verifier ≠ worker).** Dispatch a fresh `reviewer` agent, or the `ccc-deep-review` workflow, that did not write the cycle's code. It runs the tests itself, diffs the cycle's commits, and returns pass/fail with findings. The builder never certifies its own cycle; a cycle counts as done only when the reviewer passes it.
 3. **Checkpoint.** Append the cycle, reviewer verdict, test result and cost to `<config dir>/commander/yolo-status.txt` and to `history` in `.claude/loop-state/night-mode.json`. Commit the cycle's work on the branch with a conventional message. Verify all three:
    ```bash
@@ -165,12 +165,12 @@ Each write below needs the user's go in this conversation, asked at the moment i
 - Never run `rm -rf` without explicit user confirmation.
 - Never use `--no-verify`; hook bypass is banned.
 - Never commit secrets, API keys or credentials.
-- Never deploy, publish or post; pushes, Routines, tracker and chat writes each need authorization at the moment.
+- Never deploy, publish or post; pushes, cloud scheduled tasks, tracker and chat writes each need authorization at the moment.
 - If any guardrail would be violated: stop, report the issue, and wait for the user.
 
 ## See also
 
-- `/ccc-loop` — loop taxonomy, Routines and the should-loop gate.
+- `/ccc-loop` — loop taxonomy, cloud scheduled tasks and the should-loop gate.
 - `/ccc-nightwatch` — remote approval while the build runs.
 - `/ccc-yolo-setup` — permission mode and allowlist setup.
 - `/ccc-review` — the independent review pass.

@@ -10,7 +10,7 @@ Ambient session rules for CC Commander. The lead session is a thin control plane
 | One large independent subtask (broad search, isolated implementation) | Agent tool; set `effort` for the brief; `isolation: worktree` when it writes code; background when it runs long |
 | Multi-file, multi-step, audit, migration, repo-wide review that splits into independent parts | Workflow tool (inspect runs with `/workflows`); a plugin workflow when one exists (`/commander:<name>`) |
 | Work that should run on a separate budget or a GPT-6 executor | Codex: `codex exec --json` through `/ccc-orchestrate` or `/ccc-codex` |
-| Recurring or unattended work | `/loop` locally, Routines via `/schedule`, `/goal` for a verifiable stop condition (gate in fable-method Pillar 3) |
+| Recurring or unattended work | `/loop` locally, cloud scheduled tasks (formerly Routines) via `/schedule`, `/goal` for a verifiable stop condition (gate in fable-method Pillar 3) |
 
 - Opus 5.5 delegates readily. Delegate only large, independent, parallelizable work and keep spawn counts low; spawn overhead is real.
 - Prefer `pipeline()` over barriers in workflow scripts so no stage idles waiting on the slowest sibling.

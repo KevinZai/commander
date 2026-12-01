@@ -22,7 +22,8 @@ const REQUIRED_SKILLS = ['ccc', 'ccc-plan', 'ccc-review', 'ccc-doctor', 'ccc-fab
 const FLAGSHIPS = ['ccc-start', 'ccc-xray', 'ccc-plan', 'ccc-build', 'ccc-review', 'ccc-ship'];
 
 const TOP_KEYS = new Set(['schema_version', 'name', 'description', 'tags', 'plugins', 'context', 'execution', 'runs', 'graders', 'expected_outcome']);
-const EXEC_KEYS = new Set(['prompt', 'max_turns', 'timeout_seconds', 'model', 'allowed_tools', 'artifact_publish', 'growthbook_overrides', 'append_system_prompt', 'env']);
+// execution keys per code.claude.com/docs/en/plugin-evals (case.yaml, fetched 2026-11-30; CC-2226 SA-09).
+const EXEC_KEYS = new Set(['prompt', 'max_turns', 'timeout_seconds', 'model', 'allowed_tools', 'disallowed_tools', 'append_system_prompt', 'env']);
 const GRADER_KEYS = {
   regex: new Set(['type', 'name', 'target', 'pattern', 'flags', 'match', 'weight', 'arm']),
   tool_used: new Set(['type', 'name', 'tool', 'input_match', 'min', 'max', 'weight', 'arm']),

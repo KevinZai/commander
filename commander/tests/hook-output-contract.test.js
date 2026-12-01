@@ -132,8 +132,8 @@ describe('hook output contract — runtime (documented fields only)', () => {
 // C. Allowlist: hookSpecificOutput.hookEventName must be harness-valid
 // ---------------------------------------------------------------------------
 // hookSpecificOutput.hookEventName must name an event that accepts a
-// hookSpecificOutput block (platform-facts-2026-10.md §2.2, CLI 2.1.296,
-// verified 2026-10-13: every row except the side-effect-only one) AND must
+// hookSpecificOutput block (platform-facts-2026-10.md §2.2, CLI 2.1.332,
+// verified 2026-11-30: every row except the side-effect-only one) AND must
 // equal the event the hook actually fired under. Suite A drives every hook
 // with a fake event name ('ContractTest') and only whitelists TOP-LEVEL keys —
 // which is exactly how the PostCompact bug shipped green. This section closes
@@ -164,6 +164,15 @@ const VALID_HOOKSPECIFIC_EVENTS = new Set([
   'TeammateIdle',
   'PreCompact',
   'ConfigChange',
+  'PreSkillShellCommand',
+]);
+
+// Events whose hookSpecificOutput documents additionalContext (hooks
+// reference, fetched 2026-11-30); emitModel/emitBoth degrade for the rest.
+const ADDITIONAL_CONTEXT_EVENTS = new Set([
+  'SessionStart', 'SubagentStart', 'PostModelSwitch', 'UserPromptSubmit',
+  'UserPromptExpansion', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
+  'PostToolBatch', 'Stop', 'SubagentStop',
 ]);
 
 // Side-effect-only events (no hookSpecificOutput accepted).
@@ -200,9 +209,21 @@ describe('hook output contract — hookSpecificOutput allowlist (C)', () => {
     );
   });
 
-  it('allowlist + side-effect-only events cover all 33 Claude Code events, disjointly', () => {
+  it('emit.mjs ADDITIONAL_CONTEXT_EVENTS matches the pinned subset, and emitModel gates on it', async () => {
+    const emit = await import(path.join(HOOKS_DIR, 'lib', 'emit.mjs'));
+    assert.deepEqual([...emit.ADDITIONAL_CONTEXT_EVENTS].sort(), [...ADDITIONAL_CONTEXT_EVENTS].sort());
+    for (const e of ADDITIONAL_CONTEXT_EVENTS) assert.ok(VALID_HOOKSPECIFIC_EVENTS.has(e), e);
+    for (const e of VALID_HOOKSPECIFIC_EVENTS) {
+      const out = emit.emitModel(e, 'ctx');
+      assert.equal('hookSpecificOutput' in out, ADDITIONAL_CONTEXT_EVENTS.has(e), `${e}: additionalContext only where documented`);
+      const both = emit.emitBoth(e, 'msg');
+      assert.equal('hookSpecificOutput' in both, ADDITIONAL_CONTEXT_EVENTS.has(e), `${e}: emitBoth`);
+    }
+  });
+
+  it('allowlist + side-effect-only events cover all 34 Claude Code events, disjointly', () => {
     const all = [...VALID_HOOKSPECIFIC_EVENTS, ...SIDE_EFFECT_ONLY_EVENTS];
-    assert.equal(new Set(all).size, 33);
+    assert.equal(new Set(all).size, 34);
     for (const e of SIDE_EFFECT_ONLY_EVENTS) assert.ok(!VALID_HOOKSPECIFIC_EVENTS.has(e), e);
   });
 
@@ -224,7 +245,7 @@ describe('hook output contract — hookSpecificOutput allowlist (C)', () => {
     assert.equal(ok.hookSpecificOutput.hookEventName, 'SessionStart', 'valid events must pass through unchanged');
   });
 
-  it('post-compact-recovery emits NO hookSpecificOutput under its real event (PostCompact)', () => {
+  it('post-compact-recovery prints silent JSON under its real event (PostCompact discards systemMessage)', () => {
     const file = path.join(HOOKS_DIR, 'post-compact-recovery.js');
     const r = spawnSync('node', [file], {
       input: JSON.stringify({ session_id: 'contract-test', hook_event_name: 'PostCompact' }),
@@ -234,8 +255,8 @@ describe('hook output contract — hookSpecificOutput allowlist (C)', () => {
     });
     assert.equal(r.status, 0);
     const parsed = JSON.parse((r.stdout || '').trim().split('\n').filter(Boolean).pop());
-    assert.ok(!('hookSpecificOutput' in parsed), 'PostCompact output must be systemMessage-only (harness rejects the rest)');
-    assert.ok(parsed.systemMessage, 'the re-orientation message must still reach the user');
+    assert.ok(!('hookSpecificOutput' in parsed), 'PostCompact accepts no hookSpecificOutput');
+    assert.ok(!('systemMessage' in parsed), 'PostCompact discards systemMessage; SessionStart(compact) re-orients instead');
   });
 
   // Runtime sweep: every handler that CAN emit hookSpecificOutput, driven under

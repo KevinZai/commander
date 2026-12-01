@@ -88,8 +88,14 @@ const perDimension = await pipeline(
       'If you cannot confirm it from the code, answer refuted=true.\n' +
       `Dimension: ${review.key}\nFinding: ${f.severity} | ${f.title} @ ${f.file}\nEvidence: ${f.evidence}`,
       { label: `verify:${f.file}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore', effort: 'high' }
-    ).then(v => ({ ...f, dimension: review.key, confirmed: !!v && v.refuted === false, verifierReason: v ? v.reason : 'verifier failed' }))
-  )).then(verified => ({ ...review, findings: verified.filter(Boolean) }))
+    ).then(v => v
+      ? { ...f, dimension: review.key, confirmed: v.refuted === false, verifierReason: v.reason }
+      : { ...f, dimension: review.key, confirmed: false, unverified: true, verifierReason: 'verifier failed; not verified' })
+  )).then(verified => {
+    // A finding whose verifier returned nothing is unverified, not refuted.
+    const done = verified.filter(Boolean)
+    return { ...review, findings: done.filter(f => !f.unverified), unverified: review.unverified.concat(done.filter(f => f.unverified)) }
+  })
 )
 
 const dimensions = perDimension.filter(Boolean)

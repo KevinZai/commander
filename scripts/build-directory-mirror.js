@@ -144,8 +144,8 @@ const README_REWRITES = [
     'claude plugin marketplace update claude-community && claude plugin update cc-commander',
   ],
   [
-    '2. Click **Add from GitHub** → enter `KevinZai/commander`\n3. Find `commander` → click **Install**, then quit and reopen the app',
-    '2. Install CC Commander from the Claude plugin directory (search `cc-commander`), then quit and reopen the app',
+    '2. Click **Add → Add marketplace** → enter `KevinZai/commander`\n3. Find `commander` → click **Add**; Claude Code picks it up as `commander@synced` at the next session start',
+    '2. Install CC Commander from the Claude plugin directory (search `cc-commander`) on the **Discover** tab → click **Add**; Claude Code picks it up as `cc-commander@synced` at the next session start',
   ],
 ];
 
@@ -176,6 +176,7 @@ const IDENTITY_REWRITES = [
   // Desktop install steps: the listing is installed from the directory, not by adding the monorepo.
   [/Add from GitHub → `KevinZai\/commander`/g, 'browse the directory for `cc-commander`'],
   [/Add Marketplace → `KevinZai\/commander`/g, 'browse the directory for `cc-commander`'],
+  [/Add → Add marketplace → `KevinZai\/commander`/g, 'Discover → browse the directory for `cc-commander`'],
   [/(?<![\w-])commander-hub(?![\w-])/g, 'claude-community'],
   [/(?<![\w-])commander@/g, 'cc-commander@'],
   [/startsWith\((['"])commander\1\)/g, 'startsWith($1cc-commander$1)'],

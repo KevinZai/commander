@@ -111,6 +111,27 @@ agentFiles.forEach(function(agentFile) {
     );
   });
 
+  // A skill with disable-model-invocation: true cannot be preloaded; Claude Code
+  // skips it (code.claude.com/docs/en/sub-agents#preload-skills-into-subagents,
+  // fetched 2026-11-30). CC-2226 SA-01.
+  test('agent ' + label + ' preloads only skills that allow model invocation', function() {
+    var parsed = parseFrontmatter(agentPath);
+    var m = parsed.fmBlock.match(/^skills:\n((?:[ \t]+-[^\n]*\n?)+)/m);
+    if (!m) return;
+    var names = m[1].split('\n').map(function(l) { return l.replace(/^[ \t]+-[ \t]*/, '').trim(); }).filter(Boolean);
+    names.forEach(function(name) {
+      var skillPath = path.join(ROOT, 'commander', 'cowork-plugin', 'skills', name, 'SKILL.md');
+      if (!fs.existsSync(skillPath)) return;
+      var skill = fs.readFileSync(skillPath, 'utf8');
+      var end = skill.indexOf('---', 3);
+      var fm = skill.slice(3, end);
+      assert.ok(
+        !/^disable-model-invocation:\s*true\s*$/m.test(fm),
+        label + ': preloads ' + name + ', which sets disable-model-invocation: true and cannot be preloaded'
+      );
+    });
+  });
+
   // Optional: if persona field is present, the referenced file should resolve
   test('agent ' + label + ' persona path resolves if present', function() {
     var parsed = parseFrontmatter(agentPath);
