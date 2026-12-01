@@ -1,8 +1,9 @@
 name: Upstream Sync
 
+# Manual only since 2026-12-01: vendor-update.yml is the scheduled vendor sync
+# (one commit per bump, per-submodule report). Both used to run Mondays 06:00 UTC
+# and could open two PRs for the same bumps.
 on:
-  schedule:
-    - cron: '0 6 * * 1'  # Monday 6am UTC
   workflow_dispatch:
 
 permissions:

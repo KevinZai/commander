@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **One scheduled vendor sync; Fable agent pin documented (CC-2228).** `upstream-sync.yml` runs only on manual dispatch, so `vendor-update.yml` is the single Monday 06:00 UTC vendor sync and the two no longer open duplicate PRs. The plugin README lists `verifier` with the other `fable` agents and says why the three keep the pin and how to move a headless or SDK run to `opus` to avoid usage-credit billing.
+
 ## [8.1.8] - 2026-12-01
 
 ### Added

@@ -100,9 +100,11 @@ Claude sees 29 skills: the 12 core skills (`ccc`, `ccc-build`, `ccc-review`, `cc
 
 | Model alias | Agents |
 |---|---|
-| `fable` (Fable 5.2) | architect, security-auditor |
+| `fable` (Fable 5.2) | architect, security-auditor, verifier |
 | `opus` (Opus 5.5) | builder, reviewer, debugger, designer, qa-engineer, devops-engineer, data-analyst, product-manager, performance-engineer, researcher, and the typescript, python, go, rust, java, kotlin and csharp reviewers |
 | `sonnet` (Sonnet 5.5) | content-strategist, technical-writer, fleet-worker |
+
+The three `fable` agents keep that pin on purpose: they make the architecture, security and verification calls the rest of the work depends on. In headless (`-p`) and Agent SDK runs, Fable usage can be billed to usage credits without a prompt (platform.claude.com, checked 2026-11-30). To keep those runs on your plan's included usage, set `model: opus` in the agent file or pass `--model` for the run.
 
 ## Lifecycle hooks
 
