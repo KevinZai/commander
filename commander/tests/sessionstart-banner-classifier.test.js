@@ -70,8 +70,9 @@ test('post-compact-recovery still re-orients after a compaction', async function
   const mod = await import(pathToFileURL(path.join(HOOKS, 'post-compact-recovery.js')).href);
   const viaSessionStart = await mod.run({ input: { hook_event_name: 'SessionStart', source: 'compact' } });
   assert.ok(JSON.stringify(viaSessionStart).includes('Context compacted'), 'SessionStart source=compact should re-orient');
+  // PostCompact discards systemMessage (hooks docs, 2026-11-30): that path stays silent.
   const viaPostCompact = await mod.run({ input: { hook_event_name: 'PostCompact', trigger: 'auto' } });
-  assert.ok(JSON.stringify(viaPostCompact).includes('Context compacted'), 'PostCompact hook should re-orient');
+  assert.ok(!('systemMessage' in viaPostCompact), 'PostCompact path prints nothing the harness discards');
 });
 
 test('SessionStart orchestrator on a fresh startup: right version, no compaction notice', function (t) {

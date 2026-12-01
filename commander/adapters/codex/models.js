@@ -8,21 +8,25 @@
  * `scripts/check-codex-models.js` (the smoke test) both consume this list
  * instead of hardcoding model IDs.
  *
- * Sources (docs/reference/platform-facts-2026-10.md §3.1, fetched 2026-10-13):
- *   - learn.chatgpt.com/docs/models and /docs/changelog: GPT-6 Astra is the
- *     flagship (picker default since Codex 0.153.4, 2026-09-05); GPT-6.1 Sol
- *     is the catalog default since 0.161.0 (2026-10-07); GPT-6 Sol and
+ * Sources (docs/reference/platform-facts-2026-10.md §3.1, re-checked 2026-11-30):
+ *   - learn.chatgpt.com/docs/models and /docs/changelog: GPT-6 Sol and
  *     GPT-6 Luna shipped 2026-09-22 and replace gpt-5.4 / gpt-5.5 and
  *     gpt-5.4-mini; GPT-5.6 Sol/Terra/Luna remain served as the previous
- *     generation; gpt-5.5 retires from Codex on 2026-10-14.
+ *     generation.
  *   - gpt-5.4 and gpt-5.4-mini retired 2026-08-31 and are not listed.
- *   - Every id below answered `codex exec -m <id> "reply with exactly: OK"`
- *     on the local codex CLI (ChatGPT OAuth) on its `verified` date.
+ *     gpt-5.5 retired from Codex for ChatGPT sign-in on 2026-10-14 (API-key
+ *     sessions unaffected); the 2026-11-30 probe failed with "not supported
+ *     when using Codex with a ChatGPT account", so it is no longer listed.
  *   - GPT-6.2 Sol and GPT-6.2 Astra (developers.openai.com model pages,
  *     2026-11-17) replace gpt-6.1-sol and gpt-6-astra as routing targets; (model-refresh: keep)
- *     both answered on Codex 0.166.0 (ChatGPT OAuth) on 2026-11-17. The
- *     previous ids stay as legacy fallbacks. 6.2 rejects
- *     `reasoning_effort: none`. Luna has no 6.2 release: gpt-6-luna stays.
+ *     Codex 0.171.0 added both to the bundled catalog with Sol as the
+ *     catalog default. The previous ids stay as legacy fallbacks. 6.2
+ *     rejects `reasoning_effort: none`. Luna has no 6.2 release:
+ *     gpt-6-luna stays.
+ *   - gpt-6.1-terra (Codex 0.165.0/0.166.0 catalogs) is listed for
+ *     completeness and is not a routing target.
+ *   - Every id below answered `codex exec -m <id> "reply with exactly: OK"`
+ *     on the local codex CLI (0.171.0, ChatGPT OAuth) on its `verified` date.
  *
  * Commander routing (v8): deep/verify -> gpt-6.2-astra; default executor ->
  * gpt-6.2-sol; bounded implementation -> gpt-6-sol; mechanical/bulk ->
@@ -31,11 +35,12 @@
  * @typedef {Object} CodexModelEntry
  * @property {string} id - Codex CLI model identifier (`codex exec -m <id>`).
  * @property {'flagship'|'balanced'|'light'} tier - Capability/cost tier.
- * @property {'6.2'|'6.1'|'6'|'5.6'|'5.5'} family - Model generation.
+ * @property {'6.2'|'6.1'|'6'|'5.6'} family - Model generation.
  * @property {'deep'|'default'|'bounded'|'bulk'} [role] - Commander routing
  *   role for current entries.
  * @property {'current'|'legacy'|'retiring'} status - Lifecycle status.
- *   Only `current` entries are routing targets; the rest are fallbacks.
+ *   Only `current` entries are routing targets; the rest are fallbacks or
+ *   listed for completeness.
  * @property {boolean} [default] - True on the Codex catalog default.
  * @property {string} [retires] - ISO date the model leaves Codex.
  * @property {string} verified - ISO date this id was last confirmed to run
@@ -44,8 +49,8 @@
  *   if this one is unavailable/rate-limited. `null` = no further fallback.
  */
 
-const VERIFIED = '2026-10-13';
-const VERIFIED_6_2 = '2026-11-17';
+// Every id passed `node scripts/check-codex-models.js` on 2026-11-30.
+const VERIFIED = '2026-11-30';
 
 /** @type {CodexModelEntry[]} */
 export const CODEX_MODEL_REGISTRY = Object.freeze([
@@ -55,7 +60,7 @@ export const CODEX_MODEL_REGISTRY = Object.freeze([
     family: '6.2',
     role: 'deep',
     status: 'current',
-    verified: VERIFIED_6_2,
+    verified: VERIFIED,
     fallback: 'gpt-6.2-sol',
   }),
   Object.freeze({
@@ -65,7 +70,7 @@ export const CODEX_MODEL_REGISTRY = Object.freeze([
     role: 'default',
     status: 'current',
     default: true,
-    verified: VERIFIED_6_2,
+    verified: VERIFIED,
     fallback: 'gpt-6-sol',
   }),
   Object.freeze({
@@ -103,6 +108,14 @@ export const CODEX_MODEL_REGISTRY = Object.freeze([
     fallback: 'gpt-6-sol',
   }),
   Object.freeze({
+    id: 'gpt-6.1-terra',
+    tier: 'balanced',
+    family: '6.1',
+    status: 'legacy',
+    verified: VERIFIED,
+    fallback: 'gpt-5.6-terra',
+  }),
+  Object.freeze({
     id: 'gpt-5.6-sol',
     tier: 'flagship',
     family: '5.6',
@@ -123,15 +136,6 @@ export const CODEX_MODEL_REGISTRY = Object.freeze([
     tier: 'light',
     family: '5.6',
     status: 'legacy',
-    verified: VERIFIED,
-    fallback: null,
-  }),
-  Object.freeze({
-    id: 'gpt-5.5',
-    tier: 'flagship',
-    family: '5.5',
-    status: 'retiring',
-    retires: '2026-10-14',
     verified: VERIFIED,
     fallback: null,
   }),

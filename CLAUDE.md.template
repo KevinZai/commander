@@ -80,7 +80,7 @@ Existing project without Commander conventions: run `/ccc-adopt` once to merge t
 Mods are plugins that change Claude Code's interface or behavior: a band above the prompt, panes, a status line, notifications, slash commands, tool checks. Commander ships the `commander-hud` mod (toggle with `/ccc-hud`). Build your own with the bundled `plugin-authoring` skill; `claude plugin validate` lists a mod's hooks and calls.
 
 ## Evals
-Treat prompts like code. Plugin eval cases live in `evals/<case>/`; run them with `claude plugin eval . --case <glob> --runs <n>`. Run `/doctor prompt-audit` after editing CLAUDE.md, skills, agents, or commands to catch older-model prompting patterns.
+Treat prompts like code. Plugin eval cases live in `evals/<case>/`; run them with `claude plugin eval . --case <glob> --runs <n>`, and grant Bash, Write or Edit with `--allow-tools` (after the target) when a case needs them. Run `/doctor prompt-audit` after editing CLAUDE.md, skills, agents, or commands to catch older-model prompting patterns.
 
 ## Review
 - Run `/code-review` on a branch before opening a PR; use `--max-findings` to bound the report.

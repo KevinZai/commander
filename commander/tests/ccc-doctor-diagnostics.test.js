@@ -765,6 +765,62 @@ test('checkCodeMode: names every documented blocker', function () {
   assert.match(r.remediation, /code-mode/);
 });
 
+test('checkCodeMode: telemetry and cloud-provider blockers lift with 2.1.329 and 2.1.331 (CC-2226)', function () {
+  var root = buildGoodFixture();
+  var env = {
+    CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
+    CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+    CLAUDE_CODE_DISABLE_FEATURE_FLAGS: '1',
+    CLAUDE_CODE_USE_BEDROCK: '1',
+  };
+  var at = function (version) {
+    return diag.checkCodeMode(root, { homeDir: path.join(root, 'home'), env: env, claudeVersion: version });
+  };
+  var v330 = at('2.1.330');
+  assert.strictEqual(v330.status, 'warn');
+  assert.match(v330.message, /CLAUDE_CODE_USE_BEDROCK[^;]*needs 2\.1\.331\+/);
+  assert.doesNotMatch(v330.message, /OpenTelemetry export|CLAUDE_CODE_DISABLE_FEATURE_FLAGS/, 'lifted at 2.1.329');
+  var v332 = at('2.1.332');
+  assert.strictEqual(v332.status, 'ok', v332.message);
+  var unknown = at(null);
+  assert.match(unknown.message, /CLAUDE_CODE_USE_BEDROCK[^;]*needs Claude Code 2\.1\.331\+/);
+  assert.doesNotMatch(unknown.message, /will not start/);
+  // A gateway and tracing block on every version.
+  var gw = diag.checkCodeMode(root, {
+    homeDir: path.join(root, 'home'),
+    env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', CLAUDE_CODE_USE_GATEWAY: '1', ENABLE_BETA_TRACING_DETAILED: '1' },
+    claudeVersion: '2.1.332',
+  });
+  assert.strictEqual(gw.status, 'warn');
+  assert.match(gw.message, /gateway/);
+  assert.match(gw.message, /tracing/);
+});
+
+// When `claude --version` cannot be read, a setting that only blocks older
+// versions is a version requirement, not a blocker. Codex review of PR #306,
+// finding 4.
+test('checkCodeMode: unknown version reports version requirements, not blockers', function () {
+  var root = buildGoodFixture();
+  var at = function (env) {
+    return diag.checkCodeMode(root, { homeDir: path.join(root, 'home'), env: env, claudeVersion: null });
+  };
+  var r = at({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', DISABLE_TELEMETRY: '1' });
+  assert.strictEqual(r.status, 'warn');
+  assert.doesNotMatch(r.message, /will not start/);
+  assert.match(r.message, /could not read `claude --version`/);
+  assert.match(r.message, /DISABLE_TELEMETRY[^;]*needs Claude Code 2\.1\.329\+/);
+  // A confirmed blocker still says it will not start, and the version
+  // requirement stays a separate note.
+  var both = at({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', DISABLE_TELEMETRY: '1', CLAUDE_CODE_USE_GATEWAY: '1' });
+  assert.match(both.message, /will not start[^]*CLAUDE_CODE_USE_GATEWAY/);
+  assert.doesNotMatch(both.message.split('will not start')[1].split('Depending on the version')[0], /DISABLE_TELEMETRY/);
+  assert.match(both.message, /Depending on the version[^]*DISABLE_TELEMETRY/);
+  // Code Mode off: no "would not start" for a version-only requirement.
+  var off = at({ DISABLE_TELEMETRY: '1' });
+  assert.strictEqual(off.status, 'ok');
+  assert.doesNotMatch(off.message, /would not start/);
+});
+
 test('checkCodeMode: too old a version is a blocker', function () {
   var root = buildGoodFixture();
   var opts = { homeDir: path.join(root, 'home'), env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' }, claudeVersion: '2.1.300 (Claude Code)' };

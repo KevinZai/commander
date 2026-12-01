@@ -167,11 +167,11 @@ test('hooks.json: every command path exists on disk', () => {
 });
 
 test('hooks.json: every event name is a valid Claude Code lifecycle', () => {
-  // Claude Code hook events (33) — docs/reference/platform-facts-2026-10.md §2.2,
-  // CLI 2.1.296, verified 2026-10-13.
+  // Claude Code hook events (34) — docs/reference/platform-facts-2026-10.md §2.2,
+  // CLI 2.1.332, verified 2026-11-30.
   const valid = new Set([
     'SessionStart', 'Setup', 'UserPromptSubmit', 'UserPromptExpansion',
-    'PreToolUse', 'PermissionRequest', 'PermissionDenied', 'PostToolUse',
+    'PreSkillShellCommand', 'PreToolUse', 'PermissionRequest', 'PermissionDenied', 'PostToolUse',
     'PostToolUseFailure', 'PostToolBatch', 'Notification', 'MessageDisplay',
     'SubagentStart', 'SubagentStop', 'TaskCreated', 'TaskCompleted',
     'Stop', 'StopFailure', 'TeammateIdle', 'InstructionsLoaded',
@@ -180,7 +180,7 @@ test('hooks.json: every event name is a valid Claude Code lifecycle', () => {
     'PreModelSwitch', 'PostModelSwitch', 'Elicitation', 'ElicitationResult',
     'SessionEnd',
   ]);
-  assert.equal(valid.size, 33);
+  assert.equal(valid.size, 34);
   const events = Object.keys(hooksJson.hooks || {});
   const invalid = events.filter(e => !valid.has(e));
   assert.deepEqual(invalid, [], `Unknown lifecycle events: ${invalid.join(', ')}`);
@@ -278,4 +278,34 @@ test('.mcp.json: each server has a command field', () => {
   for (const [name, cfg] of Object.entries(mcpJson.mcpServers)) {
     assert.ok(cfg.command, `MCP server ${name} must have command`);
   }
+});
+
+// Every host the plugin's own code reaches (workflows, hooks, lib, monitors,
+// scripts, .mcp.json) is declared in plugin.json network.hosts. Comment lines
+// and the cockpit's static link list are not calls. Codex review of PR #306,
+// finding 5.
+test('network.hosts declares every host plugin code reaches', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, '.claude-plugin', 'plugin.json'), 'utf8'));
+  const declared = new Set((manifest.network && manifest.network.hosts) || []);
+  // The one documentation link that sits inside message text: the doctor's "See https://code.claude.com/docs/..."
+  // sentence. Only that sentence is exempt, so a real request to the same host still fails here.
+  const isDocSentence = (line, index) => /See $/.test(line.slice(0, index));
+  const missing = [];
+  const scan = (rel) => {
+    const abs = path.join(PLUGIN_DIR, rel);
+    if (!fs.existsSync(abs)) return;
+    if (fs.statSync(abs).isDirectory()) {
+      for (const e of fs.readdirSync(abs)) if (e !== '_archive' && e !== 'tests' && e !== 'node_modules') scan(path.join(rel, e));
+      return;
+    }
+    if (!/\.(js|mjs|cjs|ts|tsx|json)$/.test(rel) || rel === path.join('scripts', 'build-cockpit.mjs')) return;
+    fs.readFileSync(abs, 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      for (const m of line.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) {
+        if (!declared.has(m[1].toLowerCase()) && !(m[1].toLowerCase() === 'code.claude.com' && isDocSentence(line, m.index))) missing.push(`${rel}:${i + 1} ${m[1]}`);
+      }
+    });
+  };
+  ['workflows', 'hooks', 'lib', 'monitors', 'scripts', 'skills', 'mods', '.mcp.json'].forEach(scan);
+  assert.deepEqual(missing, []);
 });

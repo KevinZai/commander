@@ -14,7 +14,7 @@ File: `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`). Project overri
 | `sandbox_mode` | `read-only`, `workspace-write`, `danger-full-access` | never default to `danger-full-access` |
 | `[mcp_servers.<id>]` | stdio (`command`, `args`, `env`) or HTTP (`url`, auth) | prefer `codex mcp add` over hand edits |
 | `[agents]` | `enabled`, `max_concurrent_threads_per_session`, `default_subagent_model`, `default_subagent_reasoning_effort`, `interrupt_message` | |
-| `[plugins."<name>@<marketplace>"]` | `enabled = true` | per project in `.codex/config.toml` |
+| `[plugins."<name>@<marketplace>"]` | `enabled = true` | per project in `.codex/config.toml`; Codex reads project config (and its MCP servers and hooks) only in a trusted project |
 | `[marketplaces.<name>]` | `source_type`, `source` | written by `codex plugin marketplace add` |
 | `[features]` | `<flag> = true/false` | prefer `codex features enable/disable` |
 | `hooks`, `notify`, `project_doc_max_bytes`, `shell_environment_policy`, `tui.*`, `model_catalog_json` | | read-only for this skill |
@@ -23,9 +23,9 @@ Editing rules: top-level keys go above the first `[table]` header. Keep one key 
 
 ## Feature flags
 
-On by default: `apps`, `unified_exec`, `shell_snapshot`, `multi_agent`, `goals`, `remote_plugin`, `personality`, `shell_tool`, `enable_request_compression`, `skill_mcp_dependency_install`, `fast_mode`, worktrees.
+On by default: `apps`, `unified_exec`, `shell_snapshot`, `goals`, `remote_plugin`, `shell_tool`, `enable_request_compression`, `skill_mcp_dependency_install`, `fast_mode`, `tui_workspace` (0.171.0), and `cli_daybreak` for eligible accounts (0.163.0). `multi_agent` is deprecated: turn subagent tools off with `[agents] enabled = false`. `personality` and `worktrees` are removed (accepted and ignored).
 
-Opt-in: `memories`, `code_mode.enabled`, `rollout_budget.enabled`, `cli_daybreak`, `instant_interrupt`, `network_proxy`, `prevent_idle_sleep`.
+Opt-in: `memories`, `code_mode.enabled`, `rollout_budget.enabled`, `instant_interrupt`, `network_proxy`, `prevent_idle_sleep`.
 
 `codex features list` is authoritative for the installed version.
 
@@ -35,7 +35,7 @@ A profile is `$CODEX_HOME/<name>.config.toml`, layered on top of the base config
 
 ```toml
 # $CODEX_HOME/review.config.toml
-model = "gpt-6-astra"
+model = "gpt-6.2-astra"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 ```

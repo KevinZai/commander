@@ -37,11 +37,14 @@ Six dynamic workflows ship in the plugin and run as `/commander:<name>`: `ccc-au
 
 ### Plugin evals
 
-Eight `claude plugin eval` cases under `commander/cowork-plugin/evals/` (hub, plan, review, doctor, fable, update, suggest, codex):
+Thirteen `claude plugin eval` cases under `commander/cowork-plugin/evals/` (hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray):
 
 ```bash
 claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3
+claude plugin eval ./commander/cowork-plugin --allow-tools Write Bash --runs 3
 ```
+
+A run pre-approves only read-only tools. The build, codex, doctor, plan-contract, review, ship, start and xray cases call Bash or Write, so grant those with `--allow-tools` (put the target first); otherwise the tools are removed and those cases score low. Bash grants run under Claude Code's sandbox (code.claude.com/docs/en/plugin-evals, fetched 2026-11-30).
 
 ### New hook events
 
@@ -55,7 +58,7 @@ claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3
 | `CwdChanged` / `DirectoryAdded` | `session-state-sync` | Session state follows the working directory |
 | `FileChanged` | `stale-claude-md-nudge` | Stale-instructions nudge when `CLAUDE.md` changes (watch list seeded at SessionStart) |
 
-`WorktreeCreate` and `WorktreeRemove` are deliberately not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 11 of Codex's 12 events (Interrupt has no Claude source).
+`WorktreeCreate` and `WorktreeRemove` are deliberately not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 11 of Codex's 14 events (Interrupt, PreModelRequest and PostModelRequest have no Claude source).
 
 ### Routing
 

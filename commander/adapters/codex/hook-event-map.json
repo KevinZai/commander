@@ -1,5 +1,5 @@
 {
-  "_comment": "Maps Claude Code hook events -> Codex hook events. Used by translate.js when porting hooks.json. VERIFIED 2026-10-13 against docs/reference/platform-facts-2026-10.md §3.3 (Codex CLI 0.162.1). Codex supports exactly 12 hook events: SessionStart, SubagentStart, PreToolUse, PermissionRequest, PostToolUse, PreCompact, PostCompact, UserPromptSubmit, SubagentStop, Stop, SessionEnd, Interrupt. Eleven share their Claude Code name; Interrupt has no Claude Code equivalent and is listed under codex_only. Every Claude-only event needs an explicit drop row: translate.js passes an event with no row through unchanged. The 2026-07-22 revision listed 10 events and dropped SessionEnd; Codex has since added SessionEnd and Interrupt.",
+  "_comment": "Maps Claude Code hook events -> Codex hook events. Used by translate.js when porting hooks.json. VERIFIED 2026-11-30 against docs/reference/platform-facts-2026-10.md §3.3 (Codex CLI 0.171.0 local, 0.172.0 release notes). Codex supports exactly 14 hook events: SessionStart, SubagentStart, PreToolUse, PermissionRequest, PostToolUse, PreCompact, PostCompact, UserPromptSubmit, SubagentStop, Stop, SessionEnd, Interrupt, PreModelRequest, PostModelRequest. Eleven share their Claude Code name; Interrupt, PreModelRequest and PostModelRequest have no Claude Code equivalent and are listed under codex_only. Every Claude-only event needs an explicit drop row: translate.js passes an event with no row through unchanged. The 2026-07-22 revision listed 10 events; Codex has since added SessionEnd and Interrupt (12, 2026-10-13) and PreModelRequest/PostModelRequest (14, Codex 0.164.0).",
   "events": {
     "SessionStart": {
       "codex": "SessionStart",
@@ -74,7 +74,7 @@
       "codex": null,
       "status": "drop",
       "verified": "2026-07-22",
-      "note": "Not in Codex's 12-event hook surface (verified 2026-10-13)."
+      "note": "Not in Codex's hook surface (verified 2026-11-30)."
     },
     "PostToolBatch": {
       "codex": null,
@@ -140,61 +140,67 @@
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "MessageDisplay": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "TeammateIdle": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "CwdChanged": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "DirectoryAdded": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "FileChanged": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "WorktreeCreate": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "WorktreeRemove": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "PreModelSwitch": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
     },
     "PostModelSwitch": {
       "codex": null,
       "status": "drop",
       "verified": "2026-10-13",
-      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's 12-event surface."
+      "note": "Claude-only event (added to Claude Code after the 23-event set); not in Codex's hook surface."
+    },
+    "PreSkillShellCommand": {
+      "codex": null,
+      "status": "drop",
+      "verified": "2026-11-30",
+      "note": "Claude-only event (Claude Code 2.1.332): runs before a skill's injected shell command and can only block it. Not in Codex's 14-event surface. Commander does not register it."
     }
   },
   "schema_compat": {
@@ -202,8 +208,8 @@
     "matcher_field": "Both support regex matcher. Use '*' or omit for all events.",
     "stdin_payload": "Both pipe JSON to stdin. Field names mostly match. Verify per-event schema in Codex hooks reference.",
     "env_vars": "Codex plugin hook commands receive PLUGIN_ROOT + PLUGIN_DATA (native) AND CLAUDE_PLUGIN_ROOT + CLAUDE_PLUGIN_DATA ('for compatibility with existing plugin hooks' -- learn.chatgpt.com/docs/hooks). CODEX_PLUGIN_ROOT is NOT a real Codex variable; a prior version of this adapter rewrote hook/skill bodies to reference it, which broke every generated hook and skill instruction that touched the plugin root. Fixed 2026-07-22: hook commands and skill bodies now keep ${CLAUDE_PLUGIN_ROOT} verbatim.",
-    "async_handlers": "A handler with \"async\": true is parsed by Codex but skipped ('asynchronous command hooks aren't supported yet'). Async handlers must translate to synchronous: translate.js strips the async flag so the handler still runs, synchronously, instead of being silently dropped.",
-    "unsupported_handler_fields": "Codex handlers have no `args` (exec form), `onFailure`, `if`, or `once`. Commander keeps shell-form `command` strings with a quoted \"${CLAUDE_PLUGIN_ROOT}\" so one hooks.json mirrors to Codex, and never sets onFailure: \"block\". The advisory handlers' onFailure: \"continue\" (Code Mode, 8.2) is stripped by translate.js.",
+    "async_handlers": "Current Codex docs (learn.chatgpt.com/docs/hooks, fetched 2026-11-30) run a command handler with \"async\": true in the background (at most 8 per session; SessionEnd always runs synchronously; background hooks cannot block or decide). Until 2026-10-13 the docs said async handlers were parsed but skipped, and the release that changed this is not pinned, so translate.js still strips the async flag and the handler runs synchronously (timeout clamped to 8 s) on every Codex version. Passing async through is a tracked follow-up.",
+    "unsupported_handler_fields": "Codex handlers have no `args` (exec form), `onFailure`, `if`, or `once`. Commander keeps shell-form `command` strings with a quoted \"${CLAUDE_PLUGIN_ROOT}\" so one hooks.json mirrors to Codex. translate.js strips onFailure from every handler: the advisory handlers' onFailure: \"continue\" and the onFailure: \"block\" on the PreToolUse dispatcher (secret guard) and config-protection. Those two guards fail closed on Claude Code only; on Codex a crash or timeout of either one lets the tool call go ahead.",
     "passthrough_handler_fields": "`statusMessage` and `additionalContextLimit` (default 2500 tokens) are Codex handler fields and pass through translation unchanged; so do `type`, `command`, `commandWindows`, `timeout` and `matcher` (ignored on UserPromptSubmit, Stop and Interrupt)."
   },
   "codex_only": {
@@ -212,6 +218,18 @@
       "status": "codex-only",
       "verified": "2026-10-13",
       "note": "Fires when the user interrupts a Codex turn. No Claude Code equivalent, so no Claude hooks.json entry translates to it. matcher is ignored; timeout defaults to 1 s, max 3 s."
+    },
+    "PreModelRequest": {
+      "claude": null,
+      "status": "codex-only",
+      "verified": "2026-11-30",
+      "note": "Runs before each model request attempt (Codex 0.164.0+). Observe-only: output is diagnostic and cannot change context or block. No matcher. No Claude Code equivalent."
+    },
+    "PostModelRequest": {
+      "claude": null,
+      "status": "codex-only",
+      "verified": "2026-11-30",
+      "note": "Reports each model request attempt's outcome with status, error and token_usage (Codex 0.164.0+). Observe-only, no matcher. No Claude Code equivalent."
     }
   }
 }

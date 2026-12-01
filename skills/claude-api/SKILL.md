@@ -141,7 +141,7 @@ Everything goes through `POST /v1/messages`. Tools and output constraints are fe
 
 **ALWAYS use `claude-opus-5-5` unless the user explicitly names a different model.** Do not switch to another model unless the user says so (for example "use sonnet", "use haiku", or "use fable"). Never downgrade for cost — that's the user's decision, not yours. Legacy models listed in `shared/models.md` are still served and valid if the user explicitly asks for them, but are not the default recommendation.
 
-**CRITICAL: Use only the exact model ID strings from the table above — they are complete as-is. Do not append date suffixes, and do not add `-latest`.** If the user requests an older model not in the table (e.g., "opus 4.5", "sonnet 4.6"), read `shared/models.md` for the exact ID — do not construct one yourself.
+**CRITICAL: Use only the exact model ID strings from the table above — they are complete as-is. Do not append date suffixes, and do not add `-latest`.** If the user requests an older model not in the table (e.g., "opus 4.8", "sonnet 4.6"), read `shared/models.md` for the exact ID — do not construct one yourself.
 
 A note: if any of the model strings above look unfamiliar to you, that's to be expected — that just means they were released after your training data cutoff. Rest assured they are real models; we wouldn't mess with you like that.
 
@@ -151,9 +151,9 @@ A note: if any of the model strings above look unfamiliar to you, that's to be e
 
 **Opus 5.5 and Fable 5.2 — Adaptive thinking, always on:** Use `thinking: {type: "adaptive"}`. Claude dynamically decides when and how much to think. Do not use `budget_tokens`. Adaptive thinking also enables interleaved thinking (no beta header needed). **When the user asks for "extended thinking", a "thinking budget", or `budget_tokens`: use Opus 5.5 with `thinking: {type: "adaptive"}` — adaptive thinking replaces fixed thinking budgets. Do NOT switch to an older model to get `budget_tokens`.**
 
-**Sonnet 5.5 and Haiku 5.5:** Thinking is adaptive (`thinking: {type: "adaptive"}`).
+**Sonnet 5.5 and Haiku 5.5:** Thinking is adaptive (`thinking: {type: "adaptive"}`) and cannot be turned off: `disabled` returns 400. On Sonnet 5.5, `thinking: {type: "between_tools"}` (at `high` effort or below) turns off up-front thinking.
 
-**Effort parameter (GA, no beta header):** Controls thinking depth and overall token spend via `output_config: {effort: "low"|"medium"|"high"|"xhigh"|"max"}` (inside `output_config`, not top-level). Defaults: `high` on Fable 5.2 and Sonnet 5.5, `medium` on Opus 5.5 and Haiku 5.5. `thinking: {type: "disabled"}` is not accepted at `xhigh` or `max`. Use `low` for subagents or simple tasks; `xhigh`/`max` for the deepest reasoning.
+**Effort parameter (GA, no beta header):** Controls thinking depth and overall token spend via `output_config: {effort: "low"|"medium"|"high"|"xhigh"|"max"}` (inside `output_config`, not top-level). Defaults: `high` on Fable 5.2 and Sonnet 5.5, `medium` on Opus 5.5 and Haiku 5.5 (Claude Code starts all four at `medium`). `thinking: {type: "disabled"}` returns 400 on every current model. Use `low` for subagents or simple tasks; `xhigh`/`max` for the deepest reasoning.
 
 **Older models (only if explicitly requested):** If the user specifically asks for an older model that predates adaptive thinking, use `thinking: {type: "enabled", budget_tokens: N}`. `budget_tokens` must be less than `max_tokens` (minimum 1024). Never choose an older model just because the user mentions `budget_tokens` — use Opus 5.5 with adaptive thinking instead.
 
