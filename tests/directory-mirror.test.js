@@ -357,6 +357,12 @@ test('stripUtm removes utm_* params and keeps everything else', async () => {
   assert.equal(stripUtm('<https://x.io/?utm_content=z>'), '<https://x.io/>');
   assert.equal(stripUtm('https://x.io/?q=1&page=2 stays'), 'https://x.io/?q=1&page=2 stays');
   assert.equal(stripUtm('no url, utm_source in prose'), 'no url, utm_source in prose');
+  // Percent-encoded names, any order, uppercase scheme, HTML-escaped separators.
+  assert.equal(stripUtm('https://x.io/?%75tm_source=ccc'), 'https://x.io/');
+  assert.equal(stripUtm('https://x.io/p?ref=b&utm_source=a'), 'https://x.io/p?ref=b');
+  assert.equal(stripUtm('HTTPS://X.IO/?utm_source=a#f'), 'HTTPS://X.IO/#f');
+  assert.equal(stripUtm('<a href="https://x.io/?utm_source=a&amp;q=b">'), '<a href="https://x.io/?q=b">');
+  assert.equal(stripUtm('https://x.io/?a=1&UTM_x=2&amp;b=%2F3#frag'), 'https://x.io/?a=1&amp;b=%2F3#frag');
 });
 
 test('a missing listing anchor fails loudly instead of shipping half-stripped text', async () => {
@@ -390,6 +396,7 @@ test('listing gate flags affiliate, commission, utm_ and [aff] text except the c
     { rel: 'b.js', text: "const u = 'utm_source';" },
     { rel: 'c.md', text: '| Neon [aff] |' },
     { rel: 'skills/ccc-marketing/references/routing.md', text: 'Affiliate links pay us.' },
+    { rel: 'd.md', text: 'https://x.io/?%75tm_source=ccc' },
   ]);
   assert.deepEqual(flagged.map((v) => v.split(':').slice(0, 2).join(':')), [
     'skills/ccc-marketing/references/other.md:1',
@@ -397,6 +404,7 @@ test('listing gate flags affiliate, commission, utm_ and [aff] text except the c
     'b.js:1',
     'c.md:1',
     'skills/ccc-marketing/references/routing.md:1',
+    'd.md:1',
   ]);
 });
 
@@ -409,6 +417,14 @@ test('assertListingClean rejects a tree with affiliate text and accepts a clean 
     await assertListingClean(dir);
     fs.writeFileSync(path.join(dir, 'README.md'), 'Sign up: https://a.io?utm_source=ccc\n');
     await assert.rejects(assertListingClean(dir), /Listing gate: .*\(1\):\n {2}README\.md:1: /);
+    // Binary files are scanned too: a PNG tEXt chunk can carry a tracked URL.
+    fs.rmSync(path.join(dir, 'README.md'));
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x2c]),
+      Buffer.from('tEXtComment\0https://a.io/?utm_source=ccc\0\xff\xfe', 'latin1'),
+    ]);
+    fs.writeFileSync(path.join(dir, 'icon.png'), png);
+    await assert.rejects(assertListingClean(dir), /icon\.png:\d+: .*utm_source=ccc/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -418,7 +434,6 @@ test('the built mirror passes the listing gate; the source still carries the Git
   const gate = /affiliate|utm_|commission|\[aff\]/i;
   const hits = [];
   for (const { rel, text } of readTree(outDir)) {
-    if (/\.(png|jpe?g|gif|ico|webp)$/i.test(rel)) continue;
     text.split('\n').forEach((line, i) => {
       if (gate.test(line)) hits.push(`${rel.split(path.sep).join('/')}:${i + 1}: ${line.trim()}`);
     });
@@ -434,7 +449,6 @@ test('the built mirror passes the listing gate; the source still carries the Git
 });
 
 test('mirror: UTM tags are gone and the sign-up links still point at the service', () => {
-  assert.match(mirrorText('skills/ccc-start/SKILL.md'), /preview: "\[Sign up free\]\(https:\/\/supabase\.com\)"/);
   assert.match(mirrorText('skills/ccc-build/references/recommended-stack.md'), /\[Supabase\]\(https:\/\/supabase\.com\) — Postgres/);
   assert.match(mirrorText('skills/ccc-deploy/references/partner-services.md'), /\[PostHog\]\(https:\/\/posthog\.com\) — product analytics/);
   assert.match(mirrorText('skills/ccc-doctor/references/recommended-services.md'), /\[Cloudflare Workers\]\(https:\/\/www\.cloudflare\.com\):/);
@@ -489,8 +503,12 @@ test('mirror: build, deploy, doctor and start wording carries no affiliate or pa
   assert.match(doctor, /only after the\ndiagnostic report\.\n\n\| Detected gap/);
 
   const start = mirrorText('skills/ccc-start/SKILL.md');
-  assert.match(start, /\*\*Connect your stack \(opt-in\)\.\*\* .*no service is recommended over another\. If Skip is picked alongside a service, treat the service picks as the answer:/);
-  assert.match(start, /"Those are the services' sign-up pages\. Connect each one later with `\/ccc-connect`\."/);
+  // The onboarding service picker and its sign-up links are gone; /ccc-connect remains the path.
+  assert.doesNotMatch(start, /Connect your stack|Sign up free|supabase\.com|vercel\.com|cloudflare\.com|header: "Connect"/);
+  assert.match(
+    start,
+    /Otherwise write nothing\.\n\n\*\*Connect tools\.\*\* Do not offer a service picker or sign-up links here\. Say once, in one line: "Connect tools anytime with `\/ccc-connect`\."\n\nClose the tour once/
+  );
   assert.match(start, /Never sign the user up for anything, connect a service,/);
 
   const sustain = mirrorText('skills/ccc-start/references/sustain.md');

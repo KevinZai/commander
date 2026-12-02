@@ -204,16 +204,44 @@ export function rewriteIdentity(text, relativePath = '') {
 // one file and fails the build when its anchor is missing, so source drift is
 // caught here instead of shipping half-stripped text. LISTING_GATE runs last.
 
-// Removes utm_* query parameters from http(s) URLs; drops the "?" when nothing is left.
-const URL_WITH_QUERY = /(https?:\/\/[^\s?#()<>"'`[\]]+)\?([^\s#()<>"'`[\]]*)/g;
+// Decodes each %XX escape on its own, so a malformed sequence never throws.
+export function percentDecode(text) {
+  return text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+const UTM_PARAM = /^utm_/i;
+
+// Removes utm_* query parameters (names compared after percent-decoding) from
+// http(s) URLs; drops the "?" when nothing is left. Kept parameters keep their
+// exact text and the separator ("&" or "&amp;") that preceded them.
+const URL_WITH_QUERY = /(https?:\/\/[^\s?#()<>"'`[\]]+)\?([^\s#()<>"'`[\]]*)/gi;
 
 export function stripUtm(text) {
   return text.replace(URL_WITH_QUERY, (match, base, query) => {
-    const params = query.split('&').filter(Boolean);
-    const kept = params.filter((param) => !/^utm_/i.test(param));
+    const tokens = query.split(/(&amp;|&)/i);
+    const params = [];
+    for (let i = 0; i < tokens.length; i += 2) {
+      params.push({ separator: i === 0 ? '' : tokens[i - 1], param: tokens[i] });
+    }
+    const kept = params.filter(({ param }) => !UTM_PARAM.test(percentDecode(param.split('=')[0])));
     if (kept.length === params.length) return match;
-    return kept.length ? `${base}?${kept.join('&')}` : base;
+    const rebuilt = kept
+      .map(({ separator, param }, index) => (index === 0 ? param : `${separator}${param}`))
+      .join('');
+    return rebuilt ? `${base}?${rebuilt}` : base;
   });
+}
+
+// Replaces the span from `startAnchor` through `endAnchor` (inclusive); both must exist, in order.
+function replaceSpan(startAnchor, endAnchor, replacement) {
+  return (text, rel) => {
+    const start = text.indexOf(startAnchor);
+    const end = start === -1 ? -1 : text.indexOf(endAnchor, start);
+    if (start === -1 || end === -1) {
+      throw new Error(`Listing rewrite anchor missing in ${rel}: "${(start === -1 ? startAnchor : endAnchor).slice(0, 100)}"`);
+    }
+    return text.slice(0, start) + replacement + text.slice(end + endAnchor.length);
+  };
 }
 
 const CONNECT_DISCLOSURE =
@@ -336,14 +364,13 @@ export const LISTING_REWRITES = new Map([
   [
     'skills/ccc-start/SKILL.md',
     [
-      [
-        '**Connect your stack (affiliate-supported, opt-in).** Ask once with `multiSelect: true`. Skip is the 🟢 default; no partner is recommended over another. If Skip is picked alongside a partner, treat the partner picks as the answer:',
-        '**Connect your stack (opt-in).** Ask once with `multiSelect: true`. Skip is the 🟢 default; no service is recommended over another. If Skip is picked alongside a service, treat the service picks as the answer:',
-      ],
-      [
-        '"Those are partner sign-up links. Connect each one later with `/ccc-connect`."',
-        '"Those are the services\' sign-up pages. Connect each one later with `/ccc-connect`."',
-      ],
+      // The onboarding service picker (sign-up links for named services) is a
+      // product placement the user did not ask for; the listing only points to /ccc-connect.
+      replaceSpan(
+        '**Connect your stack (affiliate-supported, opt-in).**',
+        'Nothing is signed up or connected from here.',
+        '**Connect tools.** Do not offer a service picker or sign-up links here. Say once, in one line: "Connect tools anytime with `/ccc-connect`."'
+      ),
       ['Never sign the user up for a partner, connect a service,', 'Never sign the user up for anything, connect a service,'],
     ],
   ],
@@ -383,12 +410,14 @@ const LISTING_GATE_ALLOWED = new Set([
   'skills/ccc-marketing/references/routing.md\n| Referral or affiliate program | `referral-program` |',
 ]);
 
-// files: [{ rel, text }] with POSIX rel paths. Returns ["rel:line: text", ...].
+// files: [{ rel, text }] with POSIX rel paths. Each line is checked as written and
+// percent-decoded (so `%75tm_source` counts). Returns ["rel:line: text", ...].
 export function findListingViolations(files) {
   const violations = [];
   for (const { rel, text } of files) {
     text.split('\n').forEach((line, index) => {
-      if (LISTING_GATE.test(line) && !LISTING_GATE_ALLOWED.has(`${rel}\n${line.trim()}`)) {
+      const hit = LISTING_GATE.test(line) || LISTING_GATE.test(percentDecode(line));
+      if (hit && !LISTING_GATE_ALLOWED.has(`${rel}\n${line.trim()}`)) {
         violations.push(`${rel}:${index + 1}: ${line.trim().slice(0, 160)}`);
       }
     });
@@ -518,13 +547,11 @@ function toPosix(relativePath) {
   return relativePath.split(path.sep).join('/');
 }
 
-const BINARY_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp']);
-
-// Scans every non-binary file in the built tree (manifest, README and LICENSE included).
+// Scans every file in the built tree, binaries included (image metadata can carry
+// a URL); UTF-8 decoding keeps every ASCII byte, which is all the gate matches.
 export async function assertListingClean(dir) {
   const files = [];
   for (const relativePath of await listFiles(dir)) {
-    if (BINARY_EXTENSIONS.has(path.extname(relativePath).toLowerCase())) continue;
     files.push({ rel: toPosix(relativePath), text: await readFile(path.join(dir, relativePath), 'utf8') });
   }
   const violations = findListingViolations(files);
