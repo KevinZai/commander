@@ -7,8 +7,8 @@
   --fg:#F5F5F0; --fg-dim:#A8A8A0; --fg-faint:#6E6E68;
   --accent:#FF6B47; --accent-h:#ff7a59; --accent-2:#D4A574;
   --term-green:#6BCF7F; --term-cyan:#7FD4D4; --term-yellow:#E6C76B;
-  --sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 html, body { margin:0; padding:0; background:#000; color:var(--fg); font-family:var(--sans); -webkit-font-smoothing:antialiased; }
 * { box-sizing:border-box; }

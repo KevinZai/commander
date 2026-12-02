@@ -13,13 +13,13 @@ const InstallScene = () => {
         'radial-gradient(50% 50% at 10% 90%, rgba(212,165,116,.06), transparent 65%),'+
         '#0F0F0F',
       overflow:'hidden',
-      fontFamily:'"Inter",system-ui,sans-serif',
+      fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     }}>
       {/* corner brand */}
       <div style={{
         position:'absolute', left:48, top:40,
         display:'flex', alignItems:'center', gap:10,
-        fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#A8A8A0',
+        fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#A8A8A0',
       }}>
         <div style={{
           width:26, height:26, borderRadius:6, background:'#181818',
@@ -35,7 +35,7 @@ const InstallScene = () => {
         {({ progress, localTime }) => (
           <div style={{
             position:'absolute', right:48, top:40,
-            fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#6E6E68',
+            fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#6E6E68',
             display:'flex', gap:14, alignItems:'center',
             opacity: animate({from:0,to:1,start:0,end:0.04})(progress),
           }}>
@@ -60,11 +60,11 @@ const InstallScene = () => {
             opacity: interpolate([0,0.2,0.85,1],[0,1,1,0])(progress),
           }}>
             <div style={{
-              fontFamily:'"JetBrains Mono",monospace', fontSize:13,
+              fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13,
               color:'#A8A8A0', letterSpacing:'.18em', marginBottom:14, textTransform:'uppercase',
             }}>— one command —</div>
             <div style={{
-              fontFamily:'"Inter",sans-serif', fontSize:64, fontWeight:600,
+              fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', fontSize:64, fontWeight:600,
               color:'#F5F5F0', letterSpacing:'-.025em', lineHeight:1.05,
             }}>
               Install in <span style={{color:'#FF6B47'}}>30&nbsp;seconds.</span>
@@ -114,7 +114,7 @@ const InstallScene = () => {
               border:'1px solid rgba(245,245,240,.14)', borderRadius:14,
               background:'linear-gradient(180deg,#0d0d0d,#0a0a0a)',
               boxShadow:'0 30px 70px -22px rgba(0,0,0,.8), 0 0 0 1px rgba(255,107,71,.06)',
-              fontFamily:'"JetBrains Mono",monospace',
+              fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
               overflow:'hidden',
             }}>
               <div style={{

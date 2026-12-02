@@ -20,7 +20,7 @@ const CompareScene = () => {
       position:'absolute', inset:0,
       background:'#0F0F0F',
       overflow:'hidden',
-      fontFamily:'"Inter",system-ui,sans-serif',
+      fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     }}>
       {/* split fade */}
       <div style={{
@@ -34,7 +34,7 @@ const CompareScene = () => {
       <div style={{
         position:'absolute', left:48, top:40,
         display:'flex', alignItems:'center', gap:10,
-        fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#A8A8A0',
+        fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#A8A8A0',
       }}>
         <div style={{ width:26, height:26, borderRadius:6, background:'#181818', border:'1px solid rgba(245,245,240,.14)', display:'grid', placeItems:'center', color:'#FF6B47' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l5 5-5 5M16 22h8"/></svg>
@@ -50,7 +50,7 @@ const CompareScene = () => {
             textAlign:'center',
             opacity: interpolate([0,0.18,0.85,1],[0,1,1,0])(progress),
           }}>
-            <div style={{ fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#A8A8A0', letterSpacing:'.18em', textTransform:'uppercase', marginBottom:14 }}>— side by side —</div>
+            <div style={{ fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#A8A8A0', letterSpacing:'.18em', textTransform:'uppercase', marginBottom:14 }}>— side by side —</div>
             <div style={{ fontSize:84, fontWeight:600, color:'#F5F5F0', letterSpacing:'-.025em', lineHeight:1.0 }}>
               <span style={{color:'#A8A8A0'}}>Stock</span> &nbsp;<span style={{color:'#6E6E68'}}>vs</span>&nbsp; <span style={{color:'#FF6B47'}}>Commander.</span>
             </div>
@@ -71,13 +71,13 @@ const CompareScene = () => {
               transform:'translate(-50%,-50%)',
               width: 1100,
               opacity: op,
-              fontFamily:'"Inter",sans-serif',
+              fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
             }}>
               {/* header */}
               <div style={{
                 display:'grid', gridTemplateColumns:'280px 1fr 1fr', gap:0,
                 padding:'14px 22px', borderTop:'1px solid rgba(245,245,240,.14)', borderBottom:'1px solid rgba(245,245,240,.14)',
-                fontFamily:'"JetBrains Mono",monospace', fontSize:12, color:'#6E6E68',
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:12, color:'#6E6E68',
                 letterSpacing:'.14em', textTransform:'uppercase',
               }}>
                 <span>capability</span>
@@ -102,7 +102,7 @@ const CompareScene = () => {
                   }}>
                     <div style={{ fontSize:16, color:'#F5F5F0', fontWeight:500 }}>{label}</div>
                     <div style={{ paddingLeft:18, paddingRight:18 }}>
-                      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6, fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#A8A8A0' }}>
+                      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6, fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#A8A8A0' }}>
                         <span>{stockVal}</span>
                       </div>
                       <div style={{ position:'relative', height:6, borderRadius:3, background:'rgba(245,245,240,.06)', overflow:'hidden' }}>
@@ -115,7 +115,7 @@ const CompareScene = () => {
                       </div>
                     </div>
                     <div style={{ paddingLeft:18, paddingRight:18 }}>
-                      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6, fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#FF6B47' }}>
+                      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6, fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#FF6B47' }}>
                         <span>{ccVal}</span>
                       </div>
                       <div style={{ position:'relative', height:6, borderRadius:3, background:'rgba(255,107,71,.08)', overflow:'hidden' }}>
@@ -138,7 +138,7 @@ const CompareScene = () => {
                   border:'1px dashed rgba(255,107,71,.35)',
                   borderRadius:10, background:'rgba(255,107,71,.05)',
                   display:'flex', justifyContent:'space-between', alignItems:'center',
-                  fontFamily:'"JetBrains Mono",monospace', fontSize:14,
+                  fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14,
                   opacity: animate({from:0,to:1,start:0,end:0.2})(clamp((localTime-9.4)/1.0,0,1)),
                 }}>
                   <span style={{color:'#A8A8A0'}}>same Claude. same code. same keys.</span>
