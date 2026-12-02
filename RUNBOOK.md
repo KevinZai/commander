@@ -49,7 +49,8 @@ The plugin is pulled directly from the GitHub repo tag. There is no separate plu
 /plugin install commander@<previous-known-good>   # e.g. 4.0.0-beta.11
 
 # If versioned install is not supported, install from a branch/tag URL:
-# Customize → Plugins → Add → Add marketplace → KevinZai/commander@v<previous-known-good>
+# Customize → Plugins → Add → Add marketplace → KevinZai/commander@v<previous-known-good>,
+# then select `commander` in that marketplace and click Add
 ```
 
 **Limitation:** the `/plugin install` CLI does not currently support version pinning. Users who cannot pin should wait for the hotfix `4.0.1` tag.
