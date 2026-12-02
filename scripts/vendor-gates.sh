@@ -3,8 +3,10 @@
 # .github/workflows/upstream-sync.yml). Sourced by bash; defines variables and functions only.
 # Tests: tests/vendor-workflows.test.js.
 
-# Held by policy: never bumped automatically (see docs/UPSTREAMS.md).
-VENDOR_HOLD="vendor/claude-code-ultimate-guide"
+# Held by policy: one submodule path that is never bumped automatically (see docs/UPSTREAMS.md).
+# Empty: no submodule is held at present (claude-code-ultimate-guide, the last one, was removed
+# on 2026-12-02). A value already in the environment is kept, which is how the tests set a hold.
+VENDOR_HOLD="${VENDOR_HOLD:-}"
 
 # Licence-like paths, matched case-insensitively against `git diff --name-only -z` paths:
 # - a file named LICENSE, LICENCE, COPYING or NOTICE (optionally plural), alone or followed by
@@ -12,8 +14,9 @@ VENDOR_HOLD="vendor/claude-code-ultimate-guide"
 #   COPYING.LESSER). This errs towards holding: license-check.js is held too, licensed.md is not;
 # - a prefixed name ending in one of those words plus at most one extension
 #   (Font-LICENSE.txt, THREE-LICENSE.txt, foo_NOTICE);
-# - any file under a licenses/ or licences/ directory.
-VENDOR_LICENCE_RE='(^|/)licen[cs]es?/|(^|/)(licen[cs]e|copying|notice)s?([._-][^/]*)?$|(^|/)[^/]*[-_](licen[cs]e|copying|notice)s?(\.[a-z0-9]+)?$'
+# - any file under a licenses/ or licences/ directory;
+# - a font licence named OFL, alone or prefixed (OFL.txt, ArsenalSC-OFL.txt, OFL-1.1.txt).
+VENDOR_LICENCE_RE='(^|/)licen[cs]es?/|(^|/)(licen[cs]e|copying|notice)s?([._-][^/]*)?$|(^|/)[^/]*[-_](licen[cs]e|copying|notice)s?(\.[a-z0-9]+)?$|(^|/)([^/]*[-_])?ofl(-1\.1)?(\.[a-z0-9]+)?$'
 
 # vendor_paths: print "<name><TAB><path>" for every submodule in .gitmodules. Records are read
 # NUL-delimited, so a submodule name or path containing a space stays intact.

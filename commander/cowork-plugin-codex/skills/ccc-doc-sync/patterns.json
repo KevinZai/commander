@@ -85,7 +85,7 @@
           "template": "$1${plugin_skills}$2${specialist_agents}$3"
         },
         {
-          "regex": "(\\s+)\\d+( plugin skills,\\s*)\\d+( agents,\\s*20 vendor packages)",
+          "regex": "(\\s+)\\d+( plugin skills,\\s*)\\d+( agents,\\s*\\d+ vendor packages)",
           "flags": "g",
           "template": "$1${plugin_skills}$2${specialist_agents}$3"
         },

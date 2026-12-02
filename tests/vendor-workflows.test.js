@@ -51,7 +51,7 @@ function stepScript(workflow, stepId) {
 
 let fixtureCount = 0;
 // Superproject with five submodules pinned at their first commit. With advance, the upstreams
-// then move: ff fast-forwards, held (the policy hold) moves, lic changes LICENSE, nonff rewrites
+// then move: ff fast-forwards, held (the policy hold the tests configure through VENDOR_HOLD) moves, lic changes LICENSE, nonff rewrites
 // history, and trackmaster releases on master while its default branch is develop.
 function fixture({ advance = true, extra } = {}) {
   const dir = path.join(tmp, `f${++fixtureCount}`);
@@ -76,14 +76,14 @@ function fixture({ advance = true, extra } = {}) {
   const sup = path.join(dir, 'super');
   git(dir, 'init', '-q', '-b', 'main', 'super');
   git(sup, 'submodule', 'add', '-q', path.join(up, 'ff'), 'vendor/ff');
-  git(sup, 'submodule', 'add', '-q', path.join(up, 'held'), 'vendor/claude-code-ultimate-guide');
+  git(sup, 'submodule', 'add', '-q', path.join(up, 'held'), 'vendor/held');
   git(sup, 'submodule', 'add', '-q', path.join(up, 'lic'), 'vendor/lic');
   git(sup, 'submodule', 'add', '-q', path.join(up, 'nonff'), 'vendor/nonff');
   git(sup, 'submodule', 'add', '-q', '-b', 'master', tm, 'vendor/trackmaster');
   git(sup, 'commit', '-qm', 'add submodules');
 
   const pins = {};
-  for (const p of ['vendor/ff', 'vendor/claude-code-ultimate-guide', 'vendor/lic', 'vendor/nonff', 'vendor/trackmaster']) {
+  for (const p of ['vendor/ff', 'vendor/held', 'vendor/lic', 'vendor/nonff', 'vendor/trackmaster']) {
     pins[p] = git(sup, 'rev-parse', `HEAD:${p}`);
   }
   if (advance) {
@@ -102,7 +102,10 @@ function fixture({ advance = true, extra } = {}) {
   return { dir, up, sup, pins, startSha: git(sup, 'rev-parse', 'HEAD') };
 }
 
-function run(fx, workflow, stepId, failOn) {
+// The shipped hold list is empty; the tests hold vendor/held unless a test passes hold: ''.
+const TEST_HOLD = 'vendor/held';
+
+function run(fx, workflow, stepId, failOn, { hold = TEST_HOLD } = {}) {
   const script = path.join(fx.dir, `${stepId}.sh`);
   fs.writeFileSync(script, stepScript(workflow, stepId));
   const runnerTemp = path.join(fx.dir, 'runner-temp');
@@ -117,6 +120,7 @@ function run(fx, workflow, stepId, failOn) {
     GITHUB_STEP_SUMMARY: path.join(fx.dir, 'summary.md'),
     RUNNER_TEMP: runnerTemp,
     BODY_FILE: path.join(runnerTemp, 'body.md'),
+    VENDOR_HOLD: hold,
   };
   if (failOn) env.FAKE_GIT_FAIL = failOn;
   // GitHub runs `run:` steps as `bash --noprofile --norc -eo pipefail {0}`.
@@ -142,9 +146,9 @@ test('licence pattern: any extension after LICENSE/LICENCE/COPYING/NOTICE, not l
   const hit = ['LICENSE', 'LICENSE.html', 'license.HTML', 'LICENCE.txt', 'COPYING.LESSER', 'NOTICE',
     'NOTICE.md', 'LICENSE-MIT', 'sub/dir/LICENSE.rst', 'fonts/Font-LICENSE.txt', 'THREE-LICENSE.txt',
     'foo_NOTICE', 'LICENSES/Apache-2.0.txt', 'third_party/licences/x.txt', 'docs/notices.md',
-    'src/license-check.js'];
+    'src/license-check.js', 'OFL.txt', 'fonts/ArsenalSC-OFL.txt', 'OFL-1.1.txt', 'ofl'];
   const miss = ['src/background-job-notice.test.ts', 'licensed.md', 'README.md', 'src/noticeboard/a.ts',
-    'unlicensed.txt', 'docs/LICENSING.md'];
+    'unlicensed.txt', 'docs/LICENSING.md', 'src/offline.ts', 'waffle.txt'];
   const r = spawnSync('bash', ['-c', `. "$1"; grep -iE "$VENDOR_LICENCE_RE"`, 'x',
     path.join(root, 'scripts/vendor-gates.sh')], { input: [...hit, ...miss].join('\n') + '\n', encoding: 'utf8' });
   assert.deepStrictEqual(r.stdout.split('\n').filter(Boolean), hit);
@@ -163,6 +167,17 @@ test('vendor_paths keeps a submodule name that contains a space', () => {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('the shipped hold list is empty and an environment value is kept', () => {
+  const gates = path.join(root, 'scripts/vendor-gates.sh');
+  const env = { ...process.env };
+  delete env.VENDOR_HOLD;
+  const empty = spawnSync('bash', ['-c', '. "$1"; printf "[%s]" "$VENDOR_HOLD"', 'x', gates], { env, encoding: 'utf8' });
+  assert.strictEqual(empty.stdout, '[]');
+  const set = spawnSync('bash', ['-c', '. "$1"; printf "[%s]" "$VENDOR_HOLD"', 'x', gates],
+    { env: { ...env, VENDOR_HOLD: 'vendor/x' }, encoding: 'utf8' });
+  assert.strictEqual(set.stdout, '[vendor/x]');
 });
 
 test('both workflows source the shared gates and carry no inline licence pattern', () => {
@@ -186,7 +201,7 @@ test('vendor-update: commits only fast-forward bumps without licence changes', (
   assert.strictEqual(r.outputs.errors, '0');
   assert.deepStrictEqual(committedSince(fx), ['vendor/ff', 'vendor/trackmaster']);
   assert.strictEqual(head(fx, 'vendor/trackmaster'), upHead(fx, 'trackmaster', 'master'), 'tracks master, not develop');
-  for (const p of ['vendor/lic', 'vendor/nonff', 'vendor/claude-code-ultimate-guide']) {
+  for (const p of ['vendor/lic', 'vendor/nonff', 'vendor/held']) {
     assert.strictEqual(git(fx.sup, 'rev-parse', `HEAD:${p}`), fx.pins[p], `${p} stays on its pin`);
   }
   assert.deepStrictEqual(unstaged(fx), []);
@@ -286,7 +301,7 @@ test('upstream-sync: held bumps go back to their pin; only gated bumps reach the
   assert.deepStrictEqual(staged(fx), []);
   assert.strictEqual(head(fx, 'vendor/lic'), fx.pins['vendor/lic']);
   assert.strictEqual(head(fx, 'vendor/nonff'), fx.pins['vendor/nonff']);
-  assert.strictEqual(head(fx, 'vendor/claude-code-ultimate-guide'), fx.pins['vendor/claude-code-ultimate-guide']);
+  assert.strictEqual(head(fx, 'vendor/held'), fx.pins['vendor/held']);
   assert.strictEqual(head(fx, 'vendor/trackmaster'), upHead(fx, 'trackmaster', 'master'));
   assert.match(r.body, /vendor\/lic.*held at .*licence files changed \(LICENSE\)/);
   assert.match(r.body, /vendor\/nonff.*not a fast-forward/);
@@ -357,6 +372,24 @@ test('upstream-sync: an unreported file in the tree blocks the PR', () => {
   const r = run(fx, ...US);
   assert.notStrictEqual(r.status, 0, r.log);
   assert.strictEqual(r.outputs.has_updates, 'false');
+});
+
+test('upstream-sync: with no hold, every submodule is checked and none is named as held', () => {
+  const fx = fixture();
+  const r = run(fx, ...US, undefined, { hold: '' });
+  assert.strictEqual(r.status, 0, r.log);
+  assert.strictEqual(r.outputs.held, '2');
+  assert.deepStrictEqual(unstaged(fx), ['vendor/ff', 'vendor/held', 'vendor/trackmaster']);
+  assert.doesNotMatch(r.body, /held by policy/);
+});
+
+test('vendor-update: with no hold, every submodule is checked', () => {
+  const fx = fixture();
+  const r = run(fx, ...VU, undefined, { hold: '' });
+  assert.strictEqual(r.status, 0, r.log);
+  assert.strictEqual(r.outputs.updated_count, '3');
+  assert.deepStrictEqual(committedSince(fx), ['vendor/ff', 'vendor/held', 'vendor/trackmaster']);
+  assert.doesNotMatch(r.body, /held by policy/);
 });
 
 test('upstream-sync: no upstream change is a clean no-op', () => {

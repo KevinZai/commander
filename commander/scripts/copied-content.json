@@ -36,7 +36,7 @@
       "file": "skills/ccc-design/theme-factory/SKILL.md",
       "vendor": "anthropic-skills",
       "license": "Apache-2.0",
-      "notes": "LICENSE.txt (Apache-2.0) present in directory."
+      "notes": "LICENSE.txt (Apache-2.0) present in directory. Modified 2026-12-02: theme-showcase.pdf removed (embedded GPL font subsets), noted at the end of SKILL.md."
     },
     {
       "file": "skills/claude-api/SKILL.md",
@@ -54,7 +54,7 @@
       "file": "skills/ccc-design/canvas-design/SKILL.md",
       "vendor": "anthropic-skills",
       "license": "Apache-2.0",
-      "notes": "LICENSE.txt (Apache-2.0) present in directory."
+      "notes": "LICENSE.txt (Apache-2.0) present in directory. Modified by CC Commander (2026-12-02): upstream canvas-fonts/ (SIL OFL-1.1 fonts) not shipped; the font instruction points to system or user-supplied fonts, and the change is noted at the end of SKILL.md."
     },
     {
       "file": "skills/ccc-testing/webapp-testing/SKILL.md",

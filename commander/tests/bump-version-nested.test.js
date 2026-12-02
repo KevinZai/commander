@@ -41,7 +41,7 @@ const TEXT_FILES = ['install-remote.sh', path.join('guides', 'quickstart-beginne
   path.join('mintlify-docs', 'faq.mdx'), path.join('mintlify-docs', 'features', 'compatibility.mdx'),
   path.join('mintlify-docs', 'introduction.mdx'), path.join('mintlify-docs', 'plugin', 'upgrade.mdx'),
   path.join('mintlify-docs', 'quickstart.mdx'), path.join('mintlify-docs', 'why-ccc.mdx'),
-  path.join('.claude', 'product-marketing-context.md'), path.join('video', 'src', 'data', 'stats.ts')];
+  path.join('.claude', 'product-marketing-context.md')];
 
 const MARKETPLACE_REL = path.join('.claude-plugin', 'marketplace.json');
 

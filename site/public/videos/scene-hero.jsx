@@ -14,7 +14,7 @@ const HeroScene = () => {
         'radial-gradient(50% 40% at 88% 80%, rgba(212,165,116,.08), transparent 65%),'+
         '#0F0F0F',
       overflow:'hidden',
-      fontFamily:'"Inter",system-ui,sans-serif',
+      fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     }}>
       {/* grid */}
       <div style={{
@@ -35,7 +35,7 @@ const HeroScene = () => {
             position:'absolute', left:48, top:40,
             display:'flex', alignItems:'center', gap:10,
             opacity: animate({from:0, to:1, start:0, end:0.06, ease:Easing.easeOutCubic})(progress),
-            fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#A8A8A0', letterSpacing:'.04em',
+            fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#A8A8A0', letterSpacing:'.04em',
           }}>
             <div style={{
               width:26, height:26, borderRadius:6,
@@ -55,7 +55,7 @@ const HeroScene = () => {
           <div style={{
             position:'absolute', right:48, top:40,
             display:'flex', alignItems:'center', gap:10,
-            fontFamily:'"JetBrains Mono",monospace', fontSize:12,
+            fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:12,
             opacity: animate({from:0, to:1, start:0, end:0.05})(progress),
           }}>
             <span style={{
@@ -98,7 +98,7 @@ const HeroScene = () => {
               position:'absolute', left:'50%', top:'50%',
               transform:'translate(-50%, -56%)',
               textAlign:'center',
-              fontFamily:'"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+              fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
               fontVariantLigatures:'none',
               fontFeatureSettings:'"liga" 0, "calt" 0',
               fontWeight:700,
@@ -112,7 +112,7 @@ const HeroScene = () => {
               {sliced.join('\n')}
               <div style={{
                 marginTop:24, fontSize:34, letterSpacing:'.32em',
-                fontFamily:'"JetBrains Mono", ui-monospace, monospace',
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
                 background:'linear-gradient(180deg,#D4A574,#8C6E48)',
                 WebkitBackgroundClip:'text', backgroundClip:'text', color:'transparent',
                 opacity: animate({from:0,to:1,start:0.55,end:0.85})(progress),
@@ -135,7 +135,7 @@ const HeroScene = () => {
                 transform:'translate(-50%,-50%)',
                 opacity: animate({from:0.001,to:1,start:0,end:0.3})(t),
                 textAlign:'center',
-                fontFamily:'"JetBrains Mono",monospace', fontWeight:700,
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontWeight:700,
                 background:'linear-gradient(180deg,#FF8B5C,#C24E32)',
                 WebkitBackgroundClip:'text', backgroundClip:'text', color:'transparent',
                 fontSize: interpolate([0,0.5],[ 96,40 ], Easing.easeOutCubic)(t),
@@ -152,7 +152,7 @@ const HeroScene = () => {
                 opacity: animate({from:0,to:1,start:0.32,end:0.55,ease:Easing.easeOutCubic})(t),
               }}>
                 <div style={{
-                  fontFamily:'"Inter",sans-serif',
+                  fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
                   fontSize:64, fontWeight:600, lineHeight:1.05, letterSpacing:'-.025em',
                   color:'#F5F5F0',
                 }}>
@@ -160,7 +160,7 @@ const HeroScene = () => {
                 </div>
                 <div style={{
                   marginTop:18,
-                  fontFamily:'"Inter",sans-serif',
+                  fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
                   fontSize:22, color:'#A8A8A0', lineHeight:1.5,
                   opacity: animate({from:0,to:1,start:0.5,end:0.75})(t),
                 }}>
@@ -192,7 +192,7 @@ const HeroScene = () => {
                 position:'absolute', left:'50%', top:'18%',
                 transform:'translate(-50%,-50%)',
                 opacity: op,
-                fontFamily:'"JetBrains Mono",monospace', fontWeight:700,
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontWeight:700,
                 background:'linear-gradient(180deg,#FF8B5C,#C24E32)',
                 WebkitBackgroundClip:'text', backgroundClip:'text', color:'transparent',
                 fontSize: 40, letterSpacing:'.18em',
@@ -207,7 +207,7 @@ const HeroScene = () => {
                 border:'1px solid rgba(245,245,240,.14)', borderRadius:14,
                 background:'linear-gradient(180deg,#0d0d0d,#0a0a0a)',
                 boxShadow:'0 30px 60px -22px rgba(0,0,0,.7)',
-                fontFamily:'"JetBrains Mono",monospace',
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
                 overflow:'hidden',
               }}>
                 <div style={{
@@ -243,7 +243,7 @@ const HeroScene = () => {
                   transform:'translateX(-50%)',
                   display:'flex', gap:18, alignItems:'center',
                   opacity: animate({from:0,to:1,start:0,end:0.15})(clamp((localTime-2.4)/1.4,0,1)),
-                  fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#6E6E68',
+                  fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#6E6E68',
                   letterSpacing:'.04em',
                 }}>
                   <span><span style={{color:'#FF6B47'}}>★</span> open source</span>

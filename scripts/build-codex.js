@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -23,6 +24,48 @@ function resolveOutputDir() {
 }
 
 const OUTPUT_DIR = resolveOutputDir();
+
+// --no-hooks (or BUILD_CODEX_NO_HOOKS=1) builds the hook-free variant for the
+// Codex public plugin directory, which does not accept plugins that register
+// lifecycle hooks. It writes no hooks.json, drops the manifest `hooks` entry and
+// the `hooks` capability, and keeps hooks/ runtime scripts that skills call
+// directly. It must write to its own --out directory so the committed mirror
+// (commander/cowork-plugin-codex/) keeps its hook subset.
+const NO_HOOKS =
+  process.argv.includes('--no-hooks') || process.env.BUILD_CODEX_NO_HOOKS === '1';
+// Compare real paths, so a symlinked parent or `..` cannot point the
+// hook-free build at the committed mirror.
+function realPathOfMaybeMissing(target) {
+  let existing = path.resolve(target);
+  const rest = [];
+  while (!existsSync(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) break;
+    rest.unshift(path.basename(existing));
+    existing = parent;
+  }
+  // realpathSync.native returns the on-disk spelling, so a case-insensitive volume cannot hide the mirror.
+  return path.join(realpathSync.native(existing), ...rest);
+}
+const COMMITTED_MIRROR = path.join(ROOT_DIR, 'commander', 'cowork-plugin-codex');
+// A hook-free build writes to a directory of the caller's choice, so it never deletes anything: it refuses an --out
+// that overlaps the repo's sources or the committed mirror, that is the repo root or one of its ancestors, or that
+// already exists; main() creates it with a non-recursive mkdir, so a directory that appears meanwhile fails. To rebuild, remove the old output yourself (e.g. `rm -rf dist/codex-directory`).
+if (NO_HOOKS) {
+  const out = realPathOfMaybeMissing(OUTPUT_DIR);
+  const within = (dir, p) => {
+    const rel = path.relative(dir, p);
+    return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+  };
+  const guarded = [COMMITTED_MIRROR, SOURCE_DIR, ADAPTER_DIR, ROOT_DIR].map(realPathOfMaybeMissing);
+  const root = guarded[3];
+  if (guarded.slice(0, 3).some((dir) => within(dir, out) || within(out, dir)) || within(out, root)) {
+    throw new Error('--no-hooks needs its own --out directory; it must not overlap the plugin source, the adapter or commander/cowork-plugin-codex/');
+  }
+  if (existsSync(OUTPUT_DIR)) {
+    throw new Error(`--out ${OUTPUT_DIR} already exists; this build never deletes or overwrites, so remove it first or choose a new directory`);
+  }
+}
 
 // The dropped-event set is derived from hook-event-map.json (the single
 // per-event table): an event is kept only when the map names a Codex target.
@@ -153,11 +196,39 @@ async function copyTree(sourceDir, targetDir, options = {}) {
   return copied;
 }
 
+// Hook-free build: remove every hook declaration the Codex manifest carries,
+// at the top level and in the `extensions["com.openai"]` overlay.
+function stripHookInterface(iface) {
+  if (!iface || typeof iface !== 'object') return;
+  if (Array.isArray(iface.capabilities)) {
+    iface.capabilities = iface.capabilities.filter((c) => c !== 'hooks');
+  }
+  if (typeof iface.shortDescription === 'string') {
+    iface.shortDescription = iface.shortDescription
+      .replace(/workflows, specialist agents, and the Codex-supported hook subset\./, 'workflows and specialist agents.');
+  }
+}
+
+function stripHooksFromManifest(manifest) {
+  delete manifest.hooks;
+  if (typeof manifest.description === 'string') {
+    manifest.description = manifest.description.replace(/,? the Codex-supported hook subset,/, ',');
+  }
+  stripHookInterface(manifest.interface);
+  const openai = manifest.extensions?.['com.openai'];
+  if (openai) {
+    delete openai.hooks;
+    stripHookInterface(openai.interface);
+  }
+  return manifest;
+}
+
 async function buildManifest() {
   const manifest = await readJson(
     path.join(SOURCE_DIR, '.claude-plugin', 'plugin.json')
   );
   const translatedManifest = translateManifest(manifest, manifest.version);
+  if (NO_HOOKS) stripHooksFromManifest(translatedManifest);
   await writeJson(
     path.join(OUTPUT_DIR, '.codex-plugin', 'plugin.json'),
     translatedManifest
@@ -265,6 +336,15 @@ function filterHooksForCodexBuild(claudeHooks) {
 }
 
 async function buildHooks() {
+  if (NO_HOOKS) {
+    const copiedHooks = await copyTree(
+      path.join(SOURCE_DIR, 'hooks'),
+      path.join(OUTPUT_DIR, 'hooks'),
+      { skip: (relativePath) => relativePath === 'hooks.json' }
+    );
+    console.log(`✓ hook-free build: no hooks.json; hooks runtime files copied for skills (${copiedHooks})`);
+    return 0;
+  }
   const claudeHooks = await readJson(path.join(SOURCE_DIR, 'hooks', 'hooks.json'));
   const translatedHooks = translateHooks(filterHooksForCodexBuild(claudeHooks));
 
@@ -319,7 +399,9 @@ async function buildAgentsMd() {
     'The Codex-format mirror of the CC Commander plugin: ' +
       `${contract.plugin_skills} skills (\`skills/*/SKILL.md\`, translated from the ` +
       `Claude Code tree), ${contract.specialist_agents} specialist agent personas ` +
-      '(`agents/*.toml`), the Codex-supported hook subset (`hooks.json`), and ' +
+      (NO_HOOKS
+        ? '(`agents/*.toml`), no lifecycle hooks (hook-free directory build), and '
+        : '(`agents/*.toml`), the Codex-supported hook subset (`hooks.json`), and ') +
       `${contract.bundled_mcp_servers} credential-free MCP servers (\`.mcp.json\`).`,
     '',
     '## How to use it',
@@ -375,14 +457,20 @@ async function buildSupportDirs() {
 }
 
 async function main() {
-  console.log('Codex plugin build starting');
-  // README.md is hand-authored (CC-859 mirror-workflow doc) — preserve across the wipe
+  console.log(NO_HOOKS ? 'Codex plugin build starting (hook-free)' : 'Codex plugin build starting');
+  // README.md is hand-authored (CC-859 mirror-workflow doc) — preserve across the wipe. A hook-free build checked
+  // above that its directory does not exist, and never deletes.
   let readme = null;
-  try {
-    readme = await readFile(path.join(OUTPUT_DIR, 'README.md'), 'utf8');
-  } catch { /* first build or already gone */ }
-  await rm(OUTPUT_DIR, { recursive: true, force: true });
-  await mkdir(OUTPUT_DIR, { recursive: true });
+  if (!NO_HOOKS) {
+    try {
+      readme = await readFile(path.join(OUTPUT_DIR, 'README.md'), 'utf8');
+    } catch { /* first build or already gone */ }
+    await rm(OUTPUT_DIR, { recursive: true, force: true });
+    await mkdir(OUTPUT_DIR, { recursive: true });
+  } else {
+    await mkdir(path.dirname(OUTPUT_DIR), { recursive: true });
+    await mkdir(OUTPUT_DIR); // EEXIST if something created it after the check above
+  }
   if (readme) {
     await writeFile(path.join(OUTPUT_DIR, 'README.md'), readme);
     console.log('✓ README.md preserved');
@@ -395,6 +483,11 @@ async function main() {
   const mcpServerCount = await buildMcp();
   await buildAgentsMd();
   await buildSupportDirs();
+  if (NO_HOOKS) {
+    // A directory submission is a standalone tree: carry the repo's MIT LICENSE.
+    await writeFile(path.join(OUTPUT_DIR, 'LICENSE'), await readFile(path.join(ROOT_DIR, 'LICENSE'), 'utf8'));
+    console.log('✓ LICENSE copied');
+  }
 
   console.log(
     `Codex plugin build complete: ${skillCount} skills, ${agentCount} agents, ` +

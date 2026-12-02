@@ -1119,3 +1119,24 @@ test('--skip-deps still refuses a checkout whose CLI does not load', () => {
     assert.ok(!existsSync(join(home, '.claude')), 'nothing written to the profile');
   });
 });
+
+// MIT-only sweep (Codex review of #317): the context-mode MCP entry an earlier install registered is pruned on
+// upgrade while it is unchanged, and the manifest stops listing it.
+test('install.sh upgrade prunes the retired context-mode MCP registration', () => {
+  withHome('ccc-install-mcp-prune-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'first install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value, mine: { type: 'stdio', command: 'x' } } }));
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    ok(install(home), 'upgrade install');
+    const servers = JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers;
+    assert.ok(!('context-mode' in servers), 'retired entry removed');
+    assert.ok('mine' in servers, "the user's own server stays");
+    assert.ok(!readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'manifest no longer lists it');
+  });
+});

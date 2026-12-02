@@ -49,36 +49,33 @@ Key components:
 | Hooks (kit-native) | 28 (37 with ECC) |
 | Vendor packages | 17 |
 | Themes | 10 |
-| Token optimization layers | 5 |
-| Context savings (context-mode) | 98% (315KB → 5.4KB) |
+| Token optimization layers | 4 |
 | Community articles synthesized | 200+ |
 
 ---
 
 ## Key Differentiators vs Stock Claude Code
 
-1. **98% context savings** — context-mode sandboxes all tool output into SQLite + FTS5. Benchmark: 315KB → 5.4KB. No other Claude Code toolkit has this.
-2. **455 skills in 11 domains** — one install covers design, testing, DevOps, marketing, SaaS, security, SEO, data, mobile, research, and makeover.
-3. **Intelligence Layer** — auto-scores task complexity (0–100), detects project stack from package.json/Dockerfile, recommends the right skill automatically.
-4. **Knowledge Compounding** — every session feeds the next via fuzzy matching and time decay. Stock Claude Code starts from zero.
-5. **5-Layer Token Optimization Stack** — context-mode (98%) + RTK (99.5%) + tiered skills (~10K tokens loaded) + ClaudeSwap (rate rotation) + prompt caching (90% discount).
-6. **17 vendor packages** — aggregates ECC, gstack, Superpowers, oh-my-claudecode, Compound Engineering, and 12 others. Scored and auto-updated weekly.
-7. **Tiered skill loading** — essential (37), recommended (100), full (455). Install only what you need.
-8. **Live rate meters** — ClaudeSwap failover shows real-time 5h/7d usage with heat-map coloring.
+1. **455 skills in 11 domains** — one install covers design, testing, DevOps, marketing, SaaS, security, SEO, data, mobile, research, and makeover.
+2. **Intelligence Layer** — auto-scores task complexity (0–100), detects project stack from package.json/Dockerfile, recommends the right skill automatically.
+3. **Knowledge Compounding** — every session feeds the next via fuzzy matching and time decay. Stock Claude Code starts from zero.
+4. **4-Layer Token Optimization Stack** — RTK (99.5%) + tiered skills (~10K tokens loaded) + ClaudeSwap (rate rotation) + prompt caching (90% discount).
+5. **17 vendor packages** — aggregates ECC, gstack, Superpowers, oh-my-claudecode, Compound Engineering, and 12 others. Scored and auto-updated weekly.
+6. **Tiered skill loading** — essential (37), recommended (100), full (455). Install only what you need.
+7. **Live rate meters** — ClaudeSwap failover shows real-time 5h/7d usage with heat-map coloring.
 
 ---
 
-## 5-Layer Token Optimization Stack
+## 4-Layer Token Optimization Stack
 
 | Layer | Tool | Savings |
 |-------|------|---------|
-| 1 | context-mode (SQLite/FTS5 sandboxing) | 98% per tool output |
-| 2 | RTK (Rust Token Killer) | 99.5% on shell/git ops |
-| 3 | Tiered skill loading | ~10K tokens per session |
-| 4 | ClaudeSwap rate rotation | Zero rate-limit downtime |
-| 5 | Prompt caching | 90% discount on repeated context |
+| 1 | RTK (Rust Token Killer) | 99.5% on shell/git ops |
+| 2 | Tiered skill loading | ~10K tokens per session |
+| 3 | ClaudeSwap rate rotation | Zero rate-limit downtime |
+| 4 | Prompt caching | 90% discount on repeated context |
 
-No other toolkit stacks all five layers.
+No other toolkit stacks all four layers.
 
 ---
 
@@ -103,14 +100,14 @@ No other toolkit stacks all five layers.
 
 | Competitor | Stars | CCC's edge |
 |-----------|-------|------------|
-| Stock Claude Code | N/A | Zero skills, zero memory, wastes 98% of context |
-| Everything Claude Code (ECC) | 120K | Skills-only, no Intelligence Layer, no context-mode |
+| Stock Claude Code | N/A | Zero skills, zero memory, no token optimization stack |
+| Everything Claude Code (ECC) | 120K | Skills-only, no Intelligence Layer |
 | gstack | 58K | Rules-focused, no interactive CLI, no domain routing |
 | Superpowers | 29K | Commands-only, no skill system |
 | oh-my-claudecode | 17K | Lightweight, minimal skills |
 | Claude Code Best Practice | 26K | Reference docs, not executable tooling |
 
-**CCC's moat:** The only toolkit with a 5-layer token optimization stack, Intelligence Layer auto-scoring, and domain routing. CCC also aggregates all competitors — ECC, gstack, and Superpowers are included as vendor packages.
+**CCC's moat:** The only toolkit with a 4-layer token optimization stack, Intelligence Layer auto-scoring, and domain routing. CCC also aggregates all competitors — ECC, gstack, and Superpowers are included as vendor packages.
 
 ---
 
@@ -118,10 +115,10 @@ No other toolkit stacks all five layers.
 
 Use these as the foundation for any headline, tweet, ad, or email:
 
-1. **Context is precious** — "Your Claude Code wastes 98% of its context window. We fixed that."
+1. **Context is precious** — "Load only the skills you need and filter shell output before it reaches the context window."
 2. **Skills replace amnesia** — "Stock Claude Code starts from zero every session. CCC remembers everything."
 3. **Intelligence, not just tools** — "CCC doesn't just give you tools. It scores complexity, detects your stack, and recommends the right skill."
-4. **One install, everything** — "455 skills, 17 vendors, 11 domains. One command."
+4. **One install, everything** — "455 skills, 19 vendors, 11 domains. One command."
 5. **Open source, community-built** — "Built from 200+ community articles. MIT licensed. Free for now."
 
 ---
@@ -129,7 +126,7 @@ Use these as the foundation for any headline, tweet, ad, or email:
 ## Brand Voice
 
 - Technical but accessible — write like a senior developer explaining to a smart colleague, not a marketer selling to a prospect.
-- Confident, not arrogant — let numbers do the talking (98%, 455, 5 layers). Avoid superlatives.
+- Confident, not arrogant — let numbers do the talking (455, 4 layers). Avoid superlatives.
 - Kevin Z's personal voice — direct, no fluff. "Here's what I built and why." First-person works well for X/threads.
 - Anti-marketing-speak — never use "revolutionary," "game-changing," "paradigm shift," or "unlock your potential." Use specific metrics instead.
 - Short sentences. Active voice. Problem → solution → proof.
@@ -141,7 +138,7 @@ Use these as the foundation for any headline, tweet, ad, or email:
 
 Use these for ongoing content calendars, threads, and blog posts:
 
-1. **Context Budget** — how to maximize your AI context window; the 98% stat; what context-mode actually does
+1. **Context Budget** — how to maximize your AI context window; tiered skill loading and RTK output filtering
 2. **AI Workflow Automation** — hooks, modes (9 workflow modes), overnight YOLO builds, the daemon loop
 3. **The Intelligence Layer** — complexity scoring 0–100, stack detection, skill recommendations; why "more tools" isn't the answer
 4. **Community Aggregator** — how CCC distills 200+ articles and 17 vendor packages; the weekly auto-update pipeline
@@ -172,7 +169,6 @@ Use these for ongoing content calendars, threads, and blog posts:
 - **CCC** or **CC Commander** — both acceptable shortforms; never "CCCommander" (no space looks odd)
 - **skill** — a reusable behavior module (SKILL.md file); not "plugin" or "extension"
 - **domain** — a group of skills covering a vertical (design, devops, etc.); not "category"
-- **context-mode** — the SQLite/FTS5 sandboxing system; always hyphenated
 - **Intelligence Layer** — always title-cased; the complexity scoring + stack detection + skill recommendation system
 - **Knowledge Compounding** — always title-cased; session-to-session learning
 - **tiered skill loading** — essential / recommended / full; always lowercase

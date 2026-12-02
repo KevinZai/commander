@@ -44,6 +44,7 @@ export function validCounter(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
   // An existing counter always has its count: a file without one was damaged, not started.
   if (!count(c.toolCalls)) return false;
+  if ('journaled' in c && !count(c.journaled)) return false;   // journal bytes already folded in (CC-2223)
   if ('estimatedCost' in c && !(typeof c.estimatedCost === 'number' && Number.isFinite(c.estimatedCost) && c.estimatedCost >= 0)) return false;
   return true;
 }

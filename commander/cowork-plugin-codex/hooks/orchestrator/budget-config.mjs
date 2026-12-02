@@ -18,11 +18,21 @@ export function envCeiling(value) {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
-export async function budgetConfigured(env = process.env) {
+/**
+ * What the environment alone says (CCC_COST_OVERRIDE, CCC_COST_CEILING, the cost_ceiling option): true or false,
+ * or undefined when only config.json can tell. Reads no state file, so the PreToolUse dispatcher can answer it
+ * in its own process instead of forking a worker that a loaded host may not start in time (CC-2225).
+ */
+export function envBudgetConfigured(env = process.env) {
   if (env.CCC_COST_OVERRIDE === '1') return false;
+  const fromEnv = envCeiling(require('../../lib/plugin-options.js').setting('cost_ceiling', env));
+  return fromEnv === undefined ? undefined : fromEnv > 0;
+}
+
+export async function budgetConfigured(env = process.env) {
   try {
-    const fromEnv = envCeiling(require('../../lib/plugin-options.js').setting('cost_ceiling', env));
-    if (fromEnv !== undefined) return fromEnv > 0;
+    const known = envBudgetConfigured(env);
+    if (known !== undefined) return known;
     const { readablePath } = require('../../lib/lane-state.js');
     const config = JSON.parse(readFileSync(readablePath('config.json', env), 'utf8'));
     return typeof config.costCeiling === 'number' && config.costCeiling > 0;

@@ -15,7 +15,7 @@ function fixture() {
   var cwd = path.join(dir, 'proj');
   fs.mkdirSync(cwd);
   var projects = {};
-  projects[cwd] = { mcpServers: { 'context-mode': { command: 'context-mode' } } };
+  projects[cwd] = { mcpServers: { 'docs-search': { command: 'docs-search' } } };
   fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({
     mcpServers: { linear: { type: 'http', url: 'https://mcp.linear.app/mcp', headers: { Authorization: 'Bearer lin_secret_value' } } },
     projects: projects,
@@ -35,11 +35,14 @@ test('detectMcpServers reads user, local and project scopes by name only', funct
   var f = fixture();
   var mcp = detector.detectMcpServers(f);
   // linear is in user and project scope: project wins, as in Claude Code (local, then project, then user)
-  assert.deepStrictEqual(mcp.map(function(m) { return m.name + '/' + m.source; }), ['context-mode/local', 'fleet/project', 'linear/project']);
+  assert.deepStrictEqual(mcp.map(function(m) { return m.name + '/' + m.source; }), ['docs-search/local', 'fleet/project', 'linear/project']);
   var linear = mcp.find(function(m) { return m.name === 'linear'; });
   assert.strictEqual(linear.known, 'Linear');
   assert.strictEqual(linear.command, '/ccc-linear');
-  assert.strictEqual(mcp.find(function(m) { return m.name === 'context-mode'; }).known, 'context-mode');
+  var other = mcp.find(function(m) { return m.name === 'docs-search'; });
+  assert.strictEqual(other.known, null, 'a server with no CCC mapping is listed by name only');
+  assert.strictEqual(other.command, null);
+  assert.deepStrictEqual(detector.KNOWN_MCP.map(function(k) { return k.name; }), ['Linear']);
   var out = JSON.stringify(mcp);
   assert.ok(!/secret|Bearer|https:\/\//.test(out), 'no env, headers or URLs leave the config');
 });

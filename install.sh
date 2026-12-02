@@ -62,7 +62,7 @@ DRY_RUN=false
 VERIFY_ONLY=false
 FORCE=false
 CLEAN=false   # --clean: replace skills/commands/hooks instead of merging into them (audit P0, 2026-11-18)
-INSTALL_CLI=false   # --install-cli: allow `npm install -g` of Claude Code and context-mode when missing
+INSTALL_CLI=false   # --install-cli: allow `npm install -g` of Claude Code when missing
 SKIP_DEPS=false     # --skip-deps: do not run `npm install` in this checkout
 REPLACE_EXISTING=false  # --replace-existing: back up and replace files of yours at kit paths (default: keep them)
 BACKUP_DIR=""
@@ -101,7 +101,7 @@ while [[ $# -gt 0 ]]; do
       echo "                     (a tier other than full needs jq). Without --skills, a re-install or"
       echo "                     update keeps the tier recorded by the previous install, else essential;"
       echo "                     full is installed only when asked for"
-      echo "  --install-cli      Allow npm install -g of Claude Code / context-mode when missing"
+      echo "  --install-cli      Allow npm install -g of Claude Code when missing"
       echo "  --skip-deps        Do not run npm install in this checkout"
       echo "  --replace-existing Back up and replace your own files at paths CC Commander installs"
       echo "                     (default: keep them and list them)"
@@ -601,23 +601,11 @@ if should_install "skills"; then
   fi
 fi
 
-# 1b. context-mode MCP server (tool output sandboxing)
+# 1b. MCP servers: none are registered any more (the Elastic-licensed context-mode entry was retired in the
+# MIT-only sweep). The group stays in the plan, empty, so an upgrade prunes an entry an earlier install recorded,
+# while it is unchanged, and the manifest no longer lists it.
 if should_install "skills"; then
   plan_group mcp
-  if command -v context-mode &>/dev/null; then
-    cc_status_line "✓" "context-mode already installed"
-  elif $INSTALL_CLI && command -v npm &>/dev/null; then
-    echo -e "  ${M_DIM}Running: npm install -g context-mode${NC}"
-    npm install -g context-mode >/dev/null 2>&1 && cc_status_line "✓" "context-mode installed (tool output sandboxing)" || cc_status_line "!" "context-mode install failed (optional — install manually: npm i -g context-mode)"
-  else
-    cc_status_line "·" "context-mode not installed (optional: npm i -g context-mode, or re-run with --install-cli)"
-  fi
-  # Register the MCP server in Claude Code's global config (inside CLAUDE_CONFIG_DIR when set) only when the
-  # command exists; the manifest records the key so uninstall removes it again.
-  if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then claude_json="$CLAUDE_DIR/.claude.json"; else claude_json="$HOME/.claude.json"; fi
-  if command -v context-mode &>/dev/null && [[ -f "$claude_json" ]]; then
-    plan_add mcp mcp-server "$claude_json" "context-mode"
-  fi
 fi
 
 # 2. Commands

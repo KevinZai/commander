@@ -10,7 +10,7 @@ Upstream: [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) 
 | code-review-and-quality | SKIP | Covered by `/ccc-review` (and `/ccc-code-review` alias), plus `skills/requesting-code-review` and `skills/receiving-code-review`. |
 | code-simplification | ADD | No Commander skill for behavior-preserving simplification of working code; reviewer agents only forbid unsafe simplification. |
 | constraint-driven-development | ADD | Written quality bar (`CONSTRAINTS.md`), lifecycle wiring and a floor guard against agents lowering the bar; nothing equivalent in Commander. One "CCC safety:" note (R3). |
-| context-engineering | ADD | Context hierarchy and packing discipline; `skills/context-budget`, `skills/context-mode` and `/ccc-claudemd` cover measurement, sandboxing and CLAUDE.md audit, not the practice itself. |
+| context-engineering | ADD | Context hierarchy and packing discipline; `skills/context-budget` and `/ccc-claudemd` cover measurement and CLAUDE.md audit, not the practice itself. |
 | debugging-and-error-recovery | SKIP | Covered by `/ccc-systematic-debugging` and `skills/systematic-debugging`. |
 | deprecation-and-migration | ADD | Deprecation lifecycle (compulsory vs advisory, strangler/adapter, expand/contract, zombie code); `skills/engineering-pack/migration-architect` plans system and data migrations, not deprecation. |
 | documentation-and-adrs | ADD | ADRs and doc-drift detection; `/ccc-doc-sync` only syncs Commander's own counts and versions, and `skills/doc-coauthoring` is general writing. |

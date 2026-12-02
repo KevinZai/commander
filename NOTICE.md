@@ -20,9 +20,9 @@ Each skill directory contains the full Apache 2.0 LICENSE.txt file with complete
 
 For full license text and notices from upstream projects, see the LICENSE.txt file in each skill's directory.
 
-### Fonts under the SIL Open Font License 1.1 (canvas-design)
+### Local modification (canvas-design)
 
-`skills/ccc-design/canvas-design/canvas-fonts/` holds 54 TrueType font files in 27 families, copied unchanged with the rest of Anthropic's canvas-design skill (all 81 files byte-identical to anthropics/skills at `e4bb5d96`, checked 2026-11-30). The fonts are not Apache-2.0: each family is licensed under the SIL Open Font License 1.1, and its `<Family>-OFL.txt` beside the font files carries the copyright notice and full licence text. They ship in the npm package. OFL-1.1 allows bundling and redistributing the fonts with software, provided each font keeps its copyright notice and licence and is not sold by itself.
+Modified by CC Commander: bundled OFL fonts removed. Upstream canvas-design ships a `canvas-fonts/` directory of SIL OFL-1.1 fonts; CC Commander does not ship it (removed 2026-12-02), and `skills/ccc-design/canvas-design/SKILL.md` now tells the model to use fonts installed on the user's system or a font the user supplies. The change is also noted at the end of that SKILL.md, as Apache-2.0 §4(b) requires for modified files.
 
 ## MIT-Derived Skills (tstack)
 
@@ -43,7 +43,7 @@ The following plugin skills are adapted from [t3dotgg/tstack](https://github.com
 Vendor packages under `vendor/` are git submodules, each under its own license; the full table is in `vendor/LICENSE`.
 
 - claude-code-playground (`vendor/claude-code-playground`, https://github.com/anthropics/claude-code-playground) — owned by Anthropic, PBC — Apache License 2.0. Upstream describes it as an Anthropic DevRel playground, provided as-is and not an official Anthropic product.
-- mengto-skills (`vendor/mengto-skills`, https://github.com/MengTo/Skills) — MIT. From the pin recorded in `docs/UPSTREAMS.md` (2026-11-30), some of its demo folders also hold three.js files under their MIT text and Geist font files (Copyright (c) 2023 Vercel) under the SIL Open Font License 1.1. `vendor/` is not part of the npm package and CC Commander copies none of these assets into its own tree, so none of MengTo's fonts are redistributed. (The OFL-1.1 fonts that do ship are canvas-design's; see above.)
+- mengto-skills (`vendor/mengto-skills`, https://github.com/MengTo/Skills) — MIT. From the pin recorded in `docs/UPSTREAMS.md` (2026-11-30), some of its demo folders also hold three.js files under their MIT text and Geist font files (Copyright (c) 2023 Vercel) under the SIL Open Font License 1.1. `vendor/` is not part of the npm package and CC Commander copies none of these assets into its own tree, so none of MengTo's fonts are redistributed.
 
 ## MIT-Derived Skills (ponytail)
 

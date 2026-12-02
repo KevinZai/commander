@@ -11,9 +11,6 @@ coverage/
 # Build output
 output/
 
-# Video assets
-video/out/
-
 # Environment & secrets
 .env*
 *.env
@@ -74,3 +71,4 @@ docs/bible.pdf
 .preview/
 __pycache__/
 *.pyc
+/dist/

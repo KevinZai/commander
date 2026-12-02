@@ -19,7 +19,7 @@ Real, actionable alerts are scoped to:
 | `apps/mcp-server-cloud/` | Deployed (deploy.yml) | hono bumped to ≥4.12.25 (GHSA-88fw-hqm2-52qc, CORS-with-credentials) 2026-07-17 |
 | `site/` | Deployed (deploy.yml) | protobufjs (DoS) + ws (DoS) transitive highs — tracked, patch on next site dependency pass (pnpm overrides required for transitive bumps; not worth a risky lockfile churn for DoS-class issues on a static marketing site) |
 | `dashboard/` | Local-only dev tool (127.0.0.1:4690) | vite devDependency — bump opportunistically; zero shipped exposure |
-| `video/` | Dev-only Remotion render tooling; output is a static mp4/gif | Dependabot PRs #24–26 merged for hygiene 2026-07-17 |
+| `video/` | Dev-only Remotion render tooling; output is a static mp4/gif | Dependabot PRs #24–26 merged for hygiene 2026-07-17. Directory removed 2026-12-02 (MIT-only sweep: the Remotion License is source-available) |
 | root `package-lock.json` | devDependencies only (published npm package's sole runtime dep is `figlet`) | bump via `npm audit fix` when next touching root deps |
 
 Method: `gh api repos/KevinZai/commander/dependabot/alerts --paginate`, classification verified by
@@ -44,7 +44,7 @@ was empty for every vendor, so there are **no license changes** and no blockers.
 | claude-code-best-practice | `2d3c0a1` | `70185ea` | MIT | Docs drift tracking through Claude Code v2.1.296 (badges and changelog entries) |
 | claude-code-playground | (new) | `569c528` | Apache-2.0 | New vendor. Anthropic DevRel hooks, CLAUDE.md, settings, and sample mods under `claude-code/mods/` |
 | claude-code-prompts | `989fc0e` | `989fc0e` | MIT | Already at upstream head; no change |
-| claude-code-ultimate-guide | `eab8adc` | `f499217` | CC-BY-SA-4.0 | Release notes to Claude Code v2.1.296, diagram refresh and provenance records (license unchanged since adoption) |
+| claude-code-ultimate-guide | `eab8adc` | `f499217` | CC-BY-SA-4.0 | Release notes to Claude Code v2.1.296, diagram refresh and provenance records (license unchanged since adoption). Submodule removed 2026-12-02 (MIT-only sweep) |
 | claude-hud | `e39bafc` | `02d73c4` | MIT | v0.11.2; **security:** v0.11.1 stops running commands named in a repository's own git config |
 | claude-reflect | `8dc9db4` | `b6c4232` | MIT | v3.3.1: reflect-mod (claude-reflect as a Claude Code mod), quadratic-parsing perf fix |
 | claude-skills | `aa8d778` | `19392f7` | MIT | deep-learning-book skill fixes, codex symlink sync |
@@ -70,8 +70,7 @@ Tracking-branch notes, now explicit in `.gitmodules`:
 
 Follow-ups for the integrator (not in this lane's ownership): `superpowers` v7.0.0 rebuilt brainstorming,
 which the root `skills/brainstorming/` was adapted from; review before resyncing. `claude-code-ultimate-guide`
-remains CC-BY-SA-4.0 (share-alike). It is unchanged since adoption, but adapted text must keep attribution and
-the share-alike terms.
+(CC-BY-SA-4.0, share-alike) was removed on 2026-12-02 in the MIT-only sweep; 19 submodules remain.
 
 ## New vendor decisions
 

@@ -159,7 +159,7 @@ function TextSprite({
   x = 0, y = 0,
   size = 48,
   color = '#111',
-  font = 'Inter, system-ui, sans-serif',
+  font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   weight = 600,
   entryDur = 0.45,
   exitDur = 0.35,
@@ -245,7 +245,7 @@ function ImageSprite({
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: 'repeating-linear-gradient(135deg, #e9e6df 0 10px, #dcd8cf 10px 20px)',
       color: '#6b6458',
-      fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       fontSize: 13,
       letterSpacing: '0.04em',
       textTransform: 'uppercase',
@@ -434,7 +434,7 @@ function Stage({
         display: 'flex', flexDirection: 'column',
         alignItems: 'center',
         background: '#0a0a0a',
-        fontFamily: 'Inter, system-ui, sans-serif',
+        fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
       }}
     >
       {/* Canvas area — vertically centered in remaining space */}
@@ -539,7 +539,7 @@ function PlaybackBar({ time, duration, playing, onPlayPause, onReset, onSeek, on
     return `${String(m).padStart(1, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
   };
 
-  const mono = 'JetBrains Mono, ui-monospace, SFMono-Regular, monospace';
+  const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
   return (
     <div style={{
@@ -553,7 +553,7 @@ function PlaybackBar({ time, duration, playing, onPlayPause, onReset, onSeek, on
 
       borderRadius: 8,
       color: '#f6f4ef',
-      fontFamily: 'Inter, system-ui, sans-serif',
+      fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
       userSelect: 'none',
       flexShrink: 0,
     }}>

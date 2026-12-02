@@ -66,6 +66,71 @@ describe('tool-call counter (Codex audit #26)', () => {
     const cost = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'commander', 'sessions', 'active-cost-race.json'), 'utf8'));
     assert.equal(cost.toolCalls, N);
   });
+
+  // CC-2223: a call that could not get the counter's lock in time (a live writer holding it, or many calls on a
+  // loaded host) threw and its increment was gone. Each call is now journaled before the lock, and the next
+  // locked update folds every journaled call in, so contention delays the count but never loses it.
+  it('calls that miss the lock are still counted by the next update', async () => {
+    const home = fs.mkdtempSync(path.join(TMP, 'home-'));
+    const env = cleanEnv({ HOME: home, USERPROFILE: home });
+    const sessions = path.join(home, '.claude', 'commander', 'sessions');
+    const costFile = path.join(sessions, 'active-cost-held.json');
+    const input = { session_id: 'held', tool_name: 'Bash' };
+    fs.mkdirSync(sessions, { recursive: true });
+    // This test process is alive, so its lock is never broken: every concurrent call times out on it.
+    fs.writeFileSync(`${costFile}.lock`, `${process.pid}:held-by-test`);
+    const N = 6;
+    const runs = await Promise.all(Array.from({ length: N }, () => runAsync(path.join(HOOKS, 'cost-tracker.js'), input, env)));
+    for (const r of runs) assert.equal(r.code, 0);
+    fs.unlinkSync(`${costFile}.lock`);
+    const last = await runAsync(path.join(HOOKS, 'cost-tracker.js'), input, env);
+    assert.equal(last.code, 0);
+    const cost = JSON.parse(fs.readFileSync(costFile, 'utf8'));
+    assert.equal(cost.toolCalls, N + 1, 'every call is counted once the lock is free');
+    assert.equal(cost.estimatedCost, (N + 1) * 0.01);
+  });
+
+  it('many concurrent cost-tracker processes lose no call', async () => {
+    const home = fs.mkdtempSync(path.join(TMP, 'home-'));
+    const env = cleanEnv({ HOME: home, USERPROFILE: home });
+    const input = { session_id: 'stress', tool_name: 'Bash' };
+    const N = 60;
+    const runs = await Promise.all(Array.from({ length: N }, () => runAsync(path.join(HOOKS, 'cost-tracker.js'), input, env)));
+    for (const r of runs) assert.equal(r.code, 0);
+    // One uncontended call folds in anything the last contended ones journaled but could not fold.
+    assert.equal((await runAsync(path.join(HOOKS, 'cost-tracker.js'), input, env)).code, 0);
+    const cost = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'commander', 'sessions', 'active-cost-stress.json'), 'utf8'));
+    assert.equal(cost.toolCalls, N + 1);
+  });
+
+  it('session-save counts journaled calls not yet folded in and removes the journal', async () => {
+    const home = fs.mkdtempSync(path.join(TMP, 'home-'));
+    const sessions = path.join(home, '.claude', 'commander', 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    fs.writeFileSync(path.join(sessions, 'active-cost-ending.json'), JSON.stringify({ sessionId: 'ending', toolCalls: 2, journaled: 2, estimatedCost: 0.02 }));
+    fs.writeFileSync(path.join(sessions, 'active-cost-ending.calls'), '11111');
+    const r = await runAsync(path.join(HOOKS, 'session-save.js'), { session_id: 'ending', hook_event_name: 'SessionEnd' }, cleanEnv({ HOME: home, USERPROFILE: home }));
+    assert.equal(r.code, 0);
+    assert.match(r.out, /5 tool calls/);
+    assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.calls')), 'journal removed with the counter');
+    assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.json')));
+    assert.deepEqual(fs.readdirSync(sessions).filter((n) => n.includes('.calls')), [], 'claimed copy removed too');
+  });
+
+  // Codex review of #317: a call journaled while session-save runs must not be deleted unread, and the claimed
+  // copy must never be read back as a live journal (no double count after a crash mid-save).
+  it('claimJournal hands later calls a fresh journal and keeps the claimed copy out of live counts', async () => {
+    const { claimJournal, journalCall, journalSize } = await load('hooks/lib/call-journal.mjs');
+    const dir = fs.mkdtempSync(path.join(TMP, 'claim-'));
+    const counter = path.join(dir, 'active-cost-x.json');
+    for (let i = 0; i < 3; i++) await journalCall(counter);
+    const claimed = await claimJournal(counter);
+    assert.equal(claimed.size, 3);
+    await journalCall(counter); // lands during the save
+    assert.equal(await journalSize(counter), 1, 'the late call is in a new live journal');
+    assert.ok(fs.existsSync(claimed.path));
+    assert.equal(await claimJournal(path.join(dir, 'active-cost-none.json')), null);
+  });
 });
 
 describe('test results are scoped to workspace and revision (Codex audit #25)', () => {

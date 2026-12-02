@@ -22,7 +22,7 @@ const HooksScene = () => (
       'radial-gradient(40% 40% at 20% 80%, rgba(127,212,212,.05), transparent 65%),'+
       '#0F0F0F',
     overflow:'hidden',
-    fontFamily:'"Inter",system-ui,sans-serif',
+    fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   }}>
     <div style={{
       position:'absolute', inset:0,
@@ -37,7 +37,7 @@ const HooksScene = () => (
     <div style={{
       position:'absolute', left:48, top:40,
       display:'flex', alignItems:'center', gap:10,
-      fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#A8A8A0',
+      fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#A8A8A0',
     }}>
       <div style={{ width:26, height:26, borderRadius:6, background:'#181818', border:'1px solid rgba(245,245,240,.14)', display:'grid', placeItems:'center', color:'#FF6B47' }}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l5 5-5 5M16 22h8"/></svg>
@@ -53,7 +53,7 @@ const HooksScene = () => (
           textAlign:'center',
           opacity: interpolate([0,0.18,0.85,1],[0,1,1,0])(progress),
         }}>
-          <div style={{ fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#A8A8A0', letterSpacing:'.18em', textTransform:'uppercase', marginBottom:14 }}>— lifecycle —</div>
+          <div style={{ fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#A8A8A0', letterSpacing:'.18em', textTransform:'uppercase', marginBottom:14 }}>— lifecycle —</div>
           <div style={{ fontSize:84, fontWeight:600, color:'#F5F5F0', letterSpacing:'-.025em', lineHeight:1.0 }}>
             Every move, <span style={{color:'#FF6B47'}}>hooked.</span>
           </div>
@@ -91,7 +91,7 @@ const HooksScene = () => (
                 }}>
                   {/* event name */}
                   <div style={{
-                    fontFamily:'"JetBrains Mono",monospace', fontSize:18,
+                    fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:18,
                     color:'#F5F5F0', textAlign:'right', paddingRight:24,
                   }}>
                     <span style={{color:ev.color}}>{ev.name}</span>
@@ -126,7 +126,7 @@ const HooksScene = () => (
                           padding:'5px 11px', borderRadius:8,
                           border: `1px solid ${inFire ? ev.color : 'rgba(245,245,240,.14)'}`,
                           background: inFire ? `${ev.color}22` : 'rgba(245,245,240,.025)',
-                          fontFamily:'"JetBrains Mono",monospace', fontSize:13,
+                          fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13,
                           color: inFire ? '#F5F5F0' : '#A8A8A0',
                           opacity: hLp,
                           transform:`translateY(${(1-hLp) * 4}px) scale(${inFire ? 1.04 : 1})`,
@@ -147,7 +147,7 @@ const HooksScene = () => (
                 position:'absolute', left:'50%', bottom:36,
                 transform:'translateX(-50%)',
                 opacity: animate({from:0,to:1,start:0,end:0.2})(clamp((localTime-11.0)/1.5,0,1)),
-                fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#6E6E68',
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#6E6E68',
                 display:'flex', gap:18, alignItems:'center',
               }}>
                 <span><span style={{color:'#FF6B47'}}>9</span> events</span>

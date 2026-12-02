@@ -174,7 +174,6 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `configure-ecc` | Interactive installer for Everything Claude Code — guides users through selecting and installing skills and rules t... |
 | `context-budget` | Visual context window budget analyzer — shows usage gauge, identifies bloat sources, recommends when to save sessio... |
 | `context-hub` | Fetch curated API documentation using the chub CLI before writing code. Use when calling external APIs (OpenAI, Strip... |
-| `context-mode` | Tool output sandboxing — 98% context reduction via FTS5 |
 | `contextual-assist` | Proactive contextual suggestion system with 5 configurable levels. |
 | `continuous-improvement` | Daily scan for new Claude Code techniques and best practices. Multi-agent approval pipeline routes GitHub/npm finding... |
 | `continuous-learning-v2` | Instinct-based learning system that observes sessions via hooks, creates atomic instincts with confidence scoring, an... |
