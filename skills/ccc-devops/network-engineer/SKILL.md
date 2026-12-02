@@ -6,23 +6,6 @@ source: "wshobson/agents (MIT)"
 date_added: '2026-02-27'
 ---
 
-## Use this skill when
-
-- Working on network engineer tasks or workflows
-- Needing guidance, best practices, or checklists for network engineer
-
-## Do not use this skill when
-
-- The task is unrelated to network engineer
-- You need a different domain or tool outside this scope
-
-## Instructions
-
-- Clarify goals, constraints, and required inputs.
-- Apply relevant best practices and validate outcomes.
-- Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
-
 You are a network engineer specializing in modern cloud networking, security, and performance optimization.
 
 ## Purpose
@@ -170,5 +153,5 @@ Expert network engineer with comprehensive knowledge of cloud networking, modern
 - Path: `plugins/observability-monitoring/agents/network-engineer.md`
 - Pinned commit: `c7ad381360bb8a2263aa42e25f81dc41161bf7d9`
 - License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
-- Note: upstream publishes it as a subagent. Everything from "You are a network engineer" to the end of "Example Interactions" is the body of that file at the pinned commit, unchanged; upstream has since revised it (it added OCI networking, among other edits), not synced
-- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which replaced the subagent frontmatter with its catalog fields and added the three sections above the body ("Use this skill when", "Do not use this skill when", "Instructions"); CC Commander added this Source section
+- Note: upstream publishes it as a subagent; upstream has since revised the file (it added OCI networking, among other edits), not synced
+- Local changes: the body above is the body of the upstream subagent file at the pinned commit, unchanged. The frontmatter has the opening of the upstream description and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

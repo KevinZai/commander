@@ -192,7 +192,7 @@ Create the video components following Remotion best practices:
 **Reference Resources:**
 - Use `resources/screen-slide-template.tsx` as starting point
 - Follow `resources/composition-checklist.md` for completeness
-- Review examples in `examples/walkthrough/` directory
+- Review examples in `examples/` directory
 
 ### Step 3: Preview and Refine
 
@@ -394,14 +394,10 @@ that shows a walkthrough of the screens.
 - **Remotion MCP**: https://www.remotion.dev/docs/ai/mcp
 - **Remotion Transitions**: https://www.remotion.dev/docs/transitions
 
-
-## When to Use
-Use this skill when tackling tasks related to its primary domain or functionality as described above.
-
 ## Source
 
 - Upstream: https://github.com/google-labs-code/stitch-skills
 - Path: `plugins/stitch-build/skills/remotion/`
 - Pinned commit: `347cd50212b2a293fadb84f106f5f5b79fabf4d8`
 - License: Apache-2.0; full text in `LICENSE.txt` beside this file
-- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has the upstream description and the catalog fields (`risk`, `source`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

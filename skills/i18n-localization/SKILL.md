@@ -155,9 +155,6 @@ Before shipping:
 |--------|---------|---------|
 | `scripts/i18n_checker.py` | Detect hardcoded strings & missing translations | `python scripts/i18n_checker.py <project_path>` |
 
-## When to Use
-This skill is applicable to execute the workflow or actions described in the overview.
-
 ## Source
 
 - Upstream: https://github.com/vudovn/ag-kit
@@ -165,4 +162,4 @@ This skill is applicable to execute the workflow or actions described in the ove
 - Pinned commit: `549ba3dc2eb1d40fccb5b6d792eba4101c80cd69`
 - `scripts/i18n_checker.py`: byte-identical to `.agent/skills/i18n-localization/scripts/i18n_checker.py` at `63938f3f0cac02f9bde0ebcd0f46f73bcf2e531d`. Upstream later renamed the folder and rewrote the script with a different command line; the usage shown above is for the copy shipped here
 - License: MIT, Copyright (c) 2026 VUDOVN; full text in `LICENSE.txt` beside this file
-- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has the upstream description and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

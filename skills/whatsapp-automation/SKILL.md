@@ -10,6 +10,8 @@ date_added: "2026-02-27"
 
 Automate WhatsApp Business operations through Composio's WhatsApp toolkit via Rube MCP.
 
+**Toolkit docs**: [composio.dev/toolkits/whatsapp](https://composio.dev/toolkits/whatsapp)
+
 ## Prerequisites
 
 - Rube MCP must be connected (RUBE_SEARCH_TOOLS available)
@@ -214,8 +216,8 @@ Automate WhatsApp Business operations through Composio's WhatsApp toolkit via Ru
 | List templates | WHATSAPP_GET_MESSAGE_TEMPLATES | (none) |
 | Check template status | WHATSAPP_GET_TEMPLATE_STATUS | template_id |
 
-## When to Use
-This skill is applicable to execute the workflow or actions described in the overview.
+---
+*Powered by [Composio](https://composio.dev)*
 
 ## Source
 
@@ -224,4 +226,4 @@ This skill is applicable to execute the workflow or actions described in the ove
 - Pinned commit: `8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96`
 - License: Apache-2.0; full text in `LICENSE.txt` beside this file
 - Note: upstream declared the license in its README at that commit ("This repository is licensed under the Apache License 2.0") and shipped no LICENSE file, so `LICENSE.txt` beside this file is the standard Apache-2.0 text; upstream removed the skill in `27904475d1270d8395acf07691966267d5abda2d` (2026-02-19)
-- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has the upstream description and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

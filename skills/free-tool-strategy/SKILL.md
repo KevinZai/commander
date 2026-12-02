@@ -578,9 +578,6 @@ If you need more context:
 - **email-sequence**: For nurturing leads from the tool
 - **programmatic-seo**: For building tool-based pages at scale
 
-## When to Use
-This skill is applicable to execute the workflow or actions described in the overview.
-
 ## Source
 
 - Upstream: https://github.com/coreyhaines31/marketingskills
@@ -588,4 +585,4 @@ This skill is applicable to execute the workflow or actions described in the ove
 - Pinned commit: `6406f9e89b93237347c7a9273e3b23db9f9cda6b`
 - License: MIT, Copyright (c) 2025 Corey Haines; full text in `LICENSE.txt` beside this file
 - Note: the skill is unchanged from its first upstream commit `3617bdc883230c2eec6cd77721987f71650902e5`; the pin is the commit that added the MIT license with this skill in the tree
-- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has a description taken from the opening of the upstream body and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section
