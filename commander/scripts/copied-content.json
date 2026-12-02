@@ -183,22 +183,10 @@
       "notes": "Copied from wshobson/agents `plugins/payment-processing/skills/billing-automation/` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
     },
     {
-      "file": "skills/ccc-saas/billing-automation/resources/implementation-playbook.md",
-      "vendor": "wshobson-agents",
-      "license": "MIT",
-      "notes": "Text of wshobson/agents `plugins/payment-processing/skills/billing-automation/SKILL.md` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT), moved into this file by the aggregator sickn33/agentic-awesome-skills; license text in LICENSE.txt in the skill folder, attribution in NOTICE.md (CC-2235)."
-    },
-    {
       "file": "skills/gdpr-data-handling/SKILL.md",
       "vendor": "wshobson-agents",
       "license": "MIT",
       "notes": "Copied from wshobson/agents `plugins/hr-legal-compliance/skills/gdpr-data-handling/` at 01d93fc227d6662b63d7ffa0b71135fdc1cffdc8 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
-    },
-    {
-      "file": "skills/gdpr-data-handling/resources/implementation-playbook.md",
-      "vendor": "wshobson-agents",
-      "license": "MIT",
-      "notes": "Text of wshobson/agents `plugins/hr-legal-compliance/skills/gdpr-data-handling/SKILL.md` at 01d93fc227d6662b63d7ffa0b71135fdc1cffdc8 (MIT), moved into this file by the aggregator sickn33/agentic-awesome-skills; license text in LICENSE.txt in the skill folder, attribution in NOTICE.md (CC-2235)."
     },
     {
       "file": "skills/pci-compliance/SKILL.md",

@@ -88,7 +88,7 @@ These toolkit skills only describe how to install and route to upstream projects
 
 ## Skills formerly marked `source: community` (CC-2235)
 
-Sixteen ecosystem skills reached this catalog through the aggregator [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills) (MIT for code, CC BY 4.0 for its own text), which marked them `source: community` and named no origin. Each was traced to the repository that first published it and compared with that text. Every skill folder carries the upstream license as `LICENSE.txt`, and each SKILL.md ends with a Source section naming the upstream path and pinned commit. The aggregator added its catalog frontmatter fields and made small edits to the bodies; CC Commander added the Source sections.
+Sixteen ecosystem skills reached this catalog through the aggregator [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills) (MIT for code, CC BY 4.0 for its own text), which marked them `source: community` and named no origin. Each was traced to the repository that first published it and compared with that text. Every skill folder carries the upstream license as `LICENSE.txt`, and each SKILL.md ends with a Source section naming the upstream path and pinned commit. The aggregator added its catalog frontmatter fields and edited the bodies; each Source section says what differs from upstream. `billing-automation` and `gdpr-data-handling` carry the upstream SKILL.md body unchanged, in place of the wrapper and playbook split the aggregator had made. CC Commander added the Source sections.
 
 MIT:
 
