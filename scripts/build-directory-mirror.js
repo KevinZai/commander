@@ -209,21 +209,45 @@ export function percentDecode(text) {
   return text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+// Decodes numeric HTML character references (&#117; &#x75;) and &amp;.
+export function decodeCharRefs(text) {
+  return text
+    .replace(/&#x([0-9a-f]{1,6});?/gi, (m, hex) => safeCodePoint(parseInt(hex, 16), m))
+    .replace(/&#(\d{1,7});?/g, (m, dec) => safeCodePoint(Number(dec), m))
+    .replace(/&amp;/gi, '&');
+}
+
+function safeCodePoint(code, fallback) {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : fallback;
+}
+
+// What a browser or URL parser would read: character references and %XX escapes resolved.
+export function deobfuscate(text) {
+  return percentDecode(decodeCharRefs(percentDecode(text)));
+}
+
 const UTM_PARAM = /^utm_/i;
 
-// Removes utm_* query parameters (names compared after percent-decoding) from
-// http(s) URLs; drops the "?" when nothing is left. Kept parameters keep their
-// exact text and the separator ("&" or "&amp;") that preceded them.
-const URL_WITH_QUERY = /(https?:\/\/[^\s?#()<>"'`[\]]+)\?([^\s#()<>"'`[\]]*)/gi;
+// Removes utm_* query parameters (names compared after resolving %XX escapes and
+// HTML character references) from http(s) URLs; drops the "?" when nothing is
+// left. Kept parameters keep their exact text and the separator ("&", "&amp;", "&#38;" or "&#x26;")
+// that preceded them. Balanced parentheses stay inside the URL, as in Markdown
+// link destinations; a character reference (&#117;) is one unit, not a fragment.
+const URL_CHAR = `[^\\s?#()<>"'\`[\\]]`;
+const QUERY_UNIT = `&#x?[0-9a-f]+;|[^\\s#()<>"'\`[\\]]|\\([^\\s#()<>"'\`[\\]]*\\)`;
+const URL_WITH_QUERY = new RegExp(
+  `(https?:\\/\\/(?:${URL_CHAR}|\\(${URL_CHAR}*\\))+)\\?((?:${QUERY_UNIT})*)`,
+  'gi'
+);
 
 export function stripUtm(text) {
   return text.replace(URL_WITH_QUERY, (match, base, query) => {
-    const tokens = query.split(/(&amp;|&)/i);
+    const tokens = query.split(/(&amp;|&#0*38;|&#x0*26;|&(?!#))/i);
     const params = [];
     for (let i = 0; i < tokens.length; i += 2) {
       params.push({ separator: i === 0 ? '' : tokens[i - 1], param: tokens[i] });
     }
-    const kept = params.filter(({ param }) => !UTM_PARAM.test(percentDecode(param.split('=')[0])));
+    const kept = params.filter(({ param }) => !UTM_PARAM.test(deobfuscate(param).split('=')[0]));
     if (kept.length === params.length) return match;
     const rebuilt = kept
       .map(({ separator, param }, index) => (index === 0 ? param : `${separator}${param}`))
@@ -411,12 +435,12 @@ const LISTING_GATE_ALLOWED = new Set([
 ]);
 
 // files: [{ rel, text }] with POSIX rel paths. Each line is checked as written and
-// percent-decoded (so `%75tm_source` counts). Returns ["rel:line: text", ...].
+// deobfuscated (so `%75tm_source` and `&#117;tm_source` count). Returns ["rel:line: text", ...].
 export function findListingViolations(files) {
   const violations = [];
   for (const { rel, text } of files) {
     text.split('\n').forEach((line, index) => {
-      const hit = LISTING_GATE.test(line) || LISTING_GATE.test(percentDecode(line));
+      const hit = LISTING_GATE.test(line) || LISTING_GATE.test(deobfuscate(line));
       if (hit && !LISTING_GATE_ALLOWED.has(`${rel}\n${line.trim()}`)) {
         violations.push(`${rel}:${index + 1}: ${line.trim().slice(0, 160)}`);
       }

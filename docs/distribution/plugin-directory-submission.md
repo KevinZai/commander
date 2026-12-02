@@ -25,7 +25,7 @@ Two risks to settle before pressing Submit:
 
 Plan, in order:
 
-1. Kevin creates the public repo `KevinZai/cc-commander-plugin` (branch `main`, empty) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). Then re-run the Publish directory mirror workflow for `v8.1.8`; it pushes the built mirror.
+1. Kevin creates the public repo `KevinZai/cc-commander-plugin` (branch `main`, empty) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). Do not publish from `v8.1.8`: that tag predates the listing strip (risk 1), so its mirror still carries affiliate and UTM content. Publish from the first release that contains the strip (merge this branch, release a patch through the release gate; the Release run triggers the Publish directory mirror workflow). Before step 2, open the mirror repo's latest commit and confirm its commit message (`Mirror KevinZai/commander <tag> (<sha>)`) names that release and that `grep -raiE 'affiliate|utm_|commission'` over a clone finds only the `/ccc-marketing` referral-program row.
 2. Kevin opens claude.ai/directory/manage, Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, plugin path empty, branch `main`, and presses Validate only. Paste the findings into the project thread.
 3. Claude fixes every Blocks finding in canonical source (the affiliate-link strip from risk 1 is already in the mirror builder), releases a patch through the release gate, and the workflow refreshes the mirror. Repeat Validate until no Blocks remain. If hooks are blocked, build and validate the hook-free variant (risk 2) instead.
 4. Kevin picks the icon (`assets/marketplace/composer-icon.svg` or `assets/marketplace/logo.svg`; it can be set once) and confirms the telemetry retention answer.
@@ -164,9 +164,9 @@ From the component support table: skills load everywhere; agents and hooks load 
 
 ## Submission runbook (Kevin only)
 
-1. Use the current release (v8.1.8 today). Later releases go through the release gate (`npm run release:gate`), a tag and a green Release run, which refreshes the mirror.
+1. Use the first release that contains the listing strip (risk 1), not v8.1.8. Releases go through the release gate (`npm run release:gate`), a tag and a green Release run, which refreshes the mirror.
 2. Create the public repo `KevinZai/cc-commander-plugin` with a `main` branch; add the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained, contents read/write on the mirror only).
-3. Validate the mirror with `--strict`, install from a local marketplace, run `/ccc-doctor`.
+3. Confirm the mirror commit was built from that release and has no affiliate, commission or UTM text (`grep -raiE 'affiliate|utm_|commission'` finds only the `/ccc-marketing` referral-program row), then validate it with `--strict`, install from a local marketplace, run `/ccc-doctor`.
 4. Capture the six screenshots, add them to the plugin README, rebuild the mirror.
 5. Portal: Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, empty plugin path, tracked branch `main`, Validate, fix every Blocks finding, re-validate, check listing details, answer data handling, tick the acknowledgements, keep the push webhook, Submit for review.
 6. Expect a reviewer hold (pinned `npx` packages, hook scripts the validator cannot follow, the mod). Answer any "Requested changes" under the Review tab.

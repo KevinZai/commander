@@ -363,6 +363,18 @@ test('stripUtm removes utm_* params and keeps everything else', async () => {
   assert.equal(stripUtm('HTTPS://X.IO/?utm_source=a#f'), 'HTTPS://X.IO/#f');
   assert.equal(stripUtm('<a href="https://x.io/?utm_source=a&amp;q=b">'), '<a href="https://x.io/?q=b">');
   assert.equal(stripUtm('https://x.io/?a=1&UTM_x=2&amp;b=%2F3#frag'), 'https://x.io/?a=1&amp;b=%2F3#frag');
+  // Balanced parentheses stay in the URL, so a Markdown link keeps its destination.
+  assert.equal(stripUtm('[Docs](https://example.org/?utm_content=api(v2)&lang=en)'), '[Docs](https://example.org/?lang=en)');
+  assert.equal(stripUtm('[W](https://en.wikipedia.org/wiki/Foo_(bar)?utm_source=x)'), '[W](https://en.wikipedia.org/wiki/Foo_(bar))');
+  assert.equal(stripUtm('(see https://x.io/?utm_a=1)'), '(see https://x.io/)');
+  assert.equal(stripUtm('https://x.io/?q=(a)b'), 'https://x.io/?q=(a)b');
+  // HTML character references: an encoded name or separator is resolved before matching.
+  assert.equal(stripUtm('href="https://example.org/?q=1&amp;&#117;tm_source=ccc"'), 'href="https://example.org/?q=1"');
+  assert.equal(
+    stripUtm('href="https://example.org/?q=1&#38;&#x75;tm_source=ccc&amp;z=2"'),
+    'href="https://example.org/?q=1&amp;z=2"'
+  );
+  assert.equal(stripUtm('https://x.io/?a=1&#frag'), 'https://x.io/?a=1&#frag');
 });
 
 test('a missing listing anchor fails loudly instead of shipping half-stripped text', async () => {
@@ -397,6 +409,7 @@ test('listing gate flags affiliate, commission, utm_ and [aff] text except the c
     { rel: 'c.md', text: '| Neon [aff] |' },
     { rel: 'skills/ccc-marketing/references/routing.md', text: 'Affiliate links pay us.' },
     { rel: 'd.md', text: 'https://x.io/?%75tm_source=ccc' },
+    { rel: 'e.html', text: 'href="https://example.org/?q=1&amp;&#117;tm_source=ccc"' },
   ]);
   assert.deepEqual(flagged.map((v) => v.split(':').slice(0, 2).join(':')), [
     'skills/ccc-marketing/references/other.md:1',
@@ -405,6 +418,7 @@ test('listing gate flags affiliate, commission, utm_ and [aff] text except the c
     'c.md:1',
     'skills/ccc-marketing/references/routing.md:1',
     'd.md:1',
+    'e.html:1',
   ]);
 });
 
