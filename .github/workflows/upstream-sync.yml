@@ -95,7 +95,11 @@ jobs:
           {
             echo "## Submodule Updates"
             echo ""
-            echo "Each update is a fast-forward of the old pin with no licence-file change. \`$VENDOR_HOLD\` is held by policy and was not checked."
+            if [ -n "$VENDOR_HOLD" ]; then
+              echo "Each update is a fast-forward of the old pin with no licence-file change. \`$VENDOR_HOLD\` is held by policy and was not checked."
+            else
+              echo "Each update is a fast-forward of the old pin with no licence-file change."
+            fi
             echo ""
             cat "$BUMPS_FILE"
             if [ -s "$HELD_FILE" ]; then

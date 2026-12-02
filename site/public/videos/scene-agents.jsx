@@ -38,7 +38,7 @@ const AgentPortrait = ({ accent, bg, glyph, idx }) => {
       <circle cx="32" cy="26" r="11" fill={accent} opacity="0.9"/>
       <circle cx="32" cy="26" r="11" fill="none" stroke="#000" strokeOpacity="0.2" strokeWidth="0.5"/>
       <path d={`M12 60 Q32 ${42 + (seed%4)} 52 60 Z`} fill={accent} opacity="0.85"/>
-      <text x="32" y="58" textAnchor="middle" fontSize="9" fontFamily="JetBrains Mono, monospace" fill="#0F0F0F" fontWeight="700">
+      <text x="32" y="58" textAnchor="middle" fontSize="9" fontFamily="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#0F0F0F" fontWeight="700">
         {String(idx+1).padStart(2,'0')}
       </text>
     </svg>
@@ -54,7 +54,7 @@ const AgentsScene = () => {
         'radial-gradient(50% 50% at 18% 88%, rgba(127,212,212,.05), transparent 65%),'+
         '#0F0F0F',
       overflow:'hidden',
-      fontFamily:'"Inter",system-ui,sans-serif',
+      fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     }}>
       <div style={{
         position:'absolute', inset:0,
@@ -68,7 +68,7 @@ const AgentsScene = () => {
       <div style={{
         position:'absolute', left:48, top:40,
         display:'flex', alignItems:'center', gap:10,
-        fontFamily:'"JetBrains Mono",monospace', fontSize:14, color:'#A8A8A0',
+        fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:14, color:'#A8A8A0',
       }}>
         <div style={{ width:26, height:26, borderRadius:6, background:'#181818', border:'1px solid rgba(245,245,240,.14)', display:'grid', placeItems:'center', color:'#FF6B47' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l5 5-5 5M16 22h8"/></svg>
@@ -86,17 +86,17 @@ const AgentsScene = () => {
             opacity: interpolate([0,0.18,0.85,1],[0,1,1,0])(progress),
           }}>
             <div style={{
-              fontFamily:'"JetBrains Mono",monospace', fontSize:13,
+              fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13,
               color:'#A8A8A0', letterSpacing:'.18em', textTransform:'uppercase', marginBottom:14,
             }}>— meet the council —</div>
             <div style={{
-              fontFamily:'"Inter",sans-serif', fontSize:88, fontWeight:600,
+              fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', fontSize:88, fontWeight:600,
               color:'#F5F5F0', letterSpacing:'-.025em', lineHeight:1.0,
             }}>
               <span style={{color:'#FF6B47'}}>23</span> specialists.
             </div>
             <div style={{
-              fontFamily:'"Inter",sans-serif', fontSize:30, fontWeight:500,
+              fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', fontSize:30, fontWeight:500,
               color:'#A8A8A0', marginTop:6, letterSpacing:'-.01em',
             }}>
               One council. One commander.
@@ -122,7 +122,7 @@ const AgentsScene = () => {
               <div style={{
                 position:'absolute', left:'50%', top:140,
                 transform:'translateX(-50%)',
-                fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#6E6E68',
+                fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#6E6E68',
                 letterSpacing:'.12em', textTransform:'uppercase',
                 display:'flex', gap:18,
               }}>
@@ -164,11 +164,11 @@ const AgentsScene = () => {
                       <AgentPortrait accent={accent} bg={bg} idx={i}/>
                     </div>
                     <div style={{ position:'absolute', left:50, top:46, width:10, height:10, borderRadius:'50%', background:'#6BCF7F', border:'2px solid #141414', boxShadow:'0 0 5px #6BCF7F' }}/>
-                    <div style={{ fontFamily:'"JetBrains Mono",monospace', fontSize:13, color:'#F5F5F0' }}>
+                    <div style={{ fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13, color:'#F5F5F0' }}>
                       {name.split('-').map((p,j) => j===0 ? <span key={j} style={{color:accent}}>{p}</span> : <span key={j}>-{p}</span>)}
                     </div>
                     <div style={{ fontSize:12, color:'#A8A8A0', marginTop:2 }}>{role}</div>
-                    <div style={{ position:'absolute', right:10, top:10, fontFamily:'"JetBrains Mono",monospace', fontSize:10, color:'#6E6E68', letterSpacing:'.06em' }}>
+                    <div style={{ position:'absolute', right:10, top:10, fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:10, color:'#6E6E68', letterSpacing:'.06em' }}>
                       {String(i+1).padStart(2,'0')}/23
                     </div>
                   </div>
@@ -199,10 +199,10 @@ const AgentsScene = () => {
                 opacity: op,
                 transform: `translate(-50%, -50%) scale(${0.95 + 0.05 * op})`,
                 textAlign:'center',
-                fontFamily:'"Inter",sans-serif',
+                fontFamily:'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
               }}>
                 <div style={{
-                  fontFamily:'"JetBrains Mono",monospace', fontSize:12,
+                  fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:12,
                   color:'#FF6B47', letterSpacing:'.18em', textTransform:'uppercase', marginBottom:18,
                 }}>/plan auth</div>
                 <div style={{ fontSize:46, fontWeight:600, color:'#F5F5F0', letterSpacing:'-.02em', lineHeight:1.1 }}>
@@ -211,7 +211,7 @@ const AgentsScene = () => {
                 </div>
                 <div style={{
                   marginTop:24, display:'flex', gap:8, justifyContent:'center',
-                  fontFamily:'"JetBrains Mono",monospace', fontSize:13,
+                  fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize:13,
                 }}>
                   {['planner','sec-sentry','db-master','test-warden'].map((n, i) => (
                     <span key={n} style={{

@@ -11,9 +11,6 @@ coverage/
 # Build output
 output/
 
-# Video assets
-video/out/
-
 # Environment & secrets
 .env*
 *.env

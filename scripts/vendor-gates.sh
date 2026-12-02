@@ -3,8 +3,10 @@
 # .github/workflows/upstream-sync.yml). Sourced by bash; defines variables and functions only.
 # Tests: tests/vendor-workflows.test.js.
 
-# Held by policy: never bumped automatically (see docs/UPSTREAMS.md).
-VENDOR_HOLD="vendor/claude-code-ultimate-guide"
+# Held by policy: one submodule path that is never bumped automatically (see docs/UPSTREAMS.md).
+# Empty: no submodule is held at present (claude-code-ultimate-guide, the last one, was removed
+# on 2026-12-02). A value already in the environment is kept, which is how the tests set a hold.
+VENDOR_HOLD="${VENDOR_HOLD:-}"
 
 # Licence-like paths, matched case-insensitively against `git diff --name-only -z` paths:
 # - a file named LICENSE, LICENCE, COPYING or NOTICE (optionally plural), alone or followed by

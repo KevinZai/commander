@@ -62,7 +62,6 @@
         "features/token-optimization",
         "features/intelligence-layer",
         "features/skill-tiers",
-        "features/context-mode",
         "features/claudeswap-meters",
         "features/rainbow-branding",
         "features/codex-compatibility",

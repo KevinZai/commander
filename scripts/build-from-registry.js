@@ -388,9 +388,8 @@ function generateRegistry(root) {
     { id: 'vendor:ui-ux-pro-max-skill', name: 'ui-ux-pro-max-skill', license: 'MIT', path: 'vendor/ui-ux-pro-max-skill', status: 'reference-only', note: 'UI/UX Three.js skills; no user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:claude-reflect', name: 'claude-reflect', license: 'MIT', path: 'vendor/claude-reflect', status: 'reference-only', note: 'Reflection/migration patterns; at upstream HEAD. No user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:rtk', name: 'rtk', license: 'Apache-2.0', path: 'vendor/rtk', status: 'reference-only', note: 'RTK token-kill CLI; Apache-2.0 (no NOTICE file upstream). No user-facing mapping. Consider drop in v4.2.' },
-    // PINNED — do not bump (license constraints)
+    // EXTERNAL — not a submodule, not bundled
     { id: 'vendor:claude-mem', name: 'claude-mem', license: 'Apache-2.0', path: null, status: 'external', note: 'External opt-in, not a submodule and not bundled. Apache-2.0 since 2026 (earlier releases AGPL-3.0); bundling needs Kevin\'s decision and an Apache NOTICE section.' },
-    { id: 'vendor:claude-code-ultimate-guide', name: 'claude-code-ultimate-guide', license: 'CC-BY-SA-4.0', path: 'vendor/claude-code-ultimate-guide', status: 'pinned', note: 'CC-BY-SA-4.0 — content license, derivatives must share-alike. Stay pinned.' },
   ];
 
   var registry = {

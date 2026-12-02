@@ -2174,13 +2174,6 @@ skills:
     domain: general
     tier: free
     description: "Fetch curated API documentation using the chub CLI before writing code. Use when calling external APIs (OpenAI, Stripe, Anthropic, etc.) to get accurate docs instead of hallucinating. Install chub via: npm install -g chub"
-  - id: context-mode
-    name: context-mode
-    path: skills/context-mode/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Tool output sandboxing — 98% context reduction via FTS5
   - id: contextual-assist
     name: contextual-assist
     path: skills/contextual-assist/SKILL.md
@@ -5221,9 +5214,3 @@ vendors:
     path: null
     status: external
     note: "External opt-in, not a submodule and not bundled. Apache-2.0 since 2026 (earlier releases AGPL-3.0); bundling needs Kevin's decision and an Apache NOTICE section."
-  - id: "vendor:claude-code-ultimate-guide"
-    name: claude-code-ultimate-guide
-    license: CC-BY-SA-4.0
-    path: vendor/claude-code-ultimate-guide
-    status: pinned
-    note: CC-BY-SA-4.0 — content license, derivatives must share-alike. Stay pinned.

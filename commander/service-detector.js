@@ -110,7 +110,6 @@ function renderDetectionSummary(detection) {
 // project-scope ones in <project>/.mcp.json.
 var KNOWN_MCP = [
   { name: 'Linear', match: /linear/i, command: '/ccc-linear' },
-  { name: 'context-mode', match: /context-?mode/i, command: null },
 ];
 
 function readJson(file) {

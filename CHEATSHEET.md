@@ -721,14 +721,14 @@ Install only the skills you need — smaller tiers save ~10k tokens per session:
 ```bash
 ./install.sh --skills=essential   # ~30 core skills (default, saves ~10k tokens)
 ./install.sh --skills=recommended # ~100 skills for most developers
-./install.sh --skills=full        # All 580+ skills (legacy behavior)
+./install.sh --skills=full        # All 579+ skills (legacy behavior)
 ```
 
 | Tier | Count | When to use |
 |------|-------|------------|
 | `essential` | ~30 | Default — covers 90% of use cases |
 | `recommended` | ~100 | Active builders across multiple domains |
-| `full` | 580 | Legacy behavior, maximum coverage |
+| `full` | 579 | Legacy behavior, maximum coverage |
 
 You can always load an on-demand skill mid-session: `"use the skill-name skill"`
 
@@ -1133,24 +1133,12 @@ OLED black background + bright green text + cyan accents. Color values for other
 
 ---
 
-## Token Optimization (context-mode)
-
-context-mode sandboxes tool output into SQLite + FTS5. 98% context reduction.
-
-| Command | What it does |
-|---------|-------------|
-| `ctx_execute <lang> <code>` | Run in sandbox — only summary enters context |
-| `ctx_search <query>` | BM25 search over all sandboxed results |
-| `ctx_batch_execute` | Run multiple commands, all indexed |
-| `ctx_stats` | Session token savings breakdown |
-| `ctx_doctor` | Verify context-mode health (runtimes, FTS5, hooks) |
-| `ctx_purge` | Delete all indexed content |
+## Token Optimization
 
 ### Full Optimization Stack
 
 | Layer | Tool | Savings |
 |-------|------|---------|
-| Tool output | context-mode | 98% (SQLite + FTS5) |
 | CLI filtering | RTK | 99.5% |
 | Skill loading | _tiers.json | ~10k tokens |
 | Rate rotation | ClaudeSwap | 2 accounts |

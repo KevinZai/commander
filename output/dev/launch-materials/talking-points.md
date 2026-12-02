@@ -22,7 +22,7 @@
    Architect, security-auditor, performance-engineer, designer, product-manager, content-strategist, data-analyst, technical-writer, devops-engineer, qa-engineer, reviewer, builder, researcher, debugger, fleet-worker. Each a real voice layer, not a generic "helpful assistant."
 
 6. **"Weekly auto-refresh of the whole ecosystem."**
-   20 vendor submodules auto-sync via GitHub Actions every Monday. You don't maintain your plugin stack — we do.
+   19 vendor submodules auto-sync via GitHub Actions every Monday. You don't maintain your plugin stack — we do.
 
 7. **"Schema-compliant, audited, green."**
    Passes `claude plugin validate` with zero errors. 279/279 tests pass. Full Codex audit before every release. We don't ship broken plugins.
@@ -61,7 +61,7 @@ No — skill bundles are static lists. CC Commander has an intelligence layer (`
 No catch. Plugin is MIT forever. Hosted MCP is metered (free 1K calls/mo in beta). Pro tier is for unlimited. Plugin works 100% standalone — you can disable the hosted MCP and it still does everything.
 
 **"What about [specific competing plugin]?"**
-We integrate with it. See `docs/ECOSYSTEM.md` for our 20 vendor submodules. `/ccc-suggest` recommends competing plugins by name when they're the right tool for your task. Genuinely better together.
+We integrate with it. See `docs/ECOSYSTEM.md` for our 19 vendor submodules. `/ccc-suggest` recommends competing plugins by name when they're the right tool for your task. Genuinely better together.
 
 **"How is this different from Anthropic's own plugins?"**
 Anthropic's knowledge-work-plugins target specific verticals (finance, sales, PM). We're a meta-layer on top — we reason about which plugin (theirs, ours, community) you need right now.
