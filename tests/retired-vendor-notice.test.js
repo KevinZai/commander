@@ -39,10 +39,31 @@ test('names only unregistered retired vendor folders, prints the path literally,
 });
 
 test('a retired folder registered under any submodule name is not named', (t) => {
-  const r = run(kit(t, '[submodule "design"]\n\tpath = vendor/mengto-skills\n'));
+  for (const name of ['design', 'design assets']) {
+    const r = run(kit(t, `[submodule "${name}"]\n\tpath = vendor/mengto-skills\n`));
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /mengto-skills is left over/, name);
+    assert.match(r.stdout, /ui-ux-pro-max-skill is left over/, name);
+  }
+});
+
+test('a path value with a newline does not hide a real leftover', (t) => {
+  const r = run(kit(t, '[submodule "a"]\n\tpath = "vendor/gstack\\nvendor/mengto-skills"\n'));
   assert.equal(r.status, 0, r.stderr);
-  assert.doesNotMatch(r.stdout, /mengto-skills is left over/);
-  assert.match(r.stdout, /ui-ux-pro-max-skill is left over/);
+  assert.match(r.stdout, /mengto-skills is left over/);
+});
+
+test('a kit path with a control character is never printed', (t) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-cr-'));
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  const dir = path.join(parent, 'kit\r');
+  fs.mkdirSync(path.join(dir, 'vendor', 'mengto-skills'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.gitmodules'), MODULES);
+  const r = run(dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /vendor\/mengto-skills is left over/);
+  assert.ok(!r.stdout.includes(parent), 'no path printed');
+  assert.match(r.stdout, /inside your CC Commander folder/);
 });
 
 test('stays quiet without a readable .gitmodules or when vendor/ is a symlink', (t) => {
