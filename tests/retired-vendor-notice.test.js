@@ -38,17 +38,51 @@ test('names only unregistered retired vendor folders, prints the path literally,
   assert.ok(fs.existsSync(path.join(dir, 'vendor', 'mengto-skills', 'a.woff2')), 'nothing deleted');
 });
 
+test('a retired folder registered under any submodule name is not named', (t) => {
+  for (const name of ['design', 'design assets']) {
+    const r = run(kit(t, `[submodule "${name}"]\n\tpath = vendor/mengto-skills\n`));
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /mengto-skills is left over/, name);
+    assert.match(r.stdout, /ui-ux-pro-max-skill is left over/, name);
+  }
+});
+
+test('a path value with a newline does not hide a real leftover', (t) => {
+  const r = run(kit(t, '[submodule "a"]\n\tpath = "vendor/gstack\\nvendor/mengto-skills"\n'));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /mengto-skills is left over/);
+});
+
+test('a kit path with a control character is never printed', (t) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-cr-'));
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  const dir = path.join(parent, 'kit\r');
+  fs.mkdirSync(path.join(dir, 'vendor', 'mengto-skills'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.gitmodules'), MODULES);
+  const r = run(dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /vendor\/mengto-skills is left over/);
+  assert.ok(!r.stdout.includes(parent), 'no path printed');
+  assert.match(r.stdout, /inside your CC Commander folder/);
+});
+
 test('stays quiet without a readable .gitmodules or when vendor/ is a symlink', (t) => {
-  assert.equal(run(kit(t, null)).stdout, '');
+  const none = run(kit(t, null));
+  assert.equal(none.status, 0, none.stderr);
+  assert.equal(none.stdout, '');
   const real = kit(t, MODULES);
   const linked = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-kit-link-'));
   t.after(() => fs.rmSync(linked, { recursive: true, force: true }));
   fs.copyFileSync(path.join(real, '.gitmodules'), path.join(linked, '.gitmodules'));
   fs.symlinkSync(path.join(real, 'vendor'), path.join(linked, 'vendor'), 'dir');
-  assert.equal(run(linked).stdout, '');
+  const r = run(linked);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
 });
 
 test('install.sh runs the notice', () => {
   const sh = fs.readFileSync(path.resolve(__dirname, '..', 'install.sh'), 'utf8');
   assert.match(sh, /scripts\/retired-vendor-notice\.sh" "\$SCRIPT_DIR"/);
+  const files = require('../package.json').files;
+  assert.ok(files.includes('scripts/retired-vendor-notice.sh'), 'the npm package ships the notice');
 });
