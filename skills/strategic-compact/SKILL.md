@@ -122,7 +122,6 @@ Common sources of duplicate context:
 
 ### Context Optimization Tools
 - `token-optimizer` MCP — Automated 95%+ token reduction via content deduplication
-- `context-mode` — Context virtualization (315KB to 5.4KB demonstrated)
 
 ## Related
 

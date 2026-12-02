@@ -47,7 +47,7 @@ var subcommand = Object.hasOwn(SUBCOMMANDS, args[0]) ? args[0]
 var flags = subcommand ? [] : dispatchSplit.flags;
 
 if (flags.includes('--help') || flags.includes('-h')) {
-  console.log('\n  CC Commander — 580 skills. One command. Your AI work, managed by AI.\n');
+  console.log('\n  CC Commander — 579 skills. One command. Your AI work, managed by AI.\n');
   console.log('  Usage:  ccc\n');
   console.log('  --version    Show version');
   console.log('  --test       Validate all modules');

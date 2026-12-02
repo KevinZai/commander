@@ -9,7 +9,7 @@ Stock Claude Code is a blank terminal with amnesia.
 
 No skills. No guidance. No memory. Every session starts from zero.
 
-It also wastes 98% of your context window on tool output you'll never re-read — every `git log`, `grep`, and file read dumps raw output directly into context.
+It also fills your context window with tool output you'll never re-read — every `git log`, `grep`, and file read dumps raw output directly into context.
 
 **CC Commander fixes both.**
 
@@ -18,7 +18,7 @@ It also wastes 98% of your context window on tool output you'll never re-read �
 | Capability | Stock Claude Code | CC Commander |
 |------------|------------------|--------------|
 | Memory | Forgets everything after session ends | Knowledge compounds — fuzzy search, time decay, outcome weighting |
-| Context | Dumps all tool output raw | 98% sandboxed via context-mode (SQLite + BM25) |
+| Context | Dumps all tool output raw | Shell output filtered by RTK; skills loaded by tier ([token optimization](/features/token-optimization)) |
 | Task complexity | You decide turns/budget/model | 0-100 complexity scoring auto-configures everything |
 | Stack awareness | Reads what you tell it | Reads package.json, Dockerfile, git history before dispatch |
 | Skills | None included | 473+ deduplicated, tiered, managed |
@@ -29,14 +29,12 @@ It also wastes 98% of your context window on tool output you'll never re-read �
 ## Top 10 Differentiators
 
 <AccordionGroup>
-  <Accordion title="1. 98% Context Savings (context-mode)" icon="bolt">
-    **The problem:** Stock Claude Code dumps every `git log`, grep, and file read directly into context. A single grep can consume 315KB.
+  <Accordion title="1. Less Context Waste" icon="bolt">
+    **The problem:** Stock Claude Code dumps every `git log`, grep, and file read directly into context.
 
-    **The fix:** context-mode intercepts 6 tool types (Bash, Read, Grep, Glob, WebFetch, WebSearch) via PreToolUse hooks. Results go to SQLite with FTS5 full-text search. Claude gets only BM25-ranked relevant snippets.
+    **The fix:** RTK filters shell output before it reaches context, and tiered skill loading installs only the skills you use. See [Token Optimization](/features/token-optimization) for the full stack.
 
-    **Measured:** 315KB grep result → 3KB relevant snippet. 98% reduction.
-
-    No other Claude Code toolkit has this.
+    Run `rtk gain` to see the savings in your own sessions.
   </Accordion>
 
   <Accordion title="2. Zero-Typing Interface" icon="arrow-up">
