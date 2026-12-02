@@ -1207,7 +1207,9 @@ test('an unreadable .claude.json defers the context-mode claim; a later install 
     const servers = JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers;
     assert.deepEqual(servers['context-mode'], value, 'an entry that may be the user\'s is left');
     assert.ok('mine' in servers, "the user's own server stays");
-    assert.match(repaired.stdout + repaired.stderr, /may be yours and was left/, 'and the user is told');
+    // A line of its own ("  ! …"), not one of the indented "entries skipped" lines, which stop at ten.
+    assert.match(repaired.stdout + repaired.stderr, /^ {2}! .*may be yours and was left/m, 'and the user is told');
+    assert.doesNotMatch(repaired.stdout + repaired.stderr, /skipped:/, 'it is not counted as a skipped entry');
     assert.ok(!isRecorded(), 'the claim is dropped');
     assert.ok(!('deferred' in readManifest(claude)), 'and the manifest carries no empty list');
     const again = install(home);

@@ -745,7 +745,7 @@ if (prevRead && !manifestOwnerOk(prev, ROOT, REAL_ROOT)) {
 }
 var prevByKey = new Map((prev.entries || []).map(function(e) { return [keyOf(e), e]; }));
 var dirs = new Set((prev.dirs || []).filter(function(d) { var s = lst(path.join(ROOT, d)); return s && s.isDirectory(); }));
-var stats = { written: 0, unchanged: 0, replaced: 0, pruned: 0, restored: 0, keptModified: 0, notAdopted: 0, conflicts: [], keptExisting: [] };
+var stats = { written: 0, unchanged: 0, replaced: 0, pruned: 0, restored: 0, keptModified: 0, notAdopted: 0, conflicts: [], keptExisting: [], notes: [] };
 var backupUsed = false;
 
 // Is the entry still exactly what the installer wrote? null when it no longer exists.
@@ -938,8 +938,8 @@ function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(fun
 // change between a check and the removal. The file is read once more just before the write: when another
 // program changed it meanwhile (Claude Code rewrites .claude.json itself), the decision is made again from the
 // new text instead of writing the old one back over it. A file that exists but cannot be read or parsed right
-// now, or that keeps changing, gives 'unread': whether the entry is still ours is unknown, so it stays recorded
-// and a later install prunes it (CC-2238).
+// now, or that keeps changing, gives 'unread': whether the entry is still ours is unknown, so the claim
+// moves to the manifest's `deferred` list (below), where a later install reports it and never prunes it (CC-2238).
 function pruneMcp(e) {
   for (var attempt = 0; attempt < 5; attempt++) {
     var text, d;
@@ -977,7 +977,8 @@ prevDeferred.forEach(function(e) {
   }
   var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
   if (v !== undefined && JSON.stringify(v) === JSON.stringify(e.value)) {
-    stats.conflicts.push(e.file + ' (its "' + e.name + '" MCP server entry matches one an earlier CC Commander install registered, but the file could not be read when that install was replaced, so the entry may be yours and was left; delete it from mcpServers in that file if you do not use it)');
+    // Said in a list of its own: the claim is dropped now, so a line lost to the ten-line cap below would never show again.
+    stats.notes.push(e.file + ': its "' + e.name + '" MCP server entry matches one an earlier CC Commander install registered, but the file could not be read when that install was replaced, so the entry may be yours and was left; delete it from mcpServers in that file if you do not use it');
   }
 });
 
@@ -1121,6 +1122,7 @@ if (stats.conflicts.length) {
   console.log('  ! ' + stats.conflicts.length + ' entr' + (stats.conflicts.length === 1 ? 'y' : 'ies') + ' skipped:');
   stats.conflicts.slice(0, 10).forEach(function(c) { console.log('      ' + c); });
 }
+stats.notes.forEach(function(n) { console.log('  ! ' + n); });
 console.log('  ✓ Manifest: ' + manifestPath);
 APPLY
 
