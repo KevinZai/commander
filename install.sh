@@ -934,18 +934,27 @@ ops.forEach(function(op, key) {
   stats.conflicts.push(op.path + ' (a directory of yours is in the way; kept the previous install\'s copy so the skill still works)');
 });
 function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(function(d) { return within(d, e.path); }); }
-// Prune one MCP entry from a single read of its config file, so the answer cannot change between a check and
-// the removal. A file that exists but cannot be read or parsed right now gives 'unread': whether the entry is
-// still ours is unknown, so it stays recorded and a later install prunes it once the file reads again (CC-2238).
+// Prune one MCP entry. The decision and the text that is written come from the same read, so the answer cannot
+// change between a check and the removal. The file is read once more just before the write: when another
+// program changed it meanwhile (Claude Code rewrites .claude.json itself), the decision is made again from the
+// new text instead of writing the old one back over it. A file that exists but cannot be read or parsed right
+// now, or that keeps changing, gives 'unread': whether the entry is still ours is unknown, so it stays recorded
+// and a later install prunes it (CC-2238).
 function pruneMcp(e) {
-  var d;
-  try { d = JSON.parse(fs.readFileSync(e.file, 'utf8')); } catch (err) { return err && err.code === 'ENOENT' ? 'missing' : 'unread'; }
-  var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
-  if (v === undefined) return 'missing';
-  if (JSON.stringify(v) !== JSON.stringify(e.value)) return 'kept';
-  delete d.mcpServers[e.name];
-  writeAtomic(e.file, JSON.stringify(d, null, 2) + '\n', fs.statSync(e.file).mode & 0o777);
-  return 'removed';
+  for (var attempt = 0; attempt < 5; attempt++) {
+    var text, d;
+    try { text = fs.readFileSync(e.file, 'utf8'); d = JSON.parse(text); } catch (err) { return err && err.code === 'ENOENT' ? 'missing' : 'unread'; }
+    var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
+    if (v === undefined) return 'missing';
+    if (JSON.stringify(v) !== JSON.stringify(e.value)) return 'kept';
+    delete d.mcpServers[e.name];
+    var again, mode;
+    try { again = fs.readFileSync(e.file, 'utf8'); mode = fs.statSync(e.file).mode & 0o777; } catch (_e) { continue; }
+    if (again !== text) continue;
+    writeAtomic(e.file, JSON.stringify(d, null, 2) + '\n', mode);
+    return 'removed';
+  }
+  return 'unread';
 }
 // Entries that could not be pruned now and stay in the manifest for a later install.
 var retained = [];
@@ -962,7 +971,7 @@ var retained = [];
   var r = e.type === 'mcp-server' ? pruneMcp(e) : removeOwned(e);
   if (r === 'unread') {
     retained.push(e);
-    stats.conflicts.push(e.file + ' (could not be read, so its "' + e.name + '" MCP server is still registered; re-run the install once the file is valid JSON)');
+    stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '" MCP server is still registered; re-run the install once the file is valid JSON)');
     return;
   }
   // The file stays and so does its record: a later install restores it once the backup is back.
