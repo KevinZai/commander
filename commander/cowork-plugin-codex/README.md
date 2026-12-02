@@ -55,6 +55,16 @@ test "$(ls commander/cowork-plugin/agents/*.md | wc -l)" \
 node commander/scripts/audit-naming.js --check
 ```
 
+## 🧩 Hook-free build for the Codex plugin directory
+
+The Codex public plugin directory does not list plugins that register lifecycle hooks, and this mirror ships the Codex-supported hook subset. For a directory submission, build the hook-free variant:
+
+```bash
+npm run build:codex:directory   # writes dist/codex-directory/ (git-ignored)
+```
+
+It is the same build without `hooks.json`, without the manifest `hooks` entry and without the `hooks` capability. The `hooks/` runtime scripts stay, because some skills call them directly; nothing registers them as hooks. It refuses to write over `commander/cowork-plugin-codex/`. `tests/codex-hook-free-build.test.js` checks it.
+
 ## 🚨 Common pitfalls
 
 | Pitfall | How to avoid |

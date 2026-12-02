@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Hook-free Codex build for the plugin directory (CC-2228).** `npm run build:codex:directory` writes `dist/codex-directory/`: the Codex build without `hooks.json`, the manifest `hooks` entry or the `hooks` capability, since the Codex public directory does not list plugins with lifecycle hooks. The committed mirror keeps its hook subset. Tested by `tests/codex-hook-free-build.test.js`.
+
 ### Changed
 - **One scheduled vendor sync; Fable agent pin documented (CC-2228).** `upstream-sync.yml` runs only on manual dispatch, so `vendor-update.yml` is the single Monday 06:00 UTC vendor sync and the two no longer open duplicate PRs. The plugin README lists `verifier` with the other `fable` agents and says why the three keep the pin and how to move a headless or SDK run to `opus` to avoid usage-credit billing.
 

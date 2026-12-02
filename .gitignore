@@ -74,3 +74,4 @@ docs/bible.pdf
 .preview/
 __pycache__/
 *.pyc
+/dist/
