@@ -11,7 +11,6 @@ description: "Capture crisp 2x marketing images of your own running web app with
 
 - Use for launch posts, marketplace and store listings, landing-page heroes, social cards and documentation images of an app the user owns or is authorized to capture.
 - Not for visual regression tests: those belong in the project's test suite with Playwright's `toHaveScreenshot` assertion.
-- Not for analysing someone else's site as a design reference: the `capture` skill does that.
 
 ## What happens
 
@@ -179,6 +178,5 @@ Ask with AskUserQuestion (header "Shots", single select):
 
 ## See also
 
-- `capture` — turn an existing site, video or screenshot into a design prompt
 - `frontend-slides` — put the finished shots into a launch deck
 - `ccc-design` — route other design work

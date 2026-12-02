@@ -78,7 +78,7 @@ export function computeConfidence(state) {
   if (process.env.CC_COACH_DISABLE !== '1' && Array.isArray(state.stack)) {
     const coach = [];
     if (state.stack.includes('react') || state.stack.includes('nextjs')) {
-      coach.push({ skill: '/ccc-design', reason: 'React/Next detected — 41 design sub-skills for polish + a11y' });
+      coach.push({ skill: '/ccc-design', reason: 'React/Next detected — 39 design sub-skills for polish + a11y' });
     }
     if (state.stack.includes('prisma') || state.stack.includes('supabase')) {
       coach.push({ skill: '/ccc-saas', reason: 'database layer detected — schema, migration, and billing skills' });

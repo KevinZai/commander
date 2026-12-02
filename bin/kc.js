@@ -218,6 +218,12 @@ if (flags.includes('--update')) {
       runUpd('git', ['-C', repoDir, 'checkout', '--quiet', '--detach', fetchedUpd]);
       runUpd('git', ['-C', repoDir, 'submodule', 'update', '--init', '--recursive']);
     }
+    // A dropped vendor's old folder can survive the update; remove it (named vendors only, see the script).
+    var pruneScript = path.join(repoDir, 'scripts', 'prune-retired-vendors.js');
+    if (fs.existsSync(pruneScript)) {
+      var pruneRes = require('child_process').spawnSync(process.execPath, [pruneScript, repoDir], { stdio: 'inherit' });
+      if (pruneRes.status !== 0) console.log('  ! A retired vendor folder could not be removed; see above.');
+    }
     console.log('  Commit: ' + outUpd('git', ['-C', repoDir, 'rev-parse', 'HEAD']));
     console.log('  Reinstalling...');
     runUpd('bash', [path.join(repoDir, 'install.sh'), '--force']);

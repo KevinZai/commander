@@ -11,25 +11,48 @@ var _cacheTime = 0;
 var CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 /**
+ * Names of the vendor/ submodules listed in .gitmodules, or null when it cannot be read (then every folder counts).
+ */
+function registeredVendorNames(vendorDir) {
+  var text;
+  try {
+    text = fs.readFileSync(path.join(vendorDir, '..', '.gitmodules'), 'utf8');
+  } catch (_e) {
+    return null;
+  }
+  var names = new Set();
+  var re = /^\s*path\s*=\s*vendor\/([^\s/]+)\s*$/gm;
+  var m;
+  while ((m = re.exec(text)) !== null) names.add(m[1]);
+  return names.size > 0 ? names : null;
+}
+
+/**
  * Scan vendor/ directory for initialized submodules.
  * Returns array of {name, path, hasSkills, hasCommands, hasHooks, hasAgents, packageJson}
  */
-function scanVendorDir() {
-  if (!fs.existsSync(VENDOR_DIR)) return [];
+function scanVendorDir(vendorDir) {
+  vendorDir = vendorDir || VENDOR_DIR;
+  if (!fs.existsSync(vendorDir)) return [];
 
   var entries;
   try {
-    entries = fs.readdirSync(VENDOR_DIR, { withFileTypes: true });
+    entries = fs.readdirSync(vendorDir, { withFileTypes: true });
   } catch (_e) {
     return [];
   }
+
+  // Only folders that are registered submodules count. An upgrade can leave a removed vendor's old checkout behind
+  // (git cannot always rmdir it), and that leftover must not be scanned or offered.
+  var registered = registeredVendorNames(vendorDir);
 
   var packages = [];
   entries.forEach(function(entry) {
     if (!entry.isDirectory()) return;
     if (entry.name.startsWith('.')) return;
+    if (registered && !registered.has(entry.name)) return;
 
-    var vendorPath = path.join(VENDOR_DIR, entry.name);
+    var vendorPath = path.join(vendorDir, entry.name);
 
     // Skip uninitialized submodules (empty dirs or dirs with only .git file)
     var contents;
