@@ -2,7 +2,7 @@
 name: billing-automation
 description: "Build automated billing systems for recurring payments, invoicing, subscription lifecycle, and dunning management. Use when implementing subscription billing, automating invoicing, or managing recu..."
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -43,3 +43,11 @@ Master automated billing systems including recurring billing, invoice generation
 ## Resources
 
 - `resources/implementation-playbook.md` for detailed patterns, checklists, and examples.
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/payment-processing/skills/billing-automation/`
+- Pinned commit: `65e5cb093a38ff6bd97175bf12c732608c635a8d`
+- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

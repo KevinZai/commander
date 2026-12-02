@@ -9,7 +9,7 @@ allowed-tools:
   - "Write"
   - "web_fetch"
 risk: unknown
-source: community
+source: "google-labs-code/stitch-skills (Apache-2.0)"
 ---
 
 # Stitch to Remotion Walkthrough Videos
@@ -397,3 +397,11 @@ that shows a walkthrough of the screens.
 
 ## When to Use
 Use this skill when tackling tasks related to its primary domain or functionality as described above.
+
+## Source
+
+- Upstream: https://github.com/google-labs-code/stitch-skills
+- Path: `plugins/stitch-build/skills/remotion/`
+- Pinned commit: `347cd50212b2a293fadb84f106f5f5b79fabf4d8`
+- License: Apache-2.0; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

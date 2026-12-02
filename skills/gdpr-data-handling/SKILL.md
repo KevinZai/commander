@@ -2,7 +2,7 @@
 name: gdpr-data-handling
 description: "Practical implementation guide for GDPR-compliant data processing, consent management, and privacy controls."
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -34,3 +34,11 @@ Practical implementation guide for GDPR-compliant data processing, consent manag
 ## Resources
 
 - `resources/implementation-playbook.md` for detailed patterns and examples.
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/hr-legal-compliance/skills/gdpr-data-handling/`
+- Pinned commit: `01d93fc227d6662b63d7ffa0b71135fdc1cffdc8`
+- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

@@ -2,7 +2,7 @@
 name: i18n-localization
 description: "Internationalization and localization patterns. Detecting hardcoded strings, managing translations, locale files, RTL support."
 risk: unknown
-source: community
+source: "vudovn/ag-kit (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -157,3 +157,11 @@ Before shipping:
 
 ## When to Use
 This skill is applicable to execute the workflow or actions described in the overview.
+
+## Source
+
+- Upstream: https://github.com/vudovn/ag-kit
+- Path: `.agents/skills/i18n-localization/`
+- Pinned commit: `549ba3dc2eb1d40fccb5b6d792eba4101c80cd69`
+- License: MIT, Copyright (c) 2026 VUDOVN; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

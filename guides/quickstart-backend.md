@@ -49,7 +49,7 @@ This gives you access to **20 SaaS skills** through a single router.
 | **Billing** | stripe-subscriptions, billing-automation, paywall-upgrade-cro | Stripe integration, subscription lifecycle, metered billing |
 | **Database** | database-designer, database-migrations, drizzle-neon, postgres-patterns, redis-patterns | Schema design, migrations, query optimization, caching |
 | **API** | api-design, fastify-api, backend-patterns | REST/GraphQL design, validation, error handling, middleware |
-| **Metrics** | saas-metrics-coach, metrics-dashboard, analytics-product | MRR tracking, churn analysis, usage analytics |
+| **Metrics** | saas-metrics-coach, metrics-dashboard | MRR tracking, churn analysis, usage analytics |
 
 ### ccc-devops (Deployment + Infrastructure)
 

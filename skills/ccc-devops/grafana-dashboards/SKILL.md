@@ -2,7 +2,7 @@
 name: grafana-dashboards
 description: "Create and manage production-ready Grafana dashboards for comprehensive system observability."
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -382,3 +382,11 @@ resource "grafana_folder" "monitoring" {
 
 - `prometheus-configuration` - For metric collection
 - `slo-implementation` - For SLO dashboards
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/observability-monitoring/skills/grafana-dashboards/`
+- Pinned commit: `65e5cb093a38ff6bd97175bf12c732608c635a8d`
+- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

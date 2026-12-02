@@ -115,7 +115,6 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | Skill | Description |
 |-------|-------------|
 | `ab-test-setup` | Structured guide for setting up A/B tests with mandatory gates for hypothesis, metrics, and execution readiness. |
-| `accessibility-compliance-accessibility-audit` | You are an accessibility expert specializing in WCAG compliance, inclusive design, and assistive technology compatibi... |
 | `acpx-patterns` | Pre-built acpx usage patterns for background, parallel, and crash-resilient sessions |
 | `acpx` | Use acpx as a headless ACP CLI for agent-to-agent communication, including prompt/exec/sessions workflows, session sc... |
 | `ad-creative` | When the user wants to generate, iterate, or scale ad creative — headlines, descriptions, primary text, or full ad ... |
@@ -155,7 +154,6 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `ccc-testing` | Testing domain router: picks the lane for TDD, E2E, visual regression, load testing, QA, regression checks, evals, Py... |
 | `ccc-update` | Plugin skill — click-first update walkthrough: detect installed vs. latest, run marketplace + plugin update, restar... |
 | `ccc-usage` | Plugin skill (Commander deck) — Usage & Cost deck: burn, estimated savings vs. an all-Opus baseline, saved/day + cos... |
-| `chat-widget` | Build a real-time support chat system with a floating widget for users and an admin dashboard for support staff. Use ... |
 | `churn-prevention` | When the user wants to reduce churn, build cancellation flows, set up save offers, recover failed payments, or implem... |
 | `claude-api` | Build apps with the Claude API or Anthropic SDK. TRIGGER when: code imports `anthropic`/`@anthropic-ai/sdk`/`claude_a... |
 | `claude-code-library` | The Claude Code prompt library (52 copy-paste prompts by SDLC phase) + a 7-module Claude Code Best Practices course. ... |
@@ -199,7 +197,6 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `executing-plans` | Use when you have a written implementation plan to execute in a separate session with review checkpoints |
 | `experiment-designer` | Use when planning product experiments, writing testable hypotheses, estimating sample size, prioritizing tests, or in... |
 | `finishing-a-development-branch` | Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides comple... |
-| `firecrawl-scraper` | Deep web scraping, screenshots, PDF parsing, and website crawling using Firecrawl API |
 | `fleet` | Fleet Commander — launch, monitor, and manage parallel CC agent teams |
 | `four-question-validation` | Post-implementation hallucination detection. Four questions to verify work |
 | `free-tool-strategy` | You are an expert in engineering-as-marketing strategy. Your goal is to help plan and evaluate free tools that genera... |
@@ -264,7 +261,6 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `receiving-code-review` | Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or tec... |
 | `redis-patterns` | Redis patterns — data structures, caching strategies, pub/sub, rate limiting, session management, and operational b... |
 | `referral-program` | You are an expert in viral growth and referral marketing with access to referral program data and third-party tools. ... |
-| `remotion-best-practices` | Best practices for Remotion - Video creation in React |
 | `remotion` | Generate walkthrough videos from Stitch projects using Remotion with smooth transitions, zooming, and text overlays |
 | `requesting-code-review` | Use when completing tasks, implementing major features, or before merging to verify work meets requirements |
 | `retro` | Weekly engineering retrospective. Analyzes commit history, work patterns, |
@@ -309,9 +305,7 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `voicemode-setup` | Setup guide for VoiceMode — natural voice conversations with Claude Code via Whisper + Kokoro |
 | `vscode-bible` | VS Code integration guide — rich buttons, keyboard shortcuts, walkthrough, snippets, and extension configuration fo... |
 | `vue-nuxt` | (no description) |
-| `web-scraper` | Web scraping inteligente multi-estrategia. Extrai dados estruturados de paginas web (tabelas, listas, precos). Pagina... |
 | `whatsapp-automation` | Automate WhatsApp Business tasks via Rube MCP (Composio): send messages, manage templates, upload media, and handle c... |
-| `whatsapp-cloud-api` | Integracao com WhatsApp Business Cloud API (Meta). Mensagens, templates, webhooks HMAC-SHA256, automacao de atendimen... |
 | `wifi-captive-portal` | WiFi captive portal development patterns for guest WiFi networks. Splash pages, authentication flows, data capture, R... |
 | `writing-plans` | Use when you have a spec or requirements for a multi-step task, before touching code |
 

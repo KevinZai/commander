@@ -2,7 +2,7 @@
 name: network-engineer
 description: Expert network engineer specializing in modern cloud networking, security architectures, and performance optimization.
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: '2026-02-27'
 ---
 
@@ -163,3 +163,12 @@ Expert network engineer with comprehensive knowledge of cloud networking, modern
 - "Implement global load balancing with disaster recovery failover"
 - "Analyze network performance bottlenecks and implement optimization strategies"
 - "Set up comprehensive network monitoring with automated alerting and incident response"
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/observability-monitoring/agents/network-engineer.md`
+- Pinned commit: `c96b5f6552dba32e4492307493ee613581430715`
+- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- Note: upstream publishes it as a subagent; this copy is the same text as a skill
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

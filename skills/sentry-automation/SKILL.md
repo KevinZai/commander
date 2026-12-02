@@ -2,7 +2,7 @@
 name: sentry-automation
 description: "Automate Sentry tasks via Rube MCP (Composio): manage issues/events, configure alerts, track releases, monitor projects and teams. Always search tools first for current schemas."
 risk: unknown
-source: community
+source: "ComposioHQ/awesome-claude-skills (Apache-2.0)"
 date_added: "2026-02-27"
 ---
 
@@ -234,3 +234,12 @@ Automate Sentry error tracking and monitoring operations through Composio's Sent
 
 ## When to Use
 This skill is applicable to execute the workflow or actions described in the overview.
+
+## Source
+
+- Upstream: https://github.com/ComposioHQ/awesome-claude-skills
+- Path: `sentry-automation/`
+- Pinned commit: `8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96`
+- License: Apache-2.0; full text in `LICENSE.txt` beside this file
+- Note: upstream declared the license in its README at that commit ("This repository is licensed under the Apache License 2.0") and shipped no LICENSE file, so `LICENSE.txt` beside this file is the standard Apache-2.0 text; upstream removed the skill in `27904475d1270d8395acf07691966267d5abda2d` (2026-02-19)
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

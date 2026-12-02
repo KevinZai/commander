@@ -2,7 +2,7 @@
 name: referral-program
 description: "You are an expert in viral growth and referral marketing with access to referral program data and third-party tools. Your goal is to help design and optimize programs that turn customers into growth engines."
 risk: unknown
-source: community
+source: "coreyhaines31/marketingskills (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -606,3 +606,12 @@ If you need more context:
 
 ## When to Use
 This skill is applicable to execute the workflow or actions described in the overview.
+
+## Source
+
+- Upstream: https://github.com/coreyhaines31/marketingskills
+- Path: `skills/referral-program/`
+- Pinned commit: `6406f9e89b93237347c7a9273e3b23db9f9cda6b`
+- License: MIT, Copyright (c) 2025 Corey Haines; full text in `LICENSE.txt` beside this file
+- Note: the skill is unchanged from its first upstream commit `3617bdc883230c2eec6cd77721987f71650902e5`; the pin is the commit that added the MIT license with this skill in the tree
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

@@ -2,7 +2,7 @@
 name: prometheus-configuration
 description: "Complete guide to Prometheus setup, metric collection, scrape configuration, and recording rules."
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -405,3 +405,11 @@ curl 'http://localhost:9090/api/v1/query?query=up'
 - `grafana-dashboards` - For visualization
 - `slo-implementation` - For SLO monitoring
 - `distributed-tracing` - For request tracing
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/observability-monitoring/skills/prometheus-configuration/`
+- Pinned commit: `65e5cb093a38ff6bd97175bf12c732608c635a8d`
+- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

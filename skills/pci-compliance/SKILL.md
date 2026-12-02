@@ -2,7 +2,7 @@
 name: pci-compliance
 description: "Master PCI DSS (Payment Card Industry Data Security Standard) compliance for secure payment processing and handling of cardholder data."
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -479,3 +479,11 @@ PCI_COMPLIANCE_CHECKLIST = {
 5. **No Storage**: Never store full card details
 
 By minimizing systems that touch card data, you reduce compliance burden significantly.
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/payment-processing/skills/pci-compliance/`
+- Pinned commit: `65e5cb093a38ff6bd97175bf12c732608c635a8d`
+- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section

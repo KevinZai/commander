@@ -86,3 +86,21 @@ These toolkit skills only describe how to install and route to upstream projects
 ## MIT-Derived Skill (cloudflare-security-audit)
 
 `skills/ccc-security/cloudflare-security-audit/` is copied from [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) (`skills/security-audit/`), pinned at `c1c8a8c`. MIT License, Copyright (c) 2025-2026 Cloudflare, Inc.; the full text is in `skills/ccc-security/cloudflare-security-audit/LICENSE.txt`. CC Commander renamed it, set `disable-model-invocation`, added Next step and Source sections, and added one "CCC safety:" line requiring the skill directory to be the trusted install, outside the target; the rest of the body is unchanged.
+
+## Skills formerly marked `source: community` (CC-2235)
+
+Sixteen ecosystem skills reached this catalog through the aggregator [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills) (MIT for code, CC BY 4.0 for its own text), which marked them `source: community` and named no origin. Each was traced to the repository that first published it and compared with that text. Every skill folder carries the upstream license as `LICENSE.txt`, and each SKILL.md ends with a Source section naming the upstream path and pinned commit. The aggregator added its catalog frontmatter fields and made small edits to the bodies; CC Commander added the Source sections.
+
+MIT:
+
+- [wshobson/agents](https://github.com/wshobson/agents), Copyright (c) 2024 Seth Hobson: `skills/ccc-saas/billing-automation`, `skills/pci-compliance`, `skills/ccc-devops/prometheus-configuration` and `skills/ccc-devops/grafana-dashboards` at `65e5cb093a38ff6bd97175bf12c732608c635a8d`; `skills/gdpr-data-handling` at `01d93fc227d6662b63d7ffa0b71135fdc1cffdc8`; `skills/ccc-devops/network-engineer` (upstream subagent `plugins/observability-monitoring/agents/network-engineer.md`) at `c96b5f6552dba32e4492307493ee613581430715`
+- [vudovn/ag-kit](https://github.com/vudovn/ag-kit), Copyright (c) 2026 VUDOVN: `skills/i18n-localization` at `549ba3dc2eb1d40fccb5b6d792eba4101c80cd69`
+- [zebbern/claude-code-guide](https://github.com/zebbern/claude-code-guide), Copyright (c) 2025 zebbern: `skills/pentest-checklist` at `c71024f227121e6b96f157fd041a86f1a264f4e6`
+- [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills), Copyright (c) 2025 Corey Haines: `skills/free-tool-strategy` and `skills/referral-program` at `6406f9e89b93237347c7a9273e3b23db9f9cda6b`, the commit that added the MIT license while both skills were in the tree unchanged from their first commit
+
+Apache-2.0 (redistributed under the same license):
+
+- [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills): `skills/remotion` (`plugins/stitch-build/skills/remotion/`) at `347cd50212b2a293fadb84f106f5f5b79fabf4d8`
+- [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills): `skills/intercom-automation`, `skills/posthog-automation`, `skills/sendgrid-automation`, `skills/sentry-automation` and `skills/whatsapp-automation` at `8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96`. Upstream declared Apache-2.0 in its README at that commit and shipped no LICENSE file, so each folder carries the standard Apache-2.0 text; upstream removed these skills on 2026-02-19.
+
+Eight other skills with the same marker had no origin with a license that could be verified and were removed on 2026-12-02: accessibility-compliance, ab-test-setup (the top-level copy; `skills/ccc-marketing/ab-test-setup` is a different skill and stays), analytics-product, chat-widget, firecrawl-scraper, web-scraper, whatsapp-cloud-api and remotion-best-practices (its upstream, remotion-dev/skills, publishes no license).

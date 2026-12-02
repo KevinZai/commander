@@ -17,7 +17,7 @@
  * roots. When two SKILL.md files share a directory name, each one gets a
  * qualified id: `<source>/<directory relative to its source root>`, where
  * source is `plugin` or `ecosystem` (e.g. `plugin/ccc-data`,
- * `ecosystem/ccc-data`, `ecosystem/ccc-marketing/ab-test-setup`).
+ * `ecosystem/ccc-data`, `ecosystem/ccc-devops/performance-monitoring`).
  *
  * Usage:
  *   node scripts/build-from-registry.js --check    # drift + validation check

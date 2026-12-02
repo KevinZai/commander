@@ -175,6 +175,102 @@
       "vendor": "ponytail",
       "license": "MIT",
       "notes": "Summarizes DietrichGebert/ponytail rules (96608e078b2d5ea607c5c3b8b5a54d1c1fba6846) as a Commander mode; MIT, attribution in NOTICE.md."
+    },
+    {
+      "file": "skills/ccc-saas/billing-automation/SKILL.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Copied from wshobson/agents `plugins/payment-processing/skills/billing-automation/` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/gdpr-data-handling/SKILL.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Copied from wshobson/agents `plugins/hr-legal-compliance/skills/gdpr-data-handling/` at 01d93fc227d6662b63d7ffa0b71135fdc1cffdc8 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/pci-compliance/SKILL.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Copied from wshobson/agents `plugins/payment-processing/skills/pci-compliance/` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/ccc-devops/prometheus-configuration/SKILL.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Copied from wshobson/agents `plugins/observability-monitoring/skills/prometheus-configuration/` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/ccc-devops/grafana-dashboards/SKILL.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Copied from wshobson/agents `plugins/observability-monitoring/skills/grafana-dashboards/` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/ccc-devops/network-engineer/SKILL.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Copied from wshobson/agents `plugins/observability-monitoring/agents/network-engineer.md` at c96b5f6552dba32e4492307493ee613581430715 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/i18n-localization/SKILL.md",
+      "vendor": "vudovn-ag-kit",
+      "license": "MIT",
+      "notes": "Copied from vudovn/ag-kit `.agents/skills/i18n-localization/` at 549ba3dc2eb1d40fccb5b6d792eba4101c80cd69 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/pentest-checklist/SKILL.md",
+      "vendor": "zebbern-claude-code-guide",
+      "license": "MIT",
+      "notes": "Copied from zebbern/claude-code-guide `skills/pentest-checklist/` at c71024f227121e6b96f157fd041a86f1a264f4e6 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/free-tool-strategy/SKILL.md",
+      "vendor": "coreyhaines-marketingskills",
+      "license": "MIT",
+      "notes": "Copied from coreyhaines31/marketingskills `skills/free-tool-strategy/` at 6406f9e89b93237347c7a9273e3b23db9f9cda6b (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/referral-program/SKILL.md",
+      "vendor": "coreyhaines-marketingskills",
+      "license": "MIT",
+      "notes": "Copied from coreyhaines31/marketingskills `skills/referral-program/` at 6406f9e89b93237347c7a9273e3b23db9f9cda6b (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/remotion/SKILL.md",
+      "vendor": "google-labs-stitch-skills",
+      "license": "Apache-2.0",
+      "notes": "Copied from google-labs-code/stitch-skills `plugins/stitch-build/skills/remotion/` at 347cd50212b2a293fadb84f106f5f5b79fabf4d8 (Apache-2.0); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/intercom-automation/SKILL.md",
+      "vendor": "composio-awesome-claude-skills",
+      "license": "Apache-2.0",
+      "notes": "Copied from ComposioHQ/awesome-claude-skills `intercom-automation/` at 8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96 (Apache-2.0); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235). License declared in the upstream README; upstream shipped no LICENSE file."
+    },
+    {
+      "file": "skills/posthog-automation/SKILL.md",
+      "vendor": "composio-awesome-claude-skills",
+      "license": "Apache-2.0",
+      "notes": "Copied from ComposioHQ/awesome-claude-skills `posthog-automation/` at 8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96 (Apache-2.0); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235). License declared in the upstream README; upstream shipped no LICENSE file."
+    },
+    {
+      "file": "skills/sendgrid-automation/SKILL.md",
+      "vendor": "composio-awesome-claude-skills",
+      "license": "Apache-2.0",
+      "notes": "Copied from ComposioHQ/awesome-claude-skills `sendgrid-automation/` at 8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96 (Apache-2.0); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235). License declared in the upstream README; upstream shipped no LICENSE file."
+    },
+    {
+      "file": "skills/sentry-automation/SKILL.md",
+      "vendor": "composio-awesome-claude-skills",
+      "license": "Apache-2.0",
+      "notes": "Copied from ComposioHQ/awesome-claude-skills `sentry-automation/` at 8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96 (Apache-2.0); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235). License declared in the upstream README; upstream shipped no LICENSE file."
+    },
+    {
+      "file": "skills/whatsapp-automation/SKILL.md",
+      "vendor": "composio-awesome-claude-skills",
+      "license": "Apache-2.0",
+      "notes": "Copied from ComposioHQ/awesome-claude-skills `whatsapp-automation/` at 8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96 (Apache-2.0); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235). License declared in the upstream README; upstream shipped no LICENSE file."
     }
   ],
   "_vendor_license_index": {
@@ -186,6 +282,12 @@
     "anthropic-skills-proprietary": "LicenseRef-Anthropic-Proprietary",
     "tstack": "MIT",
     "i-have-adhd": "MIT",
-    "caveman": "MIT (Apache-2.0 from 3.0.0)"
+    "caveman": "MIT (Apache-2.0 from 3.0.0)",
+    "wshobson-agents": "MIT",
+    "vudovn-ag-kit": "MIT",
+    "zebbern-claude-code-guide": "MIT",
+    "coreyhaines-marketingskills": "MIT",
+    "google-labs-stitch-skills": "Apache-2.0",
+    "composio-awesome-claude-skills": "Apache-2.0"
   }
 }

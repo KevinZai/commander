@@ -174,7 +174,7 @@ Load ONE CCC domain to get an entire domain. Each has a router that dispatches t
 
 | Domain | Load This | Skills Inside |
 |--------|-----------|---------------|
-| SEO & Content | `ccc-seo` | 19 skills — technical SEO, AI search, analytics, programmatic SEO |
+| SEO & Content | `ccc-seo` | 18 skills — technical SEO, AI search, analytics, programmatic SEO |
 | Design & Animation | `ccc-design` | 41 skills — animations, effects, design systems, Impeccable suite |
 | Testing & QA | `ccc-testing` | 15 skills — TDD, E2E, verification, visual, load testing |
 | Marketing | `ccc-marketing` | 45 skills — content, CRO, channels, growth, sales |
@@ -721,14 +721,14 @@ Install only the skills you need — smaller tiers save ~10k tokens per session:
 ```bash
 ./install.sh --skills=essential   # ~30 core skills (default, saves ~10k tokens)
 ./install.sh --skills=recommended # ~100 skills for most developers
-./install.sh --skills=full        # All 579+ skills (legacy behavior)
+./install.sh --skills=full        # All 571+ skills (legacy behavior)
 ```
 
 | Tier | Count | When to use |
 |------|-------|------------|
 | `essential` | ~30 | Default — covers 90% of use cases |
 | `recommended` | ~100 | Active builders across multiple domains |
-| `full` | 579 | Legacy behavior, maximum coverage |
+| `full` | 571 | Legacy behavior, maximum coverage |
 
 You can always load an on-demand skill mid-session: `"use the skill-name skill"`
 
