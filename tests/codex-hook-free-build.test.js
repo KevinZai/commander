@@ -45,9 +45,11 @@ test('--no-hooks build registers no lifecycle hooks', (t) => {
   assert.ok(fs.existsSync(path.join(out, '.mcp.json')), 'MCP servers built');
   assert.equal(fs.readFileSync(path.join(out, 'LICENSE'), 'utf8'), fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8'), 'MIT LICENSE shipped');
 
-  // A rebuild into its own earlier output is allowed.
+  // The build never deletes: a rebuild into its own earlier output is refused and leaves it intact.
   const again = build(['--no-hooks', '--out', out]);
-  assert.equal(again.status, 0, again.stderr);
+  assert.notEqual(again.status, 0);
+  assert.match(again.stderr, /already exists and is not empty/);
+  assert.ok(fs.existsSync(path.join(out, 'LICENSE')), 'earlier output untouched');
 });
 
 test('--no-hooks refuses to overwrite the committed Codex mirror', () => {
@@ -67,7 +69,7 @@ test('--no-hooks refuses the committed mirror reached through a symlinked parent
   assert.ok(fs.existsSync(path.join(REPO_ROOT, 'commander', 'cowork-plugin-codex', 'hooks.json')), 'mirror untouched');
 });
 
-test('--no-hooks refuses an --out that holds work it did not create', (t) => {
+test('--no-hooks refuses an --out that already holds anything', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-codex-nohooks-foreign-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const clone = path.join(tmp, 'clone');
@@ -75,7 +77,7 @@ test('--no-hooks refuses an --out that holds work it did not create', (t) => {
   fs.writeFileSync(path.join(clone, 'unpushed.txt'), 'work');
   const r1 = build(['--no-hooks', '--out', clone]);
   assert.notEqual(r1.status, 0);
-  assert.match(r1.stderr, /not empty and was not made by this build/);
+  assert.match(r1.stderr, /already exists and is not empty/);
   assert.ok(fs.existsSync(path.join(clone, 'unpushed.txt')), 'clone untouched');
 
   const plain = path.join(tmp, 'plain');
@@ -86,16 +88,19 @@ test('--no-hooks refuses an --out that holds work it did not create', (t) => {
   assert.ok(fs.existsSync(path.join(plain, 'notes.md')), 'foreign dir untouched');
 });
 
-test('--no-hooks refuses the plugin source, the adapter and an ancestor of the repo', (t) => {
-  // Not-yet-existing paths inside the source and the adapter: a regressed guard would build junk there (cleaned up
-  // below) rather than wipe a real directory.
-  const inSource = path.join(REPO_ROOT, 'commander', 'cowork-plugin', '__ccc_test_out');
-  const inAdapter = path.join(REPO_ROOT, 'commander', 'adapters', 'codex', '__ccc_test_out');
+test('--no-hooks refuses the plugin source, the adapter, the repo root and its ancestors', (t) => {
+  // Unique, not-yet-existing paths inside the source and the adapter. A regressed guard would create them; only
+  // what this test created is removed.
+  const tag = `__ccc_test_out_${process.pid}_${Date.now()}`;
+  const inSource = path.join(REPO_ROOT, 'commander', 'cowork-plugin', tag);
+  const inAdapter = path.join(REPO_ROOT, 'commander', 'adapters', 'codex', tag);
+  for (const d of [inSource, inAdapter]) assert.equal(fs.existsSync(d), false);
   t.after(() => { for (const d of [inSource, inAdapter]) fs.rmSync(d, { recursive: true, force: true }); });
-  for (const out of [inSource, inAdapter, path.dirname(REPO_ROOT)]) {
+  for (const out of [inSource, inAdapter, REPO_ROOT, path.dirname(REPO_ROOT), path.parse(REPO_ROOT).root]) {
     const r = build(['--no-hooks', '--out', out]);
     assert.notEqual(r.status, 0, out);
     assert.match(r.stderr, /needs its own --out directory/, out);
   }
+  assert.equal(fs.existsSync(inSource), false, 'nothing written into the source');
   assert.ok(fs.existsSync(path.join(REPO_ROOT, 'commander', 'cowork-plugin', '.claude-plugin', 'plugin.json')), 'source untouched');
 });
