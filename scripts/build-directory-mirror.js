@@ -211,9 +211,11 @@ export function percentDecode(text) {
 
 // Named references that can spell a URL delimiter, an escape or a gate keyword.
 // Not the full HTML5 table: just the characters that matter to stripUtm and the gate.
+// Names are case-sensitive, as in HTML (&NUM; is not a reference).
 const NAMED_REFS = {
-  amp: '&', percnt: '%', lowbar: '_', num: '#', quest: '?', equals: '=', lbrack: '[', rbrack: ']',
-  lsqb: '[', rsqb: ']', sol: '/', colon: ':', period: '.', hyphen: '-', dash: '-', verbar: '|', vert: '|',
+  amp: '&', AMP: '&', percnt: '%', lowbar: '_', UnderBar: '_', num: '#', quest: '?', equals: '=',
+  lbrack: '[', rbrack: ']', lsqb: '[', rsqb: ']', sol: '/', colon: ':', period: '.', hyphen: '-',
+  dash: '-', verbar: '|', vert: '|', VerticalLine: '|',
 };
 
 // Decodes numeric HTML character references (&#117; &#x75;) and the named ones above.
@@ -221,7 +223,7 @@ export function decodeCharRefs(text) {
   return text
     .replace(/&#x([0-9a-f]{1,6});?/gi, (m, hex) => safeCodePoint(parseInt(hex, 16), m))
     .replace(/&#(\d{1,7});?/g, (m, dec) => safeCodePoint(Number(dec), m))
-    .replace(/&([a-z]+);/gi, (m, name) => NAMED_REFS[name.toLowerCase()] ?? m);
+    .replace(/&([A-Za-z]+);/g, (m, name) => (Object.hasOwn(NAMED_REFS, name) ? NAMED_REFS[name] : m));
 }
 
 function safeCodePoint(code, fallback) {
@@ -245,11 +247,16 @@ const QUERY_SEPARATOR = /(&amp;|&#0*38;|&#x0*26;|&(?!#|[a-z][a-z0-9]*;))/i;
 // square bracket, backtick, or a ")" that closes a parenthesis opened before the
 // URL. Balanced parentheses at any depth stay inside, as in Markdown link destinations.
 function urlEnd(text, start) {
+  // A URL is "bare" unless it is a Markdown link destination "](url", an
+  // autolink "<url>" or a quoted attribute; only bare URLs stop at a table-cell
+  // "|" and give trailing sentence punctuation back to the prose.
+  const before = text[start - 1];
+  const bare = !(before === '"' || before === "'" || before === '<' || (before === '(' && text[start - 2] === ']'));
   let depth = 0;
   let i = start;
   for (; i < text.length; i += 1) {
     const ch = text[i];
-    if (/[\s<>"'`[\]|]/.test(ch)) break;
+    if (/[\s<>"'`[\]]/.test(ch) || (bare && ch === '|')) break;
     if (ch === '(') depth += 1;
     else if (ch === ')') {
       if (depth === 0) break;
@@ -257,7 +264,7 @@ function urlEnd(text, start) {
     }
   }
   // Sentence punctuation right after a bare URL belongs to the prose, not the URL.
-  while (i > start && /[.,;:!?]/.test(text[i - 1])) i -= 1;
+  if (bare) while (i > start && /[.,;:!?]/.test(text[i - 1])) i -= 1;
   return i;
 }
 
@@ -265,7 +272,7 @@ function urlEnd(text, start) {
 function fragmentIndex(url) {
   for (let i = 0; i < url.length; i += 1) {
     if (url[i] === '#' && !(url[i - 1] === '&' && /^#x?[0-9a-f]+;/i.test(url.slice(i)))) return i;
-    if (url[i] === '&' && /^&num;/i.test(url.slice(i))) return i;
+    if (url[i] === '&' && /^&num;/.test(url.slice(i))) return i;
   }
   return url.length;
 }

@@ -556,4 +556,9 @@ test('Codex round 3 (#318): encoded names, table cells, prose punctuation, &num;
   assert.equal(stripUtm('<a href="https://x.org/?utm_source=ccc&num;installation">'), '<a href="https://x.org/&num;installation">');
   assert.ok(findListingViolations([{ rel: 'page.html', text: '<p>&lbrack;aff&rbrack;</p>' }]).length > 0);
   assert.ok(findListingViolations([{ rel: 'page.html', text: 'href="https://x.org/?q=1&amp;&percnt;75tm_source=ccc"' }]).length > 0);
+  // Confirm pass: boundary rules are for bare URLs only; entity names are exact.
+  assert.equal(stripUtm('[Guide](https://x.org/docs?utm_source=a!)'), '[Guide](https://x.org/docs)');
+  assert.equal(stripUtm('<a href="https://x.org/?a=1|2&amp;utm_source=x">'), '<a href="https://x.org/?a=1|2">');
+  assert.equal(stripUtm('https://x.org/?utm&UnderBar;source=ccc'), 'https://x.org/');
+  assert.equal(stripUtm('https://x.org/?utm_source=ccc&NUM;top'), 'https://x.org/');
 });
