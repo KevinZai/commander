@@ -14,7 +14,6 @@ Sub-skills ship with the Commander CLI toolkit (`skills/ccc-design/<name>/SKILL.
 | Presentation and output | `screenshots`, `frontend-slides`, `web-artifacts-builder` |
 | Routing and context | `design-router`, `design-context` |
 | Impeccable polish suite | `adapt`, `arrange`, `audit`, `bolder`, `clarify`, `critique`, `delight`, `distill`, `extract`, `harden`, `normalize`, `onboard`, `optimize`, `overdrive`, `polish`, `quieter`, `typeset` |
-| Look-book and capture | `looks` (named visual looks), `capture` (turn a video, HTML page or site into a reusable design prompt) |
 
 ## Routing matrix
 
@@ -40,8 +39,6 @@ Sub-skills ship with the Commander CLI toolkit (`skills/ccc-design/<name>/SKILL.
 | "Color palette" / "colors" | `colorize` |
 | "Presentation" / "slides" | `frontend-slides` + `theme-factory` |
 | "Product screenshots" | `screenshots` |
-| "Give it a dark-glass look" / "skeuomorphic" / a named vibe | `looks` |
-| "Turn this video/HTML/site into a prompt" | `capture` |
 
 ## Campaign templates
 

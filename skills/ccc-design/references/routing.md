@@ -38,8 +38,6 @@ Loaded by [../SKILL.md](../SKILL.md) after the first pick, or when a request nam
 | "Presentation" / "slides" | `frontend-slides` + `theme-factory` | `landing-page-builder` |
 | "Product screenshots" | `screenshots` | `canvas-design` (art) |
 | "Standalone HTML artifact" | `web-artifacts-builder` | `landing-page-builder` (framework page) |
-| "Give it a dark-glass / skeuomorphic / named look" | `looks` | `frontend-design` (no named direction) |
-| "Turn this video / HTML / site into a prompt" | `capture` | `screenshots` (marketing crops) |
 
 When nothing matches, read `design-router/SKILL.md`; its intent taxonomy and disambiguation rules cover the long tail.
 

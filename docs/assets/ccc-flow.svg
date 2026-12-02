@@ -67,7 +67,7 @@
 <text x="640" y="310" fill="#ccc" font-family="'SF Mono',monospace" font-size="11">10 themes</text>
 <text x="640" y="332" fill="#ccc" font-family="'SF Mono',monospace" font-size="11">YOLO + Autonomous</text>
 <text x="640" y="354" fill="#ccc" font-family="'SF Mono',monospace" font-size="11">Linear integration</text>
-<text x="640" y="376" fill="#ccc" font-family="'SF Mono',monospace" font-size="11">19 vendor packages</text>
+<text x="640" y="376" fill="#ccc" font-family="'SF Mono',monospace" font-size="11">17 vendor packages</text>
 
 <line x1="460" y1="460" x2="460" y2="480" stroke="#00ffff" stroke-width="1.5"/>
 

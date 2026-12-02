@@ -1140,3 +1140,4 @@ test('install.sh upgrade prunes the retired context-mode MCP registration', () =
     assert.ok(!readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'manifest no longer lists it');
   });
 });
+

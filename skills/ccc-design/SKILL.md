@@ -1,6 +1,6 @@
 ---
 name: ccc-design
-description: "Route design and animation work to the right sub-skill: landing pages, design systems, motion, visual effects, named looks, slides, screenshots and the Impeccable polish suite. Use when the user wants to design, restyle, polish, animate or capture the look of a UI."
+description: "Route design and animation work to the right sub-skill: landing pages, design systems, motion, visual effects, slides, screenshots and the Impeccable polish suite. Use when the user wants to design, restyle, polish or animate a UI."
 allowed-tools:
   - Read
   - Write
@@ -9,7 +9,7 @@ allowed-tools:
   - Glob
   - Grep
   - AskUserQuestion
-argument-hint: "[polish | build | motion | look | slides | screenshots | capture]"
+argument-hint: "[polish | build | motion | slides | screenshots]"
 model: inherit
 effort: medium
 ---
@@ -33,7 +33,6 @@ Codex: ask each picker as a plain-text question with the same options.
 | Favicons and icon sets | A favicon package or a custom SVG icon set: load `${CLAUDE_SKILL_DIR}/../jezweb-pack/SKILL.md` (optional MIT pack; installed by the full tier or `ccc --skills install jezweb-pack`). If it is missing, say so and offer to install it |
 | Pages and systems | `frontend-design`, `landing-page-builder`, `interactive-landing`, `design-consultation`, `colorize`, `theme-factory` |
 | Output | `frontend-slides`, `screenshots`, `web-artifacts-builder` |
-| Look-book and capture | `looks` (named aesthetic directions), `capture` (video, HTML or live page into a reusable design prompt) |
 | Impeccable polish suite | `adapt`, `arrange`, `audit`, `bolder`, `clarify`, `critique`, `delight`, `distill`, `extract`, `harden`, `normalize`, `onboard`, `optimize`, `overdrive`, `polish`, `quieter`, `typeset` |
 
 Per-intent routing, "don't confuse with" pairs and the campaign chains: [references/routing.md](references/routing.md).
@@ -62,11 +61,11 @@ Per-intent routing, "don't confuse with" pairs and the campaign chains: [referen
    - 🟢 Polish an existing UI — `critique`, then the Impeccable chain ending in `polish`
    - Build a page or system — `landing-page-builder` + `interactive-landing`, or `frontend-design` + `design-consultation`
    - Motion and effects — `animate`, `framer-motion-patterns`, `gsap-patterns`, `particle-systems`, `webgl-shader` and the rest of those groups
-   - Something else — a follow-up picker with looks, slides, screenshots and capture
+   - Something else — a follow-up picker with slides, screenshots and web artifacts
 
 4. **Pick a direction when polishing.** After `critique`, ask with AskUserQuestion (header "Direction"): 🟢 the direction the critique supports (more impact: `bolder` + `overdrive`, or calmer: `quieter` + `distill`) · the other direction · neither, fix the findings only. Never apply `bolder` and `quieter` to the same elements.
 
-5. **Load and run.** Read `${CLAUDE_SKILL_DIR}/<sub-skill>/SKILL.md` for each step of the chain and follow it. The 3D route is the exception: it is a sibling pack, so read `${CLAUDE_SKILL_DIR}/../threejs-pack/SKILL.md`. For `looks`, the sub-skill reads the full look spec from `vendor/mengto-skills/` at apply time.
+5. **Load and run.** Read `${CLAUDE_SKILL_DIR}/<sub-skill>/SKILL.md` for each step of the chain and follow it. The 3D route is the exception: it is a sibling pack, so read `${CLAUDE_SKILL_DIR}/../threejs-pack/SKILL.md`.
 
 6. **Check performance before shipping motion.** Run `optimize` on any change that adds animation, WebGL or particles; prefer CSS when it achieves the same effect.
 

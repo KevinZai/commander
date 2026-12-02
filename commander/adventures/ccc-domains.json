@@ -9,7 +9,7 @@
   "choices": [
     {
       "key": "a",
-      "label": "ccc-design (41 sub-skills)",
+      "label": "ccc-design (39 sub-skills)",
       "description": "UI/UX, animations, polish, responsive, a11y",
       "next": "ccc-design-detail"
     },
