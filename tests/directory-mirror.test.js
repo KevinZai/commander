@@ -379,7 +379,8 @@ test('stripUtm removes utm_* params and keeps everything else', async () => {
   assert.equal(stripUtm('href="https://example.org/?q=1&amp;utm&lowbar;source=ccc"'), 'href="https://example.org/?q=1"');
   assert.equal(stripUtm('href="https://example.org/?utm&lowbar;source=ccc&amp;q=1"'), 'href="https://example.org/?q=1"');
   assert.equal(stripUtm('[Docs](https://example.org/p?utm_content=a(b(c))&lang=en)'), '[Docs](https://example.org/p?lang=en)');
-  assert.equal(stripUtm('https://x.io/?utmost=1&utm=2'), 'https://x.io/?utmost=1');
+  assert.equal(stripUtm('https://x.io/?utmost=1&utm=2&utm_x=3'), 'https://x.io/?utmost=1&utm=2');
+  assert.equal(stripUtm('<a href="https://x.org/?utm-id=sku&amp;q=1">'), '<a href="https://x.org/?utm-id=sku&amp;q=1">');
   assert.equal(stripUtm('a https://x.io b https://y.io/?utm_a=1 c http://z'), 'a https://x.io b https://y.io/ c http://z');
   // URLs without a tracking parameter come back byte for byte, and long lines stay linear.
   const plain = '[x](https://a.io/p_(1)?q=a%20b&amp;r=(2)#h) <https://b.io/?z=1&#38;y=2> HTTPS://C.IO';
@@ -545,4 +546,14 @@ test('mirror: build, deploy, doctor and start wording carries no affiliate or pa
   const sustain = mirrorText('skills/ccc-start/references/sustain.md');
   assert.match(sustain, /\| Lever \| What it is \| Where \|\n\|---\|---\|---\|\n\| Consulting \|/);
   assert.match(sustain, /"Commander is free; it's sustained by consulting, an optional community and sponsors — details at commanderplugin\.com\."/);
+});
+
+test('Codex round 3 (#318): encoded names, table cells, prose punctuation, &num; fragments', async () => {
+  const { stripUtm, findListingViolations } = await loadBuilder();
+  assert.equal(stripUtm('<a href="https://x.org/?q=1&amp;&percnt;75tm_source=ccc">'), '<a href="https://x.org/?q=1">');
+  assert.equal(stripUtm('|https://x.org/?utm_source=ccc|Setup|'), '|https://x.org/|Setup|');
+  assert.equal(stripUtm('See https://x.org/?utm_source=docs. Next step.'), 'See https://x.org/. Next step.');
+  assert.equal(stripUtm('<a href="https://x.org/?utm_source=ccc&num;installation">'), '<a href="https://x.org/&num;installation">');
+  assert.ok(findListingViolations([{ rel: 'page.html', text: '<p>&lbrack;aff&rbrack;</p>' }]).length > 0);
+  assert.ok(findListingViolations([{ rel: 'page.html', text: 'href="https://x.org/?q=1&amp;&percnt;75tm_source=ccc"' }]).length > 0);
 });

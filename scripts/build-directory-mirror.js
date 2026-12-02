@@ -209,12 +209,19 @@ export function percentDecode(text) {
   return text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
-// Decodes numeric HTML character references (&#117; &#x75;) and &amp;.
+// Named references that can spell a URL delimiter, an escape or a gate keyword.
+// Not the full HTML5 table: just the characters that matter to stripUtm and the gate.
+const NAMED_REFS = {
+  amp: '&', percnt: '%', lowbar: '_', num: '#', quest: '?', equals: '=', lbrack: '[', rbrack: ']',
+  lsqb: '[', rsqb: ']', sol: '/', colon: ':', period: '.', hyphen: '-', dash: '-', verbar: '|', vert: '|',
+};
+
+// Decodes numeric HTML character references (&#117; &#x75;) and the named ones above.
 export function decodeCharRefs(text) {
   return text
     .replace(/&#x([0-9a-f]{1,6});?/gi, (m, hex) => safeCodePoint(parseInt(hex, 16), m))
     .replace(/&#(\d{1,7});?/g, (m, dec) => safeCodePoint(Number(dec), m))
-    .replace(/&amp;/gi, '&');
+    .replace(/&([a-z]+);/gi, (m, name) => NAMED_REFS[name.toLowerCase()] ?? m);
 }
 
 function safeCodePoint(code, fallback) {
@@ -226,9 +233,9 @@ export function deobfuscate(text) {
   return percentDecode(decodeCharRefs(percentDecode(text)));
 }
 
-// A tracking parameter name: "utm" followed by anything but a letter or digit,
-// checked after resolving escapes, so utm_x, utm%5Fx and utm&lowbar;x all count.
-const UTM_PARAM = /^utm(?![a-z0-9])/i;
+// A tracking parameter name, checked after resolving escapes, so utm_x, utm%5Fx
+// and utm&lowbar;x all count. Only utm_*: utm-id or a bare utm are someone else's.
+const UTM_PARAM = /^utm_/i;
 
 // Query separators: "&", "&amp;", "&#38;" or "&#x26;". A bare "&" that starts
 // a character reference (&#117; or &lowbar;) is part of the parameter, not a separator.
@@ -242,13 +249,15 @@ function urlEnd(text, start) {
   let i = start;
   for (; i < text.length; i += 1) {
     const ch = text[i];
-    if (/[\s<>"'`[\]]/.test(ch)) break;
+    if (/[\s<>"'`[\]|]/.test(ch)) break;
     if (ch === '(') depth += 1;
     else if (ch === ')') {
       if (depth === 0) break;
       depth -= 1;
     }
   }
+  // Sentence punctuation right after a bare URL belongs to the prose, not the URL.
+  while (i > start && /[.,;:!?]/.test(text[i - 1])) i -= 1;
   return i;
 }
 
@@ -256,6 +265,7 @@ function urlEnd(text, start) {
 function fragmentIndex(url) {
   for (let i = 0; i < url.length; i += 1) {
     if (url[i] === '#' && !(url[i - 1] === '&' && /^#x?[0-9a-f]+;/i.test(url.slice(i)))) return i;
+    if (url[i] === '&' && /^&num;/i.test(url.slice(i))) return i;
   }
   return url.length;
 }
