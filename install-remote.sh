@@ -159,7 +159,8 @@ git -C "$INSTALL_DIR" submodule update --quiet --init --recursive --depth 1 2>/d
   || echo -e "  ${AMBER}!${NC} Some vendor submodules could not be fetched; the kit still installs."
 # MIT-only policy: no vendor font files (OFL demo fonts in mengto-skills) stay in the checkout; the script warns
 # by name if any remain.
-bash "$INSTALL_DIR/scripts/vendor-strip-fonts.sh" "$INSTALL_DIR" || true
+bash "$INSTALL_DIR/scripts/vendor-strip-fonts.sh" "$INSTALL_DIR" \
+  || echo -e "  ${AMBER}!${NC} Vendor font files could not all be removed (listed above); the kit still installs."
 
 # ── Verify the checkout ──────────────────────────────────────────────────────
 

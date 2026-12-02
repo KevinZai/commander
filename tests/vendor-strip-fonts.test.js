@@ -48,5 +48,5 @@ test('vendor-strip-fonts fails loudly when a font file is left in vendor/', (t) 
   git(tmp, 'init', '-q');
   const r = spawnSync('bash', [SCRIPT, tmp], { encoding: 'utf8' });
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /1 font file\(s\) remain under vendor\//);
+  assert.match(r.stderr, /1 font file\(s\) remain under vendor\/[\s\S]*vendor\/loose\/a\.otf/);
 });
