@@ -198,6 +198,296 @@ export function rewriteIdentity(text, relativePath = '') {
     .join('\n');
 }
 
+// Listing strip (Directory Policy 4.C: no ads, sponsored content or paid product
+// placements). The listing build carries no UTM tags, affiliate disclosures or
+// commission wording; the GitHub install keeps them. Each rewrite is anchored to
+// one file and fails the build when its anchor is missing, so source drift is
+// caught here instead of shipping half-stripped text. LISTING_GATE runs last.
+
+// Decodes each %XX escape on its own, so a malformed sequence never throws.
+export function percentDecode(text) {
+  return text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+// Decodes numeric HTML character references (&#117; &#x75;) and &amp;.
+export function decodeCharRefs(text) {
+  return text
+    .replace(/&#x([0-9a-f]{1,6});?/gi, (m, hex) => safeCodePoint(parseInt(hex, 16), m))
+    .replace(/&#(\d{1,7});?/g, (m, dec) => safeCodePoint(Number(dec), m))
+    .replace(/&amp;/gi, '&');
+}
+
+function safeCodePoint(code, fallback) {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : fallback;
+}
+
+// What a browser or URL parser would read: character references and %XX escapes resolved.
+export function deobfuscate(text) {
+  return percentDecode(decodeCharRefs(percentDecode(text)));
+}
+
+// A tracking parameter name: "utm" followed by anything but a letter or digit,
+// checked after resolving escapes, so utm_x, utm%5Fx and utm&lowbar;x all count.
+const UTM_PARAM = /^utm(?![a-z0-9])/i;
+
+// Query separators: "&", "&amp;", "&#38;" or "&#x26;". A bare "&" that starts
+// a character reference (&#117; or &lowbar;) is part of the parameter, not a separator.
+const QUERY_SEPARATOR = /(&amp;|&#0*38;|&#x0*26;|&(?!#|[a-z][a-z0-9]*;))/i;
+
+// Where a URL starting at `start` ends: at whitespace, a quote, angle bracket,
+// square bracket, backtick, or a ")" that closes a parenthesis opened before the
+// URL. Balanced parentheses at any depth stay inside, as in Markdown link destinations.
+function urlEnd(text, start) {
+  let depth = 0;
+  let i = start;
+  for (; i < text.length; i += 1) {
+    const ch = text[i];
+    if (/[\s<>"'`[\]]/.test(ch)) break;
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      if (depth === 0) break;
+      depth -= 1;
+    }
+  }
+  return i;
+}
+
+// The first "#" that starts a fragment, skipping the "#" of a numeric character reference.
+function fragmentIndex(url) {
+  for (let i = 0; i < url.length; i += 1) {
+    if (url[i] === '#' && !(url[i - 1] === '&' && /^#x?[0-9a-f]+;/i.test(url.slice(i)))) return i;
+  }
+  return url.length;
+}
+
+// Removes utm_* query parameters from http(s) URLs (names compared after
+// resolving %XX escapes and HTML character references); drops the "?" when
+// nothing is left. Kept parameters keep their exact text and the separator that
+// preceded them; URLs without a tracking parameter are returned byte for byte.
+// One forward pass, no backtracking.
+export function stripUtm(text) {
+  const scheme = /https?:\/\//gi;
+  let out = '';
+  let last = 0;
+  let match;
+  while ((match = scheme.exec(text)) !== null) {
+    const start = match.index;
+    const end = urlEnd(text, start);
+    scheme.lastIndex = Math.max(end, start + match[0].length);
+    const url = text.slice(start, end);
+    const fragmentAt = fragmentIndex(url);
+    const queryAt = url.indexOf('?');
+    if (queryAt === -1 || queryAt > fragmentAt) continue;
+    const query = url.slice(queryAt + 1, fragmentAt);
+    const tokens = query.split(QUERY_SEPARATOR);
+    const params = [];
+    for (let i = 0; i < tokens.length; i += 2) {
+      params.push({ separator: i === 0 ? '' : tokens[i - 1], param: tokens[i] });
+    }
+    const kept = params.filter(({ param }) => !UTM_PARAM.test(deobfuscate(param).split('=')[0]));
+    if (kept.length === params.length) continue;
+    const rebuilt = kept.map(({ separator, param }, index) => (index === 0 ? param : `${separator}${param}`)).join('');
+    out += text.slice(last, start) + url.slice(0, queryAt) + (rebuilt ? `?${rebuilt}` : '') + url.slice(fragmentAt);
+    last = end;
+  }
+  return out + text.slice(last);
+}
+
+// Replaces the span from `startAnchor` through `endAnchor` (inclusive); both must exist, in order.
+function replaceSpan(startAnchor, endAnchor, replacement) {
+  return (text, rel) => {
+    const start = text.indexOf(startAnchor);
+    const end = start === -1 ? -1 : text.indexOf(endAnchor, start);
+    if (start === -1 || end === -1) {
+      throw new Error(`Listing rewrite anchor missing in ${rel}: "${(start === -1 ? startAnchor : endAnchor).slice(0, 100)}"`);
+    }
+    return text.slice(0, start) + replacement + text.slice(end + endAnchor.length);
+  };
+}
+
+const CONNECT_DISCLOSURE =
+  '💰 Some links below are affiliate — CCC may earn a commission at no cost to you.\n' +
+  '[Disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n';
+
+// CONNECTORS.md's MCP table has an "Affiliate?" column; drop it from the header,
+// the separator and every row. Any row whose 4th cell is not "No" or "✅" fails.
+function dropAffiliateColumn(text, rel) {
+  const header = '| MCP | Category | Why it matters | Affiliate? | Install |';
+  const lines = text.split('\n');
+  const start = lines.indexOf(header);
+  if (start === -1) throw new Error(`Listing rewrite anchor missing in ${rel}: "${header}"`);
+  lines[start] = '| MCP | Category | Why it matters | Install |';
+  const separator = '|-----|----------|----------------|------------|---------|';
+  if (lines[start + 1] !== separator) {
+    throw new Error(`Listing rewrite anchor missing in ${rel}: "${separator}"`);
+  }
+  lines[start + 1] = '|-----|----------|----------------|---------|';
+  for (let i = start + 2; i < lines.length && lines[i].startsWith('|'); i += 1) {
+    const cells = lines[i].split('|');
+    if (cells.length !== 7 || !['No', '✅'].includes(cells[4].trim())) {
+      throw new Error(`${rel}: unexpected MCP table row, cannot drop the affiliate column: "${lines[i]}"`);
+    }
+    cells.splice(4, 1);
+    lines[i] = cells.join('|');
+  }
+  return lines.join('\n');
+}
+
+// Keyed by the mirror path (POSIX separators). Steps run in order: [from, to]
+// replaces every occurrence and requires at least one; a function does its own checks.
+export const LISTING_REWRITES = new Map([
+  [
+    'CONNECTORS.md',
+    [
+      [
+        '> **Affiliate links** — rows marked ✅ in the MCP catalog below may earn CC Commander a commission if you sign up via `/ccc-connect`. Revenue funds maintenance of the MIT-licensed core, which stays free forever. No impact on pricing or recommendations; a non-affiliate alternative is always surfaced. Full list: [Affiliate disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n\n',
+        '',
+      ],
+      dropAffiliateColumn,
+      [
+        '- **Affiliate (✅):** the Supabase row is an affiliate link. Signing up via `/ccc-connect` may earn CC Commander a commission at no cost to you. This funds maintenance of the MIT-licensed core and never changes the order or the default. A non-affiliate alternative (bring-your-own Postgres) is always surfaced alongside it.\n',
+        '',
+      ],
+    ],
+  ],
+  [
+    'hooks/lib/ccc-routes.json',
+    [['"label": "Opt-in connector wizard with affiliate…"', '"label": "Opt-in connector wizard"']],
+  ],
+  [
+    'skills/ccc-connect/SKILL.md',
+    [
+      ['"Opt-in connector wizard with affiliate disclosure: pick a service', '"Opt-in connector wizard: pick a service'],
+      [`Show this disclosure at the top of every /ccc-connect response:\n\n\`\`\`\n${CONNECT_DISCLOSURE}\`\`\`\n\n`, ''],
+      [
+        'give the signup or keys URL (the affiliate link for `[aff]` rows) and wait.',
+        'give the signup or keys URL and wait.',
+      ],
+      [' Affiliate status never changes the order or the 🟢.', ''],
+      ['- Always show the affiliate disclosure before an `[aff]` connector is installed.\n', ''],
+      [' [aff]', ''],
+    ],
+  ],
+  [
+    'skills/ccc-connect/references/connectors.md',
+    [
+      [`${CONNECT_DISCLOSURE}\n`, ''],
+      [
+        ' `[aff]` marks an affiliate connector (disclosure above). Rows are alphabetical; affiliate status never sets order or a default. The canonical catalog with affiliate status is `commander/cowork-plugin/CONNECTORS.md`.',
+        ' Rows are alphabetical. The canonical catalog is `commander/cowork-plugin/CONNECTORS.md`.',
+      ],
+      [' [aff]', ''],
+    ],
+  ],
+  [
+    'skills/ccc-build/SKILL.md',
+    [[', with its affiliate disclosure line.', '.']],
+  ],
+  [
+    'skills/ccc-build/references/recommended-stack.md',
+    [
+      [
+        'Show only the block for the chosen template, and always keep the disclosure line with it.',
+        'Show only the block for the chosen template.',
+      ],
+      [
+        '> 💰 Affiliate-supported: some links below earn CC Commander a small commission at no cost to you. [Disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n\n',
+        '',
+      ],
+      ['- `/ccc-connect` installs connectors and shows the same disclosure.', '- `/ccc-connect` installs connectors.'],
+    ],
+  ],
+  [
+    'skills/ccc-deploy/SKILL.md',
+    [[' for the deployed platform, with its disclosure link.', ' for the deployed platform.']],
+  ],
+  [
+    'skills/ccc-deploy/references/partner-services.md',
+    [
+      ['# Post-deploy partner suggestions', '# Post-deploy service suggestions'],
+      [' Some links are affiliate links; the disclosure is at <https://docs.commanderplugin.com/affiliate-disclosure>.', ''],
+    ],
+  ],
+  [
+    'skills/ccc-doctor/SKILL.md',
+    [['### 7. Optional partner suggestions', '### 7. Optional service suggestions']],
+  ],
+  [
+    'skills/ccc-doctor/references/recommended-services.md',
+    [
+      ['# Optional partner suggestions after a doctor run', '# Optional service suggestions after a doctor run'],
+      [
+        'diagnostic report. These are disclosed affiliate links; the disclosure is\n[mintlify-docs/affiliate-disclosure.mdx](../../../../../mintlify-docs/affiliate-disclosure.mdx).',
+        'diagnostic report.',
+      ],
+    ],
+  ],
+  [
+    'skills/ccc-start/SKILL.md',
+    [
+      // The onboarding service picker (sign-up links for named services) is a
+      // product placement the user did not ask for; the listing only points to /ccc-connect.
+      replaceSpan(
+        '**Connect your stack (affiliate-supported, opt-in).**',
+        'Nothing is signed up or connected from here.',
+        '**Connect tools.** Do not offer a service picker or sign-up links here. Say once, in one line: "Connect tools anytime with `/ccc-connect`."'
+      ),
+      ['Never sign the user up for a partner, connect a service,', 'Never sign the user up for anything, connect a service,'],
+    ],
+  ],
+  [
+    'skills/ccc-start/references/sustain.md',
+    [
+      [
+        '| Affiliate links | Disclosed partner links in `/ccc-connect` and scaffolds (Supabase, Vercel, Neon, and others) | `/ccc-connect` |\n',
+        '',
+      ],
+      [
+        "it's sustained by disclosed affiliate links, consulting, an optional community and sponsors",
+        "it's sustained by consulting, an optional community and sponsors",
+      ],
+    ],
+  ],
+]);
+
+export function applyListingRewrites(text, rel) {
+  const steps = LISTING_REWRITES.get(rel);
+  const stripped = stripUtm(text);
+  if (!steps) return stripped;
+  return steps.reduce((acc, step) => {
+    if (typeof step === 'function') return step(acc, rel);
+    const [from, to] = step;
+    if (!acc.includes(from)) {
+      throw new Error(`Listing rewrite anchor missing in ${rel}: "${from.slice(0, 100)}"`);
+    }
+    return acc.replaceAll(from, to);
+  }, stripped);
+}
+
+// Final gate over the whole mirror. The only allowed hit is ccc-marketing's
+// routing row, which routes a user's own referral-program topic.
+// A utm parameter prefix, not the word "UTM" in prose: utm_ as written, utm%5F
+// (checked percent-decoded) and utm&lowbar; or any other named reference.
+const LISTING_GATE = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)/i;
+const LISTING_GATE_ALLOWED = new Set([
+  'skills/ccc-marketing/references/routing.md\n| Referral or affiliate program | `referral-program` |',
+]);
+
+// files: [{ rel, text }] with POSIX rel paths. Each line is checked as written and
+// deobfuscated (so `%75tm_source` and `&#117;tm_source` count). Returns ["rel:line: text", ...].
+export function findListingViolations(files) {
+  const violations = [];
+  for (const { rel, text } of files) {
+    text.split('\n').forEach((line, index) => {
+      const hit = LISTING_GATE.test(line) || LISTING_GATE.test(deobfuscate(line));
+      if (hit && !LISTING_GATE_ALLOWED.has(`${rel}\n${line.trim()}`)) {
+        violations.push(`${rel}:${index + 1}: ${line.trim().slice(0, 160)}`);
+      }
+    });
+  }
+  return violations;
+}
+
 export function transformReadme(readme) {
   let rewritten = readme;
   for (const [from, to] of README_REWRITES) {
@@ -270,16 +560,24 @@ export async function assertSafeOutDir(outDir) {
 async function populateMirror(targetDir) {
   const warnings = [];
   const files = await listFiles(SOURCE_DIR);
+  const rewritten = new Set();
   for (const relativePath of files) {
     if (relativePath === NESTED_MANIFEST) continue;
     const content = await readFile(path.join(SOURCE_DIR, relativePath));
     let output = content;
     if (TEXT_EXTENSIONS.has(path.extname(relativePath))) {
+      const rel = toPosix(relativePath);
       output = rewriteNamespace(content.toString('utf8'));
       // README.md gets its own ordered rewrite in transformReadme.
       if (relativePath !== 'README.md') output = rewriteIdentity(output, relativePath);
+      output = applyListingRewrites(output, rel);
+      if (LISTING_REWRITES.has(rel)) rewritten.add(rel);
     }
     await writeText(path.join(targetDir, relativePath), output);
+  }
+  const missing = [...LISTING_REWRITES.keys()].filter((rel) => !rewritten.has(rel));
+  if (missing.length > 0) {
+    throw new Error(`Listing rewrite targets not found in the source plugin: ${missing.join(', ')}`);
   }
 
   const counts = await countFromDisk(SOURCE_DIR);
@@ -299,11 +597,32 @@ async function populateMirror(targetDir) {
     warnings.push('icon.png not found at commander/cowork-plugin/.claude-plugin/icon.png (gate 10); mirror has no icon');
   }
 
+  await assertListingClean(targetDir);
+
   await writeText(
     path.join(targetDir, MARKER_FILE),
     'Generated by scripts/build-directory-mirror.js. This directory may be cleared and rebuilt by that script.\n'
   );
   return { counts, warnings };
+}
+
+function toPosix(relativePath) {
+  return relativePath.split(path.sep).join('/');
+}
+
+// Scans every file in the built tree, binaries included (image metadata can carry
+// a URL); UTF-8 decoding keeps every ASCII byte, which is all the gate matches.
+export async function assertListingClean(dir) {
+  const files = [];
+  for (const relativePath of await listFiles(dir)) {
+    files.push({ rel: toPosix(relativePath), text: await readFile(path.join(dir, relativePath), 'utf8') });
+  }
+  const violations = findListingViolations(files);
+  if (violations.length > 0) {
+    throw new Error(
+      `Listing gate: affiliate, commission or UTM text in the mirror (${violations.length}):\n  ${violations.join('\n  ')}`
+    );
+  }
 }
 
 // Builds into a fresh temp dir, then (when outArg is given) publishes it to the
