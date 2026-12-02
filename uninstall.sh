@@ -184,7 +184,10 @@ function report() {
     result.kept.slice(0, 10).forEach(function(k) { console.log('    · ' + k); });
     if (result.kept.length > 10) console.log('    · … and ' + (result.kept.length - 10) + ' more');
   }
-  process.exitCode = result.removed + result.restored === 0 ? 3 : 0;
+  if (result.records) {
+    console.log('  ' + result.records + ' record' + (result.records === 1 ? '' : 's') + ' kept by an earlier uninstall ' + verb + 'cleared (nothing is left to decide for ' + (result.records === 1 ? 'it' : 'them') + ')');
+  }
+  process.exitCode = result.removed + result.restored + (result.records || 0) === 0 ? 3 : 0;
 }
 
 // ── Manifest install ──
@@ -283,6 +286,10 @@ if (manifest) {
     }
     if (b) result.restored++; else result.removed++;
   });
+  // A manifest an earlier uninstall kept only for unresolved entries: an entry that is resolved now (its MCP key
+  // is gone, its file reads again) must leave the record, or it would later claim something the user added. That
+  // counts as work even when nothing else is removed, so the run does not stop at "nothing to remove" (CC-2238).
+  if (manifest.uninstall_retained_at) result.records = (manifest.entries || []).length - retained.length;
   if (apply) {
     Array.from(touchedDirs).sort(function(a, b) { return b.split(path.sep).length - a.split(path.sep).length; }).forEach(function(d) {
       var abs = path.join(ROOT, d);

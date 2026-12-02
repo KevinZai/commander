@@ -1176,6 +1176,35 @@ test('an upgrade keeps the record of a retired file whose backup is missing', ()
 
 // CC-2238: while .claude.json cannot be parsed, whether the entry is still the installer's is unknown. The record
 // must survive that upgrade (and an uninstall), so the next run that can read the file still removes the entry.
+test('a record an uninstall kept is cleared once its entry is gone, so it cannot claim a later registration', () => {
+  withHome('ccc-uninstall-mcp-resolved-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+
+    writeFileSync(claudeJson, '{ "mcpServers": { "context-mode": '); // cut off mid-write
+    ok(uninstall(home), 'uninstall with an unparseable .claude.json');
+    assert.ok(readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'the record is kept for a retry');
+
+    // The user repairs the file without the entry: nothing is left to remove, but the record must go.
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: {} }));
+    const second = uninstall(home);
+    ok(second, 'uninstall after the repair');
+    assert.match(second.stdout, /1 record kept by an earlier uninstall/);
+    assert.ok(!existsSync(manifestPath), 'the manifest with the resolved record is gone');
+
+    // A registration the user adds later is theirs, whatever its value.
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value } }));
+    ok(uninstall(home), 'a third uninstall');
+    assert.deepEqual(JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers, { 'context-mode': value }, "the user's registration stays");
+  });
+});
+
 test('an unreadable .claude.json keeps the context-mode ownership record until it reads again', () => {
   withHome('ccc-install-mcp-unread-', (home) => {
     const claude = join(home, '.claude');
