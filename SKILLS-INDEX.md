@@ -114,7 +114,7 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 
 | Skill | Description |
 |-------|-------------|
-| `ab-test-setup` | Structured guide for setting up A/B tests with mandatory gates for hypothesis, metrics, and execution readiness. |
+| `ab-test-setup` | Plan, design or implement an A/B test or experiment: hypothesis, variants, sample size, statistical significance (`skills/ccc-marketing/ab-test-setup`). |
 | `acpx-patterns` | Pre-built acpx usage patterns for background, parallel, and crash-resilient sessions |
 | `acpx` | Use acpx as a headless ACP CLI for agent-to-agent communication, including prompt/exec/sessions workflows, session sc... |
 | `ad-creative` | When the user wants to generate, iterate, or scale ad creative — headlines, descriptions, primary text, or full ad ... |

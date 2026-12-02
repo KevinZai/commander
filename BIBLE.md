@@ -2926,7 +2926,7 @@ TDD workflow, E2E testing (Playwright), webapp testing, Python testing, AI regre
 #### ccc-devops (20 sub-skills)
 Docker development, GitHub Actions (reusable workflows, security), AWS (Lambda, S3, IAM, CloudFront, solution architect), container security, Prometheus configuration, Grafana dashboards, PromQL alerting, infrastructure runbook, deploy, senior DevOps, setup-deploy.
 
-#### ccc-seo (19 sub-skills)
+#### ccc-seo (18 sub-skills)
 SEO optimizer, AI SEO, AEO audit, SERP analyzer, search console, backlink audit, site architecture, bulk page generator, free tool strategy, SEO content brief, competitor alternatives.
 
 #### ccc-security (8 sub-skills)

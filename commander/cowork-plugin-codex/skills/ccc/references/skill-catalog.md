@@ -19,7 +19,7 @@ Unit testing (Vitest), integration testing, E2E testing (Playwright), load testi
 ### ccc-devops (20 sub-skills)
 CI/CD (GitHub Actions), Docker development, AWS (Lambda, S3, IAM, CloudFront), container security, Prometheus configuration, Grafana dashboards, PromQL alerting, infrastructure runbooks, deployment automation, PCI compliance, GDPR data handling.
 
-### ccc-seo (19 sub-skills)
+### ccc-seo (18 sub-skills)
 Technical SEO, content optimization, schema markup (JSON-LD), sitemap generation, robots.txt, Core Web Vitals, keyword research, SERP analysis, search console integration, AEO audit, AI SEO optimization, backlink audit, competitor analysis, local SEO, image optimization.
 
 ### ccc-security (9 sub-skills)
