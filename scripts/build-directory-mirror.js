@@ -226,34 +226,71 @@ export function deobfuscate(text) {
   return percentDecode(decodeCharRefs(percentDecode(text)));
 }
 
-const UTM_PARAM = /^utm_/i;
+// A tracking parameter name: "utm" followed by anything but a letter or digit,
+// checked after resolving escapes, so utm_x, utm%5Fx and utm&lowbar;x all count.
+const UTM_PARAM = /^utm(?![a-z0-9])/i;
 
-// Removes utm_* query parameters (names compared after resolving %XX escapes and
-// HTML character references) from http(s) URLs; drops the "?" when nothing is
-// left. Kept parameters keep their exact text and the separator ("&", "&amp;", "&#38;" or "&#x26;")
-// that preceded them. Balanced parentheses stay inside the URL, as in Markdown
-// link destinations; a character reference (&#117;) is one unit, not a fragment.
-const URL_CHAR = `[^\\s?#()<>"'\`[\\]]`;
-const QUERY_UNIT = `&#x?[0-9a-f]+;|[^\\s#()<>"'\`[\\]]|\\([^\\s#()<>"'\`[\\]]*\\)`;
-const URL_WITH_QUERY = new RegExp(
-  `(https?:\\/\\/(?:${URL_CHAR}|\\(${URL_CHAR}*\\))+)\\?((?:${QUERY_UNIT})*)`,
-  'gi'
-);
+// Query separators: "&", "&amp;", "&#38;" or "&#x26;". A bare "&" that starts
+// a character reference (&#117; or &lowbar;) is part of the parameter, not a separator.
+const QUERY_SEPARATOR = /(&amp;|&#0*38;|&#x0*26;|&(?!#|[a-z][a-z0-9]*;))/i;
 
+// Where a URL starting at `start` ends: at whitespace, a quote, angle bracket,
+// square bracket, backtick, or a ")" that closes a parenthesis opened before the
+// URL. Balanced parentheses at any depth stay inside, as in Markdown link destinations.
+function urlEnd(text, start) {
+  let depth = 0;
+  let i = start;
+  for (; i < text.length; i += 1) {
+    const ch = text[i];
+    if (/[\s<>"'`[\]]/.test(ch)) break;
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      if (depth === 0) break;
+      depth -= 1;
+    }
+  }
+  return i;
+}
+
+// The first "#" that starts a fragment, skipping the "#" of a numeric character reference.
+function fragmentIndex(url) {
+  for (let i = 0; i < url.length; i += 1) {
+    if (url[i] === '#' && !(url[i - 1] === '&' && /^#x?[0-9a-f]+;/i.test(url.slice(i)))) return i;
+  }
+  return url.length;
+}
+
+// Removes utm_* query parameters from http(s) URLs (names compared after
+// resolving %XX escapes and HTML character references); drops the "?" when
+// nothing is left. Kept parameters keep their exact text and the separator that
+// preceded them; URLs without a tracking parameter are returned byte for byte.
+// One forward pass, no backtracking.
 export function stripUtm(text) {
-  return text.replace(URL_WITH_QUERY, (match, base, query) => {
-    const tokens = query.split(/(&amp;|&#0*38;|&#x0*26;|&(?!#))/i);
+  const scheme = /https?:\/\//gi;
+  let out = '';
+  let last = 0;
+  let match;
+  while ((match = scheme.exec(text)) !== null) {
+    const start = match.index;
+    const end = urlEnd(text, start);
+    scheme.lastIndex = Math.max(end, start + match[0].length);
+    const url = text.slice(start, end);
+    const fragmentAt = fragmentIndex(url);
+    const queryAt = url.indexOf('?');
+    if (queryAt === -1 || queryAt > fragmentAt) continue;
+    const query = url.slice(queryAt + 1, fragmentAt);
+    const tokens = query.split(QUERY_SEPARATOR);
     const params = [];
     for (let i = 0; i < tokens.length; i += 2) {
       params.push({ separator: i === 0 ? '' : tokens[i - 1], param: tokens[i] });
     }
     const kept = params.filter(({ param }) => !UTM_PARAM.test(deobfuscate(param).split('=')[0]));
-    if (kept.length === params.length) return match;
-    const rebuilt = kept
-      .map(({ separator, param }, index) => (index === 0 ? param : `${separator}${param}`))
-      .join('');
-    return rebuilt ? `${base}?${rebuilt}` : base;
-  });
+    if (kept.length === params.length) continue;
+    const rebuilt = kept.map(({ separator, param }, index) => (index === 0 ? param : `${separator}${param}`)).join('');
+    out += text.slice(last, start) + url.slice(0, queryAt) + (rebuilt ? `?${rebuilt}` : '') + url.slice(fragmentAt);
+    last = end;
+  }
+  return out + text.slice(last);
 }
 
 // Replaces the span from `startAnchor` through `endAnchor` (inclusive); both must exist, in order.
@@ -429,7 +466,9 @@ export function applyListingRewrites(text, rel) {
 
 // Final gate over the whole mirror. The only allowed hit is ccc-marketing's
 // routing row, which routes a user's own referral-program topic.
-const LISTING_GATE = /affiliate|utm_|commission|\[aff\]/i;
+// A utm parameter prefix, not the word "UTM" in prose: utm_ as written, utm%5F
+// (checked percent-decoded) and utm&lowbar; or any other named reference.
+const LISTING_GATE = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)/i;
 const LISTING_GATE_ALLOWED = new Set([
   'skills/ccc-marketing/references/routing.md\n| Referral or affiliate program | `referral-program` |',
 ]);

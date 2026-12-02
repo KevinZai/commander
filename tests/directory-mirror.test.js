@@ -375,6 +375,18 @@ test('stripUtm removes utm_* params and keeps everything else', async () => {
     'href="https://example.org/?q=1&amp;z=2"'
   );
   assert.equal(stripUtm('https://x.io/?a=1&#frag'), 'https://x.io/?a=1&#frag');
+  // Named references and nested parentheses (Codex round 3).
+  assert.equal(stripUtm('href="https://example.org/?q=1&amp;utm&lowbar;source=ccc"'), 'href="https://example.org/?q=1"');
+  assert.equal(stripUtm('href="https://example.org/?utm&lowbar;source=ccc&amp;q=1"'), 'href="https://example.org/?q=1"');
+  assert.equal(stripUtm('[Docs](https://example.org/p?utm_content=a(b(c))&lang=en)'), '[Docs](https://example.org/p?lang=en)');
+  assert.equal(stripUtm('https://x.io/?utmost=1&utm=2'), 'https://x.io/?utmost=1');
+  assert.equal(stripUtm('a https://x.io b https://y.io/?utm_a=1 c http://z'), 'a https://x.io b https://y.io/ c http://z');
+  // URLs without a tracking parameter come back byte for byte, and long lines stay linear.
+  const plain = '[x](https://a.io/p_(1)?q=a%20b&amp;r=(2)#h) <https://b.io/?z=1&#38;y=2> HTTPS://C.IO';
+  assert.equal(stripUtm(plain), plain);
+  const started = Date.now();
+  assert.equal(stripUtm('https://'.repeat(100000)), 'https://'.repeat(100000));
+  assert.ok(Date.now() - started < 2000, 'stripUtm must not backtrack on long lines');
 });
 
 test('a missing listing anchor fails loudly instead of shipping half-stripped text', async () => {
@@ -410,6 +422,8 @@ test('listing gate flags affiliate, commission, utm_ and [aff] text except the c
     { rel: 'skills/ccc-marketing/references/routing.md', text: 'Affiliate links pay us.' },
     { rel: 'd.md', text: 'https://x.io/?%75tm_source=ccc' },
     { rel: 'e.html', text: 'href="https://example.org/?q=1&amp;&#117;tm_source=ccc"' },
+    { rel: 'f.html', text: 'href="https://example.org/?utm&lowbar;source=ccc"' },
+    { rel: 'g.md', text: 'outmost and utmost are words; https://x.io/#/r?utm_source=x is not' },
   ]);
   assert.deepEqual(flagged.map((v) => v.split(':').slice(0, 2).join(':')), [
     'skills/ccc-marketing/references/other.md:1',
@@ -419,7 +433,10 @@ test('listing gate flags affiliate, commission, utm_ and [aff] text except the c
     'skills/ccc-marketing/references/routing.md:1',
     'd.md:1',
     'e.html:1',
+    'f.html:1',
+    'g.md:1',
   ]);
+  assert.deepEqual(findListingViolations([{ rel: 'h.md', text: 'outmost, utmost, Hutmacher; wire analytics with UTM handling' }]), []);
 });
 
 test('assertListingClean rejects a tree with affiliate text and accepts a clean one', async () => {
@@ -445,7 +462,7 @@ test('assertListingClean rejects a tree with affiliate text and accepts a clean 
 });
 
 test('the built mirror passes the listing gate; the source still carries the GitHub-install text', () => {
-  const gate = /affiliate|utm_|commission|\[aff\]/i;
+  const gate = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|%5f|&[a-z]+;)/i;
   const hits = [];
   for (const { rel, text } of readTree(outDir)) {
     text.split('\n').forEach((line, i) => {
