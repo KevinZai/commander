@@ -129,6 +129,6 @@ Bugs and questions: [GitHub issues](https://github.com/KevinZai/commander/issues
 
 ## License
 
-MIT. The Intelligence Layer (4 files) adds a [Commons Clause](docs/LICENSE-INTELLIGENCE.md). The 20 vendor packages under `vendor/` keep their upstream licenses. The PR workflow skills adapted from tstack carry its MIT notice; see [NOTICE.md](NOTICE.md).
+MIT. The Intelligence Layer (4 files) adds a [Commons Clause](docs/LICENSE-INTELLIGENCE.md). The 19 vendor packages under `vendor/` keep their upstream licenses. The PR workflow skills adapted from tstack carry its MIT notice; see [NOTICE.md](NOTICE.md).
 
 Built by [Kevin Z](https://kevinz.ai) ([@kzic](https://x.com/kzic)).

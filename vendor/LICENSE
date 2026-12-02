@@ -8,7 +8,6 @@ The authoritative terms are the LICENSE file inside each submodule.
 | claude-code-best-practice | shanraisshan/claude-code-best-practice | MIT |
 | claude-code-playground | anthropics/claude-code-playground | Apache-2.0 |
 | claude-code-prompts | repowise-dev/claude-code-prompts | MIT |
-| claude-code-ultimate-guide | FlorianBruniaux/claude-code-ultimate-guide | CC-BY-SA-4.0 |
 | claude-hud | jarrodwatts/claude-hud | MIT |
 | claude-reflect | BayramAnnakov/claude-reflect | MIT |
 | claude-skills | alirezarezvani/claude-skills | MIT |
@@ -24,7 +23,6 @@ The authoritative terms are the LICENSE file inside each submodule.
 | superpowers | obra/superpowers | MIT |
 | ui-ux-pro-max-skill | nextlevelbuilder/ui-ux-pro-max-skill | MIT |
 
-Summary (20 submodules, verified 2026-11-30 from each LICENSE file at the pinned commit):
-16 MIT, 3 Apache-2.0, 1 CC-BY-SA-4.0.
-CC-BY-SA-4.0 is a share-alike license: material adapted from
-claude-code-ultimate-guide must keep attribution and the same terms.
+Summary (19 submodules, verified 2026-11-30 from each LICENSE file at the pinned commit):
+16 MIT, 3 Apache-2.0. Only MIT and permissive licenses are kept: the CC-BY-SA-4.0
+claude-code-ultimate-guide submodule was removed on 2026-12-02 (MIT-only sweep).

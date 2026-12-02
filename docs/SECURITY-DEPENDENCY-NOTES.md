@@ -44,7 +44,7 @@ was empty for every vendor, so there are **no license changes** and no blockers.
 | claude-code-best-practice | `2d3c0a1` | `70185ea` | MIT | Docs drift tracking through Claude Code v2.1.296 (badges and changelog entries) |
 | claude-code-playground | (new) | `569c528` | Apache-2.0 | New vendor. Anthropic DevRel hooks, CLAUDE.md, settings, and sample mods under `claude-code/mods/` |
 | claude-code-prompts | `989fc0e` | `989fc0e` | MIT | Already at upstream head; no change |
-| claude-code-ultimate-guide | `eab8adc` | `f499217` | CC-BY-SA-4.0 | Release notes to Claude Code v2.1.296, diagram refresh and provenance records (license unchanged since adoption) |
+| claude-code-ultimate-guide | `eab8adc` | `f499217` | CC-BY-SA-4.0 | Release notes to Claude Code v2.1.296, diagram refresh and provenance records (license unchanged since adoption). Submodule removed 2026-12-02 (MIT-only sweep) |
 | claude-hud | `e39bafc` | `02d73c4` | MIT | v0.11.2; **security:** v0.11.1 stops running commands named in a repository's own git config |
 | claude-reflect | `8dc9db4` | `b6c4232` | MIT | v3.3.1: reflect-mod (claude-reflect as a Claude Code mod), quadratic-parsing perf fix |
 | claude-skills | `aa8d778` | `19392f7` | MIT | deep-learning-book skill fixes, codex symlink sync |
@@ -70,8 +70,7 @@ Tracking-branch notes, now explicit in `.gitmodules`:
 
 Follow-ups for the integrator (not in this lane's ownership): `superpowers` v7.0.0 rebuilt brainstorming,
 which the root `skills/brainstorming/` was adapted from; review before resyncing. `claude-code-ultimate-guide`
-remains CC-BY-SA-4.0 (share-alike). It is unchanged since adoption, but adapted text must keep attribution and
-the share-alike terms.
+(CC-BY-SA-4.0, share-alike) was removed on 2026-12-02 in the MIT-only sweep; 19 submodules remain.
 
 ## New vendor decisions
 
