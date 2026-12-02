@@ -63,7 +63,7 @@ The Codex public plugin directory does not list plugins that register lifecycle 
 npm run build:codex:directory   # writes dist/codex-directory/ (git-ignored)
 ```
 
-It is the same build without `hooks.json`, without the manifest `hooks` entry and without the `hooks` capability. The `hooks/` runtime scripts stay, because some skills call them directly; nothing registers them as hooks. It refuses to write over `commander/cowork-plugin-codex/`. `tests/codex-hook-free-build.test.js` checks it.
+It is the same build without `hooks.json`, without the manifest `hooks` entry and without the `hooks` capability. The `hooks/` runtime scripts stay, because some skills call them directly; nothing registers them as hooks. It adds the repo's MIT `LICENSE`. Because it replaces its output directory, it refuses an `--out` that overlaps the plugin source, the Codex adapter, `commander/cowork-plugin-codex/` or the repo root and its parents, and any non-empty directory it did not create (it marks its own with `.ccc-codex-build`); a directory from a build before this check must be removed by hand once. `tests/codex-hook-free-build.test.js` checks it.
 
 ## 🚨 Common pitfalls
 
