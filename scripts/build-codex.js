@@ -50,20 +50,20 @@ function realPathOfMaybeMissing(target) {
 const COMMITTED_MIRROR = path.join(ROOT_DIR, 'commander', 'cowork-plugin-codex');
 // A hook-free build writes to a directory of the caller's choice, so it never deletes anything: it refuses an --out
 // that overlaps the repo's sources or the committed mirror, that is the repo root or one of its ancestors, or that
-// already exists with anything in it. To rebuild, remove the old output yourself (e.g. `rm -rf dist/codex-directory`).
+// already exists; main() creates it with a non-recursive mkdir, so a directory that appears meanwhile fails. To rebuild, remove the old output yourself (e.g. `rm -rf dist/codex-directory`).
 if (NO_HOOKS) {
   const out = realPathOfMaybeMissing(OUTPUT_DIR);
   const within = (dir, p) => {
     const rel = path.relative(dir, p);
-    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+    return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
   };
   const guarded = [COMMITTED_MIRROR, SOURCE_DIR, ADAPTER_DIR, ROOT_DIR].map(realPathOfMaybeMissing);
   const root = guarded[3];
   if (guarded.slice(0, 3).some((dir) => within(dir, out) || within(out, dir)) || within(out, root)) {
     throw new Error('--no-hooks needs its own --out directory; it must not overlap the plugin source, the adapter or commander/cowork-plugin-codex/');
   }
-  if (existsSync(OUTPUT_DIR) && readdirSync(OUTPUT_DIR).length > 0) {
-    throw new Error(`--out ${OUTPUT_DIR} already exists and is not empty; this build never deletes, so remove it first or choose a new directory`);
+  if (existsSync(OUTPUT_DIR)) {
+    throw new Error(`--out ${OUTPUT_DIR} already exists; this build never deletes or overwrites, so remove it first or choose a new directory`);
   }
 }
 
@@ -459,15 +459,18 @@ async function buildSupportDirs() {
 async function main() {
   console.log(NO_HOOKS ? 'Codex plugin build starting (hook-free)' : 'Codex plugin build starting');
   // README.md is hand-authored (CC-859 mirror-workflow doc) — preserve across the wipe. A hook-free build checked
-  // above that its directory is new or empty, and never deletes.
+  // above that its directory does not exist, and never deletes.
   let readme = null;
   if (!NO_HOOKS) {
     try {
       readme = await readFile(path.join(OUTPUT_DIR, 'README.md'), 'utf8');
     } catch { /* first build or already gone */ }
     await rm(OUTPUT_DIR, { recursive: true, force: true });
+    await mkdir(OUTPUT_DIR, { recursive: true });
+  } else {
+    await mkdir(path.dirname(OUTPUT_DIR), { recursive: true });
+    await mkdir(OUTPUT_DIR); // EEXIST if something created it after the check above
   }
-  await mkdir(OUTPUT_DIR, { recursive: true });
   if (readme) {
     await writeFile(path.join(OUTPUT_DIR, 'README.md'), readme);
     console.log('✓ README.md preserved');
