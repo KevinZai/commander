@@ -6,9 +6,9 @@ Status (2026-12-02): ready to submit except for steps only Kevin can take; nothi
 
 What was re-checked today on main `0c02f43a` (v8.1.8):
 
-- The mirror builds clean: `node scripts/build-directory-mirror.js --out <dir>` gives 396 files, 4.2 MB, no file over 256 KiB, no symlinks. `claude plugin validate <mirror> --strict` passes on Claude Code 2.1.334. A regex scan for key literals (Anthropic, Stripe, GitHub, AWS, Slack, Linear, private keys) found none; the only hits for personal names were a lane-name comment, now made generic.
+- The mirror builds clean: `node scripts/build-directory-mirror.js --out <dir>` gives 396 files (2.6 MB of file content, 4.2 MB on disk by `du -sh`), no file over 256 KiB (`find -size +256k`), no symlinks. `claude plugin validate <mirror> --strict` passes on Claude Code 2.1.334. A regex scan for key literals (Anthropic, Stripe, GitHub, AWS, Slack, Linear, private keys) found none; the only hits for personal names were a lane-name comment, now made generic.
 - The repo checks are green: `npm run test:ci` and the full `npm test` pass with 0 failures, plus contract, registry, version, frontmatter, listing, context budget, doc sync and route eval.
-- The Publish directory mirror workflow ran for v8.1.8 on 2026-12-01 and failed at "Require mirror token", as designed: the public mirror repo and its `MIRROR_PUSH_TOKEN` secret still do not exist.
+- The Publish directory mirror workflow ran for v8.1.8 on 2026-12-01 and failed at "Require mirror token": the secret was not available to that run. Whether the mirror repo exists could not be checked from here.
 
 New facts from the portal docs (claude.com/docs/plugins/submit, pre-submission-checklist, directory/submission-status, read 2026-12-02):
 
@@ -20,18 +20,18 @@ New facts from the portal docs (claude.com/docs/plugins/submit, pre-submission-c
 
 Two risks to settle before pressing Submit:
 
-1. **Affiliate links versus the Directory Policy (likely blocker).** The [Anthropic Software Directory Policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy) (dated 2026-10-27), section 4.C, lists as unsupported "Software that serves advertisements, sponsored content, paid product placements, or exists primarily as an advertising or promotional vehicle", unless Anthropic permits it in writing. It does not mention affiliate or UTM links or disclosures. The built mirror carries partner links with UTM tags or affiliate disclosures in nine places (`ccc-connect`, `ccc-deploy`, `ccc-build`, `ccc-start`, `ccc-doctor`, `ccc-marketing` references and the routes file). `revenue.md` already says the directory listing must not push users to paid products. Two ways out: have the mirror builder drop partner links and affiliate wording from the listing build (the GitHub install keeps them), or email directory@anthropic.com for written permission first. Recommended: strip them from the listing build; it matches `revenue.md` and avoids a rejected first submission.
+1. **Affiliate links versus the Directory Policy (likely blocker).** The [Anthropic Software Directory Policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy) (dated 2026-10-27), section 4.C, lists as unsupported "Software that serves advertisements, sponsored content, paid product placements, or exists primarily as an advertising or promotional vehicle", unless Anthropic permits it in writing. It does not mention affiliate or UTM links or disclosures. The built mirror carries partner links with UTM tags or affiliate wording in 11 files (`ccc-connect`, `ccc-deploy`, `ccc-build`, `ccc-start`, `ccc-doctor`, `ccc-marketing` references and the routes file). `revenue.md` already says the directory listing must not push users to paid products. Two ways out: have the mirror builder drop partner links and affiliate wording from the listing build (the GitHub install keeps them), or email directory@anthropic.com for written permission first. Recommended: strip them from the listing build; it matches `revenue.md` and avoids a rejected first submission.
 2. **Hooks, local MCP and the mod (probably fine).** A community tracker (reviewtimes.fyi/claude-plugins) says organizations that are not Verified cannot ship scripts, command hooks, local MCP servers or mods since about 2026-11-05. Neither the policy nor the official checklist says this; the checklist lists local MCP servers, pinned `npx` packages and hook scripts as "Held for a reviewer", not blocked. Treat it as unconfirmed. The portal Validate button answers it in minutes. If it does block, submit a skills-and-agents listing first, built the way `npm run build:codex:directory` already builds the hook-free Codex bundle, with the README pointing to `KevinZai/commander` for the full plugin.
 
 Plan, in order:
 
-1. Kevin creates the public repo `KevinZai/cc-commander-plugin` (branch `main`, empty) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). Then re-run the Publish directory mirror workflow for `v8.1.8`; it pushes the built mirror.
-2. Kevin opens claude.ai/directory/manage, Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, plugin path empty, branch `main`, and presses Validate only. Paste the findings into the project thread.
-3. Claude fixes every Blocks finding in canonical source (including the affiliate-link strip from risk 1), releases a patch through the release gate, and the workflow refreshes the mirror. Repeat Validate until no Blocks remain. If hooks are blocked, build and validate the hook-free variant (risk 2) instead.
-4. Kevin picks the icon (`assets/marketplace/composer-icon.svg` or `assets/marketplace/logo.svg`; it can be set once) and confirms the telemetry retention answer.
-5. Claude captures the six screenshots listed under "Listing, screenshots, copy" and adds them to the plugin README.
-6. Kevin answers the data-handling step (answers below), ticks the four policy acknowledgements and presses Submit for review. Expect holds for the pinned `npx` packages, the hook scripts and the mod.
-7. While in review, keep `KevinZai/commander` as the live install path; answer any "Requested changes" under the Review tab within a day.
+1. Claude finishes the listing-only changes in canonical source and the builder: the affiliate and partner-link strip (risk 1), the lane-name cleanup and anything else in this PR. The mirror must be built from a release that contains them; do not re-run the Publish workflow for `v8.1.8`, which would push an older mirror (395 files) that still names operator lanes.
+2. Kevin creates the public repo `KevinZai/cc-commander-plugin` with an initial commit on `main` (a README is enough; the publisher clones `main`, so an empty repo fails) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only).
+3. Kevin picks the icon (`assets/marketplace/composer-icon.svg` or `assets/marketplace/logo.svg`; it can be set once) and confirms the telemetry retention answer. Claude captures the six screenshots listed under "Listing, screenshots, copy" and adds them to the plugin README.
+4. With Kevin's go-ahead for the tag, release a patch (8.1.9) through the release gate with all of the above; the green Release run publishes the mirror. Build the same tag locally, run `claude plugin validate <mirror> --strict` and the secret scan on it, and check the pushed mirror commit matches.
+5. Kevin opens claude.ai/directory/manage, Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, plugin path empty, branch `main`, and presses Validate only. Paste the findings into the project thread.
+6. Claude fixes every Blocks finding in canonical source and ships another patch release; repeat Validate until no Blocks remain. If hooks are blocked, build and validate the hook-free variant (risk 2) instead.
+7. Kevin answers the data-handling step (answers below), ticks the four policy acknowledgements and presses Submit for review. Expect holds for the pinned `npx` packages, the hook scripts and the mod. While in review, `KevinZai/commander` stays the live install path; answer any "Requested changes" under the Review tab within a day.
 8. On approval, a reviewer publishes. Then add the `cc-commander@claude-community` install line to the README and site, and announce.
 
 Sources: [Publish and distribute a plugin](https://code.claude.com/docs/en/plugins/publish), [plugin pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist), [Submit your plugin](https://claude.com/docs/plugins/submit), [component support by app](https://claude.com/docs/plugins/platform-support), [plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces), [plugins reference](https://code.claude.com/docs/en/plugins-reference), and the README of the anthropics/claude-plugins-community repository on GitHub.
@@ -58,7 +58,7 @@ Alternative: submit `KevinZai/commander` with plugin path `commander/cowork-plug
 
 ## Pre-submission checklist mapped to the repo
 
-Evidence: the mirror was built to a scratch directory with `node scripts/build-directory-mirror.js --out <dir>` (396 files, 4.2 MB on 2026-12-02, no file over 256 KiB, no symlinks) and validated with the CLI (`claude` 2.1.334). Portal items can only be confirmed by the portal's Validate button, which needs a Claude account; they stay todo until run.
+Evidence: the mirror was built to a scratch directory with `node scripts/build-directory-mirror.js --out <dir>` (396 files, 2.6 MB of content on 2026-12-02, no file over 256 KiB, no symlinks) and validated with the CLI (`claude` 2.1.334). Portal items can only be confirmed by the portal's Validate button, which needs a Claude account; they stay todo until run.
 
 ### Repository and folder layout
 
@@ -70,7 +70,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 | Regular files only (no symlinks, submodules, LFS pointers) | done | No symlinks in the built mirror; no submodule file in it. |
 | No `.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX` | done | The builder skips `.DS_Store`; none in the mirror. |
 | Cross-platform file names; no `export-ignore`, `export-subst` or content-rewriting filters in the attributes file | todo | None in the mirror tree; the new mirror repo must stay clean too. Confirm in the portal. |
-| Repo under 50 MiB, 10,000 entries, each plugin file under 5 MiB | done | Mirror is 4.2 MB, 396 files. |
+| Repo under 50 MiB, 10,000 entries, each plugin file under 5 MiB | done | Mirror is 2.6 MB of content, 396 files. |
 
 ### Manifest and name
 

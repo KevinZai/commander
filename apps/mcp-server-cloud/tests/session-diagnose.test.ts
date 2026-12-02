@@ -7,18 +7,23 @@ import { getRepoRoot } from "../src/tools/skill-source.js";
 
 // Count the categories the real /ccc-doctor module reports, so this test does
 // not drift each time the doctor gains a check (it was pinned at 14 and broke at 16).
-function doctorCategoryCount(): number {
+function doctorCategories(): string[] {
   const require = createRequire(import.meta.url);
   const diagnostics = require(
     path.join(getRepoRoot(), "commander/cowork-plugin/skills/ccc-doctor/lib/diagnostics.js")
   ) as { runDiagnostics: (root?: string) => unknown[] };
-  return diagnostics.runDiagnostics(getRepoRoot()).length;
+  return diagnostics
+    .runDiagnostics(getRepoRoot())
+    .map((row) => (row as { category?: unknown }).category)
+    .filter((category): category is string => typeof category === "string");
 }
 
 describe("commander_session_diagnose", () => {
   it("runs every /ccc-doctor diagnostic category by default", () => {
     const result = sessionDiagnose({});
-    const expected = doctorCategoryCount();
+    const categories = doctorCategories();
+    const expected = categories.length;
+    assert.equal(new Set(categories).size, expected, "doctor categories are unique");
     assert.ok(expected >= 14, `doctor reports ${expected} categories; expected at least 14`);
 
     assert.ok(Array.isArray(result.findings));
@@ -26,6 +31,11 @@ describe("commander_session_diagnose", () => {
     assert.equal(result.summary.total, expected);
     assert.equal(result.summary.ok + result.summary.warn + result.summary.fail, expected);
     assert.ok(result.findings.every((finding) => ["ok", "warn", "fail"].includes(finding.status)));
+    assert.deepEqual(
+      result.findings.map((finding) => finding.category).sort(),
+      [...categories].sort(),
+      "every doctor category comes through, none duplicated or replaced"
+    );
   });
 
   it("filters categories and reports unknown categories as warnings", () => {
