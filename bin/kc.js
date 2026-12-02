@@ -165,6 +165,7 @@ if (flags.includes('--update')) {
     if (branchUpd) {
       console.log('  Pulling latest ' + branchUpd + '...');
       runUpd('git', ['-C', repoDir, 'pull', '--ff-only', '--recurse-submodules']);
+      runUpd('git', ['-C', repoDir, 'submodule', 'update', '--init', '--recursive']);
     } else {
       // A pinned checkout (install-remote.sh checks out a release tag): move to CCC_REF, or the newest vX.Y.Z tag
       // on origin. The same checks as install-remote.sh run before the installer: origin is the CC Commander

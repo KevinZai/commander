@@ -8,14 +8,19 @@ set -u
 repo="${1:?usage: vendor-strip-fonts.sh <repo-dir>}"
 [[ -d "$repo/vendor" ]] || exit 0
 status=0
-# Only submodules under vendor/ are touched.
-while IFS= read -r sub; do
-  [[ -n "$sub" ]] || continue
-  case "$sub" in vendor/*) ;; *) continue ;; esac
-  [[ -e "$repo/$sub/.git" ]] || continue
-  git -C "$repo/$sub" sparse-checkout set --no-cone "/*" "!*.[wW][oO][fF][fF]" "!*.[wW][oO][fF][fF]2" "!*.[tT][tT][fF]" "!*.[oO][tT][fF]" "!*.[eE][oO][tT]" >/dev/null 2>&1 \
-    || { echo "  ! sparse checkout unavailable in $sub" >&2; status=1; }
-done < <(git -C "$repo" config --file .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}')
+vendor_real="$(cd "$repo/vendor" && pwd -P)" || exit 1
+export CCC_VENDOR_REAL="$vendor_real"
+# Every submodule, nested ones included; only those whose real path is inside vendor/ are touched (no text-prefix
+# check, so `..`, symlinks and spaces in a path cannot reach a repo outside vendor/).
+if ! git -C "$repo" submodule foreach --quiet --recursive '
+  here="$(pwd -P)"
+  case "$here/" in "$CCC_VENDOR_REAL"/*) ;; *) exit 0 ;; esac
+  git sparse-checkout set --no-cone "/*" "!*.[wW][oO][fF][fF]" "!*.[wW][oO][fF][fF]2" "!*.[tT][tT][fF]" "!*.[oO][tT][fF]" "!*.[eE][oO][tT]" >/dev/null 2>&1 \
+    || { echo "  ! sparse checkout unavailable in $displaypath" >&2; exit 1; }
+'; then
+  echo "  ! could not set sparse checkouts for every vendor submodule (see above)" >&2
+  status=1
+fi
 if ! left="$(find "$repo/vendor" -type f \( -iname '*.woff' -o -iname '*.woff2' -o -iname '*.ttf' -o -iname '*.otf' -o -iname '*.eot' \) -not -path '*/.git/*' 2>&1)"; then
   echo "  ! could not scan vendor/ for font files:" >&2; printf '%s\n' "$left" >&2; exit 1
 fi
