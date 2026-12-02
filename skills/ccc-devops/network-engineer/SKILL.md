@@ -168,7 +168,7 @@ Expert network engineer with comprehensive knowledge of cloud networking, modern
 
 - Upstream: https://github.com/wshobson/agents
 - Path: `plugins/observability-monitoring/agents/network-engineer.md`
-- Pinned commit: `c96b5f6552dba32e4492307493ee613581430715`
+- Pinned commit: `c7ad381360bb8a2263aa42e25f81dc41161bf7d9`
 - License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
-- Note: upstream publishes it as a subagent; this copy is the same text as a skill
-- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section
+- Note: upstream publishes it as a subagent. Everything from "You are a network engineer" to the end of "Example Interactions" is the body of that file at the pinned commit, unchanged; upstream has since revised it (it added OCI networking, among other edits), not synced
+- Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which replaced the subagent frontmatter with its catalog fields and added the three sections above the body ("Use this skill when", "Do not use this skill when", "Instructions"); CC Commander added this Source section

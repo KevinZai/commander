@@ -210,7 +210,7 @@
       "file": "skills/ccc-devops/network-engineer/SKILL.md",
       "vendor": "wshobson-agents",
       "license": "MIT",
-      "notes": "Copied from wshobson/agents `plugins/observability-monitoring/agents/network-engineer.md` at c96b5f6552dba32e4492307493ee613581430715 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+      "notes": "Body copied unchanged from the subagent wshobson/agents `plugins/observability-monitoring/agents/network-engineer.md` at c7ad381360bb8a2263aa42e25f81dc41161bf7d9 (MIT), under usage notes the aggregator added; Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
     },
     {
       "file": "skills/i18n-localization/SKILL.md",
