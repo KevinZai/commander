@@ -1140,3 +1140,36 @@ test('install.sh upgrade prunes the retired context-mode MCP registration', () =
     assert.ok(!readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'manifest no longer lists it');
   });
 });
+
+// CC-2238: while .claude.json cannot be parsed, whether the entry is still the installer's is unknown. The record
+// must survive that upgrade (and an uninstall), so the next run that can read the file still removes the entry.
+test('an unreadable .claude.json keeps the context-mode ownership record until it reads again', () => {
+  withHome('ccc-install-mcp-unread-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'first install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    const isRecorded = () => readManifest(claude).entries.some((e) => e.type === 'mcp-server' && e.name === 'context-mode');
+
+    writeFileSync(claudeJson, '{ "mcpServers": { "context-mode": '); // cut off mid-write
+    const upgrade = install(home);
+    ok(upgrade, 'upgrade with an unparseable .claude.json');
+    assert.ok(isRecorded(), 'the record survives the upgrade');
+    assert.match(upgrade.stdout + upgrade.stderr, /could not be read/, 'and the user is told');
+    assert.equal(readFileSync(claudeJson, 'utf8'), '{ "mcpServers": { "context-mode": ', 'the file is not rewritten');
+
+    ok(uninstall(home), 'uninstall with an unparseable .claude.json');
+    assert.ok(isRecorded(), 'the record survives the uninstall');
+
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value, mine: { type: 'stdio', command: 'x' } } }));
+    ok(install(home), 'upgrade once the file is valid again');
+    const servers = JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers;
+    assert.ok(!('context-mode' in servers), 'retired entry removed');
+    assert.ok('mine' in servers, "the user's own server stays");
+    assert.ok(!isRecorded(), 'manifest no longer lists it');
+  });
+});

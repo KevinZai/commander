@@ -934,6 +934,13 @@ ops.forEach(function(op, key) {
   stats.conflicts.push(op.path + ' (a directory of yours is in the way; kept the previous install\'s copy so the skill still works)');
 });
 function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(function(d) { return within(d, e.path); }); }
+// An MCP entry whose config file exists but cannot be read or parsed right now: whether it is still ours is
+// unknown, so it stays recorded and a later install prunes it once the file reads again (CC-2238).
+function mcpUnread(e) {
+  if (e.type !== 'mcp-server') return false;
+  try { JSON.parse(fs.readFileSync(e.file, 'utf8')); return false; } catch (err) { return !(err && err.code === 'ENOENT'); }
+}
+var unread = [];
 
 // ── Prune: entries a previous install wrote in these groups that this install no longer writes ──
 (prev.entries || []).forEach(function(e) {
@@ -944,6 +951,11 @@ function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(fun
     return;
   }
   if (!inRoot(e)) { stats.conflicts.push(e.path + ' (its parent now resolves outside the config dir; left alone)'); return; }
+  if (mcpUnread(e)) {
+    unread.push(e);
+    stats.conflicts.push(e.file + ' (could not be read, so its "' + e.name + '" MCP server is still registered; re-run the install once the file is valid JSON)');
+    return;
+  }
   var r = removeOwned(e);
   if (r === 'no-backup') { stats.conflicts.push(e.path + ' (its recorded backup ' + e.backup + ' is missing; kept as is)'); return; }
   if (r === 'kept') stats.keptModified++;
@@ -953,7 +965,7 @@ function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(fun
 removeEmptyDirs();
 
 // ── Apply ──
-var entries = (prev.entries || []).filter(function(e) { return (!groups.has(e.group) || held(e)) && inRoot(e); });
+var entries = (prev.entries || []).filter(function(e) { return (!groups.has(e.group) || held(e)) && inRoot(e); }).concat(unread);
 ops.forEach(function(op) {
   var pe = prevByKey.get(keyOf(op));
   var entry = { group: op.group, type: op.type };

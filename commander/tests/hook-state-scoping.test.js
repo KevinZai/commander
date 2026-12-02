@@ -114,22 +114,135 @@ describe('tool-call counter (Codex audit #26)', () => {
     assert.match(r.out, /5 tool calls/);
     assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.calls')), 'journal removed with the counter');
     assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.json')));
-    assert.deepEqual(fs.readdirSync(sessions).filter((n) => n.includes('.calls')), [], 'claimed copy removed too');
+    assert.deepEqual(fs.readdirSync(sessions).filter((n) => n.includes('.calls')), [], 'no journal copy left');
+  });
+});
+
+// CC-2238 (Codex review of #317): a save stopped part-way, or racing a tool call, neither loses nor repeats calls.
+describe('tool-call counter across session end (CC-2238)', () => {
+  const tracker = path.join(HOOKS, 'cost-tracker.js');
+  const save = path.join(HOOKS, 'session-save.js');
+  function sandbox() {
+    const home = fs.mkdtempSync(path.join(TMP, 'home-'));
+    const sessions = path.join(home, '.claude', 'commander', 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    const file = (key, ext) => path.join(sessions, `active-cost-${key}.${ext}`);
+    const counter = (key) => JSON.parse(fs.readFileSync(file(key, 'json'), 'utf8'));
+    const archives = (key) => fs.readdirSync(sessions).filter((n) => /^\d{4}-\d{2}-\d{2}-/.test(n))
+      .map((n) => JSON.parse(fs.readFileSync(path.join(sessions, n), 'utf8'))).filter((a) => a.sessionId === key);
+    return { env: cleanEnv({ HOME: home, USERPROFILE: home }), sessions, file, counter, archives };
+  }
+
+  it('foldCalls counts each journaled call once and starts after the last seal without an offset', async () => {
+    const { foldCalls } = await load('hooks/lib/call-journal.mjs');
+    const j = (s) => Buffer.from(s);
+    assert.deepEqual(foldCalls({ toolCalls: 4, journaled: 2 }, j('11111')), { toolCalls: 7, journaled: 5 });
+    assert.deepEqual(foldCalls({ toolCalls: 7, journaled: 5 }, j('11111')), { toolCalls: 7, journaled: 5 }, 'folding twice adds nothing');
+    assert.deepEqual(foldCalls(null, j('111S')), { toolCalls: 0, journaled: 4 }, 'sealed calls were archived');
+    assert.deepEqual(foldCalls(null, j('111S11')), { toolCalls: 2, journaled: 6 }, 'calls after the seal are new');
+    assert.deepEqual(foldCalls({ toolCalls: 10, journaled: 2 }, j('11111S')), { toolCalls: 13, journaled: 6 }, 'a seal after the offset is not a call');
+    assert.deepEqual(foldCalls({ toolCalls: 3, journaled: 9 }, j('1S1')), { toolCalls: 4, journaled: 3 }, 'a journal shorter than the offset was replaced');
+    assert.deepEqual(foldCalls({ toolCalls: 1, journaled: 0 }, j('11S1'), 2), { toolCalls: 3, journaled: 2 }, 'end limits the fold');
+    assert.deepEqual(foldCalls(null, j('')), { toolCalls: 0, journaled: 0 });
   });
 
-  // Codex review of #317: a call journaled while session-save runs must not be deleted unread, and the claimed
-  // copy must never be read back as a live journal (no double count after a crash mid-save).
-  it('claimJournal hands later calls a fresh journal and keeps the claimed copy out of live counts', async () => {
-    const { claimJournal, journalCall, journalSize } = await load('hooks/lib/call-journal.mjs');
-    const dir = fs.mkdtempSync(path.join(TMP, 'claim-'));
+  it('a save stopped after removing the counter does not count its archived calls again', async () => {
+    const s = sandbox();
+    fs.writeFileSync(s.file('orphan', 'calls'), '111S'); // sealed journal, counter already gone
+    assert.equal((await runAsync(tracker, { session_id: 'orphan', tool_name: 'Bash' }, s.env)).code, 0);
+    assert.equal(s.counter('orphan').toolCalls, 1, 'only the new call');
+  });
+
+  it('a save stopped after writing the archive rewrites that archive instead of adding a second one', async () => {
+    const s = sandbox();
+    const input = { session_id: 'retry', hook_event_name: 'SessionEnd' };
+    for (let i = 0; i < 3; i++) await runAsync(tracker, { session_id: 'retry', tool_name: 'Bash' }, s.env);
+    assert.equal((await runAsync(save, input, s.env)).code, 0);
+    const [first] = s.archives('retry');
+    assert.equal(first.toolCalls, 3);
+    // Put back what a save killed right after its archive write leaves behind: the counter, naming its archive.
+    const name = fs.readdirSync(s.sessions).find((n) => /^\d{4}-\d{2}-\d{2}-[0-9a-f]{8}\.json$/.test(n));
+    fs.writeFileSync(s.file('retry', 'json'), JSON.stringify({ sessionId: 'retry', toolCalls: 3, journaled: 0, estimatedCost: 0.03, archive: name }));
+    await runAsync(tracker, { session_id: 'retry', tool_name: 'Bash' }, s.env); // the resumed session goes on
+    assert.equal(s.counter('retry').toolCalls, 4);
+    assert.equal((await runAsync(save, input, s.env)).code, 0);
+    const after = s.archives('retry');
+    assert.equal(after.length, 1, 'still one archive for this run');
+    assert.equal(after[0].toolCalls, 4);
+    assert.ok(!fs.existsSync(s.file('retry', 'json')));
+  });
+
+  it('a counter cannot point the save at a file outside its own archives', async () => {
+    const s = sandbox();
+    const victim = path.join(s.sessions, 'active-session-other.json');
+    fs.writeFileSync(victim, JSON.stringify({ sessionId: 'other', status: 'active' }));
+    fs.writeFileSync(s.file('odd', 'json'), JSON.stringify({ sessionId: 'odd', toolCalls: 2, estimatedCost: 0.02, archive: 'active-session-other.json' }));
+    assert.equal((await runAsync(save, { session_id: 'odd', hook_event_name: 'SessionEnd' }, s.env)).code, 0);
+    assert.equal(JSON.parse(fs.readFileSync(victim, 'utf8')).status, 'active', 'the named file is untouched');
+    assert.equal(s.archives('odd')[0].toolCalls, 2);
+  });
+
+  it('a call journaled after the seal stays for the next run', async () => {
+    const { sealJournal, removeSealedJournal, journalCall, readJournal } = await load('hooks/lib/call-journal.mjs');
+    const dir = fs.mkdtempSync(path.join(TMP, 'seal-'));
     const counter = path.join(dir, 'active-cost-x.json');
+    assert.equal(await sealJournal(counter), null, 'no journal: nothing is created');
+    assert.ok(!fs.existsSync(path.join(dir, 'active-cost-x.calls')));
     for (let i = 0; i < 3; i++) await journalCall(counter);
-    const claimed = await claimJournal(counter);
-    assert.equal(claimed.size, 3);
+    const sealed = await sealJournal(counter);
+    assert.equal(sealed.toString(), '111S');
     await journalCall(counter); // lands during the save
-    assert.equal(await journalSize(counter), 1, 'the late call is in a new live journal');
-    assert.ok(fs.existsSync(claimed.path));
-    assert.equal(await claimJournal(path.join(dir, 'active-cost-none.json')), null);
+    await removeSealedJournal(counter, sealed.length);
+    assert.equal((await readJournal(counter)).toString(), '111S1', 'kept: it holds an uncounted call');
+    const env = cleanEnv({ HOME: dir, USERPROFILE: dir });
+    const sessions = path.join(dir, '.claude', 'commander', 'sessions');
+    fs.mkdirSync(sessions, { recursive: true });
+    fs.renameSync(path.join(dir, 'active-cost-x.calls'), path.join(sessions, 'active-cost-x.calls'));
+    await runAsync(tracker, { session_id: 'x', tool_name: 'Bash' }, env);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(sessions, 'active-cost-x.json'), 'utf8')).toolCalls, 2, 'the late call and this one');
+  });
+
+  it('a parallel batch that reaches the ceiling together is not denied early', async () => {
+    const s = sandbox();
+    const env = { ...s.env, CCC_COST_CEILING: '0.10' }; // 10 calls
+    const dispatcher = path.join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js');
+    const call = () => runAsync(dispatcher, { session_id: 'batch', tool_name: 'Read', tool_input: { file_path: '/tmp/x' } }, env);
+    const decision = (r) => JSON.parse(r.out.trim().split('\n').pop());
+    const batch = (await Promise.all(Array.from({ length: 10 }, call))).map(decision);
+    assert.equal(batch.filter((d) => d.hookSpecificOutput?.permissionDecision === 'deny').length, 0, 'calls 1 to 10 are inside the budget');
+    assert.equal(batch.filter((d) => /ceiling reached/.test(d.systemMessage || '')).length, 1, 'the tenth call carries the warning');
+    assert.equal(decision(await call()).hookSpecificOutput?.permissionDecision, 'deny', 'the eleventh is blocked');
+  });
+
+  it('the enforcer judges a call by the tracker\'s count even when session end removed the counter meanwhile', () => {
+    const s = sandbox();
+    fs.writeFileSync(s.file('gone', 'json'), JSON.stringify({ sessionId: 'gone', toolCalls: 50, estimatedCost: 0.5, ceilingWarnedAt: '2026-12-01T00:00:00.000Z' }));
+    const script = `
+      const tracker = await import(${JSON.stringify(pathToFileURL(tracker).href)});
+      const enforcer = await import(${JSON.stringify(pathToFileURL(path.join(HOOKS, 'cost-ceiling-enforcer.js')).href)});
+      const input = { session_id: 'gone', tool_name: 'Bash' };
+      await tracker.run(input);
+      (await import('node:fs')).unlinkSync(${JSON.stringify(s.file('gone', 'json'))});
+      console.log(JSON.stringify(await enforcer.run(input)));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...s.env, CCC_COST_CEILING: '0.10' }, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim().split('\n').pop()).hookSpecificOutput?.permissionDecision, 'deny');
+  });
+
+  it('an over-ceiling call whose counter is gone cannot claim the warning', () => {
+    const s = sandbox();
+    fs.writeFileSync(s.file('first', 'json'), JSON.stringify({ sessionId: 'first', toolCalls: 9, estimatedCost: 0.09 }));
+    const script = `
+      const tracker = await import(${JSON.stringify(pathToFileURL(tracker).href)});
+      const enforcer = await import(${JSON.stringify(pathToFileURL(path.join(HOOKS, 'cost-ceiling-enforcer.js')).href)});
+      const input = { session_id: 'first', tool_name: 'Bash' };
+      await tracker.run(input);
+      (await import('node:fs')).unlinkSync(${JSON.stringify(s.file('first', 'json'))});
+      console.log(JSON.stringify(await enforcer.run(input)));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...s.env, CCC_COST_CEILING: '0.10' }, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim().split('\n').pop()).hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(!fs.existsSync(s.file('first', 'json')), 'no counter is created without its count');
   });
 });
 

@@ -223,8 +223,9 @@ try { settingsText = fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'); 
 if (manifest) {
   console.log('  Using the install manifest (CC Commander v' + manifest.version + ', ' + (manifest.entries || []).length + ' entries).');
   var touchedDirs = new Set(manifest.dirs || []);
-  // Entries left unresolved (an active file whose recorded backup is missing) stay in the manifest, so a retry
-  // makes the same decision instead of falling back to the pre-manifest sweep and deleting the kept copy.
+  // Entries left unresolved (an active file whose recorded backup is missing, an MCP entry whose config file
+  // cannot be read) stay in the manifest, so a retry decides again from the record instead of falling back to
+  // the pre-manifest sweep and deleting the kept copy.
   var retained = [];
   (manifest.entries || []).slice().reverse().forEach(function(e) {
     // Outside the config dir the installer only ever writes the ccc link and one key in .claude.json.
@@ -241,7 +242,11 @@ if (manifest) {
     }
     if (e.type === 'mcp-server') {
       var d = null;
-      try { d = JSON.parse(fs.readFileSync(e.file, 'utf8')); } catch (_e) { return; }
+      try { d = JSON.parse(fs.readFileSync(e.file, 'utf8')); } catch (err) {
+        // A missing file has no entry left. One that cannot be read may still hold ours: say so and keep the record.
+        if (!(err && err.code === 'ENOENT')) { result.kept.push(label(e) + ' (the file could not be read)'); retained.unshift(e); }
+        return;
+      }
       var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
       if (v === undefined) return;
       if (JSON.stringify(v) !== JSON.stringify(e.value)) { result.kept.push(label(e)); return; }
@@ -290,7 +295,7 @@ if (manifest) {
       var kept = Object.assign({}, manifest, { entries: retained, uninstall_retained_at: new Date().toISOString() });
       writeAtomic(manifestPath, JSON.stringify(kept, null, 2) + '\n', 0o644);
       console.log('  ' + retained.length + ' unresolved entr' + (retained.length === 1 ? 'y stays' : 'ies stay') + ' in ' + manifestPath +
-        ' so a later uninstall keeps ' + (retained.length === 1 ? 'it' : 'them') + ' too; restore the backup or delete the file yourself.');
+        ' so a later uninstall decides again; restore the backup, repair the unreadable file, or remove ' + (retained.length === 1 ? 'it' : 'them') + ' yourself.');
     } else {
       fs.unlinkSync(manifestPath);
       try { fs.rmdirSync(path.dirname(manifestPath)); } catch (_e) { /* other Commander state lives there */ }
