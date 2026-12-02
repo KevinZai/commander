@@ -16,13 +16,13 @@ The authoritative terms are the LICENSE file inside each submodule.
 | graphify | Graphify-Labs/graphify (formerly safishamsi/graphify) | Apache-2.0 (relicensed; earlier MIT contributions keep LICENSE-MIT, see its NOTICE) |
 | gstack | garrytan/gstack | MIT (with Apache-2.0 derived files listed in its NOTICE.md) |
 | mattpocock-skills | mattpocock/skills | MIT |
-| mengto-skills | MengTo/Skills | MIT (its demo assets also carry three.js MIT texts and Geist fonts under SIL OFL-1.1; not redistributed by CC Commander) |
 | oh-my-claudecode | Yeachan-Heo/oh-my-claudecode | MIT |
 | repomix | yamadashy/repomix | MIT |
 | rtk | rtk-ai/rtk | Apache-2.0 |
 | superpowers | obra/superpowers | MIT |
-| ui-ux-pro-max-skill | nextlevelbuilder/ui-ux-pro-max-skill | MIT |
 
-Summary (19 submodules, verified 2026-11-30 from each LICENSE file at the pinned commit):
-16 MIT, 3 Apache-2.0. Only MIT and permissive licenses are kept: the CC-BY-SA-4.0
-claude-code-ultimate-guide submodule was removed on 2026-12-02 (MIT-only sweep).
+Summary (17 submodules, verified 2026-11-30 from each LICENSE file at the pinned commit):
+14 MIT, 3 Apache-2.0. Only MIT and permissive licenses are kept: the CC-BY-SA-4.0
+claude-code-ultimate-guide submodule was removed on 2026-12-02 (MIT-only sweep), and
+mengto-skills and ui-ux-pro-max-skill were removed the same day because both ship
+SIL OFL-1.1 font files.
