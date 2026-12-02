@@ -8,7 +8,7 @@
 
 ## Desktop Plugin Commands (v8.1.8)
 
-CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`). 93 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
+CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 93 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
 
 > **Cowork Desktop and Claude Code Desktop are the same app, two UI modes.** The plugin works identically in both.
 

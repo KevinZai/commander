@@ -152,7 +152,7 @@ Use a high-reasoning orchestrator for ambiguity, judgment, and acceptance criter
 | Role | Job | Default Tool |
 |------|-----|--------------|
 | **Orchestrator** | Compress fuzzy intent into a Skill.md-style goal file with concrete done-when checks. It does not write production code. | Claude Fable 5.2 `effort: high`, or Opus 5.5 |
-| **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.2 Sol, or GPT-6 Astra for deep work) via `codex`, or a Sonnet subagent |
+| **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.2 Sol, or GPT-6.2 Astra for deep work) via `codex`, or a Sonnet subagent |
 | **Verifier** | Re-reads the goal file and checks every acceptance criterion before calling the work done. | Same Fable/Opus orchestrator |
 
 Run `/ccc-orchestrate` when the work is big enough that planning and execution should be split. The orchestrator writes the goal file, dispatches the Codex CLI executor (GPT-6.2 Sol) through the `codex` adapter or a Sonnet subagent, then verifies against the checklist. If one criterion fails, re-dispatch only that gap.
@@ -2735,7 +2735,7 @@ You don't configure sub-agents. You don't pick them. The skills route automatica
 ---
 ## CC Commander
 
-> *v8.1.8* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 93 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → Add from GitHub (`KevinZai/commander`), or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
+> *v8.1.8* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 93 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`; or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
 >
 > Cowork Desktop and Claude Code Desktop are the same app, two UI modes. The plugin works identically in both.
 
@@ -2794,7 +2794,7 @@ ccc --repair
 | **Stats dashboard** | Sparklines, activity heatmap, streak tracking |
 | **Progressive disclosure** | Guided → Assisted (5 sessions) → Power (20 sessions) |
 | **Rich footer bar** | 12-segment status line with color-coded limits |
-| **Desktop-first** | 93 plugin skills, 23 agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers) — install via Customize → Plugins → Add → Add marketplace in the Claude desktop app, claude.ai or Cowork |
+| **Desktop-first** | 93 plugin skills, 23 agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers) — install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`, in the Claude desktop app, claude.ai or Cowork |
 | **AskUserQuestion chips** | Click-first UX — no menu traversal, no typing commands |
 | **Proactive intelligence** | After every action, suggests 3-4 contextual next steps |
 
