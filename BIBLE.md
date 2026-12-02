@@ -165,7 +165,7 @@ Run `/ccc-adopt` once inside any existing non-CC-Commander project. It merges th
 
 | CCC Domain | Skills Inside | What It Covers |
 |------------|--------------|----------------|
-| `ccc-seo` | 19 | Technical SEO, AI search, content strategy, analytics, programmatic SEO |
+| `ccc-seo` | 18 | Technical SEO, AI search, content strategy, analytics, programmatic SEO |
 | `ccc-design` | 39 | Animations, visual effects, design systems, landing pages, Impeccable polish suite |
 | `ccc-testing` | 15 | TDD, E2E, verification, QA, regression, visual testing, load testing |
 | `ccc-marketing` | 45 | Content, CRO, channels, growth, intelligence, sales |
@@ -2737,7 +2737,7 @@ You don't configure sub-agents. You don't pick them. The skills route automatica
 
 > *v8.1.8* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 93 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`; or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
 >
-> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents and hooks load in both. The HUD mod runs in Claude Code only, and the two bundled MCP servers start local commands, so they load only in a session that runs on your machine.
+> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents and hooks load in both. The HUD mod runs in Claude Code only. The two bundled MCP servers are commands started on the machine that hosts the session, so a Cowork session that runs off your device does not load them.
 
 ### What It Is
 
@@ -2941,7 +2941,7 @@ Vue/Nuxt, React patterns, multi-frontend, multi-backend, multi-plan, multi-execu
 #### ccc-data (8 sub-skills)
 Data analysis, data visualization, SQL queries, statistical analysis, explore data, validate data, build dashboard, data context extractor.
 
-**Total: 191 verified sub-skills across the 10 counted CCC domains** (design 39 + marketing 45 + saas 20 + devops 20 + seo 19 + testing 15 + security 9 + research 8 + mobile 8 + data 8) **+ ccc-makeover** (`/xray` audit + `/makeover` swarm + report generation, routed from a single SKILL.md) **= 11 CCC domains total.**
+**Total: 190 verified sub-skills across the 10 counted CCC domains** (design 39 + marketing 45 + saas 20 + devops 20 + seo 18 + testing 15 + security 9 + research 8 + mobile 8 + data 8) **+ ccc-makeover** (`/xray` audit + `/makeover` swarm + report generation, routed from a single SKILL.md) **= 11 CCC domains total.**
 
 
 

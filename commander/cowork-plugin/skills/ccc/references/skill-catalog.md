@@ -43,7 +43,7 @@ Data pipelines, ETL, data visualization, statistical analysis, SQL optimization,
 | Development | 40+ | api-design, backend-patterns, python-patterns, laravel |
 | Testing | 15 | tdd-workflow, e2e-testing, webapp-testing |
 | DevOps | 20 | docker-development, github-actions, aws-patterns |
-| SEO | 19 | seo-optimizer, ai-seo, serp-analyzer |
+| SEO | 18 | seo-optimizer, ai-seo, serp-analyzer |
 | Security | 9 | pentest-checklist, harden, container-security |
 | Research | 8 | ccc-research, investigate, brainstorming |
 | Productivity | 10+ | session-startup, save-session, context-budget |

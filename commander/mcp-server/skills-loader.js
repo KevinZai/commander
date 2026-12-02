@@ -178,7 +178,7 @@ function byName(catalog, name) {
 // registry qualifies an id only while two skills share a directory name, so a saved qualified id stops being an
 // id once its twin is removed; it still names the same directory (CC-2235).
 function byDirectory(catalog, name) {
-  if (typeof name !== 'string' || !/^[a-z0-9._-]+(\/[a-z0-9._-]+){1,3}$/i.test(name)) return null;
+  if (typeof name !== 'string' || name.length > 300 || !/^[a-z0-9._-]+(\/[a-z0-9._-]+)+$/i.test(name)) return null;
   var parts = name.split('/');
   if (parts.some(function(p) { return p === '.' || p === '..'; })) return null;
   var rest = parts.slice(1).join(path.sep);
