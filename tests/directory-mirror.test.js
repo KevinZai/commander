@@ -561,4 +561,5 @@ test('Codex round 3 (#318): encoded names, table cells, prose punctuation, &num;
   assert.equal(stripUtm('<a href="https://x.org/?a=1|2&amp;utm_source=x">'), '<a href="https://x.org/?a=1|2">');
   assert.equal(stripUtm('https://x.org/?utm&UnderBar;source=ccc'), 'https://x.org/');
   assert.equal(stripUtm('https://x.org/?utm_source=ccc&NUM;top'), 'https://x.org/');
+  assert.equal(stripUtm('She wrote, "https://x.org/?utm_source=docs. Next step."'), 'She wrote, "https://x.org/. Next step."');
 });

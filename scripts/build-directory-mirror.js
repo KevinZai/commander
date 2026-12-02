@@ -248,10 +248,11 @@ const QUERY_SEPARATOR = /(&amp;|&#0*38;|&#x0*26;|&(?!#|[a-z][a-z0-9]*;))/i;
 // URL. Balanced parentheses at any depth stay inside, as in Markdown link destinations.
 function urlEnd(text, start) {
   // A URL is "bare" unless it is a Markdown link destination "](url", an
-  // autolink "<url>" or a quoted attribute; only bare URLs stop at a table-cell
+  // autolink "<url>" or a quoted attribute value (="url"); only bare URLs stop at a table-cell
   // "|" and give trailing sentence punctuation back to the prose.
   const before = text[start - 1];
-  const bare = !(before === '"' || before === "'" || before === '<' || (before === '(' && text[start - 2] === ']'));
+  const attribute = (before === '"' || before === "'") && text[start - 2] === '=';
+  const bare = !(attribute || before === '<' || (before === '(' && text[start - 2] === ']'));
   let depth = 0;
   let i = start;
   for (; i < text.length; i += 1) {
