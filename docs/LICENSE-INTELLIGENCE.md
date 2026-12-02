@@ -9,7 +9,7 @@ The following files constitute the CC Commander Intelligence Layer and are licen
 - `commander/skill-browser.js` — Skill recommendations, usage tracking, trending detection
 - `commander/project-importer.js` — Stack detection, monorepo awareness, git context
 
-All other files written for this repository are licensed under the standard MIT License (see [LICENSE](../LICENSE)). Third-party content keeps its own license, MIT or Apache-2.0: see [NOTICE.md](../NOTICE.md) and the `LICENSE.txt` beside each copied skill.
+All other files written for this repository are licensed under the standard MIT License (see [LICENSE](../LICENSE)). Third-party content keeps its own license: [NOTICE.md](../NOTICE.md) lists each component with its license, and every copied skill has a `LICENSE.txt` beside it.
 
 ---
 

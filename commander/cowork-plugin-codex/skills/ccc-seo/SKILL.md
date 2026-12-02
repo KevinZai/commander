@@ -62,7 +62,7 @@ When sitemap and robots both exist, the 🟢 default is AI search optimization.
 
 On "More", ask a second picker, question "Which area?":
 
-- 🟢 Analytics and Search Console — conversion tracking, product analytics, crawl and index coverage.
+- 🟢 Analytics and Search Console — conversion tracking, crawl and index coverage.
 - 🔬 SERP and backlinks — competitor SERP analysis and a backlink profile audit.
 - 📦 Programmatic pages — template-driven pages at scale with schema markup.
 - 🌐 Social previews and dashboard — Open Graph and Twitter cards, plus a combined SEO health view.
