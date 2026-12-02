@@ -958,9 +958,14 @@ function pruneMcp(e) {
 }
 // Entries that could not be pruned now and stay in the manifest for a later install.
 var retained = [];
+// MCP entries whose config file could not be read are kept apart, in the manifest's `deferred` list. Only the
+// installer reads that list: the uninstaller works from `entries`, so a claim nobody could check is never acted
+// on by an uninstall, which could otherwise remove a registration the user made later with the same value.
+var prevDeferred = (prev.deferred || []).filter(function(e) { return e && e.type === 'mcp-server' && typeof e.file === 'string' && typeof e.name === 'string'; });
+var deferred = prevDeferred.filter(function(e) { return !groups.has(e.group); });
 
 // ── Prune: entries a previous install wrote in these groups that this install no longer writes ──
-(prev.entries || []).forEach(function(e) {
+(prev.entries || []).concat(prevDeferred).forEach(function(e) {
   if (!groups.has(e.group) || ops.has(keyOf(e)) || held(e)) return;
   // A ccc link from an earlier CCC_BIN_DIR may serve another profile, so it is never pruned, only named (Codex #298).
   if (e.abs && e.type === 'symlink' && path.basename(e.abs) === 'ccc') {
@@ -970,7 +975,7 @@ var retained = [];
   if (!inRoot(e)) { stats.conflicts.push(e.path + ' (its parent now resolves outside the config dir; left alone)'); return; }
   var r = e.type === 'mcp-server' ? pruneMcp(e) : removeOwned(e);
   if (r === 'unread') {
-    retained.push(e);
+    deferred.push(e);
     stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '" MCP server entry was left as it is and its record kept; re-run the install once the file is valid JSON)');
     return;
   }
@@ -1079,6 +1084,7 @@ var manifest = {
   entries: entries.map(function(e) { var o = Object.assign({}, e); delete o.src; delete o.content; delete o.mode; return o; })
     .sort(function(x, y) { return keyOf(x) < keyOf(y) ? -1 : keyOf(x) > keyOf(y) ? 1 : 0; }),
 };
+if (deferred.length) manifest.deferred = deferred;
 fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
 homeErr = manifestHome(manifestPath, ROOT, REAL_ROOT);
 if (homeErr) { console.error('  ✗ ' + homeErr + '; the manifest was not written.'); process.exit(1); }
