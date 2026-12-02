@@ -135,7 +135,7 @@ function extractOrdinal(id) {
 }
 
 function titleFromId(id, ordinal) {
-  let title = String(id)
+  const title = String(id)
     .replace(/^codex[-_]w\d+[-_]?/i, '')
     .replace(/^w\d+[-_]?/i, '')
     .replace(/^worker[-_]?\d+[-_]?/i, '')

@@ -110,7 +110,7 @@ case "$TARGET" in
     echo "User instructions to share in Discord / GitHub Release:"
     echo "  1. /plugin uninstall commander"
     echo "  2. Reinstall from the last good tag:"
-    echo "     Settings → Plugin Marketplace → Add from GitHub → KevinZai/commander@v${VERSION:-4.0.0-beta.10}"
+    echo "     Customize → Plugins → Add → Add marketplace → KevinZai/commander@v${VERSION:-4.0.0-beta.10}"
     echo ""
     echo "Kevin action: push hotfix tag to trigger release.yml → users re-install."
     if [[ "$DRY_RUN" = false ]]; then

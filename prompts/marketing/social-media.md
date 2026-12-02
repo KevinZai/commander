@@ -75,7 +75,7 @@ Step 5: Metrics
 ## Tips
 - Use `content-strategy` for long-term planning and the `ccc-marketing` router for copy and asset skills for individual posts.
 - Consistency beats virality: a steady cadence outperforms sporadic bursts.
-- For a recurring calendar review, a Routine (`/schedule`) or `/loop` can re-run the plan; it drafts only and never posts.
+- For a recurring calendar review, a cloud scheduled task (`/schedule`) or `/loop` can re-run the plan; it drafts only and never posts.
 
 ## Example
 

@@ -89,9 +89,9 @@ git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 command -v codex >/dev/null 2>&1 || exit 0
 
 # Review model: the deep/verify tier by default (docs/reference/platform-facts-2026-10.md §3.1).
-review_model="${CODEX_REVIEW_MODEL:-gpt-6-astra}"
+review_model="${CODEX_REVIEW_MODEL:-gpt-6.2-astra}"
 case "$review_model" in
-  ''|*[!A-Za-z0-9._-]*) review_model="gpt-6-astra" ;;
+  ''|*[!A-Za-z0-9._-]*) review_model="gpt-6.2-astra" ;;
 esac
 
 # Target: uncommitted changes first. With a clean tree, CODEX_REVIEW_BASE=<branch>

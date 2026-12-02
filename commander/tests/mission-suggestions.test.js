@@ -238,7 +238,7 @@ test('readSuggestions merges latest-status-wins by id, content persists forward'
 test('readSuggestions is newest-first and caps at 50', async () => {
   const baseDir = await freshBaseDir();
   for (let i = 0; i < 55; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
+     
     await appendSuggestion(
       { id: `sug-${i}`, idea: `idea ${i}`, ts: new Date(2026, 0, 1, 0, 0, i).toISOString() },
       { baseDir }

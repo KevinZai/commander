@@ -39,7 +39,9 @@ describe('tool-call counter (Codex audit #26)', () => {
   it('updateJson serializes concurrent in-process increments', async () => {
     const { updateJson } = await load('hooks/lib/atomic-json.mjs');
     const file = path.join(TMP, 'counter', 'c.json');
-    await Promise.all(Array.from({ length: 25 }, () => updateJson(file, (c) => ({ n: (c.n || 0) + 1 }))));
+    // requireLock with a long wait: this checks that locked updates serialize. The default 400 ms wait falls
+    // back to an unlocked update by design, which lost increments here on a loaded host (CC-2229).
+    await Promise.all(Array.from({ length: 25 }, () => updateJson(file, (c) => ({ n: (c.n || 0) + 1 }), { requireLock: true, waitMs: 20_000 })));
     assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).n, 25);
     assert.ok(!fs.existsSync(`${file}.lock`), 'lock released');
     assert.deepEqual(fs.readdirSync(path.dirname(file)).filter((f) => f.endsWith('.tmp')), [], 'no temp files left');
@@ -111,7 +113,10 @@ describe('tool-call counter (Codex audit #26)', () => {
     fs.writeFileSync(path.join(sessions, 'active-cost-ending.calls'), '11111');
     const r = await runAsync(path.join(HOOKS, 'session-save.js'), { session_id: 'ending', hook_event_name: 'SessionEnd' }, cleanEnv({ HOME: home, USERPROFILE: home }));
     assert.equal(r.code, 0);
-    assert.match(r.out, /5 tool calls/);
+    assert.deepEqual(JSON.parse(r.out), { continue: true, suppressOutput: true }, 'SessionEnd discards systemMessage, so the hook prints none');
+    const saved = fs.readdirSync(sessions).filter((n) => /^\d{4}-\d{2}-\d{2}-/.test(n)).map((n) => JSON.parse(fs.readFileSync(path.join(sessions, n), 'utf8')));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].toolCalls, 5);
     assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.calls')), 'journal removed with the counter');
     assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.json')));
     assert.deepEqual(fs.readdirSync(sessions).filter((n) => n.includes('.calls')), [], 'no journal copy left');

@@ -39,8 +39,8 @@ Step 2: Route work by tier. Propose a tier per task type and ask before changing
 |---|---|---|---|
 | Classification, extraction, mechanical edits | `haiku` | `gpt-6-luna` | $ |
 | Bounded edits, docs, focused review | `sonnet` | `gpt-6-sol` | $$ |
-| Implementation, orchestration, standard review | `opus` | `gpt-6.1-sol` | $$$ |
-| Architecture, migrations, security, verifying load-bearing claims | `fable` | `gpt-6-astra` | $$$$ |
+| Implementation, orchestration, standard review | `opus` | `gpt-6.2-sol` | $$$ |
+| Architecture, migrations, security, verifying load-bearing claims | `fable` | `gpt-6.2-astra` | $$$$ |
 
 Set the tier per subagent with the Agent tool `model` and `effort` parameters rather than switching the whole session. Lower `/effort` for routine turns; reserve `xhigh` and `/effort ultracode` for work that needs them.
 

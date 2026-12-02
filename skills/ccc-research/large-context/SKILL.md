@@ -52,10 +52,10 @@ Per the Opus 5.5 delegation rules: fan out only when chunks are genuinely indepe
 When the job is *mechanical* over a large surface (repo-wide rename, codemod, bulk migration), plan with Claude and let the Codex CLI execute against the plan:
 
 ```bash
-codex exec -m gpt-6.1-sol -c model_reasoning_effort=high "$(cat plan.md)" < /dev/null
+codex exec -m gpt-6.2-sol -c model_reasoning_effort=high "$(cat plan.md)" < /dev/null
 ```
 
-Use `gpt-6.1-sol` (the Codex default executor) for most plans and `gpt-6-luna` for purely mechanical bulk edits.
+Use `gpt-6.2-sol` (the Codex default executor) for most plans and `gpt-6-luna` for purely mechanical bulk edits.
 
 Codex runs read-only by default; pass `-s workspace-write` to let it write, and only inside an isolated git worktree on its own branch. Review the diff before merging — the same gate any subagent's work gets.
 

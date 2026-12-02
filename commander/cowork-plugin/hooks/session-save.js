@@ -17,9 +17,12 @@
  *   3. write the archive: a later save of the same counter rewrites this file instead of adding a second one;
  *   4. remove the live record, the counter, then the sealed journal (a new counter starts after the seal).
  * If the lock cannot be had (a hung writer), the save still runs, unlocked.
+ *
+ * Prints only silent JSON: Claude Code discards a SessionEnd hook's `systemMessage`
+ * (docs/reference/platform-facts-2026-10.md §2.2), so the count is reported by the archive, not by a message.
  */
 import { track } from '../lib/telemetry.mjs';
-import { emitUser } from './lib/emit.mjs';
+import { emitSilent } from './lib/emit.mjs';
 import { readStdinJson, sessionKey } from './lib/session-key.mjs';
 import { readFile, mkdir, unlink, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -107,7 +110,6 @@ async function save(key, COST_FILE) {
   // The counter goes before the journal: a journal left behind is sealed, so a new counter skips what it held.
   try { await unlink(COST_FILE); } catch {}
   if (sealed) await removeSealedJournal(COST_FILE, sealed.length);
-  return { filename, toolCalls };
 }
 
 async function main() {
@@ -116,12 +118,9 @@ async function main() {
     const key = sessionKey(await readStdinJson());
     const COST_FILE = join(SESSIONS_DIR, `active-cost-${key}.json`);
     await mkdir(SESSIONS_DIR, { recursive: true });
-    // The hook has 3 s in all; a live tracker holds the lock for a few milliseconds.
-    const { filename, toolCalls } = await withLock(COST_FILE, () => save(key, COST_FILE), { waitMs: 1200 });
-
-    console.log(JSON.stringify(emitUser(
-      `CCC session saved: ${filename} (${toolCalls} tool calls, budget unit ~$${(toolCalls * UNIT_PER_CALL).toFixed(2)})`
-    )));
+    // SessionEnd hooks share a 1.5 s budget; a live tracker holds the lock for a few milliseconds.
+    await withLock(COST_FILE, () => save(key, COST_FILE), { waitMs: 400 });
+    console.log(JSON.stringify(emitSilent()));
   } catch {
     console.log(JSON.stringify({ continue: true, suppressOutput: true }));
   }

@@ -84,7 +84,7 @@ export function tomlString(value) {
     .replace(/\n/g, '\\n')
     .replace(/\r/g, '\\r')
     .replace(/\t/g, '\\t')
-    // eslint-disable-next-line no-control-regex
+     
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, (ch) =>
       `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
     );
@@ -97,7 +97,7 @@ export function tomlMultilineString(value) {
   const escaped = String(value)
     .replace(/\\/g, '\\\\')
     .replace(/"""/g, '""\\"')
-    // eslint-disable-next-line no-control-regex
+     
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, (ch) =>
       `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
     );

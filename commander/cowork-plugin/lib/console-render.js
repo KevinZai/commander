@@ -529,7 +529,7 @@ const LIVE_TASKS_SCRIPT = `<script>
 const DOC_ID_UNSAFE = /[^A-Za-z0-9_\-.~:@+]/g;
 
 function taskDocId(taskId, used) {
-  let base = `t-${String(taskId).replace(DOC_ID_UNSAFE, '-')}`.slice(0, 180);
+  const base = `t-${String(taskId).replace(DOC_ID_UNSAFE, '-')}`.slice(0, 180);
   let id = base;
   for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
   used.add(id);
