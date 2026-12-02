@@ -1352,18 +1352,8 @@ if [ -n "$BACKUP_DIR" ]; then
   echo ""
 fi
 
-# Vendors dropped for licence reasons (2026-12-02). An update removes their gitlinks, but git can leave the old
-# folder on disk. Nothing is deleted here: the user is told which folders are left and how to remove them.
-if registered_vendors="$(git -C "$SCRIPT_DIR" config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null)"; then
-  for retired in claude-code-ultimate-guide mengto-skills ui-ux-pro-max-skill; do
-    leftover="$SCRIPT_DIR/vendor/$retired"
-    if [ -d "$leftover" ] && [ ! -L "$leftover" ] && ! printf '%s\n' "$registered_vendors" | grep -qE " vendor/${retired}\$"; then
-      echo -e "  ${M_AMBER}vendor/${retired} is left over from an earlier version (removed for licence reasons; CC Commander no longer uses it).${NC}"
-      echo -e "  ${M_DIM}Remove it: rm -rf \"${leftover}\"${NC}"
-      echo ""
-    fi
-  done
-fi
+# Name any vendor folder a release dropped that git left on disk (report only; see the script).
+[ -f "$SCRIPT_DIR/scripts/retired-vendor-notice.sh" ] && { bash "$SCRIPT_DIR/scripts/retired-vendor-notice.sh" "$SCRIPT_DIR" || true; }
 
 # ── Next Steps ───────────────────────────────────────────────────────────────
 
