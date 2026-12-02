@@ -37,7 +37,7 @@ const ROWS: Row[] = [
 const PHILOSOPHY = [
   {
     title: "We use them all. Daily.",
-    body: "We curated 19 vendor packages into CC Commander — including ECC, gstack, Superpowers, Claude HUD, and Compound Engineering. ECC's automation is excellent. Pocock's principle-first skills are excellent. Anthropic's marketplace is the substrate we all build on. We're not competing — we're a different lane.",
+    body: "We curated 17 vendor packages into CC Commander — including ECC, gstack, Superpowers, Claude HUD, and Compound Engineering. ECC's automation is excellent. Pocock's principle-first skills are excellent. Anthropic's marketplace is the substrate we all build on. We're not competing — we're a different lane.",
   },
   {
     title: "Lanes, not enemies.",

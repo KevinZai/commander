@@ -25,7 +25,7 @@ model: inherit
 
 The user's selected model is preserved. Long-form UI builds go to the plugin's `designer` agent in the background; shorter passes run inline.
 
-Design sub-skills (`design-context`, `critique`, `polish`, `looks`, `capture` and the rest) ship with the Commander CLI toolkit. Invoke one with the Skill tool when it is listed in this session; otherwise apply its method from [references/routing.md](references/routing.md). The `frontend-design` skill is used the same way when installed.
+Design sub-skills (`design-context`, `critique`, `polish` and the rest) ship with the Commander CLI toolkit. Invoke one with the Skill tool when it is listed in this session; otherwise apply its method from [references/routing.md](references/routing.md). The `frontend-design` skill is used the same way when installed.
 
 Codex: ask pickers as plain-text questions and run agent work inline or with `codex exec --json`.
 
@@ -66,7 +66,7 @@ Skip the picker when intent is already clear:
 | Chat UI, AI assistant interface, support widget, `chat` | Sub-flow A |
 | `Design.md`, "capture our look", "apply our design soul", `design-md` | Sub-flow B |
 | A screenshot or mockup is attached, `screenshot` | Sub-flow C |
-| Named look, motion, particles, slides and other specific asks | the route in [references/routing.md](references/routing.md) |
+| Motion, particles, slides and other specific asks | the route in [references/routing.md](references/routing.md) |
 
 Otherwise read `${CLAUDE_PLUGIN_ROOT}/menus/ccc-design.json` once and ask with AskUserQuestion (header "Design", question "What design work?"), using its four non-back choices. Put the recommended option first, marked 🟢:
 

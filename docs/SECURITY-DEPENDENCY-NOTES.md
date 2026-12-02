@@ -70,7 +70,7 @@ Tracking-branch notes, now explicit in `.gitmodules`:
 
 Follow-ups for the integrator (not in this lane's ownership): `superpowers` v7.0.0 rebuilt brainstorming,
 which the root `skills/brainstorming/` was adapted from; review before resyncing. `claude-code-ultimate-guide`
-(CC-BY-SA-4.0, share-alike) was removed on 2026-12-02 in the MIT-only sweep; 19 submodules remain.
+(CC-BY-SA-4.0, share-alike) was removed on 2026-12-02 in the MIT-only sweep; 19 submodules remain. Later the same day `mengto-skills` and `ui-ux-pro-max-skill` were removed because both ship SIL OFL-1.1 fonts; 17 submodules remain (see `docs/UPSTREAMS.md`).
 
 ## New vendor decisions
 

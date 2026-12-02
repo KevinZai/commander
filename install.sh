@@ -1382,6 +1382,9 @@ if [ -n "$BACKUP_DIR" ]; then
   echo ""
 fi
 
+# Name any vendor folder a release dropped that git left on disk (report only; see the script).
+[ -f "$SCRIPT_DIR/scripts/retired-vendor-notice.sh" ] && { bash "$SCRIPT_DIR/scripts/retired-vendor-notice.sh" "$SCRIPT_DIR" || true; }
+
 # ── Next Steps ───────────────────────────────────────────────────────────────
 
 cc_next_steps

@@ -385,7 +385,6 @@ function generateRegistry(root) {
     { id: 'vendor:mattpocock-skills', name: 'mattpocock-skills', license: 'MIT', path: 'vendor/mattpocock-skills', status: 'reference-only', note: 'TypeScript-first skills (grill-me, to-spec, implement-spec); no user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:repomix', name: 'repomix', license: 'MIT', path: 'vendor/repomix', status: 'reference-only', note: 'Repo packing for LLM context; no user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:superpowers', name: 'superpowers', license: 'MIT', path: 'vendor/superpowers', status: 'reference-only', note: 'Codex integration + writing skills; 2 skills adapted (ccc-agent-writing, ccc-systematic-debugging). Consider drop in v4.2.' },
-    { id: 'vendor:ui-ux-pro-max-skill', name: 'ui-ux-pro-max-skill', license: 'MIT', path: 'vendor/ui-ux-pro-max-skill', status: 'reference-only', note: 'UI/UX Three.js skills; no user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:claude-reflect', name: 'claude-reflect', license: 'MIT', path: 'vendor/claude-reflect', status: 'reference-only', note: 'Reflection/migration patterns; at upstream HEAD. No user-facing mapping. Consider drop in v4.2.' },
     { id: 'vendor:rtk', name: 'rtk', license: 'Apache-2.0', path: 'vendor/rtk', status: 'reference-only', note: 'RTK token-kill CLI; Apache-2.0 (no NOTICE file upstream). No user-facing mapping. Consider drop in v4.2.' },
     // EXTERNAL — not a submodule, not bundled

@@ -295,7 +295,6 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `trading-analysis` | Market data analysis for Kevin's trading workspace. Fetches quotes via yf, |
 | `turborepo-monorepo` | (no description) |
 | `twilio-communications` | Build communication features with Twilio: SMS messaging, voice calls, WhatsApp Business API, and user verification (2... |
-| `ui-ux-pro-max` | AI-powered design intelligence — 161 reasoning rules, 67 UI styles, 57 font pairings |
 | `unfreeze` | Clear the freeze boundary set by /freeze, allowing edits to all directories |
 | `using-git-worktrees` | Use when starting feature work that needs isolation from current workspace or before executing implementation plans -... |
 | `using-superpowers` | Use when starting any conversation - establishes how to find and use skills, requiring Skill tool invocation before A... |

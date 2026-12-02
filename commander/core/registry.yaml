@@ -598,7 +598,7 @@ skills:
     source: ecosystem
     domain: ccc-design
     tier: free
-    description: "Route design and animation work to the right sub-skill: landing pages, design systems, motion, visual effects, named looks, slides, screenshots and the Impeccable polish suite. Use when the user wants to design, restyle, polish, animate or capture the look of a UI."
+    description: "Route design and animation work to the right sub-skill: landing pages, design systems, motion, visual effects, slides, screenshots and the Impeccable polish suite. Use when the user wants to design, restyle, polish or animate a UI."
   - id: adapt
     name: adapt
     path: skills/ccc-design/adapt/SKILL.md
@@ -641,13 +641,6 @@ skills:
     domain: ccc-design
     tier: free
     description: "Create beautiful visual art in .png and .pdf documents using design philosophy. You should use this skill when the user asks to create a poster, piece of art, design, or other static piece. Create original visual designs, never copying existing artists' work to avoid copyright violations."
-  - id: capture
-    name: capture
-    path: skills/ccc-design/capture/SKILL.md
-    source: ecosystem
-    domain: ccc-design
-    tier: free
-    description: Turn an existing reference (video, HTML page, or full-page screenshot) into reusable design prompts. Use when the user has a video/HTML/live-site reference and wants it analyzed and converted into a detailed recreation or inspiration prompt, or when full-page screenshots of...
   - id: clarify
     name: clarify
     path: skills/ccc-design/clarify/SKILL.md
@@ -774,13 +767,6 @@ skills:
     domain: ccc-design
     tier: free
     description: "Build high-converting landing pages with Next.js + shadcn/ui. Hero sections, social proof, testimonials, pricing tables, FAQ, CTA patterns, lead capture forms, countdown timers, trust badges, and above-the-fold optimization. Use when: user wants a landing page, pricing page, hero section..."
-  - id: looks
-    name: looks
-    path: skills/ccc-design/looks/SKILL.md
-    source: ecosystem
-    domain: ccc-design
-    tier: free
-    description: "Look-book router over 25 named aesthetic directions (full design-system specs) — clean-minimal, dark-glass, skeuomorphic, mesh-gradient, editorial-tech, and more. Use when the user wants a named \"vibe\" or visual direction applied to a landing page, component system, or UI, not a specific..."
   - id: motion-design
     name: motion-design
     path: skills/ccc-design/motion-design/SKILL.md
@@ -3910,13 +3896,6 @@ skills:
     domain: general
     tier: free
     description: "Build communication features with Twilio: SMS messaging, voice calls, WhatsApp Business API, and user verification (2FA). Covers the full spectrum from simple notifications to complex IVR systems a..."
-  - id: ui-ux-pro-max
-    name: ui-ux-pro-max
-    path: skills/ui-ux-pro-max/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: AI-powered design intelligence — 194 reasoning rules, 80 UI styles, 74 font pairings
   - id: unfreeze
     name: unfreeze
     path: skills/unfreeze/SKILL.md
@@ -5134,12 +5113,6 @@ vendors:
     path: vendor/superpowers
     status: reference-only
     note: Codex integration + writing skills; 2 skills adapted (ccc-agent-writing, ccc-systematic-debugging). Consider drop in v4.2.
-  - id: "vendor:ui-ux-pro-max-skill"
-    name: ui-ux-pro-max-skill
-    license: MIT
-    path: vendor/ui-ux-pro-max-skill
-    status: reference-only
-    note: UI/UX Three.js skills; no user-facing mapping. Consider drop in v4.2.
   - id: "vendor:claude-reflect"
     name: claude-reflect
     license: MIT

@@ -166,14 +166,14 @@ Run `/ccc-adopt` once inside any existing non-CC-Commander project. It merges th
 | CCC Domain | Skills Inside | What It Covers |
 |------------|--------------|----------------|
 | `ccc-seo` | 19 | Technical SEO, AI search, content strategy, analytics, programmatic SEO |
-| `ccc-design` | 41 | Animations, visual effects, design systems, landing pages, Impeccable polish suite |
+| `ccc-design` | 39 | Animations, visual effects, design systems, landing pages, Impeccable polish suite |
 | `ccc-testing` | 15 | TDD, E2E, verification, QA, regression, visual testing, load testing |
 | `ccc-marketing` | 45 | Content, CRO, channels, growth, intelligence, sales |
 | `ccc-saas` | 20 | Auth, billing, database, API, frontend stack, metrics, CRO |
 | `ccc-devops` | 20 | CI/CD, containers, AWS, monitoring, zero-downtime deploy, Terraform |
 | `ccc-research` | 8 | Deep research, literature review, competitive analysis, data synthesis |
 | `ccc-mobile` | 8 | iOS, Android, React Native, Flutter, Expo, app store optimization |
-| `ccc-security` | 8 | Pen testing, OWASP, supply chain, secrets management, threat modeling |
+| `ccc-security` | 9 | Pen testing, OWASP, supply chain, secrets management, threat modeling |
 | `ccc-data` | 8 | ETL pipelines, data warehousing, analytics, visualization, ML ops |
 | `ccc-makeover` | 3 | `/xray` project audit + `/makeover` design swarm + report generation |
 
@@ -353,7 +353,7 @@ Detected from `package.json`, `Dockerfile`, `go.mod`, `.github/workflows/`, fram
 
 #### Tier 3: User intent (pattern match)
 
-Pattern-matches your last 5 prompts against the 571-skill catalog, cross-references the trending skills window (last 7 days), and boosts skills that succeeded in your past sessions. If a **third-party plugin** serves the intent better than CC Commander's own tools, it is named:
+Pattern-matches your last 5 prompts against the 568-skill catalog, cross-references the trending skills window (last 7 days), and boosts skills that succeeded in your past sessions. If a **third-party plugin** serves the intent better than CC Commander's own tools, it is named:
 
 - Recall-heavy intent ("what did I decide about X?") → **`claude-mem`**
 - Structured planning drift ("keep losing the thread") → **`superpowers`**
@@ -416,7 +416,7 @@ Every pass — explicit invocation and ambient tick alike — runs **three PM le
 
 ## The 93 Plugin Skills
 
-> *Every skill that ships with `/plugin install commander`. Not the 571-skill ecosystem — just the curated plugin surface.*
+> *Every skill that ships with `/plugin install commander`. Not the 568-skill ecosystem — just the curated plugin surface.*
 
 | Skill | What it does |
 |---|---|
@@ -441,7 +441,7 @@ Every pass — explicit invocation and ambient tick alike — runs **three PM le
 | `ccc-debate` | Adversarial multi-agent debate and synthesis |
 | `ccc-deploy` | Detect, run, and verify a platform deployment |
 | `ccc-deploy-check` | Pre-deployment readiness gate |
-| `ccc-design` | 41-skill design router and click-first UI/UX workflow |
+| `ccc-design` | 39-skill design router and click-first UI/UX workflow |
 | `ccc-devops` | DevOps router: CI/CD, containers, cloud, IaC, runbooks |
 | `ccc-doc-sync` | Sync version and count references from canonical sources |
 | `ccc-doctor` | Plugin and local-install diagnostic report |
@@ -1384,14 +1384,14 @@ Instead of loading 5-15 individual skills per session, load ONE CCC domain to ge
 
 ```
 "Use the ccc-seo skill"       → Router over 18 SEO skills; it loads the one the task needs
-"Use the ccc-design skill"    → All 41 design/animation skills loaded
+"Use the ccc-design skill"    → All 39 design/animation skills loaded
 "Use the ccc-testing skill"   → All 15 testing skills loaded
 "Use the ccc-marketing skill" → All 45 marketing skills loaded
 "Use the ccc-saas skill"      → All 20 SaaS building skills loaded
 "Use the ccc-devops skill"    → All 20 DevOps skills loaded
 "Use the ccc-research skill"  → All 8 research skills loaded
 "Use the ccc-mobile skill"    → All 8 mobile dev skills loaded
-"Use the ccc-security skill"  → All 8 security skills loaded
+"Use the ccc-security skill"  → All 9 security skills loaded
 "Use the ccc-data skill"      → All 8 data/analytics skills loaded
 "Use the ccc-makeover skill"  → /xray audit + /makeover swarm (3 skills)
 ```
@@ -1478,12 +1478,12 @@ Skills are installed in tiers — smaller tiers load faster and save ~10k tokens
 | Essential | `--skills=essential` (default) | ~30 | Most developers — core workflows |
 | Recommended | `--skills=recommended` | ~100 | Active builders who use many domains |
 | Domain | `--skills=domain` | 11 routers | Load one ccc-domain per domain as needed |
-| Full | `--skills=full` | 571 | Legacy behavior — everything installed |
+| Full | `--skills=full` | 568 | Legacy behavior — everything installed |
 
 ```bash
 ./install.sh --skills=essential   # Default — saves ~10k tokens per session
 ./install.sh --skills=recommended # Good balance for full-time users
-./install.sh --skills=full        # All 571+ skills (original behavior)
+./install.sh --skills=full        # All 568+ skills (original behavior)
 ```
 
 Tiers are defined in `skills/_tiers.json`. You can always load an on-demand skill mid-session with: `"use the skill-name skill"`.
@@ -1652,7 +1652,7 @@ CC Commander is now a Claude Code plugin. The primary UX is plain `/ccc-*` slash
 | `/ccc-systematic-debugging` | Root-cause investigation (Iron Law workflow) |
 | `/ccc-learn` | Extract reusable patterns from the session |
 | `/ccc-research` | Structured competitive / market research |
-| `/ccc-design` | Route into the 41-skill design domain |
+| `/ccc-design` | Route into the 39-skill design domain |
 | `/ccc-deploy` | Pre-deploy GO/CAUTION/NO-GO gate |
 | `/ccc-relay` | Chain independently gated spec → build → review sessions with a durable baton |
 | `/ccc-broadcast` | Relay scrubbed build, deploy, CI, task, and cost status to chat or email |
@@ -2661,7 +2661,7 @@ ECC is the **harness** (156 skills, 72 commands, 38 agents, lifecycle hooks). CC
 
 - **ECC owns** raw breadth: skills, commands, agents, hook lifecycle.
 - **Commander owns** curation + guidance + memory: click-first `/ccc-*` chip pickers (AskUserQuestion), `/ccc-suggest` routing, brain/hands pattern, The Kevin Z Method.
-- **On top of ECC** Commander adds the 84-skill `/ccc-*` front door, six plugin workflows (`/commander:ccc-audit`, `ccc-deep-review`, `ccc-fleet-run`, `ccc-migrate`, `ccc-prompt-audit`, `ccc-release-audit`), `/ccc-suggest` (names ECC when it's the right tool), `/ccc-ecc` for selective skill/agent/hook loading, session memory/compounding, and vendor aggregation (ECC = 1 of 19 vendors, scored by the Smart Orchestrator).
+- **On top of ECC** Commander adds the 84-skill `/ccc-*` front door, six plugin workflows (`/commander:ccc-audit`, `ccc-deep-review`, `ccc-fleet-run`, `ccc-migrate`, `ccc-prompt-audit`, `ccc-release-audit`), `/ccc-suggest` (names ECC when it's the right tool), `/ccc-ecc` for selective skill/agent/hook loading, session memory/compounding, and vendor aggregation (ECC = 1 of 17 vendors, scored by the Smart Orchestrator).
 - **ECC-sourced parts are labeled** under `vendor/everything-claude-code/`; Commander ports a minimal hook/agent set and defers to upstream. Bump the pin with `/ccc-upgrade`.
 
 ### Further Reading
@@ -2790,7 +2790,7 @@ ccc --repair
 | **Level-based defaults** | Guided = `sonnet` / $5, Assisted = `opus` / $5, Power = `fable` / $10 |
 | **Project import** | Reads local CLAUDE.md without modifying .claude/ |
 | **Session tracking** | Persistent history across days/weeks |
-| **Skill browser** | Browse all 571+ skills from within Commander |
+| **Skill browser** | Browse all 568+ skills from within Commander |
 | **Stats dashboard** | Sparklines, activity heatmap, streak tracking |
 | **Progressive disclosure** | Guided → Assisted (5 sessions) → Power (20 sessions) |
 | **Rich footer bar** | 12-segment status line with color-coded limits |
@@ -2911,7 +2911,7 @@ Commander adds session management, guided menus, and visual flair on top.
 
 Each CCC domain is a domain router. One command, and it dispatches to the right specialist.
 
-#### ccc-design (41 sub-skills)
+#### ccc-design (39 sub-skills)
 UI/UX, responsive design, accessibility, animations, motion design, canvas, SVG animation, generative backgrounds, particle systems, WebGL shaders, interactive visuals, retro pixel art, design systems, Tailwind v4 patterns, shadcn/ui components, theme factory, colorize, typeset, frontend slides, brand guidelines, design consultation, design review, plan-design-review.
 
 #### ccc-marketing (45 sub-skills)
@@ -2929,7 +2929,7 @@ Docker development, GitHub Actions (reusable workflows, security), AWS (Lambda, 
 #### ccc-seo (18 sub-skills)
 SEO optimizer, AI SEO, AEO audit, SERP analyzer, search console, backlink audit, site architecture, bulk page generator, free tool strategy, SEO content brief, competitor alternatives.
 
-#### ccc-security (8 sub-skills)
+#### ccc-security (9 sub-skills)
 Pentest checklist, container security, GitHub Actions security, PCI compliance, GDPR data handling, AWS IAM security, harden, guard.
 
 #### ccc-research (8 sub-skills)
@@ -2941,7 +2941,7 @@ Vue/Nuxt, React patterns, multi-frontend, multi-backend, multi-plan, multi-execu
 #### ccc-data (8 sub-skills)
 Data analysis, data visualization, SQL queries, statistical analysis, explore data, validate data, build dashboard, data context extractor.
 
-**Total: 192 verified sub-skills across the 10 counted CCC domains** (design 41 + marketing 45 + saas 20 + devops 20 + seo 19 + testing 15 + security 8 + research 8 + mobile 8 + data 8) **+ ccc-makeover** (`/xray` audit + `/makeover` swarm + report generation, routed from a single SKILL.md) **= 11 CCC domains total.**
+**Total: 191 verified sub-skills across the 10 counted CCC domains** (design 39 + marketing 45 + saas 20 + devops 20 + seo 19 + testing 15 + security 9 + research 8 + mobile 8 + data 8) **+ ccc-makeover** (`/xray` audit + `/makeover` swarm + report generation, routed from a single SKILL.md) **= 11 CCC domains total.**
 
 
 
@@ -3005,7 +3005,7 @@ This context is passed to the skill recommender and the dispatcher, so relevant 
 
 **File:** `commander/skill-browser.js`
 
-`recommendSkills(task, techStack)` ranks all 571+ skills using three signals:
+`recommendSkills(task, techStack)` ranks all 568+ skills using three signals:
 
 ```
 Stack match:    +10 pts per matching technology
@@ -3193,10 +3193,10 @@ CCC skills are fully compatible with this format. Cherry-pick individual skills 
 
 CCC does not replace these skills. It organizes and orchestrates them.
 
-- **Curation:** the 571 ecosystem skills are pre-screened. Low-signal skills are excluded. High-signal ones are cross-wired.
+- **Curation:** the 568 ecosystem skills are pre-screened. Low-signal skills are excluded. High-signal ones are cross-wired.
 - **Guidance:** The intent classifier reads your message and routes to the right skill automatically. You don't need to know which skill does what.
 - **Pre-wired MCPs:** 2 credential-free bundled MCP servers (context7 + sequential-thinking) ship out of the box; 19 more are opt-in via `/ccc-connect` (Tavily, GitHub, Linear, Supabase, Figma, etc.) when you need them.
-- **Domain coherence:** 11 `ccc-*` domains group related skills into coherent workflows. `ccc-design` (41 skills) behaves like a single expert, not 41 separate prompts.
+- **Domain coherence:** 11 `ccc-*` domains group related skills into coherent workflows. `ccc-design` (39 skills) behaves like a single expert, not 39 separate prompts.
 - **Session memory:** The knowledge-capture hook learns from every session. Community skills are stateless. CCC accumulates.
 
 The community ecosystem provides the raw material. CCC provides the operating system.
