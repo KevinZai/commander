@@ -118,7 +118,7 @@ Use these as the foundation for any headline, tweet, ad, or email:
 1. **Context is precious** — "Load only the skills you need and filter shell output before it reaches the context window."
 2. **Skills replace amnesia** — "Stock Claude Code starts from zero every session. CCC remembers everything."
 3. **Intelligence, not just tools** — "CCC doesn't just give you tools. It scores complexity, detects your stack, and recommends the right skill."
-4. **One install, everything** — "455 skills, 17 vendors, 11 domains. One command."
+4. **One install, everything** — "455 skills, 19 vendors, 11 domains. One command."
 5. **Open source, community-built** — "Built from 200+ community articles. MIT licensed. Free for now."
 
 ---

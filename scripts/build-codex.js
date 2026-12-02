@@ -44,7 +44,8 @@ function realPathOfMaybeMissing(target) {
     rest.unshift(path.basename(existing));
     existing = parent;
   }
-  return path.join(realpathSync(existing), ...rest);
+  // realpathSync.native returns the on-disk spelling, so a case-insensitive volume cannot hide the mirror.
+  return path.join(realpathSync.native(existing), ...rest);
 }
 const COMMITTED_MIRROR = path.join(ROOT_DIR, 'commander', 'cowork-plugin-codex');
 if (NO_HOOKS) {

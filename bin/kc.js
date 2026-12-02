@@ -217,6 +217,9 @@ if (flags.includes('--update')) {
       console.log('  Checking out ' + refUpd + '...');
       runUpd('git', ['-C', repoDir, 'checkout', '--quiet', '--detach', fetchedUpd]);
       runUpd('git', ['-C', repoDir, 'submodule', 'update', '--init', '--recursive']);
+      // MIT-only policy: switch vendor submodules to checkouts without font files (warns if any remain).
+      var stripFonts = path.join(repoDir, 'scripts', 'vendor-strip-fonts.sh');
+      if (fs.existsSync(stripFonts)) require('child_process').spawnSync('bash', [stripFonts, repoDir], { stdio: 'inherit' });
     }
     console.log('  Commit: ' + outUpd('git', ['-C', repoDir, 'rev-parse', 'HEAD']));
     console.log('  Reinstalling...');
