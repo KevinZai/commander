@@ -934,13 +934,21 @@ ops.forEach(function(op, key) {
   stats.conflicts.push(op.path + ' (a directory of yours is in the way; kept the previous install\'s copy so the skill still works)');
 });
 function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(function(d) { return within(d, e.path); }); }
-// An MCP entry whose config file exists but cannot be read or parsed right now: whether it is still ours is
-// unknown, so it stays recorded and a later install prunes it once the file reads again (CC-2238).
-function mcpUnread(e) {
-  if (e.type !== 'mcp-server') return false;
-  try { JSON.parse(fs.readFileSync(e.file, 'utf8')); return false; } catch (err) { return !(err && err.code === 'ENOENT'); }
+// Prune one MCP entry from a single read of its config file, so the answer cannot change between a check and
+// the removal. A file that exists but cannot be read or parsed right now gives 'unread': whether the entry is
+// still ours is unknown, so it stays recorded and a later install prunes it once the file reads again (CC-2238).
+function pruneMcp(e) {
+  var d;
+  try { d = JSON.parse(fs.readFileSync(e.file, 'utf8')); } catch (err) { return err && err.code === 'ENOENT' ? 'missing' : 'unread'; }
+  var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
+  if (v === undefined) return 'missing';
+  if (JSON.stringify(v) !== JSON.stringify(e.value)) return 'kept';
+  delete d.mcpServers[e.name];
+  writeAtomic(e.file, JSON.stringify(d, null, 2) + '\n', fs.statSync(e.file).mode & 0o777);
+  return 'removed';
 }
-var unread = [];
+// Entries that could not be pruned now and stay in the manifest for a later install.
+var retained = [];
 
 // ── Prune: entries a previous install wrote in these groups that this install no longer writes ──
 (prev.entries || []).forEach(function(e) {
@@ -951,13 +959,14 @@ var unread = [];
     return;
   }
   if (!inRoot(e)) { stats.conflicts.push(e.path + ' (its parent now resolves outside the config dir; left alone)'); return; }
-  if (mcpUnread(e)) {
-    unread.push(e);
+  var r = e.type === 'mcp-server' ? pruneMcp(e) : removeOwned(e);
+  if (r === 'unread') {
+    retained.push(e);
     stats.conflicts.push(e.file + ' (could not be read, so its "' + e.name + '" MCP server is still registered; re-run the install once the file is valid JSON)');
     return;
   }
-  var r = removeOwned(e);
-  if (r === 'no-backup') { stats.conflicts.push(e.path + ' (its recorded backup ' + e.backup + ' is missing; kept as is)'); return; }
+  // The file stays and so does its record: a later install restores it once the backup is back.
+  if (r === 'no-backup') { retained.push(e); stats.conflicts.push(e.path + ' (its recorded backup ' + e.backup + ' is missing; kept as is)'); return; }
   if (r === 'kept') stats.keptModified++;
   else if (r !== 'missing') stats.pruned++;
   if (r === 'restored') stats.restored++;
@@ -965,7 +974,7 @@ var unread = [];
 removeEmptyDirs();
 
 // ── Apply ──
-var entries = (prev.entries || []).filter(function(e) { return (!groups.has(e.group) || held(e)) && inRoot(e); }).concat(unread);
+var entries = (prev.entries || []).filter(function(e) { return (!groups.has(e.group) || held(e)) && inRoot(e); }).concat(retained);
 ops.forEach(function(op) {
   var pe = prevByKey.get(keyOf(op));
   var entry = { group: op.group, type: op.type };

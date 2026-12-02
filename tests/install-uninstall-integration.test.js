@@ -21,7 +21,7 @@ const { realpathSync,
   mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readdirSync, readFileSync, lstatSync,
   readlinkSync, symlinkSync, copyFileSync, chmodSync,
 } = require('node:fs');
-const { join, delimiter } = require('node:path');
+const { join, delimiter, dirname } = require('node:path');
 const { tmpdir } = require('node:os');
 
 const REPO_ROOT = join(__dirname, '..');
@@ -1138,6 +1138,39 @@ test('install.sh upgrade prunes the retired context-mode MCP registration', () =
     assert.ok(!('context-mode' in servers), 'retired entry removed');
     assert.ok('mine' in servers, "the user's own server stays");
     assert.ok(!readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'manifest no longer lists it');
+  });
+});
+
+// CC-2238: a file this version no longer ships, whose recorded backup is missing for now, is kept. Its record
+// must stay too, or the installer could never restore the user's file once the backup is back.
+test('an upgrade keeps the record of a retired file whose backup is missing', () => {
+  withHome('ccc-install-retired-nobackup-', (home) => {
+    const claude = join(home, '.claude');
+    mkdirSync(join(claude, 'commands'), { recursive: true });
+    writeFileSync(join(claude, 'commands', 'ccc-aside.md'), 'my version');
+    ok(install(home, ['--replace-existing']), 'install');
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    const aside = m.entries.find((e) => e.path === 'commands/ccc-aside.md');
+    assert.ok(aside && aside.backup, 'the replaced file has a recorded backup');
+    // The same kind of entry for a file a later version stopped shipping; its backup is not there yet.
+    const retired = join(claude, 'commands', 'ccc-retired.md');
+    const backup = join(dirname(aside.backup), 'ccc-retired.md');
+    writeFileSync(retired, readFileSync(join(claude, 'commands', 'ccc-aside.md')));
+    m.entries.push({ ...aside, path: 'commands/ccc-retired.md', backup });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    const isRecorded = () => readManifest(claude).entries.some((e) => e.path === 'commands/ccc-retired.md');
+
+    const upgrade = install(home);
+    ok(upgrade, 'upgrade while the backup is missing');
+    assert.match(upgrade.stdout + upgrade.stderr, /ccc-retired\.md \(its recorded backup .* is missing/);
+    assert.ok(existsSync(retired), 'the file is kept');
+    assert.ok(isRecorded(), 'and so is its record');
+
+    writeFileSync(backup, 'my retired version');
+    ok(install(home), 'upgrade once the backup is back');
+    assert.strictEqual(readFileSync(retired, 'utf8'), 'my retired version', "the user's file is restored");
+    assert.ok(!isRecorded(), 'the record is gone');
   });
 });
 

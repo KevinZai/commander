@@ -1,83 +1,107 @@
 /**
- * call-journal.mjs — the record of tool calls that could not be counted under the counter's lock (CC-2223, CC-2238).
+ * call-journal.mjs — the record of tool calls that could not be counted in the counter file (CC-2223, CC-2238).
  *
  * The counter (`active-cost-<session>.json`) is updated under a lock (lib/atomic-json.mjs), one call at a time,
- * so each call learns its own number. A call that cannot get the lock in time appends one CALL byte to
- * `active-cost-<session>.calls` instead (O_APPEND: a one-byte append is never torn or lost to a concurrent one,
- * and needs no lock). The next locked update folds the bytes appended since the last fold into `toolCalls` and
- * records the journal offset it has read as `journaled`, in the same atomic write, so each byte is counted once.
+ * so each call learns its own number. A call whose update does not commit (no lock in time, a failed read or
+ * write) creates one empty file with a unique name in `active-cost-<session>.calls.d/` instead. Creating a file
+ * needs no lock and cannot collide with or overwrite another call's.
  *
- * At session end, session-save.js appends one SEAL byte before it archives: every byte before a seal belongs to
- * an archived session run. A counter with no usable offset (a new one, or one whose journal is shorter than its
- * offset) starts after the last seal, so a save interrupted between removing the counter and removing the
- * journal never counts archived calls again. Bytes that land after the seal stay for the next run.
+ * The next update that commits adds the files it has not counted to `toolCalls` and lists every file it saw as
+ * `folded`, in the same atomic write; then the files are deleted. A file named in `folded` is never counted
+ * again, so a process stopped between the write and the delete repeats nothing, and a file is deleted only by
+ * name after it was counted, so one created meanwhile is never lost: it waits for the next update. At session
+ * end session-save.js does the same fold, archives, deletes the files it counted and only then the counter.
  *
- * Not covered: a call that misses the lock and whose append lands in the instant between session-save's last
- * size check and its unlink of the journal is not counted.
+ * Before this layout the journal was one append-only file, `active-cost-<session>.calls`, and the counter's
+ * `journaled` field held how many of its bytes were counted. A counter that still has `journaled` gets the rest
+ * of that file added once (legacyCalls), and the field is dropped in the same write.
  */
-import { appendFile, mkdir, open, readFile, stat, unlink } from 'node:fs/promises';
-import { constants } from 'node:fs';
-import { dirname } from 'node:path';
+import { mkdir, readdir, rmdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 
-const CALL = 0x31; // '1'
-const SEAL = 0x53; // 'S'
+const base = (counterFile) => counterFile.replace(/\.json$/, '');
+export const journalDir = (counterFile) => `${base(counterFile)}.calls.d`;
+export const legacyJournal = (counterFile) => `${base(counterFile)}.calls`;
 
-export const journalOf = (counterFile) => `${counterFile.replace(/\.json$/, '')}.calls`;
+const ENTRY = /^[0-9a-z]+-\d+-[0-9a-f]{16}$/;
 
-/** Record one call that was not counted under the lock. Throws when the journal cannot be written. */
+/** Record one call that was not counted in the counter. Throws when the record cannot be written. */
 export async function journalCall(counterFile) {
-  await mkdir(dirname(counterFile), { recursive: true });
-  await appendFile(journalOf(counterFile), Buffer.from([CALL]));
+  const dir = journalDir(counterFile);
+  const name = `${Date.now().toString(36)}-${process.pid}-${randomBytes(8).toString('hex')}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, name), '', { flag: 'wx' });
+      return;
+    } catch (err) {
+      // A save that just finished removed the empty directory between the two steps: make it again, once.
+      if (attempt === 0 && err?.code === 'ENOENT') continue;
+      throw err;
+    }
+  }
 }
 
-/** The journal's bytes (empty when there is no journal). Throws when it exists but cannot be read. */
-export async function readJournal(counterFile) {
+/** Names of the journaled calls, sorted (none when there is no journal). Throws when the journal cannot be listed. */
+export async function pendingCalls(counterFile) {
   try {
-    return await readFile(journalOf(counterFile));
+    return (await readdir(journalDir(counterFile))).filter((n) => ENTRY.test(n)).sort();
   } catch (err) {
-    if (err?.code === 'ENOENT') return Buffer.alloc(0);
+    if (err?.code === 'ENOENT') return [];
     throw err;
   }
 }
 
 const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
 
-/**
- * The counter with every journaled call not yet in it: { toolCalls, journaled }. `end` limits the fold to the
- * first `end` bytes of `journal` (session-save folds up to its own seal).
- */
-export function foldCalls(counter, journal, end = journal.length) {
-  const offset = counter?.journaled;
-  // No offset, or a journal shorter than it (replaced since): everything after the last seal is new.
-  const start = Number.isInteger(offset) && offset >= 0 && offset <= end ? offset : end > 0 ? journal.lastIndexOf(SEAL, end - 1) + 1 : 0;
-  let missed = 0;
-  for (let i = start; i < end; i++) if (journal[i] === CALL) missed++;
-  return { toolCalls: count(counter?.toolCalls) + missed, journaled: end };
+/** The counter with every journaled call not yet in it: { toolCalls, folded } (`folded` = every name seen). */
+export function foldCalls(counter, names) {
+  const seen = new Set(Array.isArray(counter?.folded) ? counter.folded : []);
+  return { toolCalls: count(counter?.toolCalls) + names.filter((n) => !seen.has(n)).length, folded: names };
 }
 
 /**
- * Seal an existing journal (never creates one). Returns the journal's bytes up to and including this seal, or
- * null when there is no journal. Throws when the journal exists but cannot be sealed or read.
+ * Calls in the old single-file journal that a counter with a `journaled` mark has not counted yet (0 when the
+ * counter has no mark or there is no such file). Throws when the file exists but cannot be read.
  */
-export async function sealJournal(counterFile) {
-  let fh;
+export async function legacyCalls(counterFile, counter) {
+  if (!counter || !('journaled' in counter)) return 0;
+  let size;
   try {
-    fh = await open(journalOf(counterFile), constants.O_WRONLY | constants.O_APPEND);
+    size = (await stat(legacyJournal(counterFile))).size;
   } catch (err) {
-    if (err?.code === 'ENOENT') return null;
+    if (err?.code === 'ENOENT') return 0;
     throw err;
   }
-  try { await fh.write(Buffer.from([SEAL])); } finally { await fh.close(); }
-  const journal = await readJournal(counterFile);
-  // Under the counter's lock no other save seals, so the last seal is this one; calls after it are not ours.
-  return journal.subarray(0, journal.lastIndexOf(SEAL) + 1);
+  const mark = count(counter.journaled);
+  // A file shorter than the mark was removed and started again, so all of it is new.
+  return size >= mark ? size - mark : size;
 }
 
-/** Remove a sealed journal, unless a call was appended after the seal (it then stays for the next run). */
-export async function removeSealedJournal(counterFile, sealedSize) {
-  try {
-    if ((await stat(journalOf(counterFile))).size === sealedSize) await unlink(journalOf(counterFile));
-  } catch {}
+/**
+ * Delete journaled calls by name, after the counter that counted them was written, then the directory when it is
+ * empty. A name that is already gone is fine; any other failure throws, so the caller keeps its counter (which
+ * lists these names) and nothing is counted twice.
+ */
+export async function dropCalls(counterFile, names) {
+  const dir = journalDir(counterFile);
+  for (const name of names) {
+    try {
+      await unlink(join(dir, name));
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err;
+    }
+  }
+  await rmdir(dir).catch(() => {}); // not empty: a call was journaled meanwhile and stays for the next update
+}
+
+/** `next` with the fold applied: the count, the names seen (omitted when none) and no legacy mark. */
+export function withFold(next, toolCalls, folded) {
+  const out = { ...next, toolCalls };
+  delete out.journaled;
+  if (folded.length) out.folded = folded; else delete out.folded;
+  return out;
 }
 
 // The count cost-tracker.js gave the call this process is handling. The PreToolUse dispatcher runs the tracker

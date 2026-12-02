@@ -9,14 +9,16 @@
  * session_id, and cleanup touches only files that belong to this session
  * (hooks/lib/active-session.mjs, Codex audit #25).
  *
- * The count is read, archived and cleared under the counter's lock, the one cost-tracker.js counts under, so
- * no call is counted while the save runs (CC-2238). The steps are ordered so that a save stopped at any point
- * neither loses nor repeats calls when the session is resumed and saved again:
- *   1. fold the journal into the counter and write the counter with the archive's file name;
- *   2. seal the journal (calls that landed before the seal are added to the count);
- *   3. write the archive: a later save of the same counter rewrites this file instead of adding a second one;
- *   4. remove the live record, the counter, then the sealed journal (a new counter starts after the seal).
- * If the lock cannot be had (a hung writer), the save still runs, unlocked.
+ * The whole save runs under the counter's lock, the one cost-tracker.js counts under, so no call is counted
+ * while it runs (CC-2238). Without the lock nothing is saved and nothing is removed: the session stays as it
+ * is for the next SessionEnd. The steps are ordered so that a save stopped at any point neither loses nor
+ * repeats calls and leaves one archive when it runs again:
+ *   1. add the journaled calls to the count and write the counter, with their names and the archive's file name;
+ *   2. write the archive (a later save of the same counter rewrites this file, keeping what it already holds);
+ *   3. remove the live record, then the journaled calls that were counted, then the counter.
+ * A counter that is there but damaged, or that belongs to another session, stops the save before step 1 and is
+ * left for repair. With no live record and no counter there is nothing to save (an earlier save finished, or
+ * the session never started); a call journaled after that save waits for the session to resume.
  *
  * Prints only silent JSON: Claude Code discards a SessionEnd hook's `systemMessage`
  * (docs/reference/platform-facts-2026-10.md §2.2), so the count is reported by the archive, not by a message.
@@ -28,9 +30,8 @@ import { readFile, mkdir, unlink, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { stateDir } from '../lib/lane-state.js';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { withLock, writeJsonAtomic } from './lib/atomic-json.mjs';
-import { foldCalls, readJournal, removeSealedJournal, sealJournal } from './lib/call-journal.mjs';
+import { dropCalls, foldCalls, legacyCalls, legacyJournal, pendingCalls, withFold } from './lib/call-journal.mjs';
 import { archiveName, readActiveSession, removeActiveSession } from './lib/active-session.mjs';
 import { validCounter } from './cost-ceiling-enforcer.js';
 
@@ -39,12 +40,20 @@ const UNIT_PER_CALL = 0.01;
 // An archive name as this hook writes it; anything else in a counter's `archive` field is ignored.
 const ARCHIVE_NAME = /^\d{4}-\d{2}-\d{2}-[0-9a-f]{8}(-\d+)?(-[0-9a-f]{8})?\.json$/;
 
-async function readOwnedJson(file, key) {
+/** A JSON object file: { data } when it parses, { missing: true } when it is not there, {} when it cannot be used. */
+async function readObject(file) {
+  let text;
   try {
-    const data = JSON.parse(await readFile(file, 'utf8'));
-    if (data && typeof data === 'object' && (!data.sessionId || data.sessionId === key)) return data;
-  } catch {}
-  return null;
+    text = await readFile(file, 'utf8');
+  } catch (err) {
+    return err?.code === 'ENOENT' ? { missing: true } : {};
+  }
+  try {
+    const data = JSON.parse(text);
+    return data && typeof data === 'object' && !Array.isArray(data) ? { data } : {};
+  } catch {
+    return {};
+  }
 }
 
 /** Name for this completion's archive; an earlier completion of the same session is moved aside first. */
@@ -55,47 +64,52 @@ async function archiveFile(key, now) {
   const randomName = () => `${now.toISOString().slice(0, 10)}-${randomBytes(4).toString('hex')}.json`;
   if (key === 'default') return randomName();
   const filename = archiveName(key, now);
-  if (!existsSync(join(SESSIONS_DIR, filename))) return filename;
-  const earlier = await readOwnedJson(join(SESSIONS_DIR, filename), key);
-  if (!earlier) return randomName();
-  // The same session ended before today (a resumed session): keep that completion under its own
+  const earlier = await readObject(join(SESSIONS_DIR, filename));
+  if (earlier.missing) return filename;
+  // Ours when it says so, or says nothing (an archive from an older build under this session's own name).
+  if (!earlier.data || (earlier.data.sessionId && earlier.data.sessionId !== key)) return randomName();
+  // The same session ended before (a resumed session): keep that completion under its own
   // name, so the canonical name points at the latest one and no archive is overwritten.
-  const stamp = Date.parse(earlier.completedAt) || now.getTime() - 1;
+  const stamp = Date.parse(earlier.data.completedAt) || now.getTime() - 1;
   let kept = filename.replace(/\.json$/, `-${stamp}.json`);
-  if (existsSync(join(SESSIONS_DIR, kept))) kept = filename.replace(/\.json$/, `-${stamp}-${randomBytes(4).toString('hex')}.json`);
+  if (!(await readObject(join(SESSIONS_DIR, kept))).missing) kept = filename.replace(/\.json$/, `-${stamp}-${randomBytes(4).toString('hex')}.json`);
   await rename(join(SESSIONS_DIR, filename), join(SESSIONS_DIR, kept));
   return filename;
 }
 
 async function save(key, COST_FILE) {
-  const session = (await readActiveSession(SESSIONS_DIR, key)) || {};
-  const owned = await readOwnedJson(COST_FILE, key);
-  const counter = validCounter(owned) ? owned : null;
-  // Calls journaled but not yet folded into the counter (they missed its lock) still count (CC-2223). A
-  // journal that cannot be read is left in place and not counted.
-  const journal = await readJournal(COST_FILE).catch(() => null);
-  let { toolCalls, journaled } = foldCalls(counter, journal ?? Buffer.alloc(0));
+  const live = await readActiveSession(SESSIONS_DIR, key);
+  const read = await readObject(COST_FILE);
+  // A counter that is there but unreadable, damaged or another session's: its count is unknown. Leave it all.
+  if (!read.missing && !(read.data && validCounter(read.data) && (!read.data.sessionId || read.data.sessionId === key))) return;
+  const counter = read.data ?? null;
+  if (!live && !counter) return; // an earlier save finished, or the session never started
+  const names = await pendingCalls(COST_FILE); // throws when the journal cannot be listed: nothing was changed
+  const { toolCalls: folded, folded: seen } = foldCalls(counter, names);
+  const toolCalls = folded + await legacyCalls(COST_FILE, counter);
 
   const now = new Date();
-  // A counter that already names its archive was saved before and that save did not finish: the archive, if
-  // it was written, is this same run's, so it is rewritten rather than kept as a second completion.
-  const named = counter && ARCHIVE_NAME.test(String(counter.archive)) ? counter.archive : null;
-  const reuse = named && (!existsSync(join(SESSIONS_DIR, named)) || await readOwnedJson(join(SESSIONS_DIR, named), key));
-  const filename = reuse ? named : await archiveFile(key, now);
-
-  const state = () => ({ ...(counter || { sessionId: key }), toolCalls, journaled, estimatedCost: toolCalls * UNIT_PER_CALL, archive: filename });
-  if (counter || toolCalls > 0) await writeJsonAtomic(COST_FILE, state());
-  const sealed = journal ? await sealJournal(COST_FILE).catch(() => null) : null;
-  if (sealed && sealed.length - 1 > journaled) {
-    // Calls that missed the lock between the read above and the seal.
-    ({ toolCalls, journaled } = foldCalls({ toolCalls, journaled }, sealed, sealed.length - 1));
-    await writeJsonAtomic(COST_FILE, state());
+  // A counter that already names its archive was saved before and that save did not finish: the archive, if it
+  // was written, is this same run's, so it is completed in place instead of being kept as a second completion.
+  // Only an archive that says it is this session's is taken for that.
+  let earlier = null;
+  let filename = null;
+  if (counter && typeof counter.archive === 'string' && ARCHIVE_NAME.test(counter.archive)) {
+    const named = await readObject(join(SESSIONS_DIR, counter.archive));
+    if (named.missing) filename = counter.archive;
+    else if (named.data?.sessionId === key) { filename = counter.archive; earlier = named.data; }
   }
+  filename ??= await archiveFile(key, now);
 
-  // sessionId lets session-end (same SessionEnd event, run in parallel) find
-  // this archive after the live record is gone (CC-1360 F14).
+  // Step 1. From here on a second run finds the count, the journaled calls it holds and the archive's name.
+  await writeJsonAtomic(COST_FILE, withFold({ ...(counter || { sessionId: key }), estimatedCost: toolCalls * UNIT_PER_CALL, archive: filename }, toolCalls, seen));
+
+  // Step 2. sessionId lets session-end (same SessionEnd event, run in parallel) find this archive after the
+  // live record is gone (CC-1360 F14). What an unfinished save already archived stays unless the live record
+  // says otherwise (the record may be gone by the second run).
   const summary = {
-    ...session,
+    ...earlier,
+    ...live,
     sessionId: key,
     status: 'complete',
     completedAt: now.toISOString(),
@@ -106,10 +120,11 @@ async function save(key, COST_FILE) {
   // Temp file + rename: session-end, running in parallel, never reads a half-written archive.
   await writeJsonAtomic(join(SESSIONS_DIR, filename), summary);
 
+  // Step 3. The counter goes last: until then it names the journaled calls that were counted and the archive.
   await removeActiveSession(SESSIONS_DIR, key);
-  // The counter goes before the journal: a journal left behind is sealed, so a new counter skips what it held.
-  try { await unlink(COST_FILE); } catch {}
-  if (sealed) await removeSealedJournal(COST_FILE, sealed.length);
+  await dropCalls(COST_FILE, seen);
+  await unlink(legacyJournal(COST_FILE)).catch(() => {}); // the old single-file journal, counted above
+  await unlink(COST_FILE).catch((err) => { if (err?.code !== 'ENOENT') throw err; });
 }
 
 async function main() {
@@ -119,11 +134,11 @@ async function main() {
     const COST_FILE = join(SESSIONS_DIR, `active-cost-${key}.json`);
     await mkdir(SESSIONS_DIR, { recursive: true });
     // SessionEnd hooks share a 1.5 s budget; a live tracker holds the lock for a few milliseconds.
-    await withLock(COST_FILE, () => save(key, COST_FILE), { waitMs: 400 });
-    console.log(JSON.stringify(emitSilent()));
+    await withLock(COST_FILE, () => save(key, COST_FILE), { requireLock: true, waitMs: 1000 });
   } catch {
-    console.log(JSON.stringify({ continue: true, suppressOutput: true }));
+    // Nothing to report to: the session's files are as the last completed step left them.
   }
+  console.log(JSON.stringify(emitSilent()));
 }
 
 main();
