@@ -624,4 +624,4 @@ class BreachNotificationHandler:
 - Path: `plugins/hr-legal-compliance/skills/gdpr-data-handling/`
 - Pinned commit: `01d93fc227d6662b63d7ffa0b71135fdc1cffdc8`
 - License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
-- Local changes: the body above is the upstream SKILL.md at the pinned commit, unchanged. The frontmatter keeps the catalog fields (`risk`, `source`, `date_added`) and a shortened description from the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the wrapper and `resources/implementation-playbook.md` split that the aggregator made are not used. CC Commander added this Source section
+- Local changes: the body above is the upstream SKILL.md at the pinned commit, unchanged. The frontmatter has a description taken from the opening of the upstream body and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the wrapper and `resources/implementation-playbook.md` split that the aggregator made are not used. CC Commander added this Source section
