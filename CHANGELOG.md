@@ -5,6 +5,9 @@
 ### Changed
 - **One scheduled vendor sync; Fable agent pin documented (CC-2228).** `upstream-sync.yml` runs only on manual dispatch, so `vendor-update.yml` is the single Monday 06:00 UTC vendor sync and the two no longer open duplicate PRs. The plugin README lists `verifier` with the other `fable` agents and says why the three keep the pin and how to move a headless or SDK run to `opus` to avoid usage-credit billing.
 
+### Fixed
+- **Tool-call counter keeps every call under load (CC-2223).** A call whose `cost-tracker` could not get the counter's lock within 1 s (many parallel tool calls, or a loaded host) threw and its increment was lost; 80 concurrent calls on a loaded 4-core host counted 52. Each call now first appends one byte to `sessions/active-cost-<session>.calls` (an O_APPEND write that needs no lock), and the locked update folds every journaled call not yet counted into `toolCalls` (recording the folded size as `journaled`). A call that misses the lock is counted by the next update; with a ceiling set, that call is still blocked as before, because the ceiling would read a stale count. `session-save` counts journaled calls that were never folded in and removes the journal with the counter.
+
 ## [8.1.8] - 2026-12-01
 
 ### Added
