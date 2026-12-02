@@ -72,8 +72,8 @@ Claude routing is by alias, so it tracks each model line automatically:
 
 | Tier | Claude | Codex | Use |
 |---|---|---|---|
-| Deep | `fable` (Fable 5.2) | `gpt-6.2-astra` | architecture, migrations, threat models, verification |
-| Default | `opus` (Opus 5.5) | `gpt-6.2-sol` | implementation, review, orchestration |
+| Deep | `fable` (Fable 5.1) | `gpt-6-astra` | architecture, migrations, threat models, verification |
+| Default | `opus` (Opus 5.5) | `gpt-6.1-sol` | implementation, review, orchestration |
 | Fast | `sonnet` (Sonnet 5.5) | `gpt-6-sol` | bounded edits, docs, routers, focused reviews |
 | Bulk | `haiku` (Haiku 5.5) | `gpt-6-luna` | classification, routing, extraction |
 
@@ -88,7 +88,7 @@ Agents use aliases and current subagent frontmatter (`skills` preloads, `disallo
 ## Also changed
 
 - **Artifacts.** Decks describe the Artifact tool as it is today. `/ccc-mission-control` and `/ccc-linear-board` sync rows through the artifact database instead of republishing; the Linear board is a read-only Kanban page.
-- **`/ccc-orchestrate`** executes on `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-luna`, Codex Cloud or a Sonnet subagent via `codex exec --json --output-last-message`.
+- **`/ccc-orchestrate`** executes on `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-luna`, Codex Cloud or a Sonnet subagent via `codex exec --json --output-last-message`.
 - **Codex mirror** carries the 12 Codex hook events, ships timeouts in seconds, emits valid TOML subagents and never copies `mods/`, `evals/` or `workflows/`.
 - **Ultracode** follows the platform: `/effort ultracode` is its own toggle and no longer forces a reasoning level. See [Ultracode](/ultracode).
 - **Rules.** The Commander Method keeps its 12 pillars on current primitives; settings templates use the `opus` alias and auto permission mode.

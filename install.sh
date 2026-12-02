@@ -971,7 +971,7 @@ var retained = [];
   var r = e.type === 'mcp-server' ? pruneMcp(e) : removeOwned(e);
   if (r === 'unread') {
     retained.push(e);
-    stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '" MCP server is still registered; re-run the install once the file is valid JSON)');
+    stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '" MCP server entry was left as it is and its record kept; re-run the install once the file is valid JSON)');
     return;
   }
   // The file stays and so does its record: a later install restores it once the backup is back.
