@@ -5,7 +5,7 @@
  *
  * Archives THIS session's live record (sessions/active-session-<key>.json) as
  * sessions/<date>-<h8>.json with the tool-call count, then removes the live
- * record and the session's cost counter. Records are keyed by the stdin
+ * record and the session's cost counter and call journal. Records are keyed by the stdin
  * session_id, and cleanup touches only files that belong to this session
  * (hooks/lib/active-session.mjs, Codex audit #25).
  */
@@ -18,6 +18,7 @@ import { stateDir } from '../lib/lane-state.js';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { writeJsonAtomic } from './lib/atomic-json.mjs';
+import { journalSize, foldCalls, removeJournal } from './lib/call-journal.mjs';
 import { archiveName, readActiveSession, removeActiveSession } from './lib/active-session.mjs';
 
 const SESSIONS_DIR = join(stateDir(), 'sessions');
@@ -39,6 +40,10 @@ async function main() {
 
     const session = (await readActiveSession(SESSIONS_DIR, key)) || {};
     const costData = { toolCalls: 0, estimatedCost: 0, ...((await readOwnedJson(COST_FILE, key)) || {}) };
+    // Calls journaled but not yet folded into the counter (they missed its lock) still count (CC-2223).
+    const journaled = await journalSize(COST_FILE).catch(() => 0);
+    const { toolCalls } = foldCalls(costData, journaled);
+    if (toolCalls !== costData.toolCalls) Object.assign(costData, { toolCalls, estimatedCost: toolCalls * 0.01 });
 
     const now = new Date();
     // The archive name is derived from the session key so session-end can find
@@ -76,6 +81,7 @@ async function main() {
 
     await removeActiveSession(SESSIONS_DIR, key);
     try { await unlink(COST_FILE); } catch {}
+    await removeJournal(COST_FILE);
 
     console.log(JSON.stringify(emitUser(
       `CCC session saved: ${filename} (${costData.toolCalls} tool calls, budget unit ~$${Number(costData.estimatedCost || 0).toFixed(2)})`
