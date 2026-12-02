@@ -468,18 +468,25 @@ test('nested fences and lazy blockquote lines are quoted material', async () => 
   assert.ok(scoreTask('Summarize.\n> quote\n\nTask: write unit tests for the cart reducer', routes).some((c) => c.route.id === 'ccc-testing'), 'a blank line ends the quote');
 });
 
+// CC-2225: on a loaded host this test saw a deny. After the stalled handler is killed, "is a ceiling set?" was
+// asked of a freshly forked worker within 500 ms, and a slow fork failed closed. A preload now makes every
+// worker start 800 ms late, so the loaded host is reproduced every run, and the time is measured from main()
+// so node's own startup and the dispatcher's import under load do not count against the 3 s bound.
 test('PreToolUse dispatcher process exits promptly even when a handler keeps running', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ccc-exit-'));
   try {
     const slow = join(dir, 'slow.mjs');
     writeFileSync(slow, 'export function run() { setTimeout(() => {}, 20000); return new Promise(() => {}); }');
+    const lag = join(dir, 'slow-worker-start.cjs');
+    writeFileSync(lag, "if (/pre-tool-use-worker\\.mjs$/.test(process.argv[1] || '')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 800);\n");
     const disp = pathToFileURL(join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js')).href;
-    const script = `import(${JSON.stringify(disp)}).then((m) => m.main([{ name: 'cost-tracker', file: ${JSON.stringify(pathToFileURL(slow).href)}, role: 'budget', ms: 300 }]))`;
-    const t0 = Date.now();
-    const r = spawnSync(process.execPath, ['-e', script], { input: JSON.stringify({ tool_name: 'Read', tool_input: {} }), encoding: 'utf8', env: { ...process.env, CCC_COST_CEILING: '0' }, timeout: 10000 });
-    assert.ok(Date.now() - t0 < 3000, `exited after ${Date.now() - t0} ms`);
+    const script = `import(${JSON.stringify(disp)}).then((m) => { const t0 = Date.now(); process.on('exit', () => require('fs').writeSync(2, 'ELAPSED ' + (Date.now() - t0) + '\\n')); return m.main([{ name: 'cost-tracker', file: ${JSON.stringify(pathToFileURL(slow).href)}, role: 'budget', ms: 300 }]); })`;
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require ${JSON.stringify(lag)}`].filter(Boolean).join(' ');
+    const r = spawnSync(process.execPath, ['-e', script], { input: JSON.stringify({ tool_name: 'Read', tool_input: {} }), encoding: 'utf8', env: { ...process.env, CCC_COST_CEILING: '0', NODE_OPTIONS: nodeOptions }, timeout: 15000 });
+    const elapsed = Number((r.stderr.match(/ELAPSED (\d+)/) || [])[1]);
+    assert.ok(elapsed < 3000, `exited ${elapsed} ms after main() started (stderr: ${r.stderr.slice(0, 300)})`);
     assert.equal(r.status, 0);
-    assert.notEqual(JSON.parse(r.stdout)?.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.notEqual(JSON.parse(r.stdout)?.hookSpecificOutput?.permissionDecision, 'deny', r.stdout);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

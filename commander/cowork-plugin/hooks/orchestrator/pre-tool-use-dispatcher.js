@@ -22,8 +22,9 @@
  * covers the handler's import and its run:
  *   cost-tracker and cost-ceiling-enforcer (budget, 1.5 s and 2.5 s): an error or timeout denies the
  *     call when a tool-call ceiling is configured (and CCC_COST_OVERRIDE is not 1), and passes when
- *     none is (the ceiling is off by default). Checking the configuration has its own 500 ms limit and
- *     counts as configured when it fails.
+ *     none is (the ceiling is off by default). When the environment settles it (CCC_COST_OVERRIDE,
+ *     CCC_COST_CEILING or the cost_ceiling option), that is read in this process; otherwise a worker reads
+ *     config.json within its own 500 ms limit, and a check that fails counts as configured.
  *   secret-leak-guard (enforce, 2.5 s): an error or timeout denies a call it scans.
  * Every step is also cut to what is left of a 6.5 s total, and a watchdog answers with a deny at 7.2 s,
  * so the answer always lands inside the hook timeout; a message is capped at 4,000 characters. main()
@@ -36,7 +37,7 @@ import { writeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/code-mode.mjs';
 import { emitSilent, emitUser, emitDeny } from '../lib/emit.mjs';
-import { budgetConfigured } from './budget-config.mjs';
+import { budgetConfigured, envBudgetConfigured } from './budget-config.mjs';
 
 export { budgetConfigured };
 
@@ -150,6 +151,11 @@ export const HANDLERS = Object.freeze([
 const ROUTER = { file: '../subagent-skill-router.js' };
 const href = (file) => new URL(file, import.meta.url).href;
 
+/** The ceiling decision the environment settles without a worker, or undefined (CC-2225). */
+function budgetFromEnv() {
+  try { return envBudgetConfigured(process.env); } catch { return undefined; }
+}
+
 export const MAX_TEXT = 4000; // characters per message, so the answer stays far below a pipe buffer
 const clip = (t) => (typeof t === 'string' && t.length > MAX_TEXT ? t.slice(0, MAX_TEXT - 1) + '…' : t);
 
@@ -178,7 +184,8 @@ async function decide(input, handlers, runner, t0) {
       if (role === 'enforce') {
         outputs.push(guardCovers(tool) ? guardFailed(tool, why) : emitSilent());
       } else if (role === 'budget') {
-        if (configured === undefined) configured = await runner.call({ kind: 'budgetConfigured' }, left(500)).catch(() => true);
+        // The environment answers here; only config.json needs a (freshly forked) worker, which may be slow.
+        if (configured === undefined) configured = budgetFromEnv() ?? await runner.call({ kind: 'budgetConfigured' }, left(500)).catch(() => true);
         outputs.push(configured ? budgetFailed(why) : emitSilent());
       } else {
         outputs.push(emitSilent());
