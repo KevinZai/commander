@@ -31,12 +31,6 @@
       "runtimeArgs": ["mintlify", "dev", "--port", "3001"],
       "cwd": "mintlify-docs",
       "port": 3001
-    },
-    {
-      "name": "video (Remotion studio)",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "video"],
-      "port": 3002
     }
   ]
 }

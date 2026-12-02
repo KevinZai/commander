@@ -33,7 +33,7 @@ Proposed new repo: `KevinZai/commander-cli` (name to confirm).
 | `commander/contract.json`, `commander/contract.md` | `commander/` | Plugin repo keeps its half (plugin, agents, hooks, MCP); `ecosystem_skills` and `ccc_domains` move to a CLI contract |
 | `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, directory mirror builder and workflow | stays | Plugin repo |
 | Release gate, parity and contract checks | stays | Plugin repo (reduced), CLI repo gets its own gate |
-| `site/`, `mintlify-docs/`, `apps/mcp-server-cloud/`, `video/`, `marketing/`, `dashboard/`, `vscode-extension/`, `extension/`, `extensions/` | root | Stay for now; they are out of this split's scope. `marketing/` (17 MB) is the next candidate for a docs/assets repo |
+| `site/`, `mintlify-docs/`, `apps/mcp-server-cloud/`, `marketing/`, `dashboard/`, `vscode-extension/`, `extension/`, `extensions/` | root | Stay for now; they are out of this split's scope. `marketing/` (17 MB) is the next candidate for a docs/assets repo |
 | `BIBLE.md`, `CHEATSHEET.md`, `SKILLS-INDEX.md` | root | BIBLE and CHEATSHEET stay (product docs; trim catalog tables); the generated skills index splits into plugin skills (stays) and catalog (moves) |
 
 Boundary rule: the plugin never imports from the CLI repo. Today the plugin carries its own copies where it needs shared logic (for example `commander/cowork-plugin/lib/lane-state.js` mirrors `commander/lib/lane.js`, per its header comment), so the cut is mostly clean. Verify with a dependency scan before moving (step 1).

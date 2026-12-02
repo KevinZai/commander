@@ -86,7 +86,6 @@ var TEXT_FILES = [
   ['mintlify-docs', 'quickstart.mdx'],
   ['mintlify-docs', 'why-ccc.mdx'],
   ['.claude', 'product-marketing-context.md'],
-  ['video', 'src', 'data', 'stats.ts'],
 ].map(function (parts) {
   return { path: path.join.apply(path, [ROOT].concat(parts)), patterns: [/(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] };
 }));
