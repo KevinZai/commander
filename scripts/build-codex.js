@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -32,8 +33,27 @@ const OUTPUT_DIR = resolveOutputDir();
 // (commander/cowork-plugin-codex/) keeps its hook subset.
 const NO_HOOKS =
   process.argv.includes('--no-hooks') || process.env.BUILD_CODEX_NO_HOOKS === '1';
-if (NO_HOOKS && OUTPUT_DIR === path.join(ROOT_DIR, 'commander', 'cowork-plugin-codex')) {
-  throw new Error('--no-hooks needs its own --out directory; it must not overwrite commander/cowork-plugin-codex/');
+// Compare real paths, so a symlinked parent or `..` cannot point the
+// hook-free build at the committed mirror.
+function realPathOfMaybeMissing(target) {
+  let existing = path.resolve(target);
+  const rest = [];
+  while (!existsSync(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) break;
+    rest.unshift(path.basename(existing));
+    existing = parent;
+  }
+  return path.join(realpathSync(existing), ...rest);
+}
+const COMMITTED_MIRROR = path.join(ROOT_DIR, 'commander', 'cowork-plugin-codex');
+if (NO_HOOKS) {
+  const out = realPathOfMaybeMissing(OUTPUT_DIR);
+  const mirror = realPathOfMaybeMissing(COMMITTED_MIRROR);
+  const root = realPathOfMaybeMissing(ROOT_DIR);
+  if (out === mirror || mirror.startsWith(out + path.sep) || out.startsWith(mirror + path.sep) || out === root) {
+    throw new Error('--no-hooks needs its own --out directory; it must not overwrite commander/cowork-plugin-codex/');
+  }
 }
 
 // The dropped-event set is derived from hook-event-map.json (the single
@@ -165,22 +185,39 @@ async function copyTree(sourceDir, targetDir, options = {}) {
   return copied;
 }
 
+// Hook-free build: remove every hook declaration the Codex manifest carries,
+// at the top level and in the `extensions["com.openai"]` overlay.
+function stripHookInterface(iface) {
+  if (!iface || typeof iface !== 'object') return;
+  if (Array.isArray(iface.capabilities)) {
+    iface.capabilities = iface.capabilities.filter((c) => c !== 'hooks');
+  }
+  if (typeof iface.shortDescription === 'string') {
+    iface.shortDescription = iface.shortDescription
+      .replace(/workflows, specialist agents, and the Codex-supported hook subset\./, 'workflows and specialist agents.');
+  }
+}
+
+function stripHooksFromManifest(manifest) {
+  delete manifest.hooks;
+  if (typeof manifest.description === 'string') {
+    manifest.description = manifest.description.replace(/,? the Codex-supported hook subset,/, ',');
+  }
+  stripHookInterface(manifest.interface);
+  const openai = manifest.extensions?.['com.openai'];
+  if (openai) {
+    delete openai.hooks;
+    stripHookInterface(openai.interface);
+  }
+  return manifest;
+}
+
 async function buildManifest() {
   const manifest = await readJson(
     path.join(SOURCE_DIR, '.claude-plugin', 'plugin.json')
   );
   const translatedManifest = translateManifest(manifest, manifest.version);
-  if (NO_HOOKS) {
-    delete translatedManifest.hooks;
-    if (Array.isArray(translatedManifest.interface?.capabilities)) {
-      translatedManifest.interface.capabilities =
-        translatedManifest.interface.capabilities.filter((c) => c !== 'hooks');
-    }
-    if (typeof translatedManifest.interface?.shortDescription === 'string') {
-      translatedManifest.interface.shortDescription = translatedManifest.interface.shortDescription
-        .replace(/workflows, specialist agents, and the Codex-supported hook subset\./, 'workflows and specialist agents.');
-    }
-  }
+  if (NO_HOOKS) stripHooksFromManifest(translatedManifest);
   await writeJson(
     path.join(OUTPUT_DIR, '.codex-plugin', 'plugin.json'),
     translatedManifest
