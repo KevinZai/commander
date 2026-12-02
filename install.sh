@@ -959,13 +959,30 @@ function pruneMcp(e) {
 // Entries that could not be pruned now and stay in the manifest for a later install.
 var retained = [];
 // MCP entries whose config file could not be read are kept apart, in the manifest's `deferred` list. Only the
-// installer reads that list: the uninstaller works from `entries`, so a claim nobody could check is never acted
-// on by an uninstall, which could otherwise remove a registration the user made later with the same value.
+// installer reads that list: the uninstaller works from `entries`, so it never acts on a claim nobody could check.
+// A deferred claim is advisory here too. Once the file reads again, an entry found there may be the one an
+// earlier install wrote or one the user registered since with the same value, and nothing tells them apart. So
+// the installer never removes it: it says so once and drops the claim (CC-2238).
 var prevDeferred = (prev.deferred || []).filter(function(e) { return e && e.type === 'mcp-server' && typeof e.file === 'string' && typeof e.name === 'string'; });
 var deferred = prevDeferred.filter(function(e) { return !groups.has(e.group); });
+var UNREAD_NOTE = ' MCP server entry was left as it is and its record kept; re-run the install once the file is valid JSON)';
+prevDeferred.forEach(function(e) {
+  if (!groups.has(e.group) || ops.has(keyOf(e))) return;
+  var d;
+  try { d = JSON.parse(fs.readFileSync(e.file, 'utf8')); } catch (err) {
+    if (err && err.code === 'ENOENT') return;
+    deferred.push(e);
+    stats.conflicts.push(e.file + ' (still could not be read, so its "' + e.name + '"' + UNREAD_NOTE);
+    return;
+  }
+  var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
+  if (v !== undefined && JSON.stringify(v) === JSON.stringify(e.value)) {
+    stats.conflicts.push(e.file + ' (its "' + e.name + '" MCP server entry matches one an earlier CC Commander install registered, but the file could not be read when that install was replaced, so the entry may be yours and was left; delete it from mcpServers in that file if you do not use it)');
+  }
+});
 
 // ── Prune: entries a previous install wrote in these groups that this install no longer writes ──
-(prev.entries || []).concat(prevDeferred).forEach(function(e) {
+(prev.entries || []).forEach(function(e) {
   if (!groups.has(e.group) || ops.has(keyOf(e)) || held(e)) return;
   // A ccc link from an earlier CCC_BIN_DIR may serve another profile, so it is never pruned, only named (Codex #298).
   if (e.abs && e.type === 'symlink' && path.basename(e.abs) === 'ccc') {
@@ -976,7 +993,7 @@ var deferred = prevDeferred.filter(function(e) { return !groups.has(e.group); })
   var r = e.type === 'mcp-server' ? pruneMcp(e) : removeOwned(e);
   if (r === 'unread') {
     deferred.push(e);
-    stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '" MCP server entry was left as it is and its record kept; re-run the install once the file is valid JSON)');
+    stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '"' + UNREAD_NOTE);
     return;
   }
   // The file stays and so does its record: a later install restores it once the backup is back.

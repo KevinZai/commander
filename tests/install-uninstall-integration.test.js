@@ -1174,10 +1174,11 @@ test('an upgrade keeps the record of a retired file whose backup is missing', ()
   });
 });
 
-// CC-2238: while .claude.json cannot be parsed, whether the entry is still the installer's is unknown. The record
-// must survive that upgrade, so the next install that can read the file still removes the entry. It waits in the
-// manifest's `deferred` list, which only the installer reads.
-test('an unreadable .claude.json keeps the context-mode ownership record until it reads again', () => {
+// CC-2238: while .claude.json cannot be parsed, whether the entry is still the installer's is unknown. The claim
+// is not dropped silently: it waits in the manifest's `deferred` list, which only the installer reads. Once the
+// file reads again an entry with the recorded value may be the old one or one the user registered since, so the
+// installer leaves it, says so and drops the claim.
+test('an unreadable .claude.json defers the context-mode claim; a later install reports the entry and leaves it', () => {
   withHome('ccc-install-mcp-unread-', (home) => {
     const claude = join(home, '.claude');
     ok(install(home), 'first install');
@@ -1201,12 +1202,43 @@ test('an unreadable .claude.json keeps the context-mode ownership record until i
     assert.ok(isRecorded(), 'the record survives a second upgrade');
 
     writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value, mine: { type: 'stdio', command: 'x' } } }));
-    ok(install(home), 'upgrade once the file is valid again');
+    const repaired = install(home);
+    ok(repaired, 'upgrade once the file is valid again');
     const servers = JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers;
-    assert.ok(!('context-mode' in servers), 'retired entry removed');
+    assert.deepEqual(servers['context-mode'], value, 'an entry that may be the user\'s is left');
     assert.ok('mine' in servers, "the user's own server stays");
-    assert.ok(!isRecorded(), 'manifest no longer lists it');
-    assert.ok(!('deferred' in readManifest(claude)), 'and carries no empty list');
+    assert.match(repaired.stdout + repaired.stderr, /may be yours and was left/, 'and the user is told');
+    assert.ok(!isRecorded(), 'the claim is dropped');
+    assert.ok(!('deferred' in readManifest(claude)), 'and the manifest carries no empty list');
+    const again = install(home);
+    ok(again, 'the next upgrade');
+    assert.doesNotMatch(again.stdout + again.stderr, /may be yours/, 'it is said once');
+  });
+});
+
+test('a deferred context-mode claim is dropped quietly when the entry is gone', () => {
+  withHome('ccc-install-mcp-deferred-gone-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'first install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    writeFileSync(claudeJson, '{ "mcpServers": { "context-mode": '); // cut off mid-write
+    ok(install(home), 'upgrade with an unparseable .claude.json');
+    assert.equal((readManifest(claude).deferred || []).length, 1, 'the claim is deferred');
+
+    // The user repairs the file without the entry and later registers the same server again: it is theirs.
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: {} }));
+    const next = install(home);
+    ok(next, 'upgrade after the repair');
+    assert.doesNotMatch(next.stdout + next.stderr, /may be yours|could not be read/);
+    assert.ok(!('deferred' in readManifest(claude)), 'the claim is gone');
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value } }));
+    ok(install(home), 'upgrade after the user registered it again');
+    assert.deepEqual(JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers, { 'context-mode': value }, 'the registration stays');
   });
 });
 
