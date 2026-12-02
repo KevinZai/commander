@@ -157,6 +157,12 @@ fi
 git -C "$INSTALL_DIR" checkout --quiet --detach "$FETCHED"
 git -C "$INSTALL_DIR" submodule update --quiet --init --recursive --depth 1 2>/dev/null \
   || echo -e "  ${AMBER}!${NC} Some vendor submodules could not be fetched; the kit still installs."
+# MIT-only policy: vendor repos are MIT or Apache-2.0, but some ship demo font files under the SIL OFL (for
+# example mengto-skills' Geist fonts). Commander never uses them, so each submodule's checkout leaves font files
+# out (sparse checkout; skipped quietly where git is too old for it).
+git -C "$INSTALL_DIR" submodule foreach --quiet --recursive \
+  'git sparse-checkout set --no-cone "/*" "!*.woff" "!*.woff2" "!*.ttf" "!*.otf" "!*.eot" >/dev/null 2>&1 || true' \
+  2>/dev/null || true
 
 # ── Verify the checkout ──────────────────────────────────────────────────────
 

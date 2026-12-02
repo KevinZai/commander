@@ -20,14 +20,14 @@ To apply consistent, professional styling to presentation slide decks, use this 
 
 To apply styling to a slide deck or other artifact:
 
-1. **Show the theme showcase**: Display the `theme-showcase.pdf` file to allow users to see all available themes visually. Do not make any modifications to it; simply show the file for viewing.
+1. **Show the themes**: List the themes below with their colors and fonts (read each file in `themes/` for the details) so the user can compare them.
 2. **Ask for their choice**: Ask which theme to apply to the deck
 3. **Wait for selection**: Get explicit confirmation about the chosen theme
 4. **Apply the theme**: Once a theme has been chosen, apply the selected theme's colors and fonts to the deck/artifact
 
 ## Themes Available
 
-The following 10 themes are available, each showcased in `theme-showcase.pdf`:
+The following 10 themes are available, each defined in `themes/`:
 
 1. **Ocean Depths** - Professional and calming maritime theme
 2. **Sunset Boulevard** - Warm and vibrant sunset colors
@@ -57,3 +57,7 @@ After a preferred theme is selected:
 
 ## Create your Own Theme
 To handle cases where none of the existing themes work for an artifact, create a custom theme. Based on provided inputs, generate a new theme similar to the ones above. Give the theme a similar name describing what the font/color combinations represent. Use any basic description provided to choose appropriate colors/fonts. After generating the theme, show it for review and verification. Following that, apply the theme as described above.
+
+---
+
+Modified by CC Commander: `theme-showcase.pdf` removed (it embeds GPL-licensed FreeSans/FreeSerif font subsets); the skill lists the themes from `themes/` instead. Upstream: anthropics/skills `skills/theme-factory` at `e4bb5d96`, Apache-2.0 (see LICENSE.txt).

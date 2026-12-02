@@ -337,7 +337,7 @@ if (flags.includes('--test')) {
 if (flags.includes('--status')) {
   var sb = require(path.join(__dirname,'..','commander','skill-browser'));
   var B = require(path.join(__dirname,'..','commander','branding'));
-  var vc = 0; try { vc = fs.readdirSync(path.join(__dirname,'..','vendor')).length; } catch(_e) {}
+  var vc = 0; try { vc = fs.readdirSync(path.join(__dirname,'..','vendor'), { withFileTypes: true }).filter(function(d) { return d.isDirectory(); }).length; } catch(_e) {}
   console.log(JSON.stringify({ version: B.version, skills: sb.listSkills().length, vendors: vc, health: 'ok' }));
   process.exit(0);
 }

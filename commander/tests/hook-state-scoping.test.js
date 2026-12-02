@@ -114,6 +114,22 @@ describe('tool-call counter (Codex audit #26)', () => {
     assert.match(r.out, /5 tool calls/);
     assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.calls')), 'journal removed with the counter');
     assert.ok(!fs.existsSync(path.join(sessions, 'active-cost-ending.json')));
+    assert.deepEqual(fs.readdirSync(sessions).filter((n) => n.includes('.calls')), [], 'claimed copy removed too');
+  });
+
+  // Codex review of #317: a call journaled while session-save runs must not be deleted unread, and the claimed
+  // copy must never be read back as a live journal (no double count after a crash mid-save).
+  it('claimJournal hands later calls a fresh journal and keeps the claimed copy out of live counts', async () => {
+    const { claimJournal, journalCall, journalSize } = await load('hooks/lib/call-journal.mjs');
+    const dir = fs.mkdtempSync(path.join(TMP, 'claim-'));
+    const counter = path.join(dir, 'active-cost-x.json');
+    for (let i = 0; i < 3; i++) await journalCall(counter);
+    const claimed = await claimJournal(counter);
+    assert.equal(claimed.size, 3);
+    await journalCall(counter); // lands during the save
+    assert.equal(await journalSize(counter), 1, 'the late call is in a new live journal');
+    assert.ok(fs.existsSync(claimed.path));
+    assert.equal(await claimJournal(path.join(dir, 'active-cost-none.json')), null);
   });
 });
 

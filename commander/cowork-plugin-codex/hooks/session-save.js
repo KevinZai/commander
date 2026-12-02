@@ -18,7 +18,7 @@ import { stateDir } from '../lib/lane-state.js';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { writeJsonAtomic } from './lib/atomic-json.mjs';
-import { journalSize, foldCalls, removeJournal } from './lib/call-journal.mjs';
+import { claimJournal, foldCalls } from './lib/call-journal.mjs';
 import { archiveName, readActiveSession, removeActiveSession } from './lib/active-session.mjs';
 
 const SESSIONS_DIR = join(stateDir(), 'sessions');
@@ -41,8 +41,10 @@ async function main() {
     const session = (await readActiveSession(SESSIONS_DIR, key)) || {};
     const costData = { toolCalls: 0, estimatedCost: 0, ...((await readOwnedJson(COST_FILE, key)) || {}) };
     // Calls journaled but not yet folded into the counter (they missed its lock) still count (CC-2223).
-    const journaled = await journalSize(COST_FILE).catch(() => 0);
-    const { toolCalls } = foldCalls(costData, journaled);
+    // The journal is claimed (renamed) first, so a call that arrives during the save starts a new journal
+    // rather than being deleted unread; if it cannot be read it is left in place, never deleted (CC-2223).
+    const claimed = await claimJournal(COST_FILE).catch(() => undefined);
+    const { toolCalls } = foldCalls(costData, claimed?.size ?? costData.journaled ?? 0);
     if (toolCalls !== costData.toolCalls) Object.assign(costData, { toolCalls, estimatedCost: toolCalls * 0.01 });
 
     const now = new Date();
@@ -81,7 +83,9 @@ async function main() {
 
     await removeActiveSession(SESSIONS_DIR, key);
     try { await unlink(COST_FILE); } catch {}
-    await removeJournal(COST_FILE);
+    // The claimed copy goes last: its private name is never read as a live journal, so a crash before this
+    // line cannot count archived calls again on resume.
+    if (claimed) { try { await unlink(claimed.path); } catch {} }
 
     console.log(JSON.stringify(emitUser(
       `CCC session saved: ${filename} (${costData.toolCalls} tool calls, budget unit ~$${Number(costData.estimatedCost || 0).toFixed(2)})`

@@ -601,6 +601,13 @@ if should_install "skills"; then
   fi
 fi
 
+# 1b. MCP servers: none are registered any more (the Elastic-licensed context-mode entry was retired in the
+# MIT-only sweep). The group stays in the plan, empty, so an upgrade prunes an entry an earlier install recorded,
+# while it is unchanged, and the manifest no longer lists it.
+if should_install "skills"; then
+  plan_group mcp
+fi
+
 # 2. Commands
 if should_install "commands"; then
   plan_group commands

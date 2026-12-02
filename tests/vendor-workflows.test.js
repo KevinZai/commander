@@ -146,9 +146,9 @@ test('licence pattern: any extension after LICENSE/LICENCE/COPYING/NOTICE, not l
   const hit = ['LICENSE', 'LICENSE.html', 'license.HTML', 'LICENCE.txt', 'COPYING.LESSER', 'NOTICE',
     'NOTICE.md', 'LICENSE-MIT', 'sub/dir/LICENSE.rst', 'fonts/Font-LICENSE.txt', 'THREE-LICENSE.txt',
     'foo_NOTICE', 'LICENSES/Apache-2.0.txt', 'third_party/licences/x.txt', 'docs/notices.md',
-    'src/license-check.js'];
+    'src/license-check.js', 'OFL.txt', 'fonts/ArsenalSC-OFL.txt', 'OFL-1.1.txt', 'ofl'];
   const miss = ['src/background-job-notice.test.ts', 'licensed.md', 'README.md', 'src/noticeboard/a.ts',
-    'unlicensed.txt', 'docs/LICENSING.md'];
+    'unlicensed.txt', 'docs/LICENSING.md', 'src/offline.ts', 'waffle.txt'];
   const r = spawnSync('bash', ['-c', `. "$1"; grep -iE "$VENDOR_LICENCE_RE"`, 'x',
     path.join(root, 'scripts/vendor-gates.sh')], { input: [...hit, ...miss].join('\n') + '\n', encoding: 'utf8' });
   assert.deepStrictEqual(r.stdout.split('\n').filter(Boolean), hit);

@@ -4,7 +4,7 @@ PLAN ONLY. No files move in this change. Purpose: keep the plugin repository lea
 
 ## Why
 
-- The monorepo carries a lot that the plugin does not need. Measured sizes in this checkout: `skills/` 25 MB and about 1,440 files, `commander/` 11 MB and about 1,050 files (most of it `cowork-plugin/`, the Codex mirror and the CLI), `marketing/` 17 MB, `docs/` 4 MB, `video/` 3 MB, `site/` and `apps/`. The plugin itself, built as the directory mirror, is 3.8 MB and 376 files.
+- The monorepo carries a lot that the plugin does not need. Measured sizes in this checkout: `skills/` 25 MB and about 1,440 files, `commander/` 11 MB and about 1,050 files (most of it `cowork-plugin/`, the Codex mirror and the CLI), `marketing/` 17 MB, `docs/` 4 MB, `site/` and `apps/`. The plugin itself, built as the directory mirror, is 3.8 MB and 376 files.
 - The directory route already needs a generated mirror repo because of this (`docs/DIRECTORY.md`). A cleaner split removes that special case for most contributors.
 - Two licenses live in one repo: plain MIT for the plugin, MIT plus Commons Clause for four CLI files (`commander/dispatcher.js`, `knowledge.js`, `skill-browser.js`, `project-importer.js`; `docs/LICENSE-INTELLIGENCE.md`). A separate CLI repo makes the plugin repo plainly MIT and removes a question from directory review.
 - The CLI catalog has its own cadence (weekly vendor sync, ecosystem additions); the plugin releases on the Commander Method's gates. Coupling them makes every vendor bump a plugin release candidate.

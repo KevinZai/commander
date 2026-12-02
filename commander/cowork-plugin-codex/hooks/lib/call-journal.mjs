@@ -8,7 +8,8 @@
  * journal size it has counted as `journaled`. A call that misses the lock is counted by the next update that
  * gets it; each byte is counted exactly once.
  */
-import { appendFile, mkdir, stat, unlink } from 'node:fs/promises';
+import { appendFile, mkdir, rename, stat, unlink } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
 
 export const journalOf = (counterFile) => `${counterFile.replace(/\.json$/, '')}.calls`;
@@ -41,4 +42,20 @@ export function foldCalls(counter, size) {
 
 export async function removeJournal(counterFile) {
   try { await unlink(journalOf(counterFile)); } catch {}
+}
+
+/**
+ * Take the journal away from live writers before reading it at session end: rename it to a private name, so a
+ * call that lands meanwhile starts a new journal instead of being deleted unread. Returns { path, size } of the
+ * claimed file, or null when there is no journal. Throws (and leaves the journal in place) when it cannot be read.
+ */
+export async function claimJournal(counterFile) {
+  const claimed = `${journalOf(counterFile)}.saving-${randomBytes(4).toString('hex')}`;
+  try {
+    await rename(journalOf(counterFile), claimed);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return null;
+    throw err;
+  }
+  return { path: claimed, size: (await stat(claimed)).size };
 }
