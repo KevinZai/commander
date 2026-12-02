@@ -307,14 +307,25 @@ describe("dispatchTool", () => {
   });
 
   it("dispatches commander_update synchronously", async () => {
-    const result = await dispatchTool("commander_update", {}, {
-      userId: "u1",
-      tier: "free",
-      licenseKey: "k",
-    });
-    const r = result as { upToDate: boolean; currentVersion: string };
-    assert.equal(r.upToDate, true);
-    assert.equal(r.currentVersion, SERVER_VERSION);
+    // Keep this test offline: the live main-branch version moves ahead of the
+    // hosted server's own version, so a real fetch made upToDate flip to false.
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      throw new Error("offline in tests");
+    }) as typeof fetch;
+    try {
+      const result = await dispatchTool("commander_update", {}, {
+        userId: "u1",
+        tier: "free",
+        licenseKey: "k",
+      });
+      const r = result as { upToDate: boolean; currentVersion: string; checked: boolean };
+      assert.equal(r.checked, false);
+      assert.equal(r.upToDate, true);
+      assert.equal(r.currentVersion, SERVER_VERSION);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 
   it("dispatches commander_init", async () => {

@@ -1,6 +1,35 @@
 # Plugin directory submission
 
-Status: prepared for review, nothing submitted. Every external step below needs Kevin (or a paid claude.ai account owner). Requirements were read from public Anthropic docs on 2026-11-18; they move, so re-read the checklist page before submitting.
+Status (2026-12-02): ready to submit except for steps only Kevin can take; nothing submitted. Requirements were first read from public Anthropic docs on 2026-11-18 and re-read on 2026-12-02; they move, so re-read the checklist page before submitting.
+
+## Update 2026-12-02: what changed and the plan
+
+What was re-checked today on main `0c02f43a` (v8.1.8):
+
+- The mirror builds clean: `node scripts/build-directory-mirror.js --out <dir>` gives 396 files, 4.2 MB, no file over 256 KiB, no symlinks. `claude plugin validate <mirror> --strict` passes on Claude Code 2.1.334. A regex scan for key literals (Anthropic, Stripe, GitHub, AWS, Slack, Linear, private keys) found none; the only hits for personal names were a lane-name comment, now made generic.
+- The repo checks are green: `npm run test:ci` and the full `npm test` pass with 0 failures, plus contract, registry, version, frontmatter, listing, context budget, doc sync and route eval.
+- The Publish directory mirror workflow ran for v8.1.8 on 2026-12-01 and failed at "Require mirror token", as designed: the public mirror repo and its `MIRROR_PUSH_TOKEN` secret still do not exist.
+
+New facts from the portal docs (claude.com/docs/plugins/submit, pre-submission-checklist, directory/submission-status, read 2026-12-02):
+
+- Submitting needs a Pro, Max, Ultra, Team or Enterprise plan; on Team or Enterprise, an Owner (or a custom role with the Directory permission).
+- The repository can stay private during Validate and review (with source-upload consent and the Claude GitHub App); it must be public before Publish.
+- States: Draft, Scanning, Needs changes, In review, Approved, Published. By default an Anthropic reviewer publishes each version. A first submission that fails the security scan is rejected, so run Validate and clear every Blocks finding before pressing Submit.
+- Review time is not fixed. A community tracker (reviewtimes.fyi/claude-plugins, updated 2026-12-01) shows a 14-day median to approval over 11 plugins, with the oldest pending at 64 days. Plan for two to six weeks.
+- There is still no paid listing, revenue share or billing in the directory. The listing is a distribution channel only; see `revenue.md`.
+
+Risk to check first (unconfirmed): the same community tracker reports that since about 2026-11-05 organizations that are not Verified cannot ship scripts, command hooks, local MCP servers or mods. The official checklist does not say this; it still lists local MCP servers and pinned `npx` packages as "Held for a reviewer", not blocked. Commander ships 28 hook events, two local `npx` MCP servers and the HUD mod, so if the report is true the full plugin would be blocked. The portal Validate button answers this in minutes and costs nothing, so it is step 2 of the plan below. If it blocks hooks, submit a skills-and-agents listing first: a hook-free variant of the mirror built the same way `npm run build:codex:directory` already builds the hook-free Codex directory bundle, with hooks, mods and `.mcp.json` left out and the README saying the full plugin installs from `KevinZai/commander`.
+
+Plan, in order:
+
+1. Kevin creates the public repo `KevinZai/cc-commander-plugin` (branch `main`, empty) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). Then re-run the Publish directory mirror workflow for `v8.1.8`; it pushes the built mirror.
+2. Kevin opens claude.ai/directory/manage, Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, plugin path empty, branch `main`, and presses Validate only. Paste the findings into the project thread.
+3. Claude fixes every Blocks finding in canonical source, releases a patch through the release gate, and the workflow refreshes the mirror. Repeat Validate until no Blocks remain. If hooks are blocked, build and validate the hook-free variant (above) instead.
+4. Kevin picks the icon (`assets/marketplace/composer-icon.svg` or `assets/marketplace/logo.svg`; it can be set once) and confirms the telemetry retention answer.
+5. Claude captures the six screenshots listed under "Listing, screenshots, copy" and adds them to the plugin README.
+6. Kevin answers the data-handling step (answers below), ticks the four policy acknowledgements and presses Submit for review. Expect holds for the pinned `npx` packages, the hook scripts and the mod.
+7. While in review, keep `KevinZai/commander` as the live install path; answer any "Requested changes" under the Review tab within a day.
+8. On approval, a reviewer publishes. Then add the `cc-commander@claude-community` install line to the README and site, and announce.
 
 Sources: [Publish and distribute a plugin](https://code.claude.com/docs/en/plugins/publish), [plugin pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist), [Submit your plugin](https://claude.com/docs/plugins/submit), [component support by app](https://claude.com/docs/plugins/platform-support), [plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces), [plugins reference](https://code.claude.com/docs/en/plugins-reference), and the README of the anthropics/claude-plugins-community repository on GitHub.
 
@@ -26,7 +55,7 @@ Alternative: submit `KevinZai/commander` with plugin path `commander/cowork-plug
 
 ## Pre-submission checklist mapped to the repo
 
-Evidence: the mirror was built to a scratch directory with `node scripts/build-directory-mirror.js --out <dir>` (376 files, 3.8 MB, no file over 256 KiB, no symlinks) and validated with the CLI (`claude` 2.1.327). Portal items can only be confirmed by the portal's Validate button, which needs a Claude account; they stay todo until run.
+Evidence: the mirror was built to a scratch directory with `node scripts/build-directory-mirror.js --out <dir>` (396 files, 4.2 MB on 2026-12-02, no file over 256 KiB, no symlinks) and validated with the CLI (`claude` 2.1.334). Portal items can only be confirmed by the portal's Validate button, which needs a Claude account; they stay todo until run.
 
 ### Repository and folder layout
 
@@ -38,7 +67,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 | Regular files only (no symlinks, submodules, LFS pointers) | done | No symlinks in the built mirror; no submodule file in it. |
 | No `.DS_Store`, `Thumbs.db`, `desktop.ini`, `__MACOSX` | done | The builder skips `.DS_Store`; none in the mirror. |
 | Cross-platform file names; no `export-ignore`, `export-subst` or content-rewriting filters in the attributes file | todo | None in the mirror tree; the new mirror repo must stay clean too. Confirm in the portal. |
-| Repo under 50 MiB, 10,000 entries, each plugin file under 5 MiB | done | Mirror is 3.8 MB, 376 files. |
+| Repo under 50 MiB, 10,000 entries, each plugin file under 5 MiB | done | Mirror is 4.2 MB, 396 files. |
 
 ### Manifest and name
 
@@ -65,7 +94,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 | Item | State | Evidence |
 |---|---|---|
 | Non-image files under 256 KiB | done | None over in the built mirror. |
-| 512 files or fewer | done | 376. |
+| 512 files or fewer | done | 396. |
 | Only text, SVG, PNG/JPEG/GIF/WebP, fonts | done | Unusual names are text: `skills/ccc-babysit-pr/scripts/pr-wait` (shell script), `LICENSE`, `evals/` ignore file, marker file. Re-confirm in the portal. |
 | README images use Markdown syntax | todo | The README has no images yet (see screenshots). |
 | MCP servers declared with `command`+`args` or `url`; no `.mcpb`/`.dxt` | done | `.mcp.json` has two stdio servers. |
@@ -76,7 +105,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 |---|---|---|
 | Pin every `npx`/`uvx` package to an exact version | done | `@upstash/context7-mcp@4.3.0`, `@modelcontextprotocol/server-sequential-thinking@1.0.0`. Expected: held for a reviewer ("Runs a pinned npx or uvx package"), not rejected. |
 | No registry config (`.npmrc`, `bunfig.toml`, `uv.toml`) | done | None in the mirror. |
-| No real credentials in any file; secrets via `userConfig` with `sensitive: true` | todo | Run a secret scan over the built mirror. `lib/secret-patterns.json` contains key-shaped regexes by design; explain it in the notes. |
+| No real credentials in any file; secrets via `userConfig` with `sensitive: true` | done | Regex scan of the v8.1.8 mirror on 2026-12-02 found no key literals; the portal scan is the final word. `lib/secret-patterns.json` contains key-shaped regexes by design; explain it in the notes. |
 | No ambient credential read and sent to a server | done | README: no credentials are read; telemetry carries an anonymous id, hook and skill names, timings. |
 | `.mcp.json` valid; remote servers over https | done | Only stdio servers are bundled; the 16 opt-in connectors are not in `.mcp.json`. |
 | Hook and MCP commands use full `${CLAUDE_PLUGIN_ROOT}` paths, no inline programs | todo | `hooks.json` uses the quoted `node "${CLAUDE_PLUGIN_ROOT}/hooks/x.js"` form (CLAUDE.md). Confirm no "Command path can't be followed" finding. |
@@ -96,8 +125,8 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 
 | Item | State | Evidence |
 |---|---|---|
-| `claude plugin validate ./commander/cowork-plugin --strict` | done | Passed 2026-11-18. |
-| `claude plugin validate <mirror> --strict` | done | Passed on the built mirror; re-run on the exact mirror commit. |
+| `claude plugin validate ./commander/cowork-plugin --strict` | done | Passed 2026-12-02 on Claude Code 2.1.334. |
+| `claude plugin validate <mirror> --strict` | done | Passed 2026-12-02 on the v8.1.8 mirror (396 files); re-run on the exact mirror commit. |
 | Install from a local marketplace, start a session | todo | Needs Kevin's machine, then `/ccc-doctor`. |
 | `claude plugin eval` | todo | 13 eval cases exist under `commander/cowork-plugin/evals/` (one directory each; `tests/directory-submission-doc.test.js` keeps this count honest); a run spends model usage, so it needs Kevin's go-ahead. |
 | Portal Validate | todo | Needs a paid claude.ai plan and the mirror repo. |
@@ -132,7 +161,7 @@ From the component support table: skills load everywhere; agents and hooks load 
 
 ## Submission runbook (Kevin only)
 
-1. Release 8.3 through the release gate (`npm run release:gate`), tag, let the Release workflow pass.
+1. Use the current release (v8.1.8 today). Later releases go through the release gate (`npm run release:gate`), a tag and a green Release run, which refreshes the mirror.
 2. Create the public repo `KevinZai/cc-commander-plugin` with a `main` branch; add the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained, contents read/write on the mirror only).
 3. Validate the mirror with `--strict`, install from a local marketplace, run `/ccc-doctor`.
 4. Capture the six screenshots, add them to the plugin README, rebuild the mirror.

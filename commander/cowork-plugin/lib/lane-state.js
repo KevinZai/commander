@@ -3,7 +3,7 @@
  * Lane-aware Commander state for plugin hooks and readers.
  *
  * Several Claude config dirs ("lanes") run side by side (~/.claude,
- * ~/.claude-ai1..ai4, ~/.claude-guestnetworks). A shared ~/.claude/commander
+ * ~/.claude-work, ~/.claude-personal and so on). A shared ~/.claude/commander
  * lets their hooks clobber each other's state, so each lane keeps its own
  * <config dir>/commander. Precedence: CCC_CONFIG_DIR > CLAUDE_CONFIG_DIR >
  * ~/.claude, the same as commander/lib/lane.js. The plugin runs from its cache
