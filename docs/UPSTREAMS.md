@@ -28,7 +28,7 @@ Checked 2026-11-30. "Was" is the pin before this pass and "Now" the pin after it
 | rtk | rtk-ai/rtk (branch `master`) | Apache-2.0 | v1.2.0 `e288a18` | v1.2.1 `d0f0399` | 150 | Bumped; pinned on its configured `master` branch (`.gitmodules` `branch = master`), which differs from upstream's default branch `develop` (prereleases); the vendor workflows follow `master`. Registry note corrected (there is no NOTICE file upstream) |
 | superpowers | obra/superpowers | MIT | v7.0.2 `22f0b46` | same | 0 | Already at HEAD |
 
-All 14 bumps are fast-forwards of the old pin.
+All 12 bumps in the table are fast-forwards of the old pin.
 
 **Removed 2026-12-02 (MIT-only sweep).** `claude-code-ultimate-guide` (FlorianBruniaux/claude-code-ultimate-guide, CC-BY-SA-4.0, last pin v3.44.1+ `f499217`) was removed: the submodule, its `.gitmodules` entry, its registry and orchestrator entries and its `vendor/LICENSE` row are gone. CC Commander keeps only MIT and permissive (Apache-2.0, BSD, ISC, CC0, Zlib) third-party content; share-alike content does not fit that policy. 19 submodules remain.
 

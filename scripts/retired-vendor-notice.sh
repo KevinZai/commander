@@ -9,8 +9,9 @@ registered="$(git config -f "$kit/.gitmodules" --get-regexp '^submodule\..*\.pat
 for retired in claude-code-ultimate-guide mengto-skills ui-ux-pro-max-skill; do
   leftover="$kit/vendor/$retired"
   [ -d "$leftover" ] && [ ! -L "$leftover" ] || continue
-  printf '%s\n' "$registered" | grep -qxF "submodule.vendor/$retired.path vendor/$retired" && continue
+  # Compare the path value only: a submodule can have any name.
+  printf '%s\n' "$registered" | sed 's/^[^ ]* //' | grep -qxF "vendor/$retired" && continue
   printf '  vendor/%s is left over from an earlier version (removed for licence reasons; CC Commander no longer uses it).\n' "$retired"
-  printf '  You can delete this folder: %s\n\n' "$leftover"
+  printf '  You can delete this folder: %s\n\n' "$(printf '%s' "$leftover" | tr -d '\000-\037\177')"
 done
 exit 0

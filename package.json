@@ -37,6 +37,7 @@
     "README.md",
     "CLAUDE.md.template",
     "install.sh",
+    "scripts/retired-vendor-notice.sh",
     ".gitmodules"
   ],
   "keywords": [

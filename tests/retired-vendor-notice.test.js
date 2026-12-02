@@ -38,17 +38,30 @@ test('names only unregistered retired vendor folders, prints the path literally,
   assert.ok(fs.existsSync(path.join(dir, 'vendor', 'mengto-skills', 'a.woff2')), 'nothing deleted');
 });
 
+test('a retired folder registered under any submodule name is not named', (t) => {
+  const r = run(kit(t, '[submodule "design"]\n\tpath = vendor/mengto-skills\n'));
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /mengto-skills is left over/);
+  assert.match(r.stdout, /ui-ux-pro-max-skill is left over/);
+});
+
 test('stays quiet without a readable .gitmodules or when vendor/ is a symlink', (t) => {
-  assert.equal(run(kit(t, null)).stdout, '');
+  const none = run(kit(t, null));
+  assert.equal(none.status, 0, none.stderr);
+  assert.equal(none.stdout, '');
   const real = kit(t, MODULES);
   const linked = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-kit-link-'));
   t.after(() => fs.rmSync(linked, { recursive: true, force: true }));
   fs.copyFileSync(path.join(real, '.gitmodules'), path.join(linked, '.gitmodules'));
   fs.symlinkSync(path.join(real, 'vendor'), path.join(linked, 'vendor'), 'dir');
-  assert.equal(run(linked).stdout, '');
+  const r = run(linked);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
 });
 
 test('install.sh runs the notice', () => {
   const sh = fs.readFileSync(path.resolve(__dirname, '..', 'install.sh'), 'utf8');
   assert.match(sh, /scripts\/retired-vendor-notice\.sh" "\$SCRIPT_DIR"/);
+  const files = require('../package.json').files;
+  assert.ok(files.includes('scripts/retired-vendor-notice.sh'), 'the npm package ships the notice');
 });
