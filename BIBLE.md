@@ -1383,7 +1383,7 @@ See `tasks/todo.md`
 Instead of loading 5-15 individual skills per session, load ONE CCC domain to get the entire domain:
 
 ```
-"Use the ccc-seo skill"       → Router over 18 SEO skills; it loads the one the task needs
+"Use the ccc-seo skill"       → Router over 18 SEO skills; it loads the ones the task needs
 "Use the ccc-design skill"    → All 39 design/animation skills loaded
 "Use the ccc-testing skill"   → All 15 testing skills loaded
 "Use the ccc-marketing skill" → All 45 marketing skills loaded
@@ -2737,7 +2737,7 @@ You don't configure sub-agents. You don't pick them. The skills route automatica
 
 > *v8.1.8* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 93 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`; or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
 >
-> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents, hooks and MCP servers work the same in both; only the HUD mod is limited to Claude Code.
+> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents and hooks load in both. The HUD mod runs in Claude Code only, and the two bundled MCP servers start local commands, so they load only in a session that runs on your machine.
 
 ### What It Is
 
