@@ -183,10 +183,22 @@
       "notes": "Copied from wshobson/agents `plugins/payment-processing/skills/billing-automation/` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
     },
     {
+      "file": "skills/ccc-saas/billing-automation/resources/implementation-playbook.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Text of wshobson/agents `plugins/payment-processing/skills/billing-automation/SKILL.md` at 65e5cb093a38ff6bd97175bf12c732608c635a8d (MIT), moved into this file by the aggregator sickn33/agentic-awesome-skills; license text in LICENSE.txt in the skill folder, attribution in NOTICE.md (CC-2235)."
+    },
+    {
       "file": "skills/gdpr-data-handling/SKILL.md",
       "vendor": "wshobson-agents",
       "license": "MIT",
       "notes": "Copied from wshobson/agents `plugins/hr-legal-compliance/skills/gdpr-data-handling/` at 01d93fc227d6662b63d7ffa0b71135fdc1cffdc8 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/gdpr-data-handling/resources/implementation-playbook.md",
+      "vendor": "wshobson-agents",
+      "license": "MIT",
+      "notes": "Text of wshobson/agents `plugins/hr-legal-compliance/skills/gdpr-data-handling/SKILL.md` at 01d93fc227d6662b63d7ffa0b71135fdc1cffdc8 (MIT), moved into this file by the aggregator sickn33/agentic-awesome-skills; license text in LICENSE.txt in the skill folder, attribution in NOTICE.md (CC-2235)."
     },
     {
       "file": "skills/pci-compliance/SKILL.md",
@@ -217,6 +229,12 @@
       "vendor": "vudovn-ag-kit",
       "license": "MIT",
       "notes": "Copied from vudovn/ag-kit `.agents/skills/i18n-localization/` at 549ba3dc2eb1d40fccb5b6d792eba4101c80cd69 (MIT); Source section in the file, license text in LICENSE.txt beside it, attribution in NOTICE.md (CC-2235)."
+    },
+    {
+      "file": "skills/i18n-localization/scripts/i18n_checker.py",
+      "vendor": "vudovn-ag-kit",
+      "license": "MIT",
+      "notes": "Byte-identical to vudovn/ag-kit `.agent/skills/i18n-localization/scripts/i18n_checker.py` at 63938f3f0cac02f9bde0ebcd0f46f73bcf2e531d (MIT); upstream rewrote the script later, so the skill folder pin does not hold this revision. License text in LICENSE.txt in the skill folder, attribution in NOTICE.md (CC-2235)."
     },
     {
       "file": "skills/pentest-checklist/SKILL.md",

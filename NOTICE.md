@@ -92,8 +92,8 @@ Sixteen ecosystem skills reached this catalog through the aggregator [sickn33/ag
 
 MIT:
 
-- [wshobson/agents](https://github.com/wshobson/agents), Copyright (c) 2024 Seth Hobson: `skills/ccc-saas/billing-automation`, `skills/pci-compliance`, `skills/ccc-devops/prometheus-configuration` and `skills/ccc-devops/grafana-dashboards` at `65e5cb093a38ff6bd97175bf12c732608c635a8d`; `skills/gdpr-data-handling` at `01d93fc227d6662b63d7ffa0b71135fdc1cffdc8`; `skills/ccc-devops/network-engineer` (upstream subagent `plugins/observability-monitoring/agents/network-engineer.md`) at `c96b5f6552dba32e4492307493ee613581430715`
-- [vudovn/ag-kit](https://github.com/vudovn/ag-kit), Copyright (c) 2026 VUDOVN: `skills/i18n-localization` at `549ba3dc2eb1d40fccb5b6d792eba4101c80cd69`
+- [wshobson/agents](https://github.com/wshobson/agents) by Seth Hobson (the notice reads "Copyright (c) 2024" at `65e5cb09` and "Copyright (c) 2024 Seth Hobson" at the two later commits): `skills/ccc-saas/billing-automation`, `skills/pci-compliance`, `skills/ccc-devops/prometheus-configuration` and `skills/ccc-devops/grafana-dashboards` at `65e5cb093a38ff6bd97175bf12c732608c635a8d`; `skills/gdpr-data-handling` at `01d93fc227d6662b63d7ffa0b71135fdc1cffdc8`; `skills/ccc-devops/network-engineer` (upstream subagent `plugins/observability-monitoring/agents/network-engineer.md`) at `c96b5f6552dba32e4492307493ee613581430715`
+- [vudovn/ag-kit](https://github.com/vudovn/ag-kit), Copyright (c) 2026 VUDOVN: `skills/i18n-localization` at `549ba3dc2eb1d40fccb5b6d792eba4101c80cd69` (its `scripts/i18n_checker.py` is the revision at `63938f3f0cac02f9bde0ebcd0f46f73bcf2e531d`)
 - [zebbern/claude-code-guide](https://github.com/zebbern/claude-code-guide), Copyright (c) 2025 zebbern: `skills/pentest-checklist` at `c71024f227121e6b96f157fd041a86f1a264f4e6`
 - [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills), Copyright (c) 2025 Corey Haines: `skills/free-tool-strategy` and `skills/referral-program` at `6406f9e89b93237347c7a9273e3b23db9f9cda6b`, the commit that added the MIT license while both skills were in the tree unchanged from their first commit
 

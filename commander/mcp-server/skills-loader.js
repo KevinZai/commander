@@ -173,14 +173,27 @@ function byName(catalog, name) {
   return hits.find(topLevel) || hits[0];
 }
 
+// A skill by its directory: the pre-registry nested id (<parent>/<child>, the skill's dir under skills/), or a
+// qualified registry id (`ecosystem/<dir under skills/>`, `plugin/<dir under the plugin's skills/>`). The
+// registry qualifies an id only while two skills share a directory name, so a saved qualified id stops being an
+// id once its twin is removed; it still names the same directory (CC-2235).
+function byDirectory(catalog, name) {
+  if (typeof name !== 'string' || !/^[a-z0-9._-]+(\/[a-z0-9._-]+){1,3}$/i.test(name)) return null;
+  var parts = name.split('/');
+  if (parts.some(function(p) { return p === '.' || p === '..'; })) return null;
+  var rest = parts.slice(1).join(path.sep);
+  var wanted = parts.length === 2 ? [path.join(SKILLS_DIR, parts.join(path.sep), 'SKILL.md')] : [];
+  if (parts[0] === 'ecosystem') wanted.push(path.join(SKILLS_DIR, rest, 'SKILL.md'));
+  if (parts[0] === 'plugin') wanted.push(path.join(PLUGIN_SKILLS_DIR, rest, 'SKILL.md'));
+  return catalog.find(function(s) { return wanted.indexOf(s.path) !== -1; }) || null;
+}
+
 function getSkill(name) {
   var catalog = buildCatalog();
-  // By id, then by name, then by the pre-registry nested id (<parent>/<child>, the skill's dir under skills/).
-  var nestedPath = typeof name === 'string' && /^[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(name)
-    ? path.join(SKILLS_DIR, name, 'SKILL.md') : null;
+  // By id, then by name, then by directory.
   var skill = catalog.find(function(s) { return s.id === name; }) ||
     byName(catalog, name) ||
-    (nestedPath ? catalog.find(function(s) { return s.path === nestedPath; }) : null);
+    byDirectory(catalog, name);
   if (!skill) return null;
 
   try {

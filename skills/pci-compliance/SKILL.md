@@ -485,5 +485,5 @@ By minimizing systems that touch card data, you reduce compliance burden signifi
 - Upstream: https://github.com/wshobson/agents
 - Path: `plugins/payment-processing/skills/pci-compliance/`
 - Pinned commit: `65e5cb093a38ff6bd97175bf12c732608c635a8d`
-- License: MIT, Copyright (c) 2024 Seth Hobson; full text in `LICENSE.txt` beside this file
+- License: MIT. The notice at this commit reads "Copyright (c) 2024"; the author is Seth Hobson (wshobson). Full text in `LICENSE.txt` beside this file
 - Local changes: reached this catalog through the aggregator sickn33/agentic-awesome-skills, which added its catalog frontmatter fields and made small edits to the body; CC Commander added this Source section
