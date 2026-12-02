@@ -173,7 +173,7 @@ Run `/ccc-adopt` once inside any existing non-CC-Commander project. It merges th
 | `ccc-devops` | 20 | CI/CD, containers, AWS, monitoring, zero-downtime deploy, Terraform |
 | `ccc-research` | 8 | Deep research, literature review, competitive analysis, data synthesis |
 | `ccc-mobile` | 8 | iOS, Android, React Native, Flutter, Expo, app store optimization |
-| `ccc-security` | 8 | Pen testing, OWASP, supply chain, secrets management, threat modeling |
+| `ccc-security` | 9 | Pen testing, OWASP, supply chain, secrets management, threat modeling |
 | `ccc-data` | 8 | ETL pipelines, data warehousing, analytics, visualization, ML ops |
 | `ccc-makeover` | 3 | `/xray` project audit + `/makeover` design swarm + report generation |
 
@@ -1391,7 +1391,7 @@ Instead of loading 5-15 individual skills per session, load ONE CCC domain to ge
 "Use the ccc-devops skill"    → All 20 DevOps skills loaded
 "Use the ccc-research skill"  → All 8 research skills loaded
 "Use the ccc-mobile skill"    → All 8 mobile dev skills loaded
-"Use the ccc-security skill"  → All 8 security skills loaded
+"Use the ccc-security skill"  → All 9 security skills loaded
 "Use the ccc-data skill"      → All 8 data/analytics skills loaded
 "Use the ccc-makeover skill"  → /xray audit + /makeover swarm (3 skills)
 ```

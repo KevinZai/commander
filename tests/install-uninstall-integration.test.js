@@ -1140,3 +1140,22 @@ test('install.sh upgrade prunes the retired context-mode MCP registration', () =
     assert.ok(!readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'manifest no longer lists it');
   });
 });
+
+test('install.sh names a retired vendor folder left on disk and deletes nothing', () => {
+  const leftover = join(REPO_ROOT, 'vendor', 'mengto-skills');
+  assert.ok(!existsSync(leftover), 'precondition: no real leftover in this checkout');
+  mkdirSync(leftover);
+  writeFileSync(join(leftover, 'demo.woff2'), 'x');
+  try {
+    withHome('ccc-install-retired-vendor-', (home) => {
+      const res = install(home);
+      ok(res, 'install with a leftover vendor folder');
+      assert.match(res.stdout, /vendor\/mengto-skills is left over from an earlier version/);
+      assert.match(res.stdout, /rm -rf ".*vendor\/mengto-skills"/);
+      assert.doesNotMatch(res.stdout, /vendor\/gstack is left over/, 'registered vendors are not named');
+      assert.ok(existsSync(join(leftover, 'demo.woff2')), 'install.sh deletes nothing');
+    });
+  } finally {
+    rmSync(leftover, { recursive: true, force: true });
+  }
+});

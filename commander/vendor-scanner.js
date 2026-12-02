@@ -21,7 +21,7 @@ function registeredVendorNames(vendorDir) {
     return null;
   }
   var names = new Set();
-  var re = /^\s*path\s*=\s*vendor\/([^\s/]+)\s*$/gm;
+  var re = /^\s*path\s*=\s*"?vendor\/([^\s"/]+)"?\s*(?:[#;].*)?$/gm;
   var m;
   while ((m = re.exec(text)) !== null) names.add(m[1]);
   return names.size > 0 ? names : null;

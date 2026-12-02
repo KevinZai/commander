@@ -157,11 +157,6 @@ fi
 git -C "$INSTALL_DIR" checkout --quiet --detach "$FETCHED"
 git -C "$INSTALL_DIR" submodule update --quiet --init --recursive --depth 1 2>/dev/null \
   || echo -e "  ${AMBER}!${NC} Some vendor submodules could not be fetched; the kit still installs."
-# A vendor dropped by this release can leave its old folder behind on an existing checkout; remove it.
-if [[ -f "$INSTALL_DIR/scripts/prune-retired-vendors.js" ]]; then
-  node "$INSTALL_DIR/scripts/prune-retired-vendors.js" "$INSTALL_DIR" \
-    || echo -e "  ${AMBER}!${NC} A retired vendor folder could not be removed (see above); the kit still installs."
-fi
 
 # ── Verify the checkout ──────────────────────────────────────────────────────
 

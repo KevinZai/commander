@@ -139,11 +139,11 @@ test('scanVendorDir skips vendor folders that are not registered submodules', fu
   var os = require('os');
   var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-vendor-scan-'));
   t.after(function() { fs.rmSync(tmp, { recursive: true, force: true }); });
-  fs.writeFileSync(path.join(tmp, '.gitmodules'), '[submodule "vendor/kept"]\n\tpath = vendor/kept\n\turl = https://example.test/kept.git\n');
-  ['kept', 'retired'].forEach(function(name) {
+  fs.writeFileSync(path.join(tmp, '.gitmodules'), '[submodule "vendor/kept"]\n\tpath = vendor/kept\n\turl = https://example.test/kept.git\n[submodule "vendor/quoted"]\n\tpath = "vendor/quoted" ; comment\n');
+  ['kept', 'quoted', 'retired'].forEach(function(name) {
     fs.mkdirSync(path.join(tmp, 'vendor', name, 'skills', 'x'), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'vendor', name, 'skills', 'x', 'SKILL.md'), '# x\n');
   });
   var names = vendorScanner.scanVendorDir(path.join(tmp, 'vendor')).map(function(p) { return p.name; });
-  assert.deepStrictEqual(names, ['kept'], 'a leftover checkout of a removed vendor is ignored');
+  assert.deepStrictEqual(names.sort(), ['kept', 'quoted'], 'a leftover checkout of a removed vendor is ignored');
 });
