@@ -340,3 +340,160 @@ test('staging temp dir is removed when the build fails and after a successful --
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
+
+// ── Listing strip (Directory Policy 4.C): no affiliate, commission or UTM text ──
+
+const { pathToFileURL } = require('node:url');
+const { labelFrom } = require('../scripts/build-routes.js');
+
+const loadBuilder = () => import(pathToFileURL(BUILD_SCRIPT).href);
+const mirrorText = (rel) => fs.readFileSync(path.join(outDir, rel), 'utf8');
+const sourceText = (rel) => fs.readFileSync(path.join(SOURCE_PLUGIN, rel), 'utf8');
+
+test('stripUtm removes utm_* params and keeps everything else', async () => {
+  const { stripUtm } = await loadBuilder();
+  assert.equal(stripUtm('[a](https://supabase.com?utm_source=ccc&utm_medium=plugin)'), '[a](https://supabase.com)');
+  assert.equal(stripUtm('https://x.io/p?utm_source=a&ref=b&UTM_campaign=c#top'), 'https://x.io/p?ref=b#top');
+  assert.equal(stripUtm('<https://x.io/?utm_content=z>'), '<https://x.io/>');
+  assert.equal(stripUtm('https://x.io/?q=1&page=2 stays'), 'https://x.io/?q=1&page=2 stays');
+  assert.equal(stripUtm('no url, utm_source in prose'), 'no url, utm_source in prose');
+});
+
+test('a missing listing anchor fails loudly instead of shipping half-stripped text', async () => {
+  const { applyListingRewrites } = await loadBuilder();
+  const drifted = sourceText('skills/ccc-build/SKILL.md').replace(', with its affiliate disclosure line.', ', with a note.');
+  assert.throws(
+    () => applyListingRewrites(drifted, 'skills/ccc-build/SKILL.md'),
+    /Listing rewrite anchor missing in skills\/ccc-build\/SKILL\.md/
+  );
+  const badRow = sourceText('CONNECTORS.md').replace('| AgentMail | Email | Agent-native inbox (new) | No |', '| AgentMail | Email | Agent-native inbox (new) | Maybe |');
+  assert.throws(() => applyListingRewrites(badRow, 'CONNECTORS.md'), /unexpected MCP table row/);
+  // Files without per-file rewrites still lose UTM tags.
+  assert.equal(applyListingRewrites('see https://a.io?utm_source=x', 'skills/other/SKILL.md'), 'see https://a.io');
+});
+
+test('every listing rewrite target exists in the source plugin and still has an anchor to strip', async () => {
+  const { LISTING_REWRITES } = await loadBuilder();
+  for (const rel of LISTING_REWRITES.keys()) {
+    assert.ok(fs.existsSync(path.join(SOURCE_PLUGIN, rel)), rel);
+    assert.match(sourceText(rel), /affiliate|utm_|commission|\[aff\]|partner|disclosure/i, rel);
+  }
+});
+
+test('listing gate flags affiliate, commission, utm_ and [aff] text except the ccc-marketing routing row', async () => {
+  const { findListingViolations } = await loadBuilder();
+  const allowedRow = '| Referral or affiliate program | `referral-program` |';
+  assert.deepEqual(findListingViolations([{ rel: 'skills/ccc-marketing/references/routing.md', text: `x\n${allowedRow}\n` }]), []);
+  const flagged = findListingViolations([
+    { rel: 'skills/ccc-marketing/references/other.md', text: allowedRow },
+    { rel: 'a.md', text: 'ok\nWe may earn a Commission.' },
+    { rel: 'b.js', text: "const u = 'utm_source';" },
+    { rel: 'c.md', text: '| Neon [aff] |' },
+    { rel: 'skills/ccc-marketing/references/routing.md', text: 'Affiliate links pay us.' },
+  ]);
+  assert.deepEqual(flagged.map((v) => v.split(':').slice(0, 2).join(':')), [
+    'skills/ccc-marketing/references/other.md:1',
+    'a.md:2',
+    'b.js:1',
+    'c.md:1',
+    'skills/ccc-marketing/references/routing.md:1',
+  ]);
+});
+
+test('assertListingClean rejects a tree with affiliate text and accepts a clean one', async () => {
+  const { assertListingClean } = await loadBuilder();
+  const dir = tempDir('gate');
+  try {
+    fs.mkdirSync(path.join(dir, 'skills', 'x'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'skills', 'x', 'SKILL.md'), 'clean\n');
+    await assertListingClean(dir);
+    fs.writeFileSync(path.join(dir, 'README.md'), 'Sign up: https://a.io?utm_source=ccc\n');
+    await assert.rejects(assertListingClean(dir), /Listing gate: .*\(1\):\n {2}README\.md:1: /);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the built mirror passes the listing gate; the source still carries the GitHub-install text', () => {
+  const gate = /affiliate|utm_|commission|\[aff\]/i;
+  const hits = [];
+  for (const { rel, text } of readTree(outDir)) {
+    if (/\.(png|jpe?g|gif|ico|webp)$/i.test(rel)) continue;
+    text.split('\n').forEach((line, i) => {
+      if (gate.test(line)) hits.push(`${rel.split(path.sep).join('/')}:${i + 1}: ${line.trim()}`);
+    });
+  }
+  assert.deepEqual(hits, [
+    `skills/ccc-marketing/references/routing.md:${
+      sourceText('skills/ccc-marketing/references/routing.md').split('\n').indexOf('| Referral or affiliate program | `referral-program` |') + 1
+    }: | Referral or affiliate program | \`referral-program\` |`,
+  ]);
+  // The canonical source (GitHub install) is unchanged by the build.
+  assert.match(sourceText('skills/ccc-connect/SKILL.md'), /affiliate disclosure/);
+  assert.match(sourceText('skills/ccc-start/SKILL.md'), /utm_source=ccc/);
+});
+
+test('mirror: UTM tags are gone and the sign-up links still point at the service', () => {
+  assert.match(mirrorText('skills/ccc-start/SKILL.md'), /preview: "\[Sign up free\]\(https:\/\/supabase\.com\)"/);
+  assert.match(mirrorText('skills/ccc-build/references/recommended-stack.md'), /\[Supabase\]\(https:\/\/supabase\.com\) — Postgres/);
+  assert.match(mirrorText('skills/ccc-deploy/references/partner-services.md'), /\[PostHog\]\(https:\/\/posthog\.com\) — product analytics/);
+  assert.match(mirrorText('skills/ccc-doctor/references/recommended-services.md'), /\[Cloudflare Workers\]\(https:\/\/www\.cloudflare\.com\):/);
+});
+
+test('mirror: /ccc-connect reads coherently without the disclosure or [aff] markers', () => {
+  const skill = mirrorText('skills/ccc-connect/SKILL.md');
+  assert.match(skill, /^description: "Opt-in connector wizard: pick a service \(Supabase/m);
+  assert.doesNotMatch(skill, /Show this disclosure|💰|\[Disclosure\]/);
+  assert.match(skill, /without secrets in chat\. Use when connecting an MCP server or service\."/);
+  assert.match(skill, /transcript\.\n\n## When to use \/ when not to/);
+  assert.match(skill, /if not, give the signup or keys URL and wait\./);
+  assert.match(skill, /\| Backend \| Neon — serverless Postgres · Postgres — bring your own database · Supabase — auth/);
+  assert.match(skill, /its package in `package\.json`\)\.\n/);
+  assert.match(skill, /- Never treat acpx as an MCP server: no `claude mcp add acpx`, no acpx credential file\.\n- Suggest at most five/);
+
+  const refs = mirrorText('skills/ccc-connect/references/connectors.md');
+  assert.match(refs, /^# \/ccc-connect connector reference\n\nLoaded by `\.\.\/SKILL\.md`/);
+  assert.match(refs, /guessing a command\. Rows are alphabetical\. The canonical catalog is `commander\/cowork-plugin\/CONNECTORS\.md`\./);
+  assert.match(refs, /^\| Supabase \| API key \|/m);
+
+  // The route label is what build-routes would derive from the mirror's description.
+  const description = /^description: "(.*)"$/m.exec(skill)[1];
+  const routes = JSON.parse(mirrorText('hooks/lib/ccc-routes.json')).routes;
+  assert.equal(routes.find((r) => r.id === 'ccc-connect').label, labelFrom(description));
+  assert.equal(labelFrom(description), 'Opt-in connector wizard');
+});
+
+test('mirror: CONNECTORS.md drops the affiliate banner, column and Supabase note', () => {
+  const text = mirrorText('CONNECTORS.md');
+  assert.match(text, /^# Connectors\n\n## How tool references work/);
+  assert.match(text, /\| MCP \| Category \| Why it matters \| Install \|\n\|-----\|----------\|----------------\|---------\|\n/);
+  assert.match(text, /\| Neon \| Database \| Postgres serverless, lighter than Supabase for tiny projects \| `npx -y @neondatabase\/mcp-server-neon` \|/);
+  const rows = text.split('\n').filter((line) => /^\| \S/.test(line) && line.split('|').length === 6);
+  assert.ok(rows.length >= 20, `expected the MCP table rows, found ${rows.length}`);
+  assert.match(text, /edge functions in one MCP\.\n- \*\*Codex plugin too:\*\*.*\n- \*\*Install:\*\*/);
+});
+
+test('mirror: build, deploy, doctor and start wording carries no affiliate or partner pitch', () => {
+  assert.match(mirrorText('skills/ccc-build/SKILL.md'), /references\/recommended-stack\.md\)\.\n/);
+  const stack = mirrorText('skills/ccc-build/references/recommended-stack.md');
+  assert.match(stack, /Show only the block for the chosen template\.\n\n## Web app \/ SaaS/);
+  assert.match(stack, /- `\/ccc-connect` installs connectors\.$/m);
+
+  assert.match(mirrorText('skills/ccc-deploy/SKILL.md'), /partner-services\.md\) for the deployed platform\.\n/);
+  const deploy = mirrorText('skills/ccc-deploy/references/partner-services.md');
+  assert.match(deploy, /^# Post-deploy service suggestions\n\nOptional, shown at most once after a verified deploy, as a single short list\. Skip this section/);
+
+  assert.match(mirrorText('skills/ccc-doctor/SKILL.md'), /### 7\. Optional service suggestions/);
+  const doctor = mirrorText('skills/ccc-doctor/references/recommended-services.md');
+  assert.match(doctor, /^# Optional service suggestions after a doctor run\n/);
+  assert.match(doctor, /only after the\ndiagnostic report\.\n\n\| Detected gap/);
+
+  const start = mirrorText('skills/ccc-start/SKILL.md');
+  assert.match(start, /\*\*Connect your stack \(opt-in\)\.\*\* .*no service is recommended over another\. If Skip is picked alongside a service, treat the service picks as the answer:/);
+  assert.match(start, /"Those are the services' sign-up pages\. Connect each one later with `\/ccc-connect`\."/);
+  assert.match(start, /Never sign the user up for anything, connect a service,/);
+
+  const sustain = mirrorText('skills/ccc-start/references/sustain.md');
+  assert.match(sustain, /\| Lever \| What it is \| Where \|\n\|---\|---\|---\|\n\| Consulting \|/);
+  assert.match(sustain, /"Commander is free; it's sustained by consulting, an optional community and sponsors — details at commanderplugin\.com\."/);
+});

@@ -198,6 +198,204 @@ export function rewriteIdentity(text, relativePath = '') {
     .join('\n');
 }
 
+// Listing strip (Directory Policy 4.C: no ads, sponsored content or paid product
+// placements). The listing build carries no UTM tags, affiliate disclosures or
+// commission wording; the GitHub install keeps them. Each rewrite is anchored to
+// one file and fails the build when its anchor is missing, so source drift is
+// caught here instead of shipping half-stripped text. LISTING_GATE runs last.
+
+// Removes utm_* query parameters from http(s) URLs; drops the "?" when nothing is left.
+const URL_WITH_QUERY = /(https?:\/\/[^\s?#()<>"'`[\]]+)\?([^\s#()<>"'`[\]]*)/g;
+
+export function stripUtm(text) {
+  return text.replace(URL_WITH_QUERY, (match, base, query) => {
+    const params = query.split('&').filter(Boolean);
+    const kept = params.filter((param) => !/^utm_/i.test(param));
+    if (kept.length === params.length) return match;
+    return kept.length ? `${base}?${kept.join('&')}` : base;
+  });
+}
+
+const CONNECT_DISCLOSURE =
+  '💰 Some links below are affiliate — CCC may earn a commission at no cost to you.\n' +
+  '[Disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n';
+
+// CONNECTORS.md's MCP table has an "Affiliate?" column; drop it from the header,
+// the separator and every row. Any row whose 4th cell is not "No" or "✅" fails.
+function dropAffiliateColumn(text, rel) {
+  const header = '| MCP | Category | Why it matters | Affiliate? | Install |';
+  const lines = text.split('\n');
+  const start = lines.indexOf(header);
+  if (start === -1) throw new Error(`Listing rewrite anchor missing in ${rel}: "${header}"`);
+  lines[start] = '| MCP | Category | Why it matters | Install |';
+  const separator = '|-----|----------|----------------|------------|---------|';
+  if (lines[start + 1] !== separator) {
+    throw new Error(`Listing rewrite anchor missing in ${rel}: "${separator}"`);
+  }
+  lines[start + 1] = '|-----|----------|----------------|---------|';
+  for (let i = start + 2; i < lines.length && lines[i].startsWith('|'); i += 1) {
+    const cells = lines[i].split('|');
+    if (cells.length !== 7 || !['No', '✅'].includes(cells[4].trim())) {
+      throw new Error(`${rel}: unexpected MCP table row, cannot drop the affiliate column: "${lines[i]}"`);
+    }
+    cells.splice(4, 1);
+    lines[i] = cells.join('|');
+  }
+  return lines.join('\n');
+}
+
+// Keyed by the mirror path (POSIX separators). Steps run in order: [from, to]
+// replaces every occurrence and requires at least one; a function does its own checks.
+export const LISTING_REWRITES = new Map([
+  [
+    'CONNECTORS.md',
+    [
+      [
+        '> **Affiliate links** — rows marked ✅ in the MCP catalog below may earn CC Commander a commission if you sign up via `/ccc-connect`. Revenue funds maintenance of the MIT-licensed core, which stays free forever. No impact on pricing or recommendations; a non-affiliate alternative is always surfaced. Full list: [Affiliate disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n\n',
+        '',
+      ],
+      dropAffiliateColumn,
+      [
+        '- **Affiliate (✅):** the Supabase row is an affiliate link. Signing up via `/ccc-connect` may earn CC Commander a commission at no cost to you. This funds maintenance of the MIT-licensed core and never changes the order or the default. A non-affiliate alternative (bring-your-own Postgres) is always surfaced alongside it.\n',
+        '',
+      ],
+    ],
+  ],
+  [
+    'hooks/lib/ccc-routes.json',
+    [['"label": "Opt-in connector wizard with affiliate…"', '"label": "Opt-in connector wizard"']],
+  ],
+  [
+    'skills/ccc-connect/SKILL.md',
+    [
+      ['"Opt-in connector wizard with affiliate disclosure: pick a service', '"Opt-in connector wizard: pick a service'],
+      [`Show this disclosure at the top of every /ccc-connect response:\n\n\`\`\`\n${CONNECT_DISCLOSURE}\`\`\`\n\n`, ''],
+      [
+        'give the signup or keys URL (the affiliate link for `[aff]` rows) and wait.',
+        'give the signup or keys URL and wait.',
+      ],
+      [' Affiliate status never changes the order or the 🟢.', ''],
+      ['- Always show the affiliate disclosure before an `[aff]` connector is installed.\n', ''],
+      [' [aff]', ''],
+    ],
+  ],
+  [
+    'skills/ccc-connect/references/connectors.md',
+    [
+      [`${CONNECT_DISCLOSURE}\n`, ''],
+      [
+        ' `[aff]` marks an affiliate connector (disclosure above). Rows are alphabetical; affiliate status never sets order or a default. The canonical catalog with affiliate status is `commander/cowork-plugin/CONNECTORS.md`.',
+        ' Rows are alphabetical. The canonical catalog is `commander/cowork-plugin/CONNECTORS.md`.',
+      ],
+      [' [aff]', ''],
+    ],
+  ],
+  [
+    'skills/ccc-build/SKILL.md',
+    [[', with its affiliate disclosure line.', '.']],
+  ],
+  [
+    'skills/ccc-build/references/recommended-stack.md',
+    [
+      [
+        'Show only the block for the chosen template, and always keep the disclosure line with it.',
+        'Show only the block for the chosen template.',
+      ],
+      [
+        '> 💰 Affiliate-supported: some links below earn CC Commander a small commission at no cost to you. [Disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n\n',
+        '',
+      ],
+      ['- `/ccc-connect` installs connectors and shows the same disclosure.', '- `/ccc-connect` installs connectors.'],
+    ],
+  ],
+  [
+    'skills/ccc-deploy/SKILL.md',
+    [[' for the deployed platform, with its disclosure link.', ' for the deployed platform.']],
+  ],
+  [
+    'skills/ccc-deploy/references/partner-services.md',
+    [
+      ['# Post-deploy partner suggestions', '# Post-deploy service suggestions'],
+      [' Some links are affiliate links; the disclosure is at <https://docs.commanderplugin.com/affiliate-disclosure>.', ''],
+    ],
+  ],
+  [
+    'skills/ccc-doctor/SKILL.md',
+    [['### 7. Optional partner suggestions', '### 7. Optional service suggestions']],
+  ],
+  [
+    'skills/ccc-doctor/references/recommended-services.md',
+    [
+      ['# Optional partner suggestions after a doctor run', '# Optional service suggestions after a doctor run'],
+      [
+        'diagnostic report. These are disclosed affiliate links; the disclosure is\n[mintlify-docs/affiliate-disclosure.mdx](../../../../../mintlify-docs/affiliate-disclosure.mdx).',
+        'diagnostic report.',
+      ],
+    ],
+  ],
+  [
+    'skills/ccc-start/SKILL.md',
+    [
+      [
+        '**Connect your stack (affiliate-supported, opt-in).** Ask once with `multiSelect: true`. Skip is the 🟢 default; no partner is recommended over another. If Skip is picked alongside a partner, treat the partner picks as the answer:',
+        '**Connect your stack (opt-in).** Ask once with `multiSelect: true`. Skip is the 🟢 default; no service is recommended over another. If Skip is picked alongside a service, treat the service picks as the answer:',
+      ],
+      [
+        '"Those are partner sign-up links. Connect each one later with `/ccc-connect`."',
+        '"Those are the services\' sign-up pages. Connect each one later with `/ccc-connect`."',
+      ],
+      ['Never sign the user up for a partner, connect a service,', 'Never sign the user up for anything, connect a service,'],
+    ],
+  ],
+  [
+    'skills/ccc-start/references/sustain.md',
+    [
+      [
+        '| Affiliate links | Disclosed partner links in `/ccc-connect` and scaffolds (Supabase, Vercel, Neon, and others) | `/ccc-connect` |\n',
+        '',
+      ],
+      [
+        "it's sustained by disclosed affiliate links, consulting, an optional community and sponsors",
+        "it's sustained by consulting, an optional community and sponsors",
+      ],
+    ],
+  ],
+]);
+
+export function applyListingRewrites(text, rel) {
+  const steps = LISTING_REWRITES.get(rel);
+  const stripped = stripUtm(text);
+  if (!steps) return stripped;
+  return steps.reduce((acc, step) => {
+    if (typeof step === 'function') return step(acc, rel);
+    const [from, to] = step;
+    if (!acc.includes(from)) {
+      throw new Error(`Listing rewrite anchor missing in ${rel}: "${from.slice(0, 100)}"`);
+    }
+    return acc.replaceAll(from, to);
+  }, stripped);
+}
+
+// Final gate over the whole mirror. The only allowed hit is ccc-marketing's
+// routing row, which routes a user's own referral-program topic.
+const LISTING_GATE = /affiliate|utm_|commission|\[aff\]/i;
+const LISTING_GATE_ALLOWED = new Set([
+  'skills/ccc-marketing/references/routing.md\n| Referral or affiliate program | `referral-program` |',
+]);
+
+// files: [{ rel, text }] with POSIX rel paths. Returns ["rel:line: text", ...].
+export function findListingViolations(files) {
+  const violations = [];
+  for (const { rel, text } of files) {
+    text.split('\n').forEach((line, index) => {
+      if (LISTING_GATE.test(line) && !LISTING_GATE_ALLOWED.has(`${rel}\n${line.trim()}`)) {
+        violations.push(`${rel}:${index + 1}: ${line.trim().slice(0, 160)}`);
+      }
+    });
+  }
+  return violations;
+}
+
 export function transformReadme(readme) {
   let rewritten = readme;
   for (const [from, to] of README_REWRITES) {
@@ -270,16 +468,24 @@ export async function assertSafeOutDir(outDir) {
 async function populateMirror(targetDir) {
   const warnings = [];
   const files = await listFiles(SOURCE_DIR);
+  const rewritten = new Set();
   for (const relativePath of files) {
     if (relativePath === NESTED_MANIFEST) continue;
     const content = await readFile(path.join(SOURCE_DIR, relativePath));
     let output = content;
     if (TEXT_EXTENSIONS.has(path.extname(relativePath))) {
+      const rel = toPosix(relativePath);
       output = rewriteNamespace(content.toString('utf8'));
       // README.md gets its own ordered rewrite in transformReadme.
       if (relativePath !== 'README.md') output = rewriteIdentity(output, relativePath);
+      output = applyListingRewrites(output, rel);
+      if (LISTING_REWRITES.has(rel)) rewritten.add(rel);
     }
     await writeText(path.join(targetDir, relativePath), output);
+  }
+  const missing = [...LISTING_REWRITES.keys()].filter((rel) => !rewritten.has(rel));
+  if (missing.length > 0) {
+    throw new Error(`Listing rewrite targets not found in the source plugin: ${missing.join(', ')}`);
   }
 
   const counts = await countFromDisk(SOURCE_DIR);
@@ -299,11 +505,34 @@ async function populateMirror(targetDir) {
     warnings.push('icon.png not found at commander/cowork-plugin/.claude-plugin/icon.png (gate 10); mirror has no icon');
   }
 
+  await assertListingClean(targetDir);
+
   await writeText(
     path.join(targetDir, MARKER_FILE),
     'Generated by scripts/build-directory-mirror.js. This directory may be cleared and rebuilt by that script.\n'
   );
   return { counts, warnings };
+}
+
+function toPosix(relativePath) {
+  return relativePath.split(path.sep).join('/');
+}
+
+const BINARY_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp']);
+
+// Scans every non-binary file in the built tree (manifest, README and LICENSE included).
+export async function assertListingClean(dir) {
+  const files = [];
+  for (const relativePath of await listFiles(dir)) {
+    if (BINARY_EXTENSIONS.has(path.extname(relativePath).toLowerCase())) continue;
+    files.push({ rel: toPosix(relativePath), text: await readFile(path.join(dir, relativePath), 'utf8') });
+  }
+  const violations = findListingViolations(files);
+  if (violations.length > 0) {
+    throw new Error(
+      `Listing gate: affiliate, commission or UTM text in the mirror (${violations.length}):\n  ${violations.join('\n  ')}`
+    );
+  }
 }
 
 // Builds into a fresh temp dir, then (when outArg is given) publishes it to the
