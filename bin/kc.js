@@ -165,7 +165,6 @@ if (flags.includes('--update')) {
     if (branchUpd) {
       console.log('  Pulling latest ' + branchUpd + '...');
       runUpd('git', ['-C', repoDir, 'pull', '--ff-only', '--recurse-submodules']);
-      runUpd('git', ['-C', repoDir, 'submodule', 'update', '--init', '--recursive']);
     } else {
       // A pinned checkout (install-remote.sh checks out a release tag): move to CCC_REF, or the newest vX.Y.Z tag
       // on origin. The same checks as install-remote.sh run before the installer: origin is the CC Commander
@@ -218,13 +217,6 @@ if (flags.includes('--update')) {
       console.log('  Checking out ' + refUpd + '...');
       runUpd('git', ['-C', repoDir, 'checkout', '--quiet', '--detach', fetchedUpd]);
       runUpd('git', ['-C', repoDir, 'submodule', 'update', '--init', '--recursive']);
-    }
-    // MIT-only policy, on both update paths: vendor submodules are checked out without font files. A failure is
-    // reported by name and does not stop the update (Commander never uses those files).
-    var stripFonts = path.join(repoDir, 'scripts', 'vendor-strip-fonts.sh');
-    if (fs.existsSync(stripFonts)) {
-      var stripRes = require('child_process').spawnSync('bash', [stripFonts, repoDir], { stdio: 'inherit' });
-      if (stripRes.status !== 0) console.log('  ! Vendor font files could not all be removed; see the list above.');
     }
     console.log('  Commit: ' + outUpd('git', ['-C', repoDir, 'rev-parse', 'HEAD']));
     console.log('  Reinstalling...');
