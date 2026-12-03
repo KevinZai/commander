@@ -95,7 +95,9 @@ export async function resetCount(input = {}) {
   if (!existsSync(COST_FILE) && (await journalSize(COST_FILE)) === 0) return false;
   await updateJson(COST_FILE, async () => ({
     toolCalls: 0, journaled: await journalSize(COST_FILE), estimatedCost: 0, sessionId: key, startedAt: new Date().toISOString(),
-  }), { requireLock: true, waitMs: 1000 });
+  // Waits past atomic-json's 2 s stale-lock limit, so a lock left by a run that died mid-update is broken
+  // rather than leaving the old count in place.
+  }), { requireLock: true, waitMs: 2500 });
   return true;
 }
 

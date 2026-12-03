@@ -242,9 +242,24 @@ describe('tool-call count restarts each session', () => {
     assert.equal(readCost('cnt-c').toolCalls, 1);
   });
 
+  it('a resume breaks a stale lock left by a run that died mid-update', () => {
+    const file = path.join(SESSIONS, 'active-cost-cnt-d.json');
+    fs.writeFileSync(file, JSON.stringify({ toolCalls: 2, estimatedCost: 0.02 }));
+    fs.writeFileSync(`${file}.lock`, '');
+    const past = new Date(Date.now() - 10_000);
+    fs.utimesSync(`${file}.lock`, past, past);
+    start('cnt-d', 'resume');
+    assert.equal(readCost('cnt-d').toolCalls, 0);
+  });
+
   it('the archive of a resumed run holds only that run\'s calls', () => {
     runHook('session-save.js', { session_id: 'cnt-b', hook_event_name: 'SessionEnd' });
     assert.ok(!fs.existsSync(path.join(SESSIONS, 'active-cost-cnt-b.json')), 'counter cleared at end');
+    const archives = fs.readdirSync(SESSIONS).filter((f) => /^\d{4}-\d{2}-\d{2}-.*\.json$/.test(f))
+      .map((f) => JSON.parse(fs.readFileSync(path.join(SESSIONS, f), 'utf8')))
+      .filter((a) => a.sessionId === 'cnt-b' && a.status === 'complete');
+    assert.equal(archives.length, 1);
+    assert.equal(archives[0].toolCalls, 1, 'the archive counts only the resumed run');
     start('cnt-b', 'resume');
     assert.ok(!fs.existsSync(path.join(SESSIONS, 'active-cost-cnt-b.json')), 'nothing to reset after a clean end');
     call('cnt-b');

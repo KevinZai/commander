@@ -97,7 +97,7 @@ async function main() {
   // The tool-call count restarts each session, including a resumed one (CC-2238). Runs before any tool call
   // of this session; a failed reset leaves the old count and never blocks the session start.
   try {
-    const { resetCount } = await import(join(__dirname, '../cost-tracker.js'));
+    const { resetCount } = await import('../cost-tracker.js');
     await resetCount(input);
   } catch (err) {
     if (process.env.CCC_ORCH_VERBOSE === '1') process.stderr.write(`[orchestrator] cost reset failed: ${err.message}\n`);
