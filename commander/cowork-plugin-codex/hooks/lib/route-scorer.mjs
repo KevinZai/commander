@@ -241,7 +241,10 @@ function blankQuoted(text) {
   // Does a run of exactly n backticks close the span later in this paragraph? If not, the opening run is
   // literal text (CommonMark), not the start of a code span.
   const closesLater = (idx, n) => {
-    for (let k = idx + 1; k < lines.length && lines[k].trim(); k++) if (findRun(lines[k], 0, n) >= 0) return true;
+    // The paragraph ends at a blank line or at a line that starts a new block (heading, list item, rule, quote, fence).
+    for (let k = idx + 1; k < lines.length && lines[k].trim() && !BLOCK_START.test(lines[k]) && !/^ {0,3}(?:>|`{3,}|~{3,})/.test(lines[k]); k++) {
+      if (findRun(lines[k], 0, n) >= 0) return true;
+    }
     return false;
   };
   let lineNo = -1;

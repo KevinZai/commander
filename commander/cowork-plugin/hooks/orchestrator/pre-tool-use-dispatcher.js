@@ -32,7 +32,7 @@
  * on its own after that. Input that is not a JSON object is denied. The subagent router runs only for
  * Agent/Task calls, after the decision, and never changes it.
  */
-import { fork } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/code-mode.mjs';
@@ -115,7 +115,16 @@ export class Runner {
   }
 
   static drop(c) {
-    try { if (process.platform !== 'win32' && c.pid) process.kill(-c.pid, 'SIGKILL'); else c.kill('SIGKILL'); } catch { try { c.kill('SIGKILL'); } catch {} }
+    try {
+      if (process.platform === 'win32' && c.pid) {
+        // No process groups on Windows: taskkill /T ends the child and everything it started.
+        spawn('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, detached: true }).unref();
+      } else if (c.pid) {
+        process.kill(-c.pid, 'SIGKILL');
+      } else {
+        c.kill('SIGKILL');
+      }
+    } catch { try { c.kill('SIGKILL'); } catch {} }
     try { c.disconnect(); } catch {}
     c.unref();
   }

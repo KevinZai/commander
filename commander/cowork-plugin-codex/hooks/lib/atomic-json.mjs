@@ -53,9 +53,10 @@ async function acquire(lockFile, { waitMs, staleMs }) {
 async function lockOwner(lockFile) {
   let pid;
   try { pid = Number(String(await readFile(lockFile, 'utf8')).trim().split(':')[0]); } catch { return 'unknown'; }
-  if (!Number.isInteger(pid) || pid <= 0) return 'unknown';
+  // Beyond any OS's pid range (Linux caps at 2^22, macOS lower): not a real owner, so it ages out.
+  if (!Number.isInteger(pid) || pid <= 0 || pid > 4194304) return 'unknown';
   if (pid === process.pid) return 'live';
-  try { process.kill(pid, 0); return 'live'; } catch (err) { return err?.code === 'ESRCH' ? 'gone' : 'live'; }
+  try { process.kill(pid, 0); return 'live'; } catch (err) { return err?.code === 'ESRCH' ? 'gone' : err?.code === 'EPERM' ? 'live' : 'unknown'; }
 }
 
 /** Write JSON through a unique temp file and rename, so a concurrent reader sees the old or the new file, never half. */
