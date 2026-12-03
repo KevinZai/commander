@@ -219,9 +219,9 @@ const WINDOW_STEP = 450;
 // A heading, list item or thematic break: it ends a blockquote's lazy continuation.
 const BLOCK_START = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+]\s|\d{1,9}[.)]\s|(?:[-*_]\s*){3,}$)/;
 // A line that ends a paragraph (so an open code span cannot close past it): a heading, a setext underline, a
-// non-empty bullet, an ordered item numbered 1 (CommonMark: no other number interrupts a paragraph), a rule,
+// non-empty bullet, an ordered item numbered 1 (or 01, 001...: CommonMark lets no other start interrupt a paragraph), a rule,
 // a blockquote or a fence.
-const PARA_BREAK = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+][ \t]+\S|1[.)][ \t]+\S|(?:[-*_][ \t]*){3,}$|=+[ \t]*$|-+[ \t]*$|>|`{3,}|~{3,})/;
+const PARA_BREAK = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+][ \t]+\S|0{0,8}1[.)][ \t]+\S|(?:[-*_][ \t]*){3,}$|=+[ \t]*$|-+[ \t]*$|>|`{3,}|~{3,})/;
 // Index of the next run of exactly n backticks at or after from, or -1. A code span of N backticks closes
 // only on a run of exactly N.
 function findRun(line, from, n) {
@@ -235,7 +235,7 @@ function findRun(line, from, n) {
 // collapsing whitespace, so a long paste cannot push the request out.
 function blankQuoted(text) {
   const blank = (m) => m.replace(/[^\n]/g, ' ');
-  const lines = String(text || '').replace(/<pasted_content[\s\S]*?(<\/pasted_content[^>]*>|$)/g, blank).split('\n');
+  const lines = String(text || '').replace(/<pasted_content[\s\S]*?(<\/pasted_content[^>]*>|$)/g, blank).split(/\r?\n/);
   let fence = null; // { ch, len } of the open fence
   let quote = false; // inside a blockquote paragraph (lazy continuation lines count)
   let code = false; // inside an indented code block

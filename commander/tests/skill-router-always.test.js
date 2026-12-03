@@ -700,37 +700,32 @@ test('follow-up to #300: rules text required, backtick lookahead stops at a bloc
   }
 });
 
-test('follow-up to #326 review: paragraph breaks, taskkill path, guarded lock break', async () => {
+test('follow-up to #326 review: paragraph breaks, taskkill path, lock re-check', async () => {
   const { scoreTask } = await import('../cowork-plugin/hooks/lib/route-scorer.mjs');
   const testing = (t) => scoreTask(t, routes).some((c) => c.route.id === 'ccc-testing');
   // "2." cannot interrupt a paragraph, so the span runs on and its text stays quoted.
   assert.equal(testing('See `npm run\n2. apples write unit tests for the cart reducer` here.'), false);
-  // "1." and a setext underline end the paragraph, so the backtick is literal and the request is read.
-  assert.equal(testing('Use a ` here.\n1. Write unit tests for the cart reducer ` x'), true);
-  assert.equal(testing('Use a ` here\n===\nWrite unit tests for the cart reducer ` x'), true);
+  // "1." / "01.", a setext underline and a rule end the paragraph (LF or CRLF), so the backtick is literal.
+  for (const brk of ['1. go', '01. go', '===', '***']) {
+    for (const nl of ['\n', '\r\n']) {
+      assert.equal(testing(`See \`npm run${nl}${brk}${nl}write unit tests for the cart reducer\` here.`), true, JSON.stringify(brk + nl));
+    }
+  }
 
   const src = readFileSync(join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js'), 'utf8');
-  assert.ok(/'System32', 'taskkill\.exe'/.test(src) && !/spawn\('taskkill'/.test(src), 'taskkill by absolute path');
-  assert.ok(src.includes("tk.on('error'") && src.includes("tk.on('exit'"), 'taskkill failure falls back to killing the child');
+  assert.ok(src.includes("'System32', 'taskkill.exe'") && /spawnSync\(/.test(src) && !/spawn\('taskkill'/.test(src), 'taskkill by absolute path, synchronously');
+  assert.ok(src.includes('/^[A-Za-z]:\\\\/'), 'only a drive-absolute SystemRoot is used');
 
   const { updateJson } = await import('../cowork-plugin/hooks/lib/atomic-json.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'ccc-guard-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ccc-reclaim-'));
   try {
     const f = join(dir, 'c.json');
-    // A dead owner's lock, broken by many waiters at once: every increment is still counted exactly once.
+    // A dead owner's lock, broken while many waiters race: every increment is still counted exactly once.
     writeFileSync(`${f}.lock`, '4194303:dead');
     const inc = () => updateJson(f, (cur) => ({ n: (cur.n || 0) + 1 }), { requireLock: true, waitMs: 5000 });
     await Promise.all(Array.from({ length: 20 }, inc));
     assert.equal(JSON.parse(readFileSync(f, 'utf8')).n, 20);
     assert.equal(existsSync(`${f}.lock`), false, 'lock released');
-    assert.equal(existsSync(`${f}.lock.guard`), false, 'guard released');
-    // A guard left by a writer that died ages out.
-    writeFileSync(`${f}.lock.guard`, '');
-    const { utimesSync } = await import('node:fs');
-    const old = new Date(Date.now() - 10000);
-    utimesSync(`${f}.lock.guard`, old, old);
-    assert.equal((await inc()).locked, true);
-    assert.equal(existsSync(`${f}.lock.guard`), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

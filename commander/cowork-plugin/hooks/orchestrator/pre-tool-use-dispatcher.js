@@ -32,7 +32,7 @@
  * on its own after that. Input that is not a JSON object is denied. The subagent router runs only for
  * Agent/Task calls, after the decision, and never changes it.
  */
-import { fork, spawn } from 'node:child_process';
+import { fork, spawnSync } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { win32 } from 'node:path';
@@ -131,22 +131,19 @@ export class Runner {
 
   /**
    * Windows has no process groups: taskkill /T ends the child and everything it started. The system copy is
-   * called by absolute path (never a PATH lookup). If it cannot start, fails, or takes over 1 s, the child
-   * itself is killed. Nothing here keeps this process alive.
+   * run by an absolute drive path (never a PATH lookup, a UNC share or a root-relative path), synchronously
+   * with a 1 s limit, so it is finished before this process answers and exits. If it can't run, fails or
+   * times out, the handler process itself is killed.
    */
   static treeKill(c) {
-    const fallback = () => { try { c.kill('SIGKILL'); } catch {} };
-    const root = [process.env.SystemRoot, process.env.windir].find((r) => r && win32.isAbsolute(r)) || 'C:\\Windows';
-    const exe = win32.join(root, 'System32', 'taskkill.exe');
-    let tk;
+    const root = [process.env.SystemRoot, process.env.windir].find((r) => /^[A-Za-z]:\\/.test(r || '')) || 'C:\\Windows';
+    let ok = false;
     try {
-      tk = spawn(exe, ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, shell: false });
-    } catch { fallback(); return; }
-    const timer = setTimeout(() => { try { tk.kill(); } catch {} fallback(); }, 1000);
-    timer.unref();
-    tk.on('error', () => { clearTimeout(timer); fallback(); });
-    tk.on('exit', (code) => { clearTimeout(timer); if (code !== 0) fallback(); });
-    tk.unref();
+      const r = spawnSync(win32.join(root, 'System32', 'taskkill.exe'), ['/PID', String(c.pid), '/T', '/F'],
+        { stdio: 'ignore', windowsHide: true, shell: false, timeout: 1000 });
+      ok = !r.error && r.status === 0;
+    } catch {}
+    if (!ok) { try { c.kill('SIGKILL'); } catch {} }
   }
 
   kill() {
