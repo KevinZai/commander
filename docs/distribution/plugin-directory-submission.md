@@ -26,7 +26,7 @@ Two risks to settle before pressing Submit:
 Plan, in order:
 
 1. Claude finishes the listing-only changes: the affiliate and UTM strip in the mirror builder (risk 1, built), the lane-name cleanup, the screenshots under "Listing, screenshots, copy", and whatever Kevin decides about the remaining service suggestions. Do not publish from `v8.1.8`: that tag predates these changes, so its mirror still carries affiliate and UTM content and operator lane names.
-2. Kevin creates the public repo `KevinZai/cc-commander-plugin` with one initial commit on `main` (a README is enough; the workflow runs `git clone --branch main`, which fails on an empty repo) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). Kevin also picks the icon (`assets/marketplace/composer-icon.svg` or `assets/marketplace/logo.svg`; it can be set once) and confirms the telemetry retention answer.
+2. Kevin creates the public repo `KevinZai/cc-commander-plugin` with one initial commit on `main` (a README is enough; the workflow runs `git clone --branch main`, which fails on an empty repo) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). The icon and the retention answer are settled (Dec 3): the icon is `commander/cowork-plugin/.claude-plugin/icon.png`, declared in `plugin.json` (CC-2233), and the retention answer is below.
 3. Before any tag, build the release candidate locally from the exact commit to be tagged: `node scripts/build-directory-mirror.js --out <dir>` (it fails on leftover affiliate, commission or UTM text), `claude plugin validate <dir> --strict`, a secret scan of `<dir>`, and `grep -raiE 'affiliate|utm_|commission' <dir>` showing only the `/ccc-marketing` referral-program row. The public push happens only after all four pass.
 4. With Kevin's go-ahead for the tag, release that commit as the next patch version through the release gate; the green Release run publishes the mirror. Confirm the mirror repo's latest commit message (`Mirror KevinZai/commander <tag> (<sha>)`) names that tag and that a clone matches the local build, excluding only the local `.cc-commander-mirror` marker file (the publisher removes it).
 5. Kevin opens claude.ai/directory/manage, Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, plugin path empty, branch `main`, and presses Validate only. Paste the findings into the project thread.
@@ -142,7 +142,7 @@ Answers drawn from the README "Data & network" table and `PRIVACY.html`:
 |---|---|
 | Reads or stores personal data | Local state only: shared state (session records, knowledge base, analytics logs, `config.json`) under `<config dir>/commander/` (`~/.claude/commander/` by default), and hook-private state (nudge markers, routing state) under `${CLAUDE_PLUGIN_DATA}` when the host sets it. One optional credential: the `mcp_token` userConfig value, marked sensitive, which Claude Code keeps in the user's credential store rather than `settings.json` and which is sent only as the bearer token to the hosted MCP endpoint. No other credentials are read; the secret-leak guard blocks key literals in tool input. |
 | Sends data to other services | Off by default: usage events (anonymous id, hook and skill names, timings, and a once-per-install `first_result` event naming the flagship skill and the seconds since first run) to `mcp.commanderplugin.com`, only when telemetry is turned on (`CCC_TELEMETRY=1` or the `telemetry` userConfig option). The hosted endpoint does not accept `first_result` yet (CC-2194). On by default: a session-start update check (GET of the public `plugin.json`; `CCC_OFFLINE=1` disables it) and the bundled MCP servers fetched through `npx -y` from npm. Opt-in: CI status through the user's own `gh` login. |
-| Retention | Not stated in the repo. Kevin to confirm the analytics retention setting before answering. |
+| Retention | None on the server. The hosted endpoint validates each telemetry event, adds it to in-memory aggregate counters that hold no device id or properties and reset when the process restarts, and discards it; the rate limiter keeps the anonymous id and batch timestamps in memory for up to an hour (`apps/mcp-server-cloud/src/routes/events.ts`). Local state stays on the user's machine until they delete it. |
 | Intended for people under 18 | No; a developer tool. |
 | Safety posture | The permission gate denies every force-push and remote-delete form; PR workflows open drafts and merge only through the full gate; `"disableAllHooks": true` turns all hooks off. |
 
@@ -153,7 +153,7 @@ The scan flags undisclosed behavior. Keep the README and these answers identical
 | Item | State | Evidence |
 |---|---|---|
 | Short and long listing copy | todo (drafted) | `listing-copy.md`. The mirror builder writes its own description; keep the two aligned and free of the word "Fable". |
-| Icon (can be set once) | todo | Candidates: `assets/marketplace/composer-icon.svg`, `assets/marketplace/logo.svg`. Kevin picks. |
+| Icon (can be set once) | done | `commander/cowork-plugin/.claude-plugin/icon.png`, declared as `icon` in `plugin.json` (CC-2233, decided Dec 3). |
 | Screenshots | todo | Not a portal requirement, but the listing shows the README. Existing: `docs/assets/screenshots/main-menu.png`, `dashboard.png`, `cockpit-footer.png`, `cockpit-status.png`, plus GIFs. Needed: one capture each of `/ccc-start`, the `/ccc-xray` scorecard, the `/ccc-plan` plan pane, a `/ccc-build` verified scaffold, a `/ccc-review` report and the `/ccc-ship` GO/CAUTION/NO-GO scorecard. `scripts/marketplace-screenshot-capture.js` exists. |
 | Support, docs, privacy, terms URLs | done | All four are in `plugin.json`; check the pages match the README. |
 | Directory Policy and Terms read and accepted | todo | Kevin, in the portal (four acknowledgements). |
@@ -170,4 +170,4 @@ Limits: 10 submissions per organization per 24 hours; one submission per reposit
 
 ## Todo summary
 
-Directory route: create the mirror repo and secret; pick the icon; capture and embed screenshots; run the portal Validate and fix findings; accept the directory policy; confirm telemetry retention; run the local install and the eval.
+Directory route: create the mirror repo and secret; capture and embed screenshots; run the portal Validate and fix findings; accept the directory policy; run the local install and the eval.
