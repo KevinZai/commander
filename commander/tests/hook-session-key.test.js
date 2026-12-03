@@ -20,6 +20,9 @@ after(() => fs.rmSync(HOME, { recursive: true, force: true }));
 function runHook(file, input, env = {}) {
   const baseEnv = { ...process.env, HOME, USERPROFILE: HOME, MCP_DISABLED: '1', ...env };
   delete baseEnv.CLAUDE_SESSION_ID;
+  // Lane variables win over HOME (commander/lib/lane.js); drop them so every hook uses this test's HOME.
+  delete baseEnv.CLAUDE_CONFIG_DIR;
+  delete baseEnv.CCC_CONFIG_DIR;
   if (env.CLAUDE_SESSION_ID) baseEnv.CLAUDE_SESSION_ID = env.CLAUDE_SESSION_ID;
   const r = spawnSync('node', [path.join(HOOKS_DIR, file)], {
     input: JSON.stringify(input), encoding: 'utf-8', timeout: 8000, env: baseEnv,
