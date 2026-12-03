@@ -947,8 +947,8 @@ packages:
   web-vitals@5.3.0:
     resolution: {integrity: sha512-q6LWsLatGYZp5VGBIOvbTj6JBV2nOmC8KvWztXBmwJcfFAzhwKwbOxhUH306XY3CcaZDUlSmSuNPBsCn0bFu+g==}
 
-  ws@8.21.1:
-    resolution: {integrity: sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -1303,7 +1303,7 @@ snapshots:
     dependencies:
       '@neondatabase/serverless': 0.9.5
       bufferutil: 4.1.0
-      ws: 8.21.1(bufferutil@4.1.0)
+      ws: 8.23.1(bufferutil@4.1.0)
     transitivePeerDependencies:
       - utf-8-validate
 
@@ -1666,7 +1666,7 @@ snapshots:
 
   web-vitals@5.3.0: {}
 
-  ws@8.21.1(bufferutil@4.1.0):
+  ws@8.23.1(bufferutil@4.1.0):
     optionalDependencies:
       bufferutil: 4.1.0
 
