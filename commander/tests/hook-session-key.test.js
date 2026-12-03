@@ -20,6 +20,9 @@ after(() => fs.rmSync(HOME, { recursive: true, force: true }));
 function runHook(file, input, env = {}) {
   const baseEnv = { ...process.env, HOME, USERPROFILE: HOME, MCP_DISABLED: '1', ...env };
   delete baseEnv.CLAUDE_SESSION_ID;
+  // Lane variables win over HOME (commander/lib/lane.js); drop them so every hook uses this test's HOME.
+  delete baseEnv.CLAUDE_CONFIG_DIR;
+  delete baseEnv.CCC_CONFIG_DIR;
   if (env.CLAUDE_SESSION_ID) baseEnv.CLAUDE_SESSION_ID = env.CLAUDE_SESSION_ID;
   const r = spawnSync('node', [path.join(HOOKS_DIR, file)], {
     input: JSON.stringify(input), encoding: 'utf-8', timeout: 8000, env: baseEnv,
@@ -191,5 +194,93 @@ describe('PreToolUse guards deny the call instead of halting the turn', () => {
     });
     assert.equal(r.parsed?.continue, true);
     assert.notEqual(r.parsed?.hookSpecificOutput?.permissionDecision, 'deny');
+  });
+});
+
+// CC-2238 (Kevin, Dec 3 2026): the tool-call count restarts each session. A resumed session keeps its
+// session_id, so SessionStart resets that id's count; compaction continues the same session and keeps it.
+// Each test uses its own session ids and seeds its own state.
+describe('tool-call count restarts each session', () => {
+  const start = (session_id, source, env) =>
+    runHook('orchestrator/session-start-orchestrator.js', { session_id, source, hook_event_name: 'SessionStart', cwd: HOME }, env);
+  const call = (session_id) => runHook('cost-tracker.js', { session_id, tool_name: 'Bash' });
+  const counter = (key) => path.join(SESSIONS, `active-cost-${key}.json`);
+  const seed = (key, value) => { fs.mkdirSync(SESSIONS, { recursive: true }); fs.writeFileSync(counter(key), JSON.stringify(value)); };
+
+  it('session A counts its own calls; a new session B starts at 0 and gets no counter before its first call', () => {
+    start('cnt-a', 'startup');
+    call('cnt-a'); call('cnt-a'); call('cnt-a');
+    assert.equal(readCost('cnt-a').toolCalls, 3);
+    start('cnt-b', 'startup');
+    assert.ok(!fs.existsSync(counter('cnt-b')), 'no counter before a call');
+    call('cnt-b'); call('cnt-b');
+    assert.equal(readCost('cnt-b').toolCalls, 2);
+    assert.equal(readCost('cnt-a').toolCalls, 3, 'A untouched');
+  });
+
+  it('compaction keeps the running count', () => {
+    seed('cnt-k', { toolCalls: 2, estimatedCost: 0.02 });
+    start('cnt-k', 'compact');
+    assert.equal(readCost('cnt-k').toolCalls, 2);
+  });
+
+  it('a resume of B starts at 0 and inherits nothing from A or from its earlier run', () => {
+    seed('cnt-ra', { toolCalls: 3, estimatedCost: 0.03 });
+    seed('cnt-rb', { toolCalls: 2, estimatedCost: 0.02, ceilingWarnedAt: new Date().toISOString() });
+    start('cnt-rb', 'resume');
+    const reset = readCost('cnt-rb');
+    assert.equal(reset.toolCalls, 0);
+    assert.equal(reset.estimatedCost, 0);
+    assert.equal(reset.ceilingWarnedAt, undefined, 'the ceiling warning restarts too');
+    call('cnt-rb');
+    assert.equal(readCost('cnt-rb').toolCalls, 1);
+    assert.equal(readCost('cnt-ra').toolCalls, 3, 'A untouched');
+  });
+
+  it('a resume after a run whose SessionEnd never ran does not count that run\'s journaled calls', () => {
+    fs.mkdirSync(SESSIONS, { recursive: true });
+    fs.writeFileSync(path.join(SESSIONS, 'active-cost-cnt-c.calls'), '11111');
+    start('cnt-c', 'resume');
+    call('cnt-c');
+    assert.equal(readCost('cnt-c').toolCalls, 1);
+  });
+
+  it('a resume breaks a stale lock left by a run that died mid-update', () => {
+    seed('cnt-d', { toolCalls: 2, estimatedCost: 0.02 });
+    fs.writeFileSync(`${counter('cnt-d')}.lock`, '');
+    const past = new Date(Date.now() - 10_000);
+    fs.utimesSync(`${counter('cnt-d')}.lock`, past, past);
+    start('cnt-d', 'resume');
+    assert.equal(readCost('cnt-d').toolCalls, 0);
+  });
+
+  it('a reset that cannot be written stops the start when a ceiling is set, and only warns without one', () => {
+    // A directory where the counter should be: the reset's rename over it fails at once.
+    fs.mkdirSync(path.join(counter('cnt-f'), 'x'), { recursive: true });
+    try {
+      const warned = start('cnt-f', 'resume', { CCC_COST_CEILING: '0' });
+      assert.equal(warned.parsed?.continue, true);
+      assert.match(warned.parsed?.systemMessage || '', /could not restart/);
+      const stopped = start('cnt-f', 'resume', { CCC_COST_CEILING: '5' });
+      assert.equal(stopped.parsed?.continue, false);
+      assert.match(stopped.parsed?.stopReason || '', /could not restart/);
+    } finally {
+      fs.rmSync(counter('cnt-f'), { recursive: true, force: true });
+    }
+  });
+
+  it('the archive of a resumed run holds only that run\'s calls', () => {
+    seed('cnt-e', { toolCalls: 4, estimatedCost: 0.04 });
+    start('cnt-e', 'resume');
+    call('cnt-e');
+    runHook('session-save.js', { session_id: 'cnt-e', hook_event_name: 'SessionEnd' });
+    assert.ok(!fs.existsSync(counter('cnt-e')), 'counter cleared at end');
+    const archives = fs.readdirSync(SESSIONS).filter((f) => /^\d{4}-\d{2}-\d{2}-.*\.json$/.test(f))
+      .map((f) => JSON.parse(fs.readFileSync(path.join(SESSIONS, f), 'utf8')))
+      .filter((a) => a.sessionId === 'cnt-e' && a.status === 'complete');
+    assert.equal(archives.length, 1);
+    assert.equal(archives[0].toolCalls, 1, 'the archive counts only the resumed run');
+    start('cnt-e', 'resume');
+    assert.ok(!fs.existsSync(counter('cnt-e')), 'nothing to reset after a clean end');
   });
 });
