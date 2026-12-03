@@ -35,6 +35,7 @@
 import { fork, spawn } from 'node:child_process';
 import { writeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { win32 } from 'node:path';
 import { isMainModule } from '../lib/code-mode.mjs';
 import { emitSilent, emitUser, emitDeny } from '../lib/emit.mjs';
 import { budgetConfigured, envBudgetConfigured } from './budget-config.mjs';
@@ -116,9 +117,8 @@ export class Runner {
 
   static drop(c) {
     try {
-      if (process.platform === 'win32' && c.pid) {
-        // No process groups on Windows: taskkill /T ends the child and everything it started.
-        spawn('taskkill', ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, detached: true }).unref();
+      if (process.platform === 'win32' && Number.isInteger(c.pid) && c.pid > 0) {
+        Runner.treeKill(c);
       } else if (c.pid) {
         process.kill(-c.pid, 'SIGKILL');
       } else {
@@ -127,6 +127,26 @@ export class Runner {
     } catch { try { c.kill('SIGKILL'); } catch {} }
     try { c.disconnect(); } catch {}
     c.unref();
+  }
+
+  /**
+   * Windows has no process groups: taskkill /T ends the child and everything it started. The system copy is
+   * called by absolute path (never a PATH lookup). If it cannot start, fails, or takes over 1 s, the child
+   * itself is killed. Nothing here keeps this process alive.
+   */
+  static treeKill(c) {
+    const fallback = () => { try { c.kill('SIGKILL'); } catch {} };
+    const root = [process.env.SystemRoot, process.env.windir].find((r) => r && win32.isAbsolute(r)) || 'C:\\Windows';
+    const exe = win32.join(root, 'System32', 'taskkill.exe');
+    let tk;
+    try {
+      tk = spawn(exe, ['/PID', String(c.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, shell: false });
+    } catch { fallback(); return; }
+    const timer = setTimeout(() => { try { tk.kill(); } catch {} fallback(); }, 1000);
+    timer.unref();
+    tk.on('error', () => { clearTimeout(timer); fallback(); });
+    tk.on('exit', (code) => { clearTimeout(timer); if (code !== 0) fallback(); });
+    tk.unref();
   }
 
   kill() {

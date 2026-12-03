@@ -218,6 +218,10 @@ const WINDOW_STEP = 450;
 // or window is read, and the result is cut at TASK_CHARS.
 // A heading, list item or thematic break: it ends a blockquote's lazy continuation.
 const BLOCK_START = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+]\s|\d{1,9}[.)]\s|(?:[-*_]\s*){3,}$)/;
+// A line that ends a paragraph (so an open code span cannot close past it): a heading, a setext underline, a
+// non-empty bullet, an ordered item numbered 1 (CommonMark: no other number interrupts a paragraph), a rule,
+// a blockquote or a fence.
+const PARA_BREAK = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+][ \t]+\S|1[.)][ \t]+\S|(?:[-*_][ \t]*){3,}$|=+[ \t]*$|-+[ \t]*$|>|`{3,}|~{3,})/;
 // Index of the next run of exactly n backticks at or after from, or -1. A code span of N backticks closes
 // only on a run of exactly N.
 function findRun(line, from, n) {
@@ -241,8 +245,8 @@ function blankQuoted(text) {
   // Does a run of exactly n backticks close the span later in this paragraph? If not, the opening run is
   // literal text (CommonMark), not the start of a code span.
   const closesLater = (idx, n) => {
-    // The paragraph ends at a blank line or at a line that starts a new block (heading, list item, rule, quote, fence).
-    for (let k = idx + 1; k < lines.length && lines[k].trim() && !BLOCK_START.test(lines[k]) && !/^ {0,3}(?:>|`{3,}|~{3,})/.test(lines[k]); k++) {
+    // The paragraph ends at a blank line or at a line that interrupts it (PARA_BREAK).
+    for (let k = idx + 1; k < lines.length && lines[k].trim() && !PARA_BREAK.test(lines[k]); k++) {
       if (findRun(lines[k], 0, n) >= 0) return true;
     }
     return false;
@@ -293,7 +297,7 @@ function blankQuoted(text) {
     // A lazy quote line is paragraph text; a heading, list item or rule starts a new block.
     if (quote && !BLOCK_START.test(line)) return '';
     quote = false;
-    if (span && BLOCK_START.test(line)) span = 0;
+    if (span && PARA_BREAK.test(line)) span = 0;
     return inline(line).replace(/https?:\/\/\S+/g, blank);
   });
   return out.join('\n');
@@ -328,7 +332,9 @@ function taskSegments(task) {
 export function scoreTask(task, routes = loadRoutes()) {
   const best = new Map();
   for (const segment of taskSegments(task)) {
-    for (const c of scoreRoutes(segment, routes)) {
+    // Segments are already stripped line by line; stripping the joined text again would read a backtick on one
+    // line and one on a later paragraph as a single code span.
+    for (const c of scoreRoutes(flatten(segment, ANALYZED_CHARS), routes, { normalized: true })) {
       const prev = best.get(c.route.id);
       if (!prev || c.score > prev.score || (c.score === prev.score && c.patternHits > prev.patternHits)) best.set(c.route.id, c);
     }
