@@ -1,3 +1,7 @@
+/* eslint-disable test-quality/no-unscoped-service-test --
+ * Static checks on mirror build output; the word that trips the rule is fixture text.
+ * No service client, no tenant concept.
+ */
 'use strict';
 
 const assert = require('node:assert/strict');
