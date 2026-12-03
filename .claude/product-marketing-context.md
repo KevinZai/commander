@@ -15,7 +15,7 @@ This file is the canonical reference for all ccc-marketing skills. Read this bef
 **License:** MIT (free for now)
 **Install:**
 ```
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.8/install-remote.sh && bash install-remote.sh
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.9/install-remote.sh && bash install-remote.sh
 ```
 
 **One-line description:** A comprehensive Claude Code configuration toolkit + interactive CLI project manager.

@@ -1,12 +1,12 @@
 # CC Commander Cheatsheet
-> CC Commander v8.1.8 — by Kevin Zicherman — commands, workflows, and power user tips
+> CC Commander v8.1.9 — by Kevin Zicherman — commands, workflows, and power user tips
 > Last updated: 2026-11-03 · See CHANGELOG.md for version history
 
 > **Which document?** BIBLE.md = learning guide (read once). **CHEATSHEET.md = daily reference (you are here).** SKILLS-INDEX.md = skill discovery (search by keyword/category).
 
 ---
 
-## Desktop Plugin Commands (v8.1.8)
+## Desktop Plugin Commands (v8.1.9)
 
 CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 93 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
 
@@ -1070,7 +1070,7 @@ See `claude-api` skill for full patterns including tool use, streaming, vision.
 
 ## 📖 /ccc Command Center (Desktop plugin)
 
-CC Commander v8.1.8 — the Desktop plugin is the primary surface. Invoke the interactive hub with plain `/ccc` in Claude Desktop:
+CC Commander v8.1.9 — the Desktop plugin is the primary surface. Invoke the interactive hub with plain `/ccc` in Claude Desktop:
 
 | Command | What it does |
 |---------|-------------|
@@ -1146,7 +1146,7 @@ OLED black background + bright green text + cyan accents. Color values for other
 
 ---
 
-## CC Commander v8.1.8 Quick Reference (CLI)
+## CC Commander v8.1.9 Quick Reference (CLI)
 
 ```bash
 # Launch

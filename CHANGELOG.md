@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [8.1.9] - 2026-12-03
 
 ### Added
 - **Hook-free Codex build for the plugin directory (CC-2228).** `npm run build:codex:directory` writes `dist/codex-directory/`: the Codex build without `hooks.json`, the manifest `hooks` entry or the `hooks` capability, since the Codex public directory does not list plugins with lifecycle hooks. It ships the MIT `LICENSE` and never deletes: it refuses an output directory that already exists. The committed mirror keeps its hook subset. Tested by `tests/codex-hook-free-build.test.js`.
