@@ -131,7 +131,7 @@ To audit another machine, run the same command there with its own checkout: `ccc
 `ccc next` takes one job and answers what to run and when. Pass the job as JSON on stdin (`{"kind","tags","title","description"}`) or with `--kind`, `--tags a,b` and `--title`. The output is one JSON line, a drop-in for the fleet#328 `bin/ccc-next` stopgap (set `dispatchGate.ccc.command` to `["ccc","next","--json"]`):
 
 ```json
-{"schema":1,"action":"proceed","when":"now","skill":null,"reason":"CCC 8.1.8: registry high match 1 -> skills /ccc-testing","version":"8.1.8","source":"ccc-next","tier":"high","score":1,"route_source":"installed","candidates":[{"skill":"/ccc-testing","score":1}],"skills":["/ccc-testing"],"prompt_block":"CCC pre-run (CC Commander 8.1.8): load /ccc-testing where it fits this task. ..."}
+{"schema":1,"action":"proceed","when":"now","skill":null,"reason":"CCC 8.1.9: registry high match 1 -> skills /ccc-testing","version":"8.1.9","source":"ccc-next","tier":"high","score":1,"route_source":"installed","candidates":[{"skill":"/ccc-testing","score":1}],"skills":["/ccc-testing"],"prompt_block":"CCC pre-run (CC Commander 8.1.9): load /ccc-testing where it fits this task. ..."}
 ```
 
 - **Skills:** `title`, `description` and `tags` are scored against the routing registry (`hooks/lib/ccc-routes.json`) of the lane's installed plugin, and only worker skills can be picked: marked `"worker"` in both that registry and this checkout's, and shipped by the installed plugin (no deploy, push, publish, tracker, fleet or hidden skill). `skills` holds 0-2 picks, best first; `candidates` lists worker skills only. With no installed registry nothing is picked (`route_source: "checkout"`).

@@ -2,7 +2,7 @@
 # DO NOT edit by hand. Run: node scripts/build-from-registry.js --generate
 
 generated: 2026-12-02
-version: 8.1.8
+version: 8.1.9
 skills:
   - id: acpx
     name: acpx

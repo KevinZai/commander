@@ -4,11 +4,11 @@ Status (2026-12-02): not submitted. The plugin passes the local checks below; th
 
 ## Update 2026-12-02: what changed and the plan
 
-What was re-checked today, on main `0c02f43a` (v8.1.8) and on this branch:
+What was re-checked today, on main `0c02f43a` (v8.1.8) and on this branch: <!-- parity-ignore -->
 
 - The mirror built from this branch (main plus the lane-name fix, before the affiliate strip) gives 396 files (2.6 MB of file content, 4.2 MB on disk by `du -sh`), no file over 256 KiB (`find -size +256k`), no symlinks. `claude plugin validate <mirror> --strict` passes on Claude Code 2.1.334. A regex scan for key literals (Anthropic, Stripe, GitHub, AWS, Slack, Linear, private keys) found none; the only hits for personal names were a lane-name comment, now made generic.
 - The repo checks are green: `npm run test:ci` and the full `npm test` pass with 0 failures, plus contract, registry, version, frontmatter, listing, context budget, doc sync and route eval.
-- The Publish directory mirror workflow ran for v8.1.8 on 2026-12-01 and failed at "Require mirror token": the secret was not available to that run. Whether the mirror repo exists could not be checked from here.
+- The Publish directory mirror workflow ran for v8.1.8 on 2026-12-01 and failed at "Require mirror token": the secret was not available to that run. Whether the mirror repo exists could not be checked from here. <!-- parity-ignore -->
 
 New facts from the portal docs (claude.com/docs/plugins/submit, pre-submission-checklist, directory/submission-status, read 2026-12-02):
 
@@ -25,7 +25,7 @@ Two risks to settle before pressing Submit:
 
 Plan, in order:
 
-1. Claude finishes the listing-only changes: the affiliate and UTM strip in the mirror builder (risk 1, built), the lane-name cleanup, the screenshots under "Listing, screenshots, copy", and whatever Kevin decides about the remaining service suggestions. Do not publish from `v8.1.8`: that tag predates these changes, so its mirror still carries affiliate and UTM content and operator lane names.
+1. Claude finishes the listing-only changes: the affiliate and UTM strip in the mirror builder (risk 1, built), the lane-name cleanup, the screenshots under "Listing, screenshots, copy", and whatever Kevin decides about the remaining service suggestions. Do not publish from `v8.1.8`: that tag predates these changes, so its mirror still carries affiliate and UTM content and operator lane names. <!-- parity-ignore -->
 2. Kevin creates the public repo `KevinZai/cc-commander-plugin` with one initial commit on `main` (a README is enough; the workflow runs `git clone --branch main`, which fails on an empty repo) and adds the `MIRROR_PUSH_TOKEN` secret to `KevinZai/commander` (fine-grained token, contents read and write on the mirror repo only). The icon and the retention answer are settled (Dec 3): the icon is `commander/cowork-plugin/.claude-plugin/icon.png`, declared in `plugin.json` (CC-2233), and the retention answer is below.
 3. Before any tag, build the release candidate locally from the exact commit to be tagged: `node scripts/build-directory-mirror.js --out <dir>` (it fails on leftover affiliate, commission or UTM text), `claude plugin validate <dir> --strict`, a secret scan of `<dir>`, and `grep -raiE 'affiliate|utm_|commission' <dir>` showing only the `/ccc-marketing` referral-program row. The public push happens only after all four pass.
 4. With Kevin's go-ahead for the tag, release that commit as the next patch version through the release gate; the green Release run publishes the mirror. Confirm the mirror repo's latest commit message (`Mirror KevinZai/commander <tag> (<sha>)`) names that tag and that a clone matches the local build, excluding only the local `.cc-commander-mirror` marker file (the publisher removes it).
@@ -79,7 +79,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 | `name` lowercase, hyphens, 64 chars or less | done | `cc-commander` in the mirror. |
 | Distinctive name, not reserved, not "official" | todo | Portal checks "Name is taken", brand match, look-alikes. The name is permanent once published. |
 | `displayName`, `author.name` in one writing system | done | "CC Commander", "Kevin Zicherman". |
-| `description`, `author`, `version` set | done | All present; `version` (8.1.8 today) must rise each release; the release gate enforces tag = `package.json` = top CHANGELOG entry. |
+| `description`, `author`, `version` set | done | All present; `version` (8.1.9 today) must rise each release; the release gate enforces tag = `package.json` = top CHANGELOG entry. |
 | `homepage` parses as a URL, `repository` set | done | `https://commanderplugin.com`; the mirror rewrites `repository` to `https://github.com/KevinZai/cc-commander-plugin`. |
 | Component keys spelled per the reference | done | `claude plugin validate --strict` passes. |
 | `hooks/hooks.json` not also listed in `plugin.json` | done | The manifest `hooks` entry points to the mod's own hooks file; no warning. |
