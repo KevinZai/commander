@@ -115,7 +115,15 @@ export class Runner {
   }
 
   static drop(c) {
-    try { if (process.platform !== 'win32' && c.pid) process.kill(-c.pid, 'SIGKILL'); else c.kill('SIGKILL'); } catch { try { c.kill('SIGKILL'); } catch {} }
+    try {
+      // POSIX: the whole process group. Windows has no groups; the child alone is killed (a tree kill there
+      // needs taskkill, whose path and runtime can't be trusted inside the hook deadline).
+      if (process.platform !== 'win32' && c.pid) {
+        process.kill(-c.pid, 'SIGKILL');
+      } else {
+        c.kill('SIGKILL');
+      }
+    } catch { try { c.kill('SIGKILL'); } catch {} }
     try { c.disconnect(); } catch {}
     c.unref();
   }

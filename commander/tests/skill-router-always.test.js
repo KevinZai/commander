@@ -606,6 +606,8 @@ test('the tool-call ceiling: a corrupt counter or unreadable config blocks; the 
     assert.equal(readFileSync(f, 'utf8'), '{broken', 'corrupt counter is not reset');
     // A lock whose writer is gone is broken at once, not after staleMs.
     writeFileSync(`${f}.lock`, '2147483646');
+    const { utimesSync } = await import('node:fs');
+    utimesSync(`${f}.lock`, new Date(Date.now() - 10000), new Date(Date.now() - 10000));
     writeFileSync(f, '{}');
     const r = await updateJson(f, () => ({ n: 1 }), { requireLock: true, waitMs: 50 });
     assert.equal(r.locked, true);
@@ -619,7 +621,7 @@ test('round 5: generated pre-run lines only, multiline code spans, damaged count
   const { coordinatorDecided } = await import('../cowork-plugin/hooks/subagent-skill-router.js');
   assert.equal(coordinatorDecided('CCC pre-run notes need proofreading'), false);
   assert.equal(coordinatorDecided('CCC pre-run: no CCC skill fits this task; work without one.'), true);
-  assert.equal(coordinatorDecided('CCC pre-run (CC Commander 8.1.7): load /ccc-testing where it fits this task. Do not load other CCC skills. Use the skill.'), true);
+  assert.equal(coordinatorDecided('CCC pre-run (CC Commander 8.1.7): load /ccc-testing where it fits this task. Do not load other CCC skills. ' + (await import('../cowork-plugin/hooks/lib/route-scorer.mjs')).WORKER_RULES), true);
   const { scoreTask } = await import('../cowork-plugin/hooks/lib/route-scorer.mjs');
   const has = (t) => scoreTask(t, routes).some((c) => c.route.id === 'ccc-testing');
   assert.equal(has('Summarize this:\n``write unit tests\nfor the cart reducer`` please'), false);
@@ -672,4 +674,47 @@ test('round 6: undeliverable answers exit 2 with a reason; killed handlers take 
   assert.ok(scoreTask('Use a ` here. Write unit tests for the cart reducer', routes).some((c) => c.route.id === 'ccc-testing'), 'a lone backtick is literal');
   const { validCounter } = await import('../cowork-plugin/hooks/cost-ceiling-enforcer.js');
   assert.equal(validCounter({ sessionId: 'x', estimatedCost: 2, ceilingWarnedAt: 'now' }), false, 'a counter without its count is damaged');
+});
+
+test('follow-up to #300: rules text required, backtick lookahead stops at a block, pid range', async () => {
+  const { coordinatorDecided } = await import('../cowork-plugin/hooks/subagent-skill-router.js');
+  const { WORKER_RULES, scoreTask } = await import('../cowork-plugin/hooks/lib/route-scorer.mjs');
+  const head = 'CCC pre-run: before you start, load commander:ccc-testing and follow it where it fits this task. ';
+  assert.equal(coordinatorDecided(head + WORKER_RULES), true);
+  assert.equal(coordinatorDecided(head + 'Please proofread this line.'), false);
+  assert.equal(coordinatorDecided(`CCC pre-run (CC Commander 8.1.8): load /ccc-testing where it fits this task. Do not load other CCC skills. ${WORKER_RULES}`), true);
+  const wf = readFileSync(join(HOOKS, '..', 'workflows', 'ccc-fleet-run.workflow.js'), 'utf8');
+  assert.ok(wf.includes('that fits this task and load it. ${IN_THREAD} If none fits, just start.'), 'workflow form unchanged');
+  assert.ok(scoreTask('Use a ` here. Write unit tests for the cart reducer\n## Notes ` x', routes).some((c) => c.route.id === 'ccc-testing'));
+  const { updateJson } = await import('../cowork-plugin/hooks/lib/atomic-json.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'ccc-pid-'));
+  try {
+    const f = join(dir, 'c.json');
+    writeFileSync(`${f}.lock`, '99999999999:x');
+    const old = new Date(Date.now() - 10000);
+    const { utimesSync } = await import('node:fs');
+    utimesSync(`${f}.lock`, old, old);
+    assert.equal((await updateJson(f, () => ({ n: 1 }), { requireLock: true, waitMs: 100 })).locked, true, 'an out-of-range pid ages out');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('follow-up to #326 review: paragraph breaks, no taskkill', async () => {
+  const { scoreTask } = await import('../cowork-plugin/hooks/lib/route-scorer.mjs');
+  const testing = (t) => scoreTask(t, routes).some((c) => c.route.id === 'ccc-testing');
+  // "2." cannot interrupt a paragraph, so the span runs on and its text stays quoted.
+  assert.equal(testing('See `npm run\n2. apples write unit tests for the cart reducer` here.'), false);
+  // "1." / "01.", a setext underline and a rule end the paragraph (LF or CRLF), so the backtick is literal.
+  for (const brk of ['1. go', '01. go', '===', '***']) {
+    for (const nl of ['\n', '\r\n']) {
+      assert.equal(testing(`See \`npm run${nl}${brk}${nl}write unit tests for the cart reducer\` here.`), true, JSON.stringify(brk + nl));
+    }
+  }
+
+  // Mixed markers are not a thematic break, so the span runs on.
+  assert.equal(testing('See `npm run\r\n*-_\r\nwrite unit tests for the cart reducer` here.'), false);
+
+  const src = readFileSync(join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js'), 'utf8');
+  assert.ok(!/spawnSync|taskkill\.exe|spawn\('taskkill/.test(src), 'no taskkill run inside the hook deadline');
 });

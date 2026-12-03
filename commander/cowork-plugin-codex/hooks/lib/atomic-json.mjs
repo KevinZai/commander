@@ -34,11 +34,17 @@ async function acquire(lockFile, { waitMs, staleMs }) {
     }
     try {
       const st = await stat(lockFile);
-      const owner = await lockOwner(lockFile);
+      const seen = await readFile(lockFile, 'utf8').catch(() => null);
+      const owner = ownerOf(seen);
       // A lock whose writer is gone is broken at once; one with no readable owner (a writer that died between
       // creating and writing it) after staleMs. A live writer's lock is never taken, however old.
       if (owner === 'gone' || (owner === 'unknown' && Date.now() - st.mtimeMs > staleMs)) {
-        await unlink(lockFile).catch(() => {});
+        // Only if it is still that same lock (inode, mtime, contents): a waiter that saw it stale earlier must
+        // not remove a lock another waiter has since taken. The re-check and the unlink are still two steps.
+        const now = await stat(lockFile).catch(() => null);
+        if (now && now.ino === st.ino && now.mtimeMs === st.mtimeMs && (await readFile(lockFile, 'utf8').catch(() => null)) === seen) {
+          await unlink(lockFile).catch(() => {});
+        }
         continue;
       }
     } catch {
@@ -49,13 +55,17 @@ async function acquire(lockFile, { waitMs, staleMs }) {
   }
 }
 
-/** 'gone' (its writer's pid no longer runs), 'live', or 'unknown' (no readable pid). */
-async function lockOwner(lockFile) {
-  let pid;
-  try { pid = Number(String(await readFile(lockFile, 'utf8')).trim().split(':')[0]); } catch { return 'unknown'; }
-  if (!Number.isInteger(pid) || pid <= 0) return 'unknown';
+// Largest pid the platform can hand out: Linux caps at 2^22; Windows and macOS stay within a signed 32-bit int.
+const MAX_PID = process.platform === 'linux' ? 4194304 : 2147483647;
+
+/** 'gone' (its writer's pid no longer runs), 'live', or 'unknown' (no readable pid) for a lock's contents. */
+function ownerOf(contents) {
+  if (contents === null) return 'unknown';
+  const pid = Number(String(contents).trim().split(':')[0]);
+  // Outside the platform's pid range: not a real owner, so it ages out.
+  if (!Number.isInteger(pid) || pid <= 0 || pid > MAX_PID) return 'unknown';
   if (pid === process.pid) return 'live';
-  try { process.kill(pid, 0); return 'live'; } catch (err) { return err?.code === 'ESRCH' ? 'gone' : 'live'; }
+  try { process.kill(pid, 0); return 'live'; } catch (err) { return err?.code === 'ESRCH' ? 'gone' : err?.code === 'EPERM' ? 'live' : 'unknown'; }
 }
 
 /** Write JSON through a unique temp file and rename, so a concurrent reader sees the old or the new file, never half. */

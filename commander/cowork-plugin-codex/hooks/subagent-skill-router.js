@@ -31,7 +31,7 @@ import { createHash } from 'node:crypto';
 import { emitModel, emitSilent } from './lib/emit.mjs';
 import { readStdinJson } from './lib/session-key.mjs';
 import { isMainModule } from './lib/code-mode.mjs';
-import { loadRoutes, scoreTask, routeMode, detectHost, renderSubagentContext, renderSubagentCheck } from './lib/route-scorer.mjs';
+import { loadRoutes, scoreTask, routeMode, detectHost, renderSubagentContext, renderSubagentCheck, WORKER_RULES } from './lib/route-scorer.mjs';
 import { readablePath, stateDir } from '../lib/lane-state.js';
 
 // Claude Code's SubagentStart payload carries no task text (only session_id,
@@ -227,11 +227,14 @@ function savedRouteMode() {
 // The whole line must be one of the generated forms, so "CCC pre-run: before you start, load the dishwasher" is not.
 const SK = String.raw`(?:\/|\$|commander:)ccc[\w-]+`;
 const SKS = `${SK}(?:, (?:then )?${SK})*`;
+// A skill pick counts only with the worker rules after it, word for word (route-scorer's WORKER_RULES, which
+// route-task, ccc next and the workflow all append), so replacing the rules with other text is not a decision.
+const RULES = WORKER_RULES.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const PRE_RUN_LINE = new RegExp(String.raw`^CCC pre-run(?: \(CC Commander [\w.+-]{1,32}\))?: (?:` + [
   String.raw`no CCC skill fits this task(?:; work without one\.|\. Work without one; do not open the \/ccc menu\.)`,
-  `load ${SKS} where it fits this task\\. Do not load other CCC skills\\. .*`,
-  `before you start, load ${SKS} (?:with the Skill tool )?and follow it where it fits this task\\. .*`,
-  `before you start, check your skill list for one of ${SKS} that fits this task and load it\\. .*`,
+  `load ${SKS} where it fits this task\\. Do not load other CCC skills\\. ${RULES}`,
+  `before you start, load ${SKS} (?:with the Skill tool )?and follow it where it fits this task\\. ${RULES}`,
+  `before you start, check your skill list for one of ${SKS} that fits this task and load it\\. ${RULES}(?: If none fits, just start\\.)?`,
 ].join('|') + ')$');
 const DECIDED = /^\s*(?:[/$]ccc[\w-]*(?![\w/-])|\/?commander:ccc[\w-]*(?![\w/-]))/;
 
