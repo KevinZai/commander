@@ -745,7 +745,7 @@ if (prevRead && !manifestOwnerOk(prev, ROOT, REAL_ROOT)) {
 }
 var prevByKey = new Map((prev.entries || []).map(function(e) { return [keyOf(e), e]; }));
 var dirs = new Set((prev.dirs || []).filter(function(d) { var s = lst(path.join(ROOT, d)); return s && s.isDirectory(); }));
-var stats = { written: 0, unchanged: 0, replaced: 0, pruned: 0, restored: 0, keptModified: 0, notAdopted: 0, conflicts: [], keptExisting: [] };
+var stats = { written: 0, unchanged: 0, replaced: 0, pruned: 0, restored: 0, keptModified: 0, notAdopted: 0, conflicts: [], keptExisting: [], notes: [] };
 var backupUsed = false;
 
 // Is the entry still exactly what the installer wrote? null when it no longer exists.
@@ -934,6 +934,53 @@ ops.forEach(function(op, key) {
   stats.conflicts.push(op.path + ' (a directory of yours is in the way; kept the previous install\'s copy so the skill still works)');
 });
 function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(function(d) { return within(d, e.path); }); }
+// Prune one MCP entry. The decision and the text that is written come from the same read, so the answer cannot
+// change between a check and the removal. The file is read once more just before the write: when another
+// program changed it meanwhile (Claude Code rewrites .claude.json itself), the decision is made again from the
+// new text instead of writing the old one back over it. A file that exists but cannot be read or parsed right
+// now, or that keeps changing, gives 'unread': whether the entry is still ours is unknown, so the claim
+// moves to the manifest's `deferred` list (below), where a later install reports it and never prunes it (CC-2238).
+function pruneMcp(e) {
+  for (var attempt = 0; attempt < 5; attempt++) {
+    var text, d;
+    try { text = fs.readFileSync(e.file, 'utf8'); d = JSON.parse(text); } catch (err) { return err && err.code === 'ENOENT' ? 'missing' : 'unread'; }
+    var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
+    if (v === undefined) return 'missing';
+    if (JSON.stringify(v) !== JSON.stringify(e.value)) return 'kept';
+    delete d.mcpServers[e.name];
+    var again, mode;
+    try { again = fs.readFileSync(e.file, 'utf8'); mode = fs.statSync(e.file).mode & 0o777; } catch (_e) { continue; }
+    if (again !== text) continue;
+    writeAtomic(e.file, JSON.stringify(d, null, 2) + '\n', mode);
+    return 'removed';
+  }
+  return 'unread';
+}
+// Entries that could not be pruned now and stay in the manifest for a later install.
+var retained = [];
+// MCP entries whose config file could not be read are kept apart, in the manifest's `deferred` list. Only the
+// installer reads that list: the uninstaller works from `entries`, so it never acts on a claim nobody could check.
+// A deferred claim is advisory here too. Once the file reads again, an entry found there may be the one an
+// earlier install wrote or one the user registered since with the same value, and nothing tells them apart. So
+// the installer never removes it: it says so once and drops the claim (CC-2238).
+var prevDeferred = (prev.deferred || []).filter(function(e) { return e && e.type === 'mcp-server' && typeof e.file === 'string' && typeof e.name === 'string'; });
+var deferred = prevDeferred.filter(function(e) { return !groups.has(e.group); });
+var UNREAD_NOTE = ' MCP server entry was left as it is and its record kept; re-run the install once the file is valid JSON)';
+prevDeferred.forEach(function(e) {
+  if (!groups.has(e.group) || ops.has(keyOf(e))) return;
+  var d;
+  try { d = JSON.parse(fs.readFileSync(e.file, 'utf8')); } catch (err) {
+    if (err && err.code === 'ENOENT') return;
+    deferred.push(e);
+    stats.conflicts.push(e.file + ' (still could not be read, so its "' + e.name + '"' + UNREAD_NOTE);
+    return;
+  }
+  var v = d && d.mcpServers ? d.mcpServers[e.name] : undefined;
+  if (v !== undefined && JSON.stringify(v) === JSON.stringify(e.value)) {
+    // Said in a list of its own: the claim is dropped now, so a line lost to the ten-line cap below would never show again.
+    stats.notes.push(e.file + ': its "' + e.name + '" MCP server entry matches one an earlier CC Commander install registered, but the file could not be read when that install was replaced, so the entry may be yours and was left; delete it from mcpServers in that file if you do not use it');
+  }
+});
 
 // ── Prune: entries a previous install wrote in these groups that this install no longer writes ──
 (prev.entries || []).forEach(function(e) {
@@ -944,8 +991,14 @@ function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(fun
     return;
   }
   if (!inRoot(e)) { stats.conflicts.push(e.path + ' (its parent now resolves outside the config dir; left alone)'); return; }
-  var r = removeOwned(e);
-  if (r === 'no-backup') { stats.conflicts.push(e.path + ' (its recorded backup ' + e.backup + ' is missing; kept as is)'); return; }
+  var r = e.type === 'mcp-server' ? pruneMcp(e) : removeOwned(e);
+  if (r === 'unread') {
+    deferred.push(e);
+    stats.conflicts.push(e.file + ' (could not be read, or kept changing while it was being updated, so its "' + e.name + '"' + UNREAD_NOTE);
+    return;
+  }
+  // The file stays and so does its record: a later install restores it once the backup is back.
+  if (r === 'no-backup') { retained.push(e); stats.conflicts.push(e.path + ' (its recorded backup ' + e.backup + ' is missing; kept as is)'); return; }
   if (r === 'kept') stats.keptModified++;
   else if (r !== 'missing') stats.pruned++;
   if (r === 'restored') stats.restored++;
@@ -953,7 +1006,7 @@ function held(e) { return !e.abs && e.type !== 'mcp-server' && heldDirs.some(fun
 removeEmptyDirs();
 
 // ── Apply ──
-var entries = (prev.entries || []).filter(function(e) { return (!groups.has(e.group) || held(e)) && inRoot(e); });
+var entries = (prev.entries || []).filter(function(e) { return (!groups.has(e.group) || held(e)) && inRoot(e); }).concat(retained);
 ops.forEach(function(op) {
   var pe = prevByKey.get(keyOf(op));
   var entry = { group: op.group, type: op.type };
@@ -1049,6 +1102,7 @@ var manifest = {
   entries: entries.map(function(e) { var o = Object.assign({}, e); delete o.src; delete o.content; delete o.mode; return o; })
     .sort(function(x, y) { return keyOf(x) < keyOf(y) ? -1 : keyOf(x) > keyOf(y) ? 1 : 0; }),
 };
+if (deferred.length) manifest.deferred = deferred;
 fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
 homeErr = manifestHome(manifestPath, ROOT, REAL_ROOT);
 if (homeErr) { console.error('  ✗ ' + homeErr + '; the manifest was not written.'); process.exit(1); }
@@ -1068,6 +1122,7 @@ if (stats.conflicts.length) {
   console.log('  ! ' + stats.conflicts.length + ' entr' + (stats.conflicts.length === 1 ? 'y' : 'ies') + ' skipped:');
   stats.conflicts.slice(0, 10).forEach(function(c) { console.log('      ' + c); });
 }
+stats.notes.forEach(function(n) { console.log('  ! ' + n); });
 console.log('  ✓ Manifest: ' + manifestPath);
 APPLY
 

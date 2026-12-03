@@ -23,7 +23,7 @@ description: "Report an active loop's pattern, phase, last checkpoint, iteration
    ls -t .claude/plans/loop-*.md 2>/dev/null
    ```
 
-   No state file: say no managed loop is recorded here and point to `/ccc-loop-start`. Also check the runtime's own loop surfaces when exposed: `/goal` with no arguments (active goal and turns used), `/workflows` (running workflows) and the Routines list through `/schedule`.
+   No state file: say no managed loop is recorded here and point to `/ccc-loop-start`. Also check the runtime's own loop surfaces when exposed: `/goal` with no arguments (active goal and turns used), `/workflows` (running workflows) and the cloud scheduled tasks list through `/schedule`.
 
 2. **Read each state file** with the Read tool and its runbook. A file that fails to parse is itself a failure signal; report it.
 
@@ -50,7 +50,7 @@ description: "Report an active loop's pattern, phase, last checkpoint, iteration
    Recommend stop when the same root cause failed twice, the cap is reached, or iterations show no measurable progress. Recommend pause when spend or time drifts beyond the runbook's budget.
 
 5. **Act only on request.** If the recommendation is pause or stop, ask with AskUserQuestion (plain-text question where unavailable):
-   - 🟢 Follow the recommendation — show how to stop it (Ctrl+C or the loop tag's stop button for `/loop`, `/goal clear`, turning off the Routine)
+   - 🟢 Follow the recommendation — show how to stop it (Ctrl+C or the loop tag's stop button for `/loop`, `/goal clear`, turning off the cloud scheduled task)
    - Keep it running — record the decision in the state file's `history`
    - Run `/ccc-harness-audit` — diagnose before deciding
 

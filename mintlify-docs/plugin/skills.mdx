@@ -17,7 +17,7 @@ Click-first workflows. Each opens an interactive picker (AskUserQuestion native 
 |-------|---------|--------------|
 | `/ccc` | `/ccc` or "open commander" | Main hub — detects project context, routes to the right specialist workflow via nested picker |
 | `/ccc-start` | `/ccc-start` or "get started with ccc" | First-run onboarding — creates plan file, explains the plugin, surfaces your first win |
-| `/ccc-browse` | `/ccc-browse` or "browse skills" | Searchable catalog of all 576+ skills and 23 agents — filter by domain, keyword, or tier |
+| `/ccc-browse` | `/ccc-browse` or "browse skills" | Searchable catalog of all 568+ skills and 23 agents — filter by domain, keyword, or tier |
 | `/ccc-plan` | `/ccc-plan` or "plan a feature" | Spec-first planning — 5-question interview → `tasks/spec-YYYYMMDD.md` → ready to build |
 | `/ccc-build` | `/ccc-build` or "build something" | Guided build wizard — web app, API, CLI, or mobile. Dispatches the builder agent with spec |
 | `/ccc-review` | `/ccc-review` or "review my code" | Branch audit — diff review, security pass, performance check, or full x-ray. Uses reviewer agent |
@@ -39,7 +39,7 @@ Load ONE domain skill to get an entire specialty. Each router matches your inten
 | `ccc-marketing` | 45 | CRO, email campaigns, ads, social content, growth, sales copy |
 | `ccc-saas` | 20 | Auth, billing, multi-tenant DB, API patterns, frontend stack, SaaS metrics |
 | `ccc-devops` | 20 | CI/CD, Docker, AWS, Terraform, monitoring, zero-downtime deploys |
-| `ccc-seo` | 19 | Technical SEO, Core Web Vitals, schema markup, AI search, programmatic SEO |
+| `ccc-seo` | 18 | Technical SEO, Core Web Vitals, schema markup, AI search, programmatic SEO |
 | `ccc-testing` | 15 | TDD, E2E (Playwright), visual testing, load testing, coverage audits |
 | `ccc-data` | 8 | SQL, ETL pipelines, data warehousing, analytics, visualization, ML ops |
 | `ccc-security` | 8 | OWASP audits, pen testing, secrets management, supply chain, threat modeling |
@@ -137,7 +137,7 @@ Adapted from [t3dotgg/tstack](https://github.com/t3dotgg/tstack) at `11e37a74` (
 | `/ccc-full-send` | `/ccc-full-send` or "full send" | Unattended change → merged PR, only through the full local suite + lint on the exact head and an independent reviewer |
 | `/ccc-full-stop` | `/ccc-full-stop` or "full stop" | Same work as full-send; stops with the PR ready and never merges |
 | `/ccc-council` | `/ccc-council` or "council" | Read-only review by models from three providers, with a score table per round |
-| `/ccc-sol-loop` | `/ccc-sol-loop` or "sol loop" | Bounded review loop with an OpenAI reviewer through the Codex CLI (`gpt-6.1-sol`), with a findings ledger |
+| `/ccc-sol-loop` | `/ccc-sol-loop` or "sol loop" | Bounded review loop with an OpenAI reviewer through the Codex CLI (`gpt-6.2-sol`), with a findings ledger |
 | `/ccc-file-pr` | `/ccc-file-pr` or "file a PR" | Short draft PR that leads with the problem; local check results recorded in the body |
 | `/ccc-takeover` | `/ccc-takeover` or "take over this PR" | Finish someone else's PR, branch or agent thread on a new branch, preserving credit |
 | `/ccc-babysit-pr` | `/ccc-babysit-pr` or "babysit this PR" | Read-only `pr-wait` watcher; real CI and bot findings fixed locally before a push |

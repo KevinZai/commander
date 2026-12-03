@@ -14,6 +14,7 @@ node scripts/build-directory-mirror.js --out <dir>
 - renames the plugin to `cc-commander` and rewrites the `commander:` namespace and install strings to `cc-commander@claude-community` (Codex lines keep `commander@commander-hub`);
 - writes the listing description with counts read from disk, and fails if it mentions "Fable";
 - drops the nested `mods/commander-hud/.claude-plugin/plugin.json` and `tests/` directories;
+- strips the listing build of affiliate and UTM content (Directory Policy 4.C: no ads, sponsored content or paid product placements): it removes every `utm_*` URL parameter, the affiliate disclosures, the `[aff]` markers, the CONNECTORS.md affiliate column and the `/ccc-start` onboarding service picker, and rewords the `/ccc-connect`, `/ccc-start`, `/ccc-build`, `/ccc-deploy` and `/ccc-doctor` lines that mentioned them. Each rewrite is anchored to one file and fails the build when its anchor is missing, and a final gate fails the build if `affiliate`, `commission`, `[aff]` or a `utm` parameter prefix (`utm_`, `utm%5F`, `utm&lowbar;`) appears in any mirror file, binaries included, as written or with `%XX` escapes and character references resolved (the only allowed hit is the `/ccc-marketing` routing row for a user's own referral program). The GitHub install keeps the disclosed affiliate links;
 - adds the repository `LICENSE` and a marker file. An existing `--out` directory is only cleared when it carries that marker.
 
 `tests/directory-mirror.test.js` covers these transforms.

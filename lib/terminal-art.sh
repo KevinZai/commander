@@ -449,7 +449,7 @@ cc_mega_skills_display() {
   echo -e "${M_MID}┌─────────────────────────────────────────────────────┐${NC}"
   echo -e "${M_MID}│${NC}  ${M_BRIGHT}${M_BOLD}CC MEGA-SKILLS${NC}  ${M_DIM}Load ONE, get the entire domain${NC}    ${M_MID}│${NC}"
   echo -e "${M_MID}│${NC}                                                     ${M_MID}│${NC}"
-  echo -e "${M_MID}│${NC}  ${M_CYAN}mega-seo${NC}       ${M_DIM}─${NC} ${M_WHITE}19${NC} SEO skills in one            ${M_MID}│${NC}"
+  echo -e "${M_MID}│${NC}  ${M_CYAN}mega-seo${NC}       ${M_DIM}─${NC} ${M_WHITE}18${NC} SEO skills in one           ${M_MID}│${NC}"
   echo -e "${M_MID}│${NC}  ${M_CYAN}mega-design${NC}    ${M_DIM}─${NC} ${M_WHITE}35+${NC} design/animation skills     ${M_MID}│${NC}"
   echo -e "${M_MID}│${NC}  ${M_CYAN}mega-testing${NC}   ${M_DIM}─${NC} ${M_WHITE}15${NC} testing skills in one        ${M_MID}│${NC}"
   echo -e "${M_MID}│${NC}  ${M_CYAN}mega-marketing${NC} ${M_DIM}─${NC} ${M_WHITE}46${NC} marketing skills in one      ${M_MID}│${NC}"

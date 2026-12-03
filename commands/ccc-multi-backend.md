@@ -20,7 +20,7 @@ Roles:
 - **Gemini** — frontend perspective; treat its backend opinions as reference only.
 - **The assistant** — orchestration, planning, every file write, and delivery. External models never write to the filesystem.
 
-The user's selected session model is preserved. Codex runs on the model set in the user's Codex config; Commander's default executor is `gpt-6.1-sol` and `gpt-6-astra` suits the review pass.
+The user's selected session model is preserved. Codex runs on the model set in the user's Codex config; Commander's default executor is `gpt-6.2-sol` and `gpt-6.2-astra` suits the review pass.
 
 ## Prerequisite: ccg-workflow runtime (opt-in)
 

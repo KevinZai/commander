@@ -4,20 +4,6 @@
 generated: 2026-12-02
 version: 8.1.8
 skills:
-  - id: ecosystem/ab-test-setup
-    name: ab-test-setup
-    path: skills/ab-test-setup/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Structured guide for setting up A/B tests with mandatory gates for hypothesis, metrics, and execution readiness.
-  - id: accessibility-compliance
-    name: accessibility-compliance-accessibility-audit
-    path: skills/accessibility-compliance/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: You are an accessibility expert specializing in WCAG compliance, inclusive design, and assistive technology compatibility. Conduct audits, identify barriers, and provide remediation guidance.
   - id: acpx
     name: acpx
     path: skills/acpx/SKILL.md
@@ -1047,7 +1033,7 @@ skills:
     domain: ccc-marketing
     tier: free
     description: "Route marketing work to the right sub-skill: content, SEO and AI search, conversion optimization, email and paid channels, growth loops, competitive intelligence, pricing and launches, with stdlib-only Python scoring tools. Use when the user needs marketing strategy, copy, SEO, CRO or campaign help."
-  - id: ecosystem/ccc-marketing/ab-test-setup
+  - id: ab-test-setup
     name: ab-test-setup
     path: skills/ccc-marketing/ab-test-setup/SKILL.md
     source: ecosystem
@@ -1740,13 +1726,6 @@ skills:
     domain: ccc-seo
     tier: free
     description: "Set up analytics and conversion tracking for Next.js + shadcn/ui projects. GA4, Plausible, PostHog, event tracking, UTM handling, A/B testing, conversion funnels, cookie consent (GDPR), and heatmap integration. Use when: user wants analytics, tracking, A/B tests, conversion optimization, or..."
-  - id: analytics-product
-    name: analytics-product
-    path: skills/ccc-seo/analytics-product/SKILL.md
-    source: ecosystem
-    domain: ccc-seo
-    tier: free
-    description: Analytics de produto — PostHog, Mixpanel, eventos, funnels, cohorts, retencao, north star metric, OKRs e dashboards de produto.
   - id: backlink-audit
     name: backlink-audit
     path: skills/ccc-seo/backlink-audit/SKILL.md
@@ -2013,13 +1992,6 @@ skills:
     domain: ccc-testing
     tier: free
     description: Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.
-  - id: chat-widget
-    name: chat-widget
-    path: skills/chat-widget/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Build a real-time support chat system with a floating widget for users and an admin dashboard for support staff. Use when the user wants live chat, customer support chat, real-time messaging, or in-app support.
   - id: ecosystem/churn-prevention
     name: churn-prevention
     path: skills/churn-prevention/SKILL.md
@@ -2531,13 +2503,6 @@ skills:
     domain: general
     tier: free
     description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR, or cleanup
-  - id: firecrawl-scraper
-    name: firecrawl-scraper
-    path: skills/firecrawl-scraper/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Deep web scraping, screenshots, PDF parsing, and website crawling using Firecrawl API
   - id: fleet
     name: fleet
     path: skills/fleet/SKILL.md
@@ -3091,13 +3056,6 @@ skills:
     domain: general
     tier: free
     description: Generate walkthrough videos from Stitch projects using Remotion with smooth transitions, zooming, and text overlays
-  - id: remotion-best-practices
-    name: remotion-best-practices
-    path: skills/remotion-best-practices/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Best practices for Remotion - Video creation in React
   - id: requesting-code-review
     name: requesting-code-review
     path: skills/requesting-code-review/SKILL.md
@@ -4001,13 +3959,6 @@ skills:
     domain: general
     tier: free
     description: You are a senior Vue.js and Nuxt developer. Follow these patterns for all Vue/Nuxt work.
-  - id: web-scraper
-    name: web-scraper
-    path: skills/web-scraper/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Web scraping inteligente multi-estrategia. Extrai dados estruturados de paginas web (tabelas, listas, precos). Paginacao, monitoramento e export CSV/JSON.
   - id: whatsapp-automation
     name: whatsapp-automation
     path: skills/whatsapp-automation/SKILL.md
@@ -4015,13 +3966,6 @@ skills:
     domain: general
     tier: free
     description: "Automate WhatsApp Business tasks via Rube MCP (Composio): send messages, manage templates, upload media, and handle contacts. Always search tools first for current schemas."
-  - id: whatsapp-cloud-api
-    name: whatsapp-cloud-api
-    path: skills/whatsapp-cloud-api/SKILL.md
-    source: ecosystem
-    domain: general
-    tier: free
-    description: Integracao com WhatsApp Business Cloud API (Meta). Mensagens, templates, webhooks HMAC-SHA256, automacao de atendimento. Boilerplates Node.js e Python.
   - id: wifi-captive-portal
     name: wifi-captive-portal
     path: skills/wifi-captive-portal/SKILL.md

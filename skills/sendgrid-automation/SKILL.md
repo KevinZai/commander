@@ -2,13 +2,15 @@
 name: sendgrid-automation
 description: "Automate SendGrid email operations including sending emails, managing contacts/lists, sender identities, templates, and analytics via Rube MCP (Composio). Always search tools first for current sche..."
 risk: unknown
-source: community
+source: "ComposioHQ/awesome-claude-skills (Apache-2.0)"
 date_added: "2026-02-27"
 ---
 
 # SendGrid Automation via Rube MCP
 
 Automate SendGrid email delivery workflows including marketing campaigns (Single Sends), contact and list management, sender identity setup, and email analytics through Composio's SendGrid toolkit.
+
+**Toolkit docs**: [composio.dev/toolkits/sendgrid](https://composio.dev/toolkits/sendgrid)
 
 ## Prerequisites
 
@@ -228,5 +230,14 @@ Contact operations (`ADD_OR_UPDATE_A_CONTACT`, `IMPORT_CONTACTS`) are asynchrono
 | Get template | `SENDGRID_RETRIEVE_A_SINGLE_TRANSACTIONAL_TEMPLATE` | `template_id` |
 | Duplicate template | `SENDGRID_DUPLICATE_A_TRANSACTIONAL_TEMPLATE` | `template_id`, `name` |
 
-## When to Use
-This skill is applicable to execute the workflow or actions described in the overview.
+---
+*Powered by [Composio](https://composio.dev)*
+
+## Source
+
+- Upstream: https://github.com/ComposioHQ/awesome-claude-skills
+- Path: `sendgrid-automation/`
+- Pinned commit: `8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96`
+- License: Apache-2.0; full text in `LICENSE.txt` beside this file
+- Note: upstream declared the license in its README at that commit ("This repository is licensed under the Apache License 2.0") and shipped no LICENSE file, so `LICENSE.txt` beside this file is the standard Apache-2.0 text; upstream removed the skill in `27904475d1270d8395acf07691966267d5abda2d` (2026-02-19)
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has the opening of the upstream description and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

@@ -12,7 +12,7 @@ Sub-skills ship with the Commander CLI toolkit at `skills/ccc-seo/<name>/SKILL.m
 | Technical SEO | `seo-optimizer`, `site-architecture` |
 | AI search | `ai-seo`, `aaio` |
 | Content | `content-strategy`, `content-cluster`, `seo-content-brief`, `blog-engine`, `guest-blogger` |
-| Analytics and tracking | `analytics-conversion`, `analytics-product`, `search-console`, `serp-analyzer` |
+| Analytics and tracking | `analytics-conversion`, `search-console`, `serp-analyzer` |
 | Growth | `bulk-page-generator`, `backlink-audit`, `social-integration` |
 | Dashboard | `seo-dashboard` |
 
@@ -27,8 +27,7 @@ Sub-skills ship with the Commander CLI toolkit at `skills/ccc-seo/<name>/SKILL.m
 | SEO content brief | `seo-content-brief` |
 | Set up a blog | `blog-engine` |
 | Guest posting | `guest-blogger` |
-| Track conversions, GA4 setup | `analytics-conversion` |
-| Product analytics, retention | `analytics-product` |
+| Track conversions, GA4 setup, event funnels | `analytics-conversion` |
 | Search Console data | `search-console` |
 | Competitor SERP analysis | `serp-analyzer` |
 | Programmatic SEO, scale pages | `bulk-page-generator` |

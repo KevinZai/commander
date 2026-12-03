@@ -1,7 +1,5 @@
 aaio — Agentic AI Optimization — make websites crawlable, citable, and usable by AI age
-ab-test-setup — Structured guide for setting up A/B tests with mandatory gates for hypothesis, m
 ab-test-setup — When the user wants to plan, design, or implement an A/B test or experiment. Als
-accessibility-compliance-accessibility-audit — You are an accessibility expert specializing in WCAG compliance, inclusive desig
 acpx — Use acpx as a headless ACP CLI for agent-to-agent communication, including promp
 acpx-patterns — Pre-built acpx usage patterns for background, parallel, and crash-resilient sess
 ad-creative — When the user wants to generate, iterate, or scale ad creative — headlines, desc
@@ -17,7 +15,6 @@ ai-regression-testing — Regression testing strategies for AI-assisted developm
 ai-seo — Optimize content to get cited by AI search engines — ChatGPT, Perplexity, Google
 ai-seo — When the user wants to optimize content for AI search engines, get cited by LLMs
 analytics-conversion — Set up analytics and conversion tracking for Next.js + shadcn/ui projects. GA4, 
-analytics-product — Analytics de produto — PostHog, Mixpanel, eventos, funnels, cohorts, retencao, n
 analytics-setup — Implement product analytics with PostHog, Mixpanel, or GA4 — event tracking, fun
 analytics-tracking — Set up, audit, and debug analytics tracking implementation — GA4, Google Tag Man
 animate — Review a feature and enhance it with purposeful animations, micro-interactions, 

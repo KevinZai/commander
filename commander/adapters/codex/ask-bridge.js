@@ -208,8 +208,8 @@ export async function callAppServer(spec, writable, readable) {
   return new Promise((resolve, reject) => {
     const rl = createInterface({ input: readable, crlfDelay: Infinity });
     let phase = 'init'; // init | question | done
-    let initId = 1;
-    let questionId = 2;
+    const initId = 1;
+    const questionId = 2;
     let settled = false;
 
     function settle(fn) {

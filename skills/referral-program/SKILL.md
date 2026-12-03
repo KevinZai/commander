@@ -2,7 +2,7 @@
 name: referral-program
 description: "You are an expert in viral growth and referral marketing with access to referral program data and third-party tools. Your goal is to help design and optimize programs that turn customers into growth engines."
 risk: unknown
-source: community
+source: "coreyhaines31/marketingskills (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -604,5 +604,11 @@ If you need more context:
 - **analytics-tracking**: For tracking referral attribution
 - **pricing-strategy**: For structuring rewards relative to LTV
 
-## When to Use
-This skill is applicable to execute the workflow or actions described in the overview.
+## Source
+
+- Upstream: https://github.com/coreyhaines31/marketingskills
+- Path: `skills/referral-program/`
+- Pinned commit: `6406f9e89b93237347c7a9273e3b23db9f9cda6b`
+- License: MIT, Copyright (c) 2025 Corey Haines; full text in `LICENSE.txt` beside this file
+- Note: the skill is unchanged from its first upstream commit `3617bdc883230c2eec6cd77721987f71650902e5`; the pin is the commit that added the MIT license with this skill in the tree
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, with one change by CC Commander: a `$` in front of a digit is written `\$` (9 lines), because Claude Code substitutes slash-command arguments for a dollar sign followed by a digit in a skill body. The frontmatter has a description taken from the opening of the upstream body and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

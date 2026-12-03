@@ -44,7 +44,6 @@ Each lives at `<dir>/SKILL.md` beside this file. Load one at a time.
 | `search-console/` | Google Search Console performance, index coverage, crawl data |
 | `backlink-audit/` | Backlink profile, toxic links, disavow candidates, link opportunities |
 | `analytics-conversion/` | GA4, Plausible or PostHog events, UTMs, funnels, consent |
-| `analytics-product/` | Product funnels, cohorts, retention, north-star metric |
 | `bulk-page-generator/` | Template-driven pages at scale (city, comparison, integration pages) |
 | `social-integration/` | OG images, Twitter cards, share buttons, share tracking |
 | `seo-dashboard/` | Unified health report across technical, content, links and performance |
@@ -68,8 +67,7 @@ An argument or a clear request routes directly:
 | "Set up a blog", blog with SEO | `blog-engine` | `content-strategy` (planning) |
 | "Fix my backlinks", link building | `backlink-audit` + `guest-blogger` | `site-architecture` (internal links) |
 | "Fix site structure", internal linking | `site-architecture` | `backlink-audit` (external links) |
-| "Set up analytics", track conversions | `analytics-conversion` | `analytics-product` (product metrics) |
-| User funnels, retention analysis | `analytics-product` | `analytics-conversion` (marketing metrics) |
+| "Set up analytics", track conversions, event funnels | `analytics-conversion` | `search-console` (search performance) |
 | Social sharing, OG images | `social-integration` | `content-strategy` (distribution) |
 
 With no argument and no clear intent, ask with AskUserQuestion (header "SEO"):
@@ -114,7 +112,7 @@ Read `<lane>/SKILL.md` and follow it. Tell the user in one line which lane ran. 
 - Never deploy pages, submit sitemaps, file a disavow list, publish posts or send outreach pitches without authorization in the current conversation; ask with a picker at that moment.
 - Never print, log or commit an API key or token; read them from the environment only.
 - Never load every sub-skill at once, and never skip `seo-context` on a first session.
-- Keep internal linking (`site-architecture`) separate from external links (`backlink-audit`), and product metrics (`analytics-product`) separate from marketing conversions (`analytics-conversion`).
+- Keep internal linking (`site-architecture`) separate from external links (`backlink-audit`).
 
 ## See also
 

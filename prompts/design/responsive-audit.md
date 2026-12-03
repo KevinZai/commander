@@ -1,7 +1,7 @@
 ---
 name: responsive-audit
 category: design
-skills: [frontend-design, screenshots, accessibility-compliance]
+skills: [frontend-design, screenshots]
 mode: plan
 estimated_tokens: 500
 ---

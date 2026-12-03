@@ -7,9 +7,9 @@ description: "Primary surface: Claude Code Desktop. 93 plugin skills, 23 special
 
 > **One plugin. 93 skills. Core free forever. Your guided AI PM for every AI coding agent.**
 
-**🖥️ Primary surface: Claude Code Desktop (aka Cowork Desktop).** Install once via Settings → Plugin Marketplace — 93 skills, 23 agents, 28 lifecycle hooks (47 handlers), the Commander HUD mod, and 2 credential-free bundled MCP servers (+19 opt-in via `/ccc-connect`) appear in every session automatically.
+**🖥️ Primary surface: Claude Code Desktop (aka Cowork Desktop).** Install once via Customize → Plugins → Add → Add marketplace, then add `commander` — 93 skills, 23 agents, 28 lifecycle hooks (47 handlers) and 2 credential-free bundled MCP servers (+19 opt-in via `/ccc-connect`) appear in every session automatically. The Commander HUD mod runs in Claude Code only.
 
-> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. The plugin works identically in both. Type `/ccc` to open the hub.
+> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents and hooks load in both. The HUD mod runs in Claude Code only. The two bundled MCP servers are commands started on the machine that hosts the session, so a Cowork session that runs off your device does not load them. Type `/ccc` to open the hub.
 
 CC Commander is a guided AI PM that helps you master Claude Code — or any Claude-compatible agent IDE — instantly. It's not a skill pack. It reads your project state, scores complexity, routes to the right specialist sub-agent, and gets smarter every session. Built by distilling 200+ community sources into one install, with 23 specialist agent personas, a sub-agent architecture built on Anthropic's Claude Agent SDK pattern, and 28 lifecycle hooks that fire automatically around every session.
 
@@ -26,7 +26,7 @@ CC Commander is a guided AI PM that helps you master Claude Code — or any Clau
     **Terminal lover?** `/plugin install commander --marketplace KevinZai/commander` installs the same plugin in the CLI. The optional `ccc` binary adds a terminal TUI.
   </Card>
   <Card title="Any MCP-capable IDE" icon="plug">
-    **Codex CLI?** Install the native Codex mirror and manage Codex itself with `/ccc-codex`. **Cursor, Windsurf, Cline, Continue?** Point at the hosted MCP endpoint (`https://mcp.commanderplugin.com/mcp`) for the same 576-skill catalog. It needs a CC Commander access token as a Bearer header and has a 100-call/month anti-abuse cap.
+    **Codex CLI?** Install the native Codex mirror and manage Codex itself with `/ccc-codex`. **Cursor, Windsurf, Cline, Continue?** Point at the hosted MCP endpoint (`https://mcp.commanderplugin.com/mcp`) for the same 568-skill catalog. It needs a CC Commander access token as a Bearer header and has a 100-call/month anti-abuse cap.
   </Card>
 </CardGroup>
 
@@ -74,7 +74,7 @@ CC Commander is a guided AI PM that helps you master Claude Code — or any Clau
 
 <Steps>
   <Step title="Install via Desktop GUI (recommended)">
-    Open **Settings → Plugin Marketplace** → **Add from GitHub** → enter `KevinZai/commander` → find `commander` → click **Install**.
+    Open **Customize → Plugins → Add → Add marketplace** → enter `KevinZai/commander` → add `commander`.
 
     CLI (Claude Code 2.1.292+):
     ```
@@ -94,7 +94,7 @@ CC Commander is a guided AI PM that helps you master Claude Code — or any Clau
 ## What You Get
 
 <CardGroup cols={2}>
-  <Card title="576+ Skills" icon="wand-magic-sparkles">
+  <Card title="568+ Skills" icon="wand-magic-sparkles">
     Deduplicated from 1,500+ vendor skills across 17 packages. Install only what you need — essential tier loads in seconds.
   </Card>
   <Card title="Sub-Agent Architecture" icon="brain">
@@ -129,12 +129,12 @@ CC Commander is a guided AI PM that helps you master Claude Code — or any Clau
 | Version | v8.1.8 |
 | Default model tier | Opus 5.5 (alias `opus`); Fable 5.2 for deep work |
 | Plugin skills | 93 (click-first workflows + 11 CCC domains + diagnostics and more) |
-| Ecosystem skills | 576 (deduplicated) |
+| Ecosystem skills | 568 catalog entries |
 | Specialist sub-agents | 23 |
-| Hook events | 30 (7 new in v8.0.0) |
+| Hook events | 28 |
 | Hook handlers | 47 |
 | Plugin workflows | 6 |
-| Plugin evals | 8 |
+| Plugin evals | 13 |
 | Mods | 1 (Commander HUD) |
 | Bundled MCP servers | 2 credential-free (+19 opt-in via /ccc-connect) |
 | CCC Domains | 11 specialty routers |

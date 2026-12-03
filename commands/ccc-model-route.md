@@ -34,7 +34,7 @@ Arguments (`$ARGUMENTS`):
 | `opus` | default for implementation, refactors, review and orchestration |
 | `fable` | architecture, migrations, threat models, ambiguous requirements, verification of load-bearing claims |
 
-When the work is handed to Codex instead, the matching tiers are `gpt-6-luna` (mechanical), `gpt-6-sol` (bounded implementation), `gpt-6.1-sol` (default executor) and `gpt-6-astra` (deep work and verification).
+When the work is handed to Codex instead, the matching tiers are `gpt-6-luna` (mechanical), `gpt-6-sol` (bounded implementation), `gpt-6.2-sol` (default executor) and `gpt-6.2-astra` (deep work and verification).
 
 ## Output
 

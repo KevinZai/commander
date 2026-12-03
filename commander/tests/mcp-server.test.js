@@ -105,6 +105,28 @@ test('skills-loader serves nested skills with their license, and refuses when a 
   assert.strictEqual(nested.id, 'canvas-design');
   // The pre-registry nested id still resolves to the same skill.
   assert.strictEqual(loader.getSkill('ccc-design/canvas-design').id, 'canvas-design');
+  // A qualified id saved while a top-level twin existed still resolves after the twin was removed (CC-2235).
+  var marketing = loader.getSkill('ecosystem/ccc-marketing/ab-test-setup');
+  assert.ok(marketing && !marketing.error, 'the qualified id resolves');
+  assert.strictEqual(marketing.id, 'ab-test-setup');
+  assert.strictEqual(loader.getSkill('ecosystem/ccc-design/canvas-design').id, 'canvas-design');
+  assert.strictEqual(loader.getSkill('ecosystem/../ccc-design/canvas-design'), null);
+  // Every ecosystem skill answers to `ecosystem/<its directory under skills/>`, however deep it sits.
+  var skillsRoot = path.join(__dirname, '..', '..', 'skills');
+  var misses = [];
+  (function walk(dir) {
+    fs.readdirSync(dir, { withFileTypes: true }).forEach(function(entry) {
+      if (!entry.isDirectory()) return;
+      var sub = path.join(dir, entry.name);
+      if (fs.existsSync(path.join(sub, 'SKILL.md'))) {
+        var rel = path.relative(skillsRoot, sub).split(path.sep).join('/');
+        var hit = loader.getSkill('ecosystem/' + rel);
+        if (!hit || hit.error || hit.content !== fs.readFileSync(path.join(sub, 'SKILL.md'), 'utf8')) misses.push(rel);
+      }
+      walk(sub);
+    });
+  })(skillsRoot);
+  assert.deepStrictEqual(misses, [], 'qualified ids that do not resolve to their own directory');
   assert.ok(nested.license && nested.license.length > 0);
   var orig = fs.readFileSync;
   fs.readFileSync = function(file) {

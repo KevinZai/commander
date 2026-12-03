@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -51,6 +51,8 @@ const COMMITTED_MIRROR = path.join(ROOT_DIR, 'commander', 'cowork-plugin-codex')
 // A hook-free build writes to a directory of the caller's choice, so it never deletes anything: it refuses an --out
 // that overlaps the repo's sources or the committed mirror, that is the repo root or one of its ancestors, or that
 // already exists; main() creates it with a non-recursive mkdir, so a directory that appears meanwhile fails. To rebuild, remove the old output yourself (e.g. `rm -rf dist/codex-directory`).
+// Not covered, as in the default build: another local process that writes into the new directory, or swaps a
+// symlinked parent of it, while the build runs.
 if (NO_HOOKS) {
   const out = realPathOfMaybeMissing(OUTPUT_DIR);
   const within = (dir, p) => {
@@ -63,7 +65,7 @@ if (NO_HOOKS) {
     throw new Error('--no-hooks needs its own --out directory; it must not overlap the plugin source, the adapter or commander/cowork-plugin-codex/');
   }
   if (existsSync(OUTPUT_DIR)) {
-    throw new Error(`--out ${OUTPUT_DIR} already exists; this build never deletes or overwrites, so remove it first or choose a new directory`);
+    throw new Error(`--out ${OUTPUT_DIR} already exists; a hook-free build only writes into a directory it creates, so remove it first or choose a new directory`);
   }
 }
 
@@ -456,6 +458,8 @@ async function buildSupportDirs() {
   }
 }
 
+let createdOutput = false; // the hook-free build made OUTPUT_DIR
+
 async function main() {
   console.log(NO_HOOKS ? 'Codex plugin build starting (hook-free)' : 'Codex plugin build starting');
   // README.md is hand-authored (CC-859 mirror-workflow doc) — preserve across the wipe. A hook-free build checked
@@ -470,6 +474,7 @@ async function main() {
   } else {
     await mkdir(path.dirname(OUTPUT_DIR), { recursive: true });
     await mkdir(OUTPUT_DIR); // EEXIST if something created it after the check above
+    createdOutput = true;
   }
   if (readme) {
     await writeFile(path.join(OUTPUT_DIR, 'README.md'), readme);
@@ -495,4 +500,10 @@ async function main() {
   );
 }
 
-await main();
+try {
+  await main();
+} catch (err) {
+  // The hook-free build never deletes, so a failed one leaves what it wrote; the next run refuses that directory.
+  if (createdOutput) console.error(`The build failed and left a partial ${OUTPUT_DIR}. Remove it before building again.`);
+  throw err;
+}

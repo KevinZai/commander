@@ -82,7 +82,7 @@
   <rect x="960" y="530" width="340" height="28" rx="6" fill="#1a1b26" stroke="#ff7b72" stroke-width="1"/>
   <text x="1130" y="549" text-anchor="middle" font-family="monospace" font-size="13" fill="#ff7b72">○ CCC Domains (11)</text>
   <text x="980" y="578" font-family="monospace" font-size="10" fill="#8b949e">│ ccc-design(35+) ccc-marketing(46) ccc-saas(20)</text>
-  <text x="980" y="594" font-family="monospace" font-size="10" fill="#8b949e">│ ccc-testing(15) ccc-devops(20) ccc-seo(19)</text>
+  <text x="980" y="594" font-family="monospace" font-size="10" fill="#8b949e">│ ccc-testing(15) ccc-devops(20) ccc-seo(18)</text>
   <text x="980" y="610" font-family="monospace" font-size="10" fill="#8b949e">│ ccc-security(8) ccc-data(8) ccc-research(8)</text>
   <text x="980" y="626" font-family="monospace" font-size="10" fill="#8b949e">│ ccc-mobile(8) ccc-makeover(3)</text>
   <text x="980" y="642" font-family="monospace" font-size="10" fill="#444">└</text>
