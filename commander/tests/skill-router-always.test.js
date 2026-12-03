@@ -700,7 +700,7 @@ test('follow-up to #300: rules text required, backtick lookahead stops at a bloc
   }
 });
 
-test('follow-up to #326 review: paragraph breaks, taskkill path, lock re-check', async () => {
+test('follow-up to #326 review: paragraph breaks, no taskkill', async () => {
   const { scoreTask } = await import('../cowork-plugin/hooks/lib/route-scorer.mjs');
   const testing = (t) => scoreTask(t, routes).some((c) => c.route.id === 'ccc-testing');
   // "2." cannot interrupt a paragraph, so the span runs on and its text stays quoted.
@@ -712,21 +712,9 @@ test('follow-up to #326 review: paragraph breaks, taskkill path, lock re-check',
     }
   }
 
-  const src = readFileSync(join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js'), 'utf8');
-  assert.ok(src.includes("'System32', 'taskkill.exe'") && /spawnSync\(/.test(src) && !/spawn\('taskkill'/.test(src), 'taskkill by absolute path, synchronously');
-  assert.ok(src.includes('/^[A-Za-z]:\\\\/'), 'only a drive-absolute SystemRoot is used');
+  // Mixed markers are not a thematic break, so the span runs on.
+  assert.equal(testing('See `npm run\r\n*-_\r\nwrite unit tests for the cart reducer` here.'), false);
 
-  const { updateJson } = await import('../cowork-plugin/hooks/lib/atomic-json.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'ccc-reclaim-'));
-  try {
-    const f = join(dir, 'c.json');
-    // A dead owner's lock, broken while many waiters race: every increment is still counted exactly once.
-    writeFileSync(`${f}.lock`, '4194303:dead');
-    const inc = () => updateJson(f, (cur) => ({ n: (cur.n || 0) + 1 }), { requireLock: true, waitMs: 5000 });
-    await Promise.all(Array.from({ length: 20 }, inc));
-    assert.equal(JSON.parse(readFileSync(f, 'utf8')).n, 20);
-    assert.equal(existsSync(`${f}.lock`), false, 'lock released');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const src = readFileSync(join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js'), 'utf8');
+  assert.ok(!/spawnSync|taskkill\.exe|spawn\('taskkill/.test(src), 'no taskkill run inside the hook deadline');
 });

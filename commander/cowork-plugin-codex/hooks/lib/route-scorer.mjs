@@ -221,7 +221,7 @@ const BLOCK_START = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+]\s|\d{1,9}[.)]\s|(?:[-*_]\s*)
 // A line that ends a paragraph (so an open code span cannot close past it): a heading, a setext underline, a
 // non-empty bullet, an ordered item numbered 1 (or 01, 001...: CommonMark lets no other start interrupt a paragraph), a rule,
 // a blockquote or a fence.
-const PARA_BREAK = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+][ \t]+\S|0{0,8}1[.)][ \t]+\S|(?:[-*_][ \t]*){3,}$|=+[ \t]*$|-+[ \t]*$|>|`{3,}|~{3,})/;
+const PARA_BREAK = /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+][ \t]+\S|0{0,8}1[.)][ \t]+\S|([-*_])(?:[ \t]*\1){2,}[ \t]*$|=+[ \t]*$|-+[ \t]*$|>|`{3,}|~{3,})/;
 // Index of the next run of exactly n backticks at or after from, or -1. A code span of N backticks closes
 // only on a run of exactly N.
 function findRun(line, from, n) {
