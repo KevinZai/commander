@@ -84,20 +84,20 @@ TMPERR=$(mktemp /tmp/codex-err-XXXXXX.txt)
 
 2. Run the review (5-minute timeout). Commits on the branch: `--base <base>`.
 Uncommitted work (staged, unstaged and untracked): `--uncommitted`. One commit:
-`--commit <sha>`. The review model is the deep/verify tier, `gpt-6-astra`:
+`--commit <sha>`. The review model is the deep/verify tier, `gpt-6.2-astra`:
 ```bash
-codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6-astra"' -c 'web_search="cached"' --base <base> 2>"$TMPERR"
-codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6-astra"' -c 'web_search="cached"' --uncommitted 2>"$TMPERR"
+codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6.2-astra"' -c 'web_search="cached"' --base <base> 2>"$TMPERR"
+codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6.2-astra"' -c 'web_search="cached"' --uncommitted 2>"$TMPERR"
 ```
 
 Use `timeout: 300000` on the Bash call. If the user provided custom instructions
 (e.g., `/codex review focus on security`), pass them as the prompt argument:
 ```bash
-codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6-astra"' -c 'web_search="cached"' "focus on security" 2>"$TMPERR"   # prompt-only: a diff selector cannot combine with instructions
+codex review -c 'sandbox_mode="read-only"' -c 'review_model="gpt-6.2-astra"' -c 'web_search="cached"' "focus on security" 2>"$TMPERR"   # prompt-only: a diff selector cannot combine with instructions
 ```
 
 For a JSONL event stream or a saved final message, use the headless form:
-`codex exec review --base <base> -m gpt-6-astra --json --output-last-message <file>`.
+`codex exec review --base <base> -m gpt-6.2-astra --json --output-last-message <file>`.
 
 3. Capture the output. Then parse cost from stderr:
 ```bash
@@ -380,8 +380,8 @@ Session saved — run /codex again to continue this conversation.
 
 | Role | Model id |
 |---|---|
-| Deep reasoning, review, verification | `gpt-6-astra` |
-| Default executor (Codex catalog default) | `gpt-6.1-sol` |
+| Deep reasoning, review, verification | `gpt-6.2-astra` |
+| Default executor (Codex catalog default) | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical, high-volume | `gpt-6-luna` |
 
@@ -391,7 +391,7 @@ Pass an override with `-m <id>` on `codex exec` / `codex exec review`, or `-c 'r
 
 **Web search:** Examples select cached search with `-c 'web_search="cached"'`. For explicitly requested live research, select `-c 'web_search="live"'` instead. Honor a user request to avoid web access. Do not use the deprecated `web_search_cached` feature flag or claim unverified pricing.
 
-For example, `/codex review -m gpt-6-astra` or `/codex challenge -m gpt-6-sol` selects a task-appropriate model. Check `codex <subcommand> --help` if option placement is uncertain.
+For example, `/codex review -m gpt-6.2-astra` or `/codex challenge -m gpt-6-sol` selects a task-appropriate model. Check `codex <subcommand> --help` if option placement is uncertain.
 
 ---
 

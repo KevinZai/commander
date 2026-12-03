@@ -86,6 +86,14 @@ test('--no-hooks refuses an --out that already holds anything', (t) => {
   const r2 = build(['--no-hooks', '--out', plain]);
   assert.notEqual(r2.status, 0);
   assert.ok(fs.existsSync(path.join(plain, 'notes.md')), 'foreign dir untouched');
+
+  // An existing directory is refused even when it is empty: the build only writes into one it creates.
+  const empty = path.join(tmp, 'empty');
+  fs.mkdirSync(empty);
+  const r3 = build(['--no-hooks', '--out', empty]);
+  assert.notEqual(r3.status, 0);
+  assert.match(r3.stderr, /already exists/);
+  assert.deepEqual(fs.readdirSync(empty), [], 'empty dir left empty');
 });
 
 test('--no-hooks refuses the plugin source, the adapter, the repo root and its ancestors', () => {
@@ -94,7 +102,9 @@ test('--no-hooks refuses the plugin source, the adapter, the repo root and its a
   const tag = `__ccc_test_out_${process.pid}_${Date.now()}`;
   const inSource = path.join(REPO_ROOT, 'commander', 'cowork-plugin', tag);
   const inAdapter = path.join(REPO_ROOT, 'commander', 'adapters', 'codex', tag);
-  const viaDotDot = path.join(REPO_ROOT, 'commander', 'cowork-plugin', '..' + tag.slice(2), '..', 'cowork-plugin', tag);
+  // Joined by hand: path.join would fold the "..name/.." pair away before the builder sees it.
+  const viaDotDot = [REPO_ROOT, 'commander', 'cowork-plugin', '..' + tag.slice(2), '..', 'cowork-plugin', tag].join(path.sep);
+  assert.ok(viaDotDot.includes(`${path.sep}..${path.sep}`), 'the raw path keeps its ".." component');
   for (const out of [inSource, inAdapter, viaDotDot, REPO_ROOT, path.dirname(REPO_ROOT), path.parse(REPO_ROOT).root]) {
     const r = build(['--no-hooks', '--out', out]);
     assert.notEqual(r.status, 0, out);

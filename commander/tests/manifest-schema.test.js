@@ -131,6 +131,17 @@ test('plugin.json has required field: author', function() {
   );
 });
 
+// CC-2233: the directory listing shows the manifest `icon`, a path to an image inside the plugin.
+test('plugin.json icon points at a PNG inside the plugin', function() {
+  var json = JSON.parse(fs.readFileSync(PLUGIN_JSON, 'utf8'));
+  var pluginRoot = path.join(ROOT, 'commander', 'cowork-plugin');
+  assert.strictEqual(typeof json.icon, 'string', 'plugin.json must have an "icon" path');
+  var file = path.resolve(pluginRoot, json.icon);
+  assert.ok(file.startsWith(pluginRoot + path.sep), 'icon stays inside the plugin');
+  var head = fs.readFileSync(file).subarray(0, 8);
+  assert.deepStrictEqual(Array.from(head), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'icon is a PNG file');
+});
+
 // ─── marketplace.json ─────────────────────────────────────────────────────────
 
 test('marketplace.json parses as valid JSON', function() {

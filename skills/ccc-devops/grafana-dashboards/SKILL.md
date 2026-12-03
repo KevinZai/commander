@@ -2,7 +2,7 @@
 name: grafana-dashboards
 description: "Create and manage production-ready Grafana dashboards for comprehensive system observability."
 risk: unknown
-source: community
+source: "wshobson/agents (MIT)"
 date_added: "2026-02-27"
 ---
 
@@ -10,23 +10,11 @@ date_added: "2026-02-27"
 
 Create and manage production-ready Grafana dashboards for comprehensive system observability.
 
-## Do not use this skill when
-
-- The task is unrelated to grafana dashboards
-- You need a different domain or tool outside this scope
-
-## Instructions
-
-- Clarify goals, constraints, and required inputs.
-- Apply relevant best practices and validate outcomes.
-- Provide actionable steps and verification.
-- If detailed examples are required, open `resources/implementation-playbook.md`.
-
 ## Purpose
 
 Design effective Grafana dashboards for monitoring applications, infrastructure, and business metrics.
 
-## Use this skill when
+## When to Use
 
 - Visualize Prometheus metrics
 - Create custom dashboards
@@ -382,3 +370,11 @@ resource "grafana_folder" "monitoring" {
 
 - `prometheus-configuration` - For metric collection
 - `slo-implementation` - For SLO dashboards
+
+## Source
+
+- Upstream: https://github.com/wshobson/agents
+- Path: `plugins/observability-monitoring/skills/grafana-dashboards/`
+- Pinned commit: `65e5cb093a38ff6bd97175bf12c732608c635a8d`
+- License: MIT. The notice at this commit reads "Copyright (c) 2024"; the author is Seth Hobson (wshobson). Full text in `LICENSE.txt` beside this file
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has a description taken from the opening of the upstream body and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

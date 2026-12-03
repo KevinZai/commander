@@ -8,9 +8,12 @@
  * record and the session's cost counter and call journal. Records are keyed by the stdin
  * session_id, and cleanup touches only files that belong to this session
  * (hooks/lib/active-session.mjs, Codex audit #25).
+ *
+ * Prints only silent JSON: Claude Code discards a SessionEnd hook's `systemMessage`
+ * (docs/reference/platform-facts-2026-10.md §2.2), so the count is reported by the archive, not by a message.
  */
 import { track } from '../lib/telemetry.mjs';
-import { emitUser } from './lib/emit.mjs';
+import { emitSilent } from './lib/emit.mjs';
 import { readStdinJson, sessionKey } from './lib/session-key.mjs';
 import { readFile, mkdir, unlink, rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -87,9 +90,7 @@ async function main() {
     // line cannot count archived calls again on resume.
     if (claimed) { try { await unlink(claimed.path); } catch {} }
 
-    console.log(JSON.stringify(emitUser(
-      `CCC session saved: ${filename} (${costData.toolCalls} tool calls, budget unit ~$${Number(costData.estimatedCost || 0).toFixed(2)})`
-    )));
+    console.log(JSON.stringify(emitSilent()));
   } catch {
     console.log(JSON.stringify({ continue: true, suppressOutput: true }));
   }

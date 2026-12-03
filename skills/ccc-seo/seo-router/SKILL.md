@@ -22,8 +22,7 @@ You are the SEO routing specialist. Your job is NOT to do SEO work — it's to i
 - Content planning → `content-strategy` + `content-cluster`
 - Single page optimization → `seo-content-brief`
 - Performance tracking → `search-console` + `serp-analyzer`
-- Conversion tracking → `analytics-conversion`
-- User behavior → `analytics-product`
+- Conversion tracking, user behavior → `analytics-conversion`
 - Link building → `backlink-audit` + `guest-blogger`
 - Site structure → `site-architecture`
 - Scale pages → `bulk-page-generator`

@@ -64,8 +64,8 @@ A run pre-approves only read-only tools. The build, codex, doctor, plan-contract
 
 | Tier | Claude alias | Codex | Use |
 |---|---|---|---|
-| Deep | `fable` (Fable 5.2) | `gpt-6-astra` | architecture, migrations, threat models, verification |
-| Default | `opus` (Opus 5.5) | `gpt-6.1-sol` | implementation, review, orchestration |
+| Deep | `fable` (Fable 5.2) | `gpt-6.2-astra` | architecture, migrations, threat models, verification |
+| Default | `opus` (Opus 5.5) | `gpt-6.2-sol` | implementation, review, orchestration |
 | Fast | `sonnet` (Sonnet 5.5) | `gpt-6-sol` | bounded edits, docs, routers |
 | Bulk | `haiku` (Haiku 5.5) | `gpt-6-luna` | classification, extraction, hook-side summaries |
 
@@ -152,10 +152,10 @@ Use a high-reasoning orchestrator for ambiguity, judgment, and acceptance criter
 | Role | Job | Default Tool |
 |------|-----|--------------|
 | **Orchestrator** | Compress fuzzy intent into a Skill.md-style goal file with concrete done-when checks. It does not write production code. | Claude Fable 5.2 `effort: high`, or Opus 5.5 |
-| **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.1 Sol, or GPT-6 Astra for deep work) via `codex`, or a Sonnet subagent |
+| **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.2 Sol, or GPT-6.2 Astra for deep work) via `codex`, or a Sonnet subagent |
 | **Verifier** | Re-reads the goal file and checks every acceptance criterion before calling the work done. | Same Fable/Opus orchestrator |
 
-Run `/ccc-orchestrate` when the work is big enough that planning and execution should be split. The orchestrator writes the goal file, dispatches the Codex CLI executor (GPT-6.1 Sol) through the `codex` adapter or a Sonnet subagent, then verifies against the checklist. If one criterion fails, re-dispatch only that gap.
+Run `/ccc-orchestrate` when the work is big enough that planning and execution should be split. The orchestrator writes the goal file, dispatches the Codex CLI executor (GPT-6.2 Sol) through the `codex` adapter or a Sonnet subagent, then verifies against the checklist. If one criterion fails, re-dispatch only that gap.
 
 Run `/ccc-handoff` frequently. Context quality decays as the window fills; the fix is not one giant compaction at the end. Write a dense handoff file, start a fresh chat, and resume from the saved state while the problem is still crisp.
 
@@ -165,7 +165,7 @@ Run `/ccc-adopt` once inside any existing non-CC-Commander project. It merges th
 
 | CCC Domain | Skills Inside | What It Covers |
 |------------|--------------|----------------|
-| `ccc-seo` | 19 | Technical SEO, AI search, content strategy, analytics, programmatic SEO |
+| `ccc-seo` | 18 | Technical SEO, AI search, content strategy, analytics, programmatic SEO |
 | `ccc-design` | 39 | Animations, visual effects, design systems, landing pages, Impeccable polish suite |
 | `ccc-testing` | 15 | TDD, E2E, verification, QA, regression, visual testing, load testing |
 | `ccc-marketing` | 45 | Content, CRO, channels, growth, intelligence, sales |
@@ -353,7 +353,7 @@ Detected from `package.json`, `Dockerfile`, `go.mod`, `.github/workflows/`, fram
 
 #### Tier 3: User intent (pattern match)
 
-Pattern-matches your last 5 prompts against the 576-skill catalog, cross-references the trending skills window (last 7 days), and boosts skills that succeeded in your past sessions. If a **third-party plugin** serves the intent better than CC Commander's own tools, it is named:
+Pattern-matches your last 5 prompts against the 568-skill catalog, cross-references the trending skills window (last 7 days), and boosts skills that succeeded in your past sessions. If a **third-party plugin** serves the intent better than CC Commander's own tools, it is named:
 
 - Recall-heavy intent ("what did I decide about X?") → **`claude-mem`**
 - Structured planning drift ("keep losing the thread") → **`superpowers`**
@@ -416,7 +416,7 @@ Every pass — explicit invocation and ambient tick alike — runs **three PM le
 
 ## The 93 Plugin Skills
 
-> *Every skill that ships with `/plugin install commander`. Not the 576-skill ecosystem — just the curated plugin surface.*
+> *Every skill that ships with `/plugin install commander`. Not the 568-skill ecosystem — just the curated plugin surface.*
 
 | Skill | What it does |
 |---|---|
@@ -1383,7 +1383,7 @@ See `tasks/todo.md`
 Instead of loading 5-15 individual skills per session, load ONE CCC domain to get the entire domain:
 
 ```
-"Use the ccc-seo skill"       → All 19 SEO skills loaded via router
+"Use the ccc-seo skill"       → Router over 18 SEO skills; it loads the ones the task needs
 "Use the ccc-design skill"    → All 39 design/animation skills loaded
 "Use the ccc-testing skill"   → All 15 testing skills loaded
 "Use the ccc-marketing skill" → All 45 marketing skills loaded
@@ -1478,12 +1478,12 @@ Skills are installed in tiers — smaller tiers load faster and save ~10k tokens
 | Essential | `--skills=essential` (default) | ~30 | Most developers — core workflows |
 | Recommended | `--skills=recommended` | ~100 | Active builders who use many domains |
 | Domain | `--skills=domain` | 11 routers | Load one ccc-domain per domain as needed |
-| Full | `--skills=full` | 576 | Legacy behavior — everything installed |
+| Full | `--skills=full` | 568 | Legacy behavior — everything installed |
 
 ```bash
 ./install.sh --skills=essential   # Default — saves ~10k tokens per session
 ./install.sh --skills=recommended # Good balance for full-time users
-./install.sh --skills=full        # All 576+ skills (original behavior)
+./install.sh --skills=full        # All 568+ skills (original behavior)
 ```
 
 Tiers are defined in `skills/_tiers.json`. You can always load an on-demand skill mid-session with: `"use the skill-name skill"`.
@@ -2735,9 +2735,9 @@ You don't configure sub-agents. You don't pick them. The skills route automatica
 ---
 ## CC Commander
 
-> *v8.1.8* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 93 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Settings → Plugin Marketplace → Add from GitHub (`KevinZai/commander`), or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
+> *v8.1.8* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 93 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`; or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
 >
-> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. The plugin works identically in both.
+> Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents and hooks load in both. The HUD mod runs in Claude Code only. The two bundled MCP servers are commands started on the machine that hosts the session, so a Cowork session that runs off your device does not load them.
 
 ### What It Is
 
@@ -2790,11 +2790,11 @@ ccc --repair
 | **Level-based defaults** | Guided = `sonnet` / $5, Assisted = `opus` / $5, Power = `fable` / $10 |
 | **Project import** | Reads local CLAUDE.md without modifying .claude/ |
 | **Session tracking** | Persistent history across days/weeks |
-| **Skill browser** | Browse all 576+ skills from within Commander |
+| **Skill browser** | Browse all 568+ skills from within Commander |
 | **Stats dashboard** | Sparklines, activity heatmap, streak tracking |
 | **Progressive disclosure** | Guided → Assisted (5 sessions) → Power (20 sessions) |
 | **Rich footer bar** | 12-segment status line with color-coded limits |
-| **Desktop-first** | 93 plugin skills, 23 agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers) — install via Settings → Plugin Marketplace in Claude Code Desktop / Cowork Desktop |
+| **Desktop-first** | 93 plugin skills, 23 agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers) — install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`, in the Claude desktop app, claude.ai or Cowork |
 | **AskUserQuestion chips** | Click-first UX — no menu traversal, no typing commands |
 | **Proactive intelligence** | After every action, suggests 3-4 contextual next steps |
 
@@ -2926,7 +2926,7 @@ TDD workflow, E2E testing (Playwright), webapp testing, Python testing, AI regre
 #### ccc-devops (20 sub-skills)
 Docker development, GitHub Actions (reusable workflows, security), AWS (Lambda, S3, IAM, CloudFront, solution architect), container security, Prometheus configuration, Grafana dashboards, PromQL alerting, infrastructure runbook, deploy, senior DevOps, setup-deploy.
 
-#### ccc-seo (19 sub-skills)
+#### ccc-seo (18 sub-skills)
 SEO optimizer, AI SEO, AEO audit, SERP analyzer, search console, backlink audit, site architecture, bulk page generator, free tool strategy, SEO content brief, competitor alternatives.
 
 #### ccc-security (9 sub-skills)
@@ -2941,7 +2941,7 @@ Vue/Nuxt, React patterns, multi-frontend, multi-backend, multi-plan, multi-execu
 #### ccc-data (8 sub-skills)
 Data analysis, data visualization, SQL queries, statistical analysis, explore data, validate data, build dashboard, data context extractor.
 
-**Total: 191 verified sub-skills across the 10 counted CCC domains** (design 39 + marketing 45 + saas 20 + devops 20 + seo 19 + testing 15 + security 9 + research 8 + mobile 8 + data 8) **+ ccc-makeover** (`/xray` audit + `/makeover` swarm + report generation, routed from a single SKILL.md) **= 11 CCC domains total.**
+**Total: 190 verified sub-skills across the 10 counted CCC domains** (design 39 + marketing 45 + saas 20 + devops 20 + seo 18 + testing 15 + security 9 + research 8 + mobile 8 + data 8) **+ ccc-makeover** (`/xray` audit + `/makeover` swarm + report generation, routed from a single SKILL.md) **= 11 CCC domains total.**
 
 
 
@@ -3005,7 +3005,7 @@ This context is passed to the skill recommender and the dispatcher, so relevant 
 
 **File:** `commander/skill-browser.js`
 
-`recommendSkills(task, techStack)` ranks all 576+ skills using three signals:
+`recommendSkills(task, techStack)` ranks all 568+ skills using three signals:
 
 ```
 Stack match:    +10 pts per matching technology
@@ -3193,7 +3193,7 @@ CCC skills are fully compatible with this format. Cherry-pick individual skills 
 
 CCC does not replace these skills. It organizes and orchestrates them.
 
-- **Curation:** the 576 ecosystem skills are pre-screened. Low-signal skills are excluded. High-signal ones are cross-wired.
+- **Curation:** the 568 ecosystem skills are pre-screened. Low-signal skills are excluded. High-signal ones are cross-wired.
 - **Guidance:** The intent classifier reads your message and routes to the right skill automatically. You don't need to know which skill does what.
 - **Pre-wired MCPs:** 2 credential-free bundled MCP servers (context7 + sequential-thinking) ship out of the box; 19 more are opt-in via `/ccc-connect` (Tavily, GitHub, Linear, Supabase, Figma, etc.) when you need them.
 - **Domain coherence:** 11 `ccc-*` domains group related skills into coherent workflows. `ccc-design` (39 skills) behaves like a single expert, not 39 separate prompts.

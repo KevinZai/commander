@@ -36,8 +36,8 @@ Preserve the model and effort the user selected. Route delegated work to another
 
 | Codex role | Model |
 |---|---|
-| Deep work and verification | `gpt-6-astra` |
-| Default executor | `gpt-6.1-sol` |
+| Deep work and verification | `gpt-6.2-astra` |
+| Default executor | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical or bulk steps | `gpt-6-luna` |
 
@@ -59,7 +59,7 @@ Confirm a model is available in the installed CLI before naming it in an overrid
 Split thinking from typing when the task benefits:
 
 - **Orchestrator** (`fable` or `opus`): plans, writes a goal file (objective, constraints, acceptance criteria, files not to touch, report format), and verifies the result. It does not write the final code.
-- **Executor**: implements the goal file exactly and runs its own tests as a first gate. Codex executors run through `codex exec --json` (`gpt-6.1-sol` by default, `gpt-6-sol` for bounded work, `gpt-6-luna` for mechanical steps, `gpt-6-astra` when the step itself is hard); Claude executors are `sonnet` or `opus` subagents.
+- **Executor**: implements the goal file exactly and runs its own tests as a first gate. Codex executors run through `codex exec --json` (`gpt-6.2-sol` by default, `gpt-6-sol` for bounded work, `gpt-6-luna` for mechanical steps, `gpt-6.2-astra` when the step itself is hard); Claude executors are `sonnet` or `opus` subagents.
 - For substantive or expensive-to-reverse changes, the orchestrator or a fresh verifier confirms the result against the acceptance criteria. Small, reversible steps can rely on self-verification.
 
 Commands: `/ccc-orchestrate` (Claude plans, Codex or a Claude subagent executes, Claude verifies) · `/ccc-plan-exec` (Claude only) · `/ccc-codex` (Codex CLI health, models, plugins, agents, review) · `/ccc-handoff` (write a dense handoff and continue in a fresh session).
@@ -71,8 +71,8 @@ Existing project without Commander conventions: run `/ccc-adopt` once to merge t
 - Plugins ship workflows as `/<plugin>:<name>`. Commander's run as `/commander:<name>`, for example `/commander:ccc-audit` or `/commander:ccc-deep-review`.
 - Pilot a fan-out on a 2 to 3 item slice before scaling it.
 
-## Loops and Routines
-- Turn-based: a prompt you check each turn. Goal-based: `/goal` with a verifiable stop condition. Time-based: `/loop` locally, Routines via `/schedule` in the cloud. Proactive: a Routine plus a goal plus a workflow in auto mode.
+## Loops and cloud scheduled tasks
+- Turn-based: a prompt you check each turn. Goal-based: `/goal` with a verifiable stop condition. Time-based: `/loop` locally, cloud scheduled tasks via `/schedule` in the cloud. Proactive: a cloud scheduled task plus a goal plus a workflow in auto mode.
 - Build a loop only when the work recurs, verification is automated, the budget absorbs waste, and the agent can see what breaks. Cap every loop and keep state in `.claude/loop-state/<name>.json`.
 - `/ccc-loop` holds the taxonomy and the gate.
 

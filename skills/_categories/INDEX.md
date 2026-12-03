@@ -29,13 +29,13 @@ content-strategy, copywriting, cold-email, email-capture, email-systems, sales-e
 form-cro, signup-flow-cro, paywall-upgrade-cro, site-architecture
 
 ## Product & Strategy
-product-pack, business-pack, c-level-pack, finance-pack, business-analytics, analytics-conversion, analytics-product, experiment-designer, spec-interviewer, project-kickoff
+product-pack, business-pack, c-level-pack, finance-pack, business-analytics, analytics-conversion, experiment-designer, spec-interviewer, project-kickoff
 
 ## AI & Agents
 dispatching-parallel-agents, subagent-driven-development, continuous-learning-v2, openclaw-agent-scaffolder, openclaw-health-check, acpx, paperclip, paperclip-create-agent, paperclip-create-plugin, claude-api, iterative-retrieval
 
 ## Communication & Integrations
-twilio-communications, whatsapp-automation, whatsapp-cloud-api, chat-widget, sendgrid-automation, intercom-automation, posthog-automation, sentry-automation, slack-gif-creator, internal-comms
+twilio-communications, whatsapp-automation, sendgrid-automation, intercom-automation, posthog-automation, sentry-automation, slack-gif-creator, internal-comms
 
 ## Writing & Content
 humanizer, doc-coauthoring, typeset, writing-plans, brainstorming
@@ -44,7 +44,7 @@ humanizer, doc-coauthoring, typeset, writing-plans, brainstorming
 benchmark, browse, canary, codex, design-consultation, design-review, document-release, freeze, gstack-upgrade, investigate, land-and-deploy, office-hours, plan-ceo-review, plan-design-review, plan-eng-review, qa, qa-only, retro, review, setup-browser-cookies, setup-deploy, ship, unfreeze
 
 ## Platform-Specific (Kevin's projects)
-mywifi-platform, wifi-captive-portal, trading-analysis, firecrawl-scraper, web-scraper
+mywifi-platform, wifi-captive-portal, trading-analysis
 
 ## Workflow Utilities
 adapt, arrange, audit, bolder, clarify, configure-ecc, context-hub, critique, delight, distill, dmux-workflows, executing-plans, extract, finishing-a-development-branch, normalize, onboard, optimize, overdrive, para-memory-files, polish, playground, project-guidelines-example, quieter, receiving-code-review, requesting-code-review, saas-metrics-coach, session-startup, skill-stocktake, strategic-compact, teach-impeccable, using-superpowers

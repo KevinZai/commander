@@ -102,7 +102,7 @@
     "body": [
       "use ccc-seo skill. ${1:describe your SEO optimization need}"
     ],
-    "description": "Load ccc-seo (19 skills) — technical SEO, AI search, content strategy, analytics, programmatic SEO"
+    "description": "Load ccc-seo (18 skills) — technical SEO, AI search, content strategy, analytics, programmatic SEO"
   },
   "CC Commander: Mega-Mobile": {
     "prefix": "kz-ccc-mobile",

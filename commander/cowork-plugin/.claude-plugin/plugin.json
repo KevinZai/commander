@@ -10,6 +10,7 @@
   "homepage": "https://commanderplugin.com",
   "repository": "https://github.com/KevinZai/commander",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
   "defaultEnabled": true,
   "keywords": [
     "project-manager",

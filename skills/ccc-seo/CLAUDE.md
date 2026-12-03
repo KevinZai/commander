@@ -1,6 +1,6 @@
 # ccc-seo — Architecture
 
-This CCC domain contains 19 SEO specialist skills organized for domain-complete coverage.
+This CCC domain contains 18 SEO specialist skills organized for domain-complete coverage.
 
 ## Skill Map
 
@@ -25,7 +25,6 @@ This CCC domain contains 19 SEO specialist skills organized for domain-complete 
 
 ### Analytics & Tracking
 - `analytics-conversion/` — GA4, Plausible, PostHog conversion tracking
-- `analytics-product/` — Product analytics (funnels, cohorts, retention)
 - `search-console/` — Google Search Console data
 - `serp-analyzer/` — SERP analysis and competitor tracking
 
@@ -44,7 +43,6 @@ This CCC domain contains 19 SEO specialist skills organized for domain-complete 
 4. Never try to do everything at once — route, execute, iterate
 
 ## Anti-Patterns
-- Don't load all 19 skills simultaneously
+- Don't load all 18 skills simultaneously
 - Don't skip seo-context on first session
 - Don't confuse internal linking (site-architecture) with external linking (backlink-audit)
-- Don't use analytics-conversion for product metrics (use analytics-product)

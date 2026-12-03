@@ -2,13 +2,15 @@
 name: intercom-automation
 description: "Automate Intercom tasks via Rube MCP (Composio): conversations, contacts, companies, segments, admins. Always search tools first for current schemas."
 risk: unknown
-source: community
+source: "ComposioHQ/awesome-claude-skills (Apache-2.0)"
 date_added: "2026-02-27"
 ---
 
 # Intercom Automation via Rube MCP
 
 Automate Intercom operations through Composio's Intercom toolkit via Rube MCP.
+
+**Toolkit docs**: [composio.dev/toolkits/intercom](https://composio.dev/toolkits/intercom)
 
 ## Prerequisites
 
@@ -248,5 +250,14 @@ Automate Intercom operations through Composio's Intercom toolkit via Rube MCP.
 | Get counts | INTERCOM_GET_COUNTS | type, count |
 | List companies | INTERCOM_LIST_ALL_COMPANIES | page, per_page |
 
-## When to Use
-This skill is applicable to execute the workflow or actions described in the overview.
+---
+*Powered by [Composio](https://composio.dev)*
+
+## Source
+
+- Upstream: https://github.com/ComposioHQ/awesome-claude-skills
+- Path: `intercom-automation/`
+- Pinned commit: `8c60204e19cdc3e01c747c3f51f9cb9ce1d3fc96`
+- License: Apache-2.0; full text in `LICENSE.txt` beside this file
+- Note: upstream declared the license in its README at that commit ("This repository is licensed under the Apache License 2.0") and shipped no LICENSE file, so `LICENSE.txt` beside this file is the standard Apache-2.0 text; upstream removed the skill in `27904475d1270d8395acf07691966267d5abda2d` (2026-02-19)
+- Local changes: the body above is the upstream SKILL.md body at the pinned commit, unchanged. The frontmatter has the upstream description and the catalog fields (`risk`, `source`, `date_added`) of the aggregator sickn33/agentic-awesome-skills, through which the skill first reached this catalog; the sections and edits the aggregator had made in the body are not used. CC Commander added this Source section

@@ -14,7 +14,7 @@ Think of it as a senior developer pair programming with you, except it never get
 
 CC Commander is a configuration toolkit that makes Claude Code dramatically more effective. It adds:
 
-- **93 plugin skills** — click-first `/ccc-*` workflows, plus a 576-skill ecosystem catalog across 11 domains
+- **93 plugin skills** — click-first `/ccc-*` workflows, plus a 568-skill ecosystem catalog across 11 domains
 - **22 specialist agents** — architect, reviewer, debugger, designer and more
 - **70+ commands** — slash commands for common workflows (`/plan`, `/verify`, `/tdd`)
 - **9 workflow modes** — switch Claude's behavior to match your task (design, SaaS, marketing, etc.)

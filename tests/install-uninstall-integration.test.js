@@ -21,7 +21,7 @@ const { realpathSync,
   mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readdirSync, readFileSync, lstatSync,
   readlinkSync, symlinkSync, copyFileSync, chmodSync,
 } = require('node:fs');
-const { join, delimiter } = require('node:path');
+const { join, delimiter, dirname } = require('node:path');
 const { tmpdir } = require('node:os');
 
 const REPO_ROOT = join(__dirname, '..');
@@ -1138,5 +1138,131 @@ test('install.sh upgrade prunes the retired context-mode MCP registration', () =
     assert.ok(!('context-mode' in servers), 'retired entry removed');
     assert.ok('mine' in servers, "the user's own server stays");
     assert.ok(!readManifest(claude).entries.some((e) => e.type === 'mcp-server'), 'manifest no longer lists it');
+  });
+});
+
+// CC-2238: a file this version no longer ships, whose recorded backup is missing for now, is kept. Its record
+// must stay too, or the installer could never restore the user's file once the backup is back.
+test('an upgrade keeps the record of a retired file whose backup is missing', () => {
+  withHome('ccc-install-retired-nobackup-', (home) => {
+    const claude = join(home, '.claude');
+    mkdirSync(join(claude, 'commands'), { recursive: true });
+    writeFileSync(join(claude, 'commands', 'ccc-aside.md'), 'my version');
+    ok(install(home, ['--replace-existing']), 'install');
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    const aside = m.entries.find((e) => e.path === 'commands/ccc-aside.md');
+    assert.ok(aside && aside.backup, 'the replaced file has a recorded backup');
+    // The same kind of entry for a file a later version stopped shipping; its backup is not there yet.
+    const retired = join(claude, 'commands', 'ccc-retired.md');
+    const backup = join(dirname(aside.backup), 'ccc-retired.md');
+    writeFileSync(retired, readFileSync(join(claude, 'commands', 'ccc-aside.md')));
+    m.entries.push({ ...aside, path: 'commands/ccc-retired.md', backup });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    const isRecorded = () => readManifest(claude).entries.some((e) => e.path === 'commands/ccc-retired.md');
+
+    const upgrade = install(home);
+    ok(upgrade, 'upgrade while the backup is missing');
+    assert.match(upgrade.stdout + upgrade.stderr, /ccc-retired\.md \(its recorded backup .* is missing/);
+    assert.ok(existsSync(retired), 'the file is kept');
+    assert.ok(isRecorded(), 'and so is its record');
+
+    writeFileSync(backup, 'my retired version');
+    ok(install(home), 'upgrade once the backup is back');
+    assert.strictEqual(readFileSync(retired, 'utf8'), 'my retired version', "the user's file is restored");
+    assert.ok(!isRecorded(), 'the record is gone');
+  });
+});
+
+// CC-2238: while .claude.json cannot be parsed, whether the entry is still the installer's is unknown. The claim
+// is not dropped silently: it waits in the manifest's `deferred` list, which only the installer reads. Once the
+// file reads again an entry with the recorded value may be the old one or one the user registered since, so the
+// installer leaves it, says so and drops the claim.
+test('an unreadable .claude.json defers the context-mode claim; a later install reports the entry and leaves it', () => {
+  withHome('ccc-install-mcp-unread-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'first install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    const isMcp = (e) => e.type === 'mcp-server' && e.name === 'context-mode';
+    const isRecorded = () => (readManifest(claude).deferred || []).some(isMcp);
+
+    writeFileSync(claudeJson, '{ "mcpServers": { "context-mode": '); // cut off mid-write
+    const upgrade = install(home);
+    ok(upgrade, 'upgrade with an unparseable .claude.json');
+    assert.ok(isRecorded(), 'the record survives the upgrade');
+    assert.ok(!readManifest(claude).entries.some(isMcp), 'outside the entries an uninstall acts on');
+    assert.match(upgrade.stdout + upgrade.stderr, /could not be read/, 'and the user is told');
+    assert.equal(readFileSync(claudeJson, 'utf8'), '{ "mcpServers": { "context-mode": ', 'the file is not rewritten');
+    ok(install(home), 'a second upgrade with the file still unparseable');
+    assert.ok(isRecorded(), 'the record survives a second upgrade');
+
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value, mine: { type: 'stdio', command: 'x' } } }));
+    const repaired = install(home);
+    ok(repaired, 'upgrade once the file is valid again');
+    const servers = JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers;
+    assert.deepEqual(servers['context-mode'], value, 'an entry that may be the user\'s is left');
+    assert.ok('mine' in servers, "the user's own server stays");
+    // A line of its own ("  ! …"), not one of the indented "entries skipped" lines, which stop at ten.
+    assert.match(repaired.stdout + repaired.stderr, /^ {2}! .*may be yours and was left/m, 'and the user is told');
+    assert.doesNotMatch(repaired.stdout + repaired.stderr, /skipped:/, 'it is not counted as a skipped entry');
+    assert.ok(!isRecorded(), 'the claim is dropped');
+    assert.ok(!('deferred' in readManifest(claude)), 'and the manifest carries no empty list');
+    const again = install(home);
+    ok(again, 'the next upgrade');
+    assert.doesNotMatch(again.stdout + again.stderr, /may be yours/, 'it is said once');
+  });
+});
+
+test('a deferred context-mode claim is dropped quietly when the entry is gone', () => {
+  withHome('ccc-install-mcp-deferred-gone-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'first install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+    writeFileSync(claudeJson, '{ "mcpServers": { "context-mode": '); // cut off mid-write
+    ok(install(home), 'upgrade with an unparseable .claude.json');
+    assert.equal((readManifest(claude).deferred || []).length, 1, 'the claim is deferred');
+
+    // The user repairs the file without the entry and later registers the same server again: it is theirs.
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: {} }));
+    const next = install(home);
+    ok(next, 'upgrade after the repair');
+    assert.doesNotMatch(next.stdout + next.stderr, /may be yours|could not be read/);
+    assert.ok(!('deferred' in readManifest(claude)), 'the claim is gone');
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value } }));
+    ok(install(home), 'upgrade after the user registered it again');
+    assert.deepEqual(JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers, { 'context-mode': value }, 'the registration stays');
+  });
+});
+
+// A claim the installer could not check is not the uninstaller's to act on: a registration that is in the file
+// when the uninstall runs may be one the user made after repairing it.
+test('an uninstall leaves a context-mode registration whose record was deferred', () => {
+  withHome('ccc-uninstall-mcp-deferred-', (home) => {
+    const claude = join(home, '.claude');
+    ok(install(home), 'first install');
+    const claudeJson = join(home, '.claude.json');
+    const value = { type: 'stdio', command: 'context-mode' };
+    const manifestPath = join(claude, 'commander', 'install-manifest.json');
+    const m = readManifest(claude);
+    m.entries.push({ group: 'mcp', type: 'mcp-server', file: claudeJson, name: 'context-mode', value });
+    writeFileSync(manifestPath, JSON.stringify(m, null, 2));
+
+    writeFileSync(claudeJson, '{ "mcpServers": { "context-mode": '); // cut off mid-write
+    ok(install(home), 'upgrade with an unparseable .claude.json');
+    assert.equal((readManifest(claude).deferred || []).length, 1, 'the claim is deferred');
+
+    writeFileSync(claudeJson, JSON.stringify({ mcpServers: { 'context-mode': value } }));
+    ok(uninstall(home), 'uninstall after the file was repaired');
+    assert.deepEqual(JSON.parse(readFileSync(claudeJson, 'utf8')).mcpServers, { 'context-mode': value }, 'the registration stays');
   });
 });

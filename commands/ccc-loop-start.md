@@ -19,7 +19,7 @@ description: "Set up a managed autonomous loop (sequential, continuous-pr, rfc-d
 | Pattern | Use when | Typical primitive |
 |---|---|---|
 | `sequential` (default) | One task after another, each gated | `/goal` or `/loop` |
-| `continuous-pr` | Every iteration lands as a PR that CI must pass | `/loop` or a Routine (`/schedule`) |
+| `continuous-pr` | Every iteration lands as a PR that CI must pass | `/loop` or a cloud scheduled task (`/schedule`) |
 | `rfc-dag` | An RFC or spec splits into dependent units | Workflow tool (`/workflows`) |
 | `infinite` | Exploratory parallel generation, still capped | Workflow tool or Agent fan-out |
 
@@ -44,7 +44,7 @@ description: "Set up a managed autonomous loop (sequential, continuous-pr, rfc-d
 3. **Choose model routing.** The user's selected model is preserved unless they choose otherwise. Ask:
    - 🟢 Keep the session model for every step
    - Route bulk iterations to `sonnet` or `haiku` and the verify step to `opus` or `fable`
-   - Mixed Codex executor — iterations through `codex exec -m gpt-6.1-sol`, verification by a Claude agent
+   - Mixed Codex executor — iterations through `codex exec -m gpt-6.2-sol`, verification by a Claude agent
 
 4. **Run the safety checks.** All three must pass before the runbook is written.
    - Tests green: run the project's test command (`npm test`, `pnpm test`, `pytest`, `go test ./...` or `cargo test`, whichever the repo uses). On failure, stop and report; a loop must not start red.
@@ -78,7 +78,7 @@ description: "Set up a managed autonomous loop (sequential, continuous-pr, rfc-d
    /loop 15m follow .claude/plans/loop-<loop-name>.md for one iteration and update .claude/loop-state/<loop-name>.json
    ```
 
-   For `rfc-dag` and `infinite`, name the Workflow or Agent fan-out and its concurrency cap. For a Routine, say that creating it needs the user's authorization at that moment through `/schedule`. Monitor with `/ccc-loop-status`, `/workflows` and `/usage`.
+   For `rfc-dag` and `infinite`, name the Workflow or Agent fan-out and its concurrency cap. For a cloud scheduled task, say that creating it needs the user's authorization at that moment through `/schedule`. Monitor with `/ccc-loop-status`, `/workflows` and `/usage`.
 
 ## Done when
 
@@ -89,7 +89,7 @@ description: "Set up a managed autonomous loop (sequential, continuous-pr, rfc-d
 - Never loop deploys, rollbacks, deletions, publishing or money-moving actions.
 - The verify step runs in a fresh agent that did not do the work, prompted to refute.
 - Never write the runbook while tests are red or the stop condition lacks a cap.
-- Pushing, opening PRs and creating Routines each need the user's authorization in this conversation, asked when the loop reaches that step.
+- Pushing, opening PRs and creating cloud scheduled tasks each need the user's authorization in this conversation, asked when the loop reaches that step.
 
 ## See also
 

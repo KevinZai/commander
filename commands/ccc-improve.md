@@ -88,7 +88,7 @@ Then ask what to do next with AskUserQuestion (plain-text question where unavail
    ```
 
 3. With zero new proposals, say "No new findings since the last scan."
-4. To run it on a schedule, suggest `/schedule` (a Routine) or a system cron entry; set one up only when the user asks.
+4. To run it on a schedule, suggest `/schedule` (a cloud scheduled task) or a system cron entry; set one up only when the user asks.
 
 ### Manual proposal (`scan --manual`)
 

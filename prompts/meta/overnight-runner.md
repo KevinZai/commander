@@ -79,7 +79,7 @@ Step 3: Configure the run:
 
 Step 4: Launch. Pick one and tell me which:
 - `/ccc-night-mode` for a spec-first build with build and review cycles.
-- A Routine (`/schedule`) that starts a cloud session at a set time with the task file as its prompt.
+- A cloud scheduled task (`/schedule`) that starts a cloud session at a set time with the task file as its prompt.
 - A local session with `/loop` driving the steps, if the machine stays on.
 Watch the first step for about 5 minutes to catch immediate failures, then leave it running.
 
