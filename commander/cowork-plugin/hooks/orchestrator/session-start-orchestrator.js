@@ -94,6 +94,15 @@ async function main() {
   // stale-claude-md-nudge and post-compact-recovery are dual-mode files that live in
   // hooks/ — they export run() for the orchestrator AND run standalone via CLI tail
   // (InstructionsLoaded and PostCompact hooks respectively).
+  // The tool-call count restarts each session, including a resumed one (CC-2238). Runs before any tool call
+  // of this session; a failed reset leaves the old count and never blocks the session start.
+  try {
+    const { resetCount } = await import(join(__dirname, '../cost-tracker.js'));
+    await resetCount(input);
+  } catch (err) {
+    if (process.env.CCC_ORCH_VERBOSE === '1') process.stderr.write(`[orchestrator] cost reset failed: ${err.message}\n`);
+  }
+
   const handlers = [
     { name: 'session-start', file: '../_archive/session-start.js' },
     { name: 'stale-claude-md-nudge', file: '../stale-claude-md-nudge.js' },

@@ -193,3 +193,61 @@ describe('PreToolUse guards deny the call instead of halting the turn', () => {
     assert.notEqual(r.parsed?.hookSpecificOutput?.permissionDecision, 'deny');
   });
 });
+
+// CC-2238 (Kevin, Dec 3 2026): the tool-call count restarts each session. A resumed session keeps its
+// session_id, so SessionStart resets that id's count; compaction continues the same session and keeps it.
+describe('tool-call count restarts each session', () => {
+  const start = (session_id, source) =>
+    runHook('orchestrator/session-start-orchestrator.js', { session_id, source, hook_event_name: 'SessionStart', cwd: HOME });
+  const call = (session_id) => runHook('cost-tracker.js', { session_id, tool_name: 'Bash' });
+
+  it('session A counts its own calls', () => {
+    start('cnt-a', 'startup');
+    call('cnt-a'); call('cnt-a'); call('cnt-a');
+    assert.equal(readCost('cnt-a').toolCalls, 3);
+  });
+
+  it('a new session B starts at 0 and does not create a counter before its first call', () => {
+    start('cnt-b', 'startup');
+    assert.ok(!fs.existsSync(path.join(SESSIONS, 'active-cost-cnt-b.json')), 'no counter before a call');
+    call('cnt-b'); call('cnt-b');
+    assert.equal(readCost('cnt-b').toolCalls, 2);
+    assert.equal(readCost('cnt-a').toolCalls, 3, 'A untouched');
+  });
+
+  it('compaction keeps the running count', () => {
+    start('cnt-b', 'compact');
+    assert.equal(readCost('cnt-b').toolCalls, 2);
+  });
+
+  it('a resume of B starts at 0 and inherits nothing from A or from its earlier run', () => {
+    fs.writeFileSync(path.join(SESSIONS, 'active-cost-cnt-b.json'),
+      JSON.stringify({ ...readCost('cnt-b'), ceilingWarnedAt: new Date().toISOString() }));
+    start('cnt-b', 'resume');
+    const reset = readCost('cnt-b');
+    assert.equal(reset.toolCalls, 0);
+    assert.equal(reset.estimatedCost, 0);
+    assert.equal(reset.ceilingWarnedAt, undefined, 'the ceiling warning restarts too');
+    call('cnt-b');
+    assert.equal(readCost('cnt-b').toolCalls, 1);
+    assert.equal(readCost('cnt-a').toolCalls, 3, 'A untouched');
+  });
+
+  it('a resume after a run whose SessionEnd never ran does not count that run\'s journaled calls', () => {
+    fs.rmSync(path.join(SESSIONS, 'active-cost-cnt-c.json'), { force: true });
+    fs.mkdirSync(SESSIONS, { recursive: true });
+    fs.writeFileSync(path.join(SESSIONS, 'active-cost-cnt-c.calls'), '11111');
+    start('cnt-c', 'resume');
+    call('cnt-c');
+    assert.equal(readCost('cnt-c').toolCalls, 1);
+  });
+
+  it('the archive of a resumed run holds only that run\'s calls', () => {
+    runHook('session-save.js', { session_id: 'cnt-b', hook_event_name: 'SessionEnd' });
+    assert.ok(!fs.existsSync(path.join(SESSIONS, 'active-cost-cnt-b.json')), 'counter cleared at end');
+    start('cnt-b', 'resume');
+    assert.ok(!fs.existsSync(path.join(SESSIONS, 'active-cost-cnt-b.json')), 'nothing to reset after a clean end');
+    call('cnt-b');
+    assert.equal(readCost('cnt-b').toolCalls, 1);
+  });
+});

@@ -20,7 +20,7 @@ Handler counts per event, rebuilt from `hooks.json`. A handler = one command ent
 | UserPromptSubmit | `user-prompt-submit.js` | — | Generic prompt-submit dispatcher (logs promptLength + routing decision only — never raw prompt content) |
 | UserPromptSubmit | `skill-runs-logger.js` (async) | — | Logs `/ccc-*` skill invocations so "most-used skill" analytics are real data (42nd handler, v6.8.2) |
 | UserPromptExpansion | `prompt-expansion-guard.js` | — | Pass-through guard for prompt-expansion events |
-| PreToolUse | `orchestrator/pre-tool-use-dispatcher.js` | `*` | One process runs `cost-tracker.js` (per-session tool-call count, locked read-modify-write), `cost-ceiling-enforcer.js` (opt-in ceiling, warn then deny) and `secret-leak-guard.js` (scans tool args for secrets; fails open when `lib/secret-patterns.json` is missing, which `/ccc-doctor full` reports) |
+| PreToolUse | `orchestrator/pre-tool-use-dispatcher.js` | `*` | One process runs `cost-tracker.js` (per-session tool-call count, locked read-modify-write; the SessionStart orchestrator restarts it at 0 except on `compact`), `cost-ceiling-enforcer.js` (opt-in ceiling, warn then deny) and `secret-leak-guard.js` (scans tool args for secrets; fails open when `lib/secret-patterns.json` is missing, which `/ccc-doctor full` reports) |
 | PreToolUse | `config-protection.js` | `Edit\|Write\|MultiEdit` | Blocks modifications to linter/formatter config files |
 | PreToolUse | `doc-file-warning.js` | `Write` | Warns when agents write ad-hoc scratch markdown (NOTES.md etc.) |
 | PreToolUse | `git-push-reminder.js` | `Bash` | Passive reminder before `git push` suggesting a final review pass |
