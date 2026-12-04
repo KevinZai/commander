@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **`/ccc-beginner`: beginner mode for people new to Claude Code.** A six-step wizard that builds a first agent with the person: install, `~/.claude/CLAUDE.md` (Role, Voice, Rules, Lessons), MCP tools, a personal skill, a strategist/builder/reviewer agent team, and a `/schedule` cloud run. Each step teaches in three sentences, does the work together, asks before writing any file in the home folder, and links to the matching free lesson in the ReadyIQ Claude Code course; the finale links the ReadyIQ certificate. Separate from `/ccc-start`, which is unchanged; `/ccc beginner` routes to it. Progress is kept in `~/.claude/commander/beginner.json` by `scripts/beginner.mjs`, which counts local files and MCP server names without printing their contents and makes no network calls (`commander/tests/beginner.test.js`). On demand: plugin skills 93 to 94, model-visible stays 29.
+
 ### Fixed
 - **Docs match the CLI (FLT-646, from the FLT-539 docs-vs-code audit; re-checked against 8.1.9).** Removed commands that do not exist: `ccc --skills browse` and `search` (now `list` and `available`) and `ccc --dashboard` (the local inspector starts with `node dashboard/server.js` and does not open a browser). `ccc --test` is described as a module self-test with no fixed count and `ccc --status` as inventory JSON that runs no tests (use `ccc doctor`). CONTRIBUTING launches the CLI with `node bin/kc.js --simple`; `tests/README.md` names `npm test` as the full suite. `/ccc-doc-sync` lists all eight template variables `sync.js` exports and says a `MISSING` file does not fail `--check`. `ccc --split` is kept in the docs: CC-2211 restored it. Text only; no behavior change.
 

@@ -135,6 +135,33 @@
       "descTriggers": []
     },
     {
+      "id": "ccc-beginner",
+      "kind": "skill",
+      "invoke": "/ccc-beginner",
+      "label": "Beginner mode",
+      "manual": true,
+      "strong": [
+        "beginner mode",
+        "new to claude code",
+        "teach me claude code",
+        "build my first agent",
+        "how do i use claude"
+      ],
+      "triggers": [],
+      "patterns": [],
+      "negatives": [],
+      "paths": [],
+      "requirePath": false,
+      "priority": 0,
+      "sideEffect": true,
+      "worker": false,
+      "next": [
+        "ccc-connect",
+        "ccc-loop"
+      ],
+      "descTriggers": []
+    },
+    {
       "id": "ccc-brainstorm",
       "kind": "skill",
       "invoke": "/ccc-brainstorm",

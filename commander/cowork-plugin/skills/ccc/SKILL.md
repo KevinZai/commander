@@ -55,6 +55,7 @@ If `$ARGUMENTS` matches a row below, invoke that skill with the Skill tool and s
 | `codex` | `/ccc-codex` is user-invoked only (Codex CLI: doctor, models, plugins, mcp, agents, cloud, remote, review, update, import, config): tell the user to type `/ccc-codex` and stop |
 | `workflows` · `audit` · `deep-review` · `migrate` · `prompt-audit` · `release-audit` | `ccc-more` with the same argument (plugin workflows page) |
 | `start` · `doctor` · `update` | `ccc-start` · `ccc-doctor` · `ccc-update` |
+| `beginner` | `/ccc-beginner` is user-invoked only (beginner mode, six steps): tell the user to type `/ccc-beginner` and stop |
 | `cheatsheet` | `/ccc-cheatsheet` is user-invoked only: read `${CLAUDE_PLUGIN_ROOT}/skills/ccc-cheatsheet/SKILL.md` and follow it in this session; do not call it through the Skill tool |
 
 Any other argument: keep it, continue to step 3, and echo it in the context strip as "You said: `<arg>` — pick the closest intent."
@@ -155,6 +156,7 @@ Say one line before the hand-off, for example "Loading `ccc-build` — one more 
 
 - `/ccc-more` — the second-page menu and plugin workflows
 - `/ccc-start` — first-run onboarding
+- `/ccc-beginner` — beginner mode: a six-step wizard for people new to Claude Code
 - `/ccc-cheatsheet` — live map of every skill and workflow
 - `/ccc-browse` — searchable catalog
 
