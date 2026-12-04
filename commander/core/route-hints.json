@@ -1433,6 +1433,20 @@
       ],
       "sideEffect": true
     },
+    "ccc-beginner": {
+      "strong": [
+        "beginner mode",
+        "new to claude code",
+        "teach me claude code",
+        "build my first agent",
+        "how do i use claude"
+      ],
+      "next": [
+        "ccc-connect",
+        "ccc-loop"
+      ],
+      "sideEffect": true
+    },
     "ccc-modernize": {
       "strong": [
         "modernize this pr",

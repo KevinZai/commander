@@ -9,7 +9,7 @@
   "homepage": "https://commanderplugin.com",
   "license": "MIT",
   "counts": {
-    "plugin_skills": 93,
+    "plugin_skills": 94,
     "specialist_agents": 23,
     "lifecycle_hooks": 28,
     "hook_handlers": 47,
