@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **`/ccc-beginner`: beginner mode for people new to Claude Code.** A six-step wizard that builds a first agent with the person: install, `~/.claude/CLAUDE.md` (Role, Voice, Rules, Lessons), MCP tools, a personal skill, a strategist/builder/reviewer agent team, and a `/schedule` cloud run. Each step teaches in three sentences, does the work together, asks before writing any file in the home folder, and links to the matching free lesson in the ReadyIQ Claude Code course; the finale links the ReadyIQ certificate. Separate from `/ccc-start`, which is unchanged; `/ccc beginner` routes to it. Progress is kept in `~/.claude/commander/beginner.json` by `scripts/beginner.mjs`, which counts local files and MCP server names without printing their contents and makes no network calls (`commander/tests/beginner.test.js`). On demand: plugin skills 93 to 94, model-visible stays 29.
+
 ## [8.1.9] - 2026-12-03
 
 ### Added

@@ -2,13 +2,13 @@
 > Search: `grep -i "keyword" SKILLS-INDEX.md`
 > Last verified: 2026-10-13 (202 top-level directories, 195 top-level SKILL.md, 467 total SKILL.md, 3 starter templates)
 
-> **Which document?** BIBLE.md = learning guide (read once). CHEATSHEET.md = daily reference (quick lookup). **SKILLS-INDEX.md = skill discovery (you are here).** This page indexes the ecosystem catalog (`skills/`) — for the 93 Desktop plugin skills (the `/ccc-*` front door, incl. `ccc-usage`, `ccc-safety`, and `ccc-update` below), see [The 93 plugin skills](#the-93-plugin-skills) below or `/plugin/skills` in the Mintlify docs.
+> **Which document?** BIBLE.md = learning guide (read once). CHEATSHEET.md = daily reference (quick lookup). **SKILLS-INDEX.md = skill discovery (you are here).** This page indexes the ecosystem catalog (`skills/`) — for the 94 Desktop plugin skills (the `/ccc-*` front door, incl. `ccc-usage`, `ccc-safety`, and `ccc-update` below), see [The 94 plugin skills](#the-94-plugin-skills) below or `/plugin/skills` in the Mintlify docs.
 
 ---
 
-## The 93 plugin skills
+## The 94 plugin skills
 
-Claude sees 29 of them (model-visible: the 12 core skills plus the skills their menus open); the other 64 load on demand: their descriptions stay out of Claude's context and you open them by typing the command. Generated from each skill's frontmatter by `node scripts/render-skill-table.js --write SKILLS-INDEX.md`; `npm test` fails when it is stale.
+Claude sees 29 of them (model-visible: the 12 core skills plus the skills their menus open); the other 65 load on demand: their descriptions stay out of Claude's context and you open them by typing the command. Generated from each skill's frontmatter by `node scripts/render-skill-table.js --write SKILLS-INDEX.md`; `npm test` fails when it is stale.
 
 <!-- skill-table:start -->
 | Skill | What it does | Claude sees it |
@@ -18,6 +18,7 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `/ccc-adopt` | Merge Commander conventions and a stack-tailored skill and agent list into an existing CLAUDE.md, with backup and diff approval first. | visible |
 | `/ccc-agent-writing` | Draft a spec, PRD, PR description, README section, runbook or technical doc that a reader can act on without a follow-up question: named reader, answer first,… | on demand |
 | `/ccc-babysit-pr` | Monitor a pull request through review and CI with a read-only watcher, handle bot and reviewer feedback, and report when it is ready. | on demand |
+| `/ccc-beginner` | Beginner mode: a six-step wizard that teaches Claude Code by doing it with you: install, CLAUDE.md, MCP tools, a skill, agents and a scheduled run, each… | on demand |
 | `/ccc-brainstorm` | Design-first ideation gate: three parallel agents propose a simple, a scalable and a user-delight approach, rendered as a tradeoff matrix, then you pick a… | on demand |
 | `/ccc-broadcast` | Relay build, deploy, CI, task and cost outcomes as short scrubbed summaries to a connected team chat or email, so non-developers see what shipped. | on demand |
 | `/ccc-browse` | Browse every Commander skill, agent and domain: a searchable catalog or pickers four at a time, then launch one. | visible |

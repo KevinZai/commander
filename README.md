@@ -10,7 +10,7 @@ A guided AI project manager for Claude Code. `/ccc` reads your project, recommen
 
 | What ships in v8.1.9 | Count |
 |---|---|
-| Plugin skills (`/ccc-*`) | 93: 29 model-visible, 64 on demand |
+| Plugin skills (`/ccc-*`) | 94: 29 model-visible, 65 on demand |
 | Specialist agents | 23 |
 | Lifecycle hooks | 28 hook events, 47 handlers |
 | Bundled MCP servers | 2 bundled MCP (`context7`, `sequential-thinking`), +19 opt-in via `/ccc-connect` |
@@ -75,7 +75,7 @@ Twelve enforceable gates that any model can be checked against: plan before buil
 
 ## What's inside
 
-- **Skills:** the full generated table of all 93, with which ones Claude sees, is in [SKILLS-INDEX.md](SKILLS-INDEX.md#the-93-plugin-skills).
+- **Skills:** the full generated table of all 94, with which ones Claude sees, is in [SKILLS-INDEX.md](SKILLS-INDEX.md#the-94-plugin-skills).
 - **Agents:** architect, reviewer, builder, security-auditor, debugger, designer, qa-engineer and more, on model aliases (`fable`, `opus`, `sonnet`). Your selected session model is kept; only delegated agents use their own alias.
 - **Hooks:** session state, intent routing, secret-leak guard, config protection, permission gate, knowledge capture. The cost ceiling is off unless you set `CCC_COST_CEILING`. The voice layer is off unless you set `CCC_VOICE=1`.
 - **Workflows and evals:** `/commander:ccc-deep-review`, `ccc-audit`, `ccc-release-audit` and three more; `claude plugin eval` cases for the core flows.

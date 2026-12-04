@@ -4,7 +4,7 @@ DRAFT for review. Nothing here has been posted, scheduled or sent. Dates are pro
 
 Goal: weekly active users (the 90-day north star, see `metrics.md`). Activation, a first finished result, is the leading signal. Every post therefore points at a one-line install and a first command (`/ccc-start`), not at the pricing or consulting pages. Revenue is secondary.
 
-Evidence rule: draft posts state only what the repo backs. No install, user, star or revenue numbers (telemetry shows near zero; `docs/stats.json`). Numbers used: 93 plugin skills, 23 agents, 28 hook events, 47 handlers, 568 ecosystem skills (`commander/contract.json`), and the session-start token figures measured in CC-2112 (say "in our measurement").
+Evidence rule: draft posts state only what the repo backs. No install, user, star or revenue numbers (telemetry shows near zero; `docs/stats.json`). Numbers used: 94 plugin skills, 23 agents, 28 hook events, 47 handlers, 568 ecosystem skills (`commander/contract.json`), and the session-start token figures measured in CC-2112 (say "in our measurement").
 
 ## Sequence
 
@@ -70,7 +70,7 @@ First comment:
 >
 > The part I care most about is that the worker and the checker are different. `/ccc-build` scaffolds an app with a background agent, then the lead session verifies the result itself (runs the checks) before it reports "scaffold ready". `/ccc-plan` writes a plan file with success and failure evals before any code. `/ccc-ship` runs a pre-flight and returns GO, CAUTION or NO-GO before it tags or deploys. `/ccc-xray` scores a repo 0 to 100 across quality, tests, deps, security and CI. `/ccc-review` returns a severity-rated review.
 >
-> Some specifics: 93 plugin skills, but only 32 are visible to Claude; the rest load when you type their name, which in my measurement cut session-start context from about 6,700 to about 2,900 tokens. Telemetry is off unless you opt in, and `CCC_OFFLINE=1` blocks every outbound call it makes. The permission gate denies every force-push form. It's MIT, and there's no paid tier.
+> Some specifics: 94 plugin skills, but only 32 are visible to Claude; the rest load when you type their name, which in my measurement cut session-start context from about 6,700 to about 2,900 tokens. Telemetry is off unless you opt in, and `CCC_OFFLINE=1` blocks every outbound call it makes. The permission gate denies every force-push form. It's MIT, and there's no paid tier.
 >
 > Install: `/plugin install commander --marketplace KevinZai/commander` (Claude Code 2.1.292 or later). Try `/ccc-start`.
 >
