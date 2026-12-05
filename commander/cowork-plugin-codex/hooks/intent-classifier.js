@@ -67,6 +67,7 @@ import {
   renderCheckContext,
   renderNextContext,
   renderAskCheckContext,
+  renderAskBlock,
   askPick,
   askQuestion,
   reasonSignals,
@@ -79,7 +80,7 @@ import { fleetRouteEnabled, matchFleetIntent, fleetTools, checkinLine, renderFle
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { stateDir, readablePath, hookDataDir, readableHookDataPath } from '../lib/lane-state.js';
-import { existsSync, writeFileSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, fstatSync, closeSync, renameSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, writeFileSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, fstatSync, closeSync, renameSync, readdirSync, statSync, unlinkSync, rmdirSync } from 'node:fs';
 import { isCodeModePoll, POLL_PASS } from './lib/code-mode.mjs';
 
 // Deep-reasoning signals for Fable escalation nudge
@@ -142,9 +143,13 @@ function checkFableNudge(prompt) {
 
 // An id that is already a safe file name keeps it; any other id gets a hash
 // of the whole id, so "a.b" and "ab" never share a file.
+const HASHED_SLUG = /-[0-9a-f]{16}$/;
+
 function stateSlug(sessionId) {
   const raw = String(sessionId || 'default');
-  if (/^[\w-]{1,80}$/.test(raw)) return raw;
+  // A literal id that looks like a hashed slug is hashed too, so it can never
+  // land on another id's file.
+  if (/^[\w-]{1,80}$/.test(raw) && !HASHED_SLUG.test(raw)) return raw;
   const base = raw.replace(/[^\w-]/g, '').slice(0, 60) || 'id';
   return `${base}-${createHash('sha256').update(raw).digest('hex').slice(0, 16)}`;
 }
@@ -177,6 +182,42 @@ function saveState(sessionId, state) {
     renameSync(tmp, file);
   } catch {
     // state is best-effort
+  }
+}
+
+// Serialize a session's read-modify-write of its state file across hook
+// processes (two prompts or a prompt and a Stop can overlap). mkdir is the
+// lock; a lock older than LOCK_STALE_MS is from a dead hook and is removed.
+// If the lock cannot be had within LOCK_WAIT_MS the update runs anyway:
+// routing state is advisory and the hook must never stall the prompt.
+const LOCK_WAIT_MS = 1500;
+const LOCK_STALE_MS = 4000;
+const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
+
+function withStateLock(sessionId, fn) {
+  if (!hasSessionId(sessionId)) return fn();
+  let lock = null;
+  try {
+    const target = `${stateFile(sessionId)}.lock`;
+    mkdirSync(join(target, '..'), { recursive: true });
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    while (!lock && Date.now() < deadline) {
+      try {
+        mkdirSync(target);
+        lock = target;
+      } catch (err) {
+        if (err && err.code !== 'EEXIST') break;
+        try {
+          if (Date.now() - statSync(target).mtimeMs > LOCK_STALE_MS) { rmdirSync(target); continue; }
+        } catch {}
+        Atomics.wait(SLEEP_CELL, 0, 0, 15);
+      }
+    }
+  } catch {}
+  try {
+    return fn();
+  } finally {
+    if (lock) try { rmdirSync(lock); } catch {}
   }
 }
 
@@ -242,13 +283,13 @@ function handlePrompt(data) {
       const intent = matchFleetIntent(rawPrompt);
       const tools = fleetTools();
       if (mode === 'ask') {
-        context = handleFleetAsk(intent, tools, data, host, headless);
+        context = withStateLock(data.session_id, () => handleFleetAsk(intent, tools, data, host, headless));
       } else {
         context = renderFleetContext(intent, tools, tools.cli || tools.skill || tools.localSkill ? checkinLine() : null, mode);
         logRouteEvent({ event: 'offered', route: `fleet:${intent.id}`, score: 1, tier: 'fleet', host, session_id: data.session_id || null });
       }
     } else if (mode === 'ask') {
-      context = handleAsk(rawPrompt, data, host, headless);
+      context = withStateLock(data.session_id, () => handleAsk(rawPrompt, data, host, headless));
     } else {
       const candidates = scoreRoutes(rawPrompt, loadRoutes());
       const tier = tierFor(candidates, mode);
@@ -311,7 +352,11 @@ function isTypedDecline(prompt, pending) {
   return pending && Number.isInteger(pending.declineIndex) && text === String(pending.declineIndex);
 }
 
-/** Record a newly asked question, keeping the other open ones. */
+/**
+ * Record a newly asked question (the options the user actually sees, in
+ * menu order), keeping the other open ones. Asking a question again
+ * replaces its earlier offer.
+ */
 function rememberOffer(state, question, ids, declineIndex) {
   const offers = liveOffers(state.offers);
   offers[question] = { ids, declineIndex, at: new Date().toISOString() };
@@ -327,16 +372,18 @@ function handleAsk(rawPrompt, data, host, headless) {
   const persist = hasSessionId(data.session_id);
   let state = persist ? loadState(data.session_id) : {};
 
-  // A typed answer to the last question no picker captured.
-  if (persist && !headless && state.pendingAsk && isTypedDecline(rawPrompt, state.offers && state.offers[state.pendingAsk])) {
-    const offer = (state.offers || {})[state.pendingAsk];
-    const offers = { ...liveOffers(state.offers) };
-    delete offers[state.pendingAsk];
-    saveState(data.session_id, { ...state, declined: withDeclined(state, offer ? offer.ids : []), offers, pendingAsk: null });
-    if (offer) logRouteEvent({ event: 'outcome', route: offer.ids[0], tier: 'ask', accepted: false, declined: true, host, session_id: sessionId });
+  // A typed answer to the last menu shown as text, consumed by this prompt
+  // whatever it says. Only a live offer counts.
+  const pendingKey = persist ? state.pendingAsk : null;
+  const openOffers = liveOffers(state.offers);
+  const pending = pendingKey ? openOffers[pendingKey] : null;
+  if (state.pendingAsk) state = { ...state, pendingAsk: null };
+  if (pending && !headless && isTypedDecline(rawPrompt, pending)) {
+    delete openOffers[pendingKey];
+    saveState(data.session_id, { ...state, declined: withDeclined(state, pending.ids), offers: openOffers });
+    logRouteEvent({ event: 'outcome', route: pending.ids[0], tier: 'ask', accepted: false, declined: true, host, session_id: sessionId });
     return null;
   }
-  if (state.pendingAsk) state = { ...state, pendingAsk: null };
 
   const declined = declinedSet(state);
   const all = scoreRoutes(rawPrompt, loadRoutes());
@@ -360,10 +407,12 @@ function handleAsk(rawPrompt, data, host, headless) {
     if (persist) saveState(data.session_id, state);
     return renderRouteContext(candidates, tier, host, 'ask', { headless, pick, recorded });
   }
-  const shown = [pick.top, pick.runnerUp].filter(Boolean);
+  const block = renderAskBlock(candidates, host, { pick });
+  if (!block) return null;
   logRouteEvent({ event: 'offered', route: pick.top.route.id, score: pick.top.score, tier: 'ask', host, session_id: sessionId, reason: reasonSignals(pick.top) });
-  if (persist) saveState(data.session_id, rememberOffer(state, askQuestion(pick.top.route, host), shown.map((c) => c.route.id), shown.length + 1));
-  return renderRouteContext(candidates, tier, host, 'ask', { pick });
+  // Remember exactly the options rendered: the runner-up may have been dropped to fit.
+  if (persist) saveState(data.session_id, rememberOffer(state, askQuestion(pick.top.route, host), block.shown.map((c) => c.route.id), block.shown.length + 1));
+  return block.text;
 }
 
 /** ask mode for a Fleet control-plane prompt: offer and ask, or record and direct when headless. */
@@ -381,7 +430,8 @@ function handleFleetAsk(intent, tools, data, host, headless) {
     if (!recorded) return null;
     return renderFleetContext(intent, usable, checkinLine(), 'auto');
   }
-  const question = 'Use claude-fleet?';
+  // One question per Fleet intent, so two open Fleet offers never share a key.
+  const question = `Use claude-fleet for ${intent.id}?`;
   logRouteEvent({ event: 'offered', route: id, score: 1, tier: 'fleet', host, session_id: sessionId });
   if (persist && (tools.skill || tools.localSkill)) saveState(data.session_id, rememberOffer(state, question, [id], 2));
   return renderFleetContext(intent, tools, tools.cli || tools.skill || tools.localSkill ? checkinLine() : null, 'suggest', { question, declineLabel: DECLINE_LABEL });
@@ -439,8 +489,9 @@ function scanTurn(transcriptText) {
 
   const ran = [];
   const askIds = new Set();
-  // Picker questions asked this turn (tool id → the question's text) and
-  // their answers, for ask-mode declines. Only a picker's own result counts.
+  // Picker calls this turn (tool id → their questions) and the structured
+  // answers to them ({ question, selected[] }), for ask-mode declines. Only
+  // a picker's own result counts, matched question by question.
   const askInputs = new Map();
   const answers = [];
   let muted = false;
@@ -457,24 +508,25 @@ function scanTurn(transcriptText) {
       if (Array.isArray(content) && content.some((b) => b && b.type === 'tool_result' && askIds.has(b.tool_use_id) && textOf([b]).includes(MUTE_NEXT_LABEL))) muted = true;
       if (Array.isArray(content)) {
         for (const b of content) {
-          if (b && b.type === 'tool_result' && askInputs.has(b.tool_use_id)) answers.push({ question: askInputs.get(b.tool_use_id), answer: textOf([b]) });
+          if (b && b.type === 'tool_result' && askInputs.has(b.tool_use_id)) {
+            answers.push(...claudeAnswers(askInputs.get(b.tool_use_id), entry.toolUseResult, textOf([b])));
+          }
         }
       }
     }
     // Codex request_user_input call and its output.
     const item = codexItem(entry);
     if (item && item.type === 'function_call' && item.name === 'request_user_input' && item.call_id) {
-      askInputs.set(item.call_id, typeof item.arguments === 'string' ? item.arguments : JSON.stringify(item.arguments || ''));
+      askInputs.set(item.call_id, questionsOf(parseJson(item.arguments)));
     }
     if (item && item.type === 'function_call_output' && askInputs.has(item.call_id)) {
-      const out = item.output;
-      answers.push({ question: askInputs.get(item.call_id), answer: typeof out === 'string' ? out : JSON.stringify(out || '') });
+      answers.push(...codexAnswers(askInputs.get(item.call_id), parseJson(item.output)));
     }
     if (entry.type === 'assistant' && Array.isArray(content)) {
       for (const block of content) {
         if (block && block.type === 'tool_use' && block.name === 'AskUserQuestion') {
           askIds.add(block.id);
-          askInputs.set(block.id, JSON.stringify(block.input || ''));
+          askInputs.set(block.id, questionsOf(block.input));
         }
         if (block && block.type === 'tool_use' && block.name === 'Skill') {
           const id = skillIdFrom(block.input && (block.input.skill || block.input.command));
@@ -492,6 +544,61 @@ function scanTurn(transcriptText) {
   return { ran, muted, answers, lastAssistantText, claudeFormat };
 }
 
+function parseJson(value) {
+  if (value && typeof value === 'object') return value;
+  try { return JSON.parse(String(value)); } catch { return null; }
+}
+
+/** A picker call's questions: [{ id, question }]. */
+function questionsOf(input) {
+  const list = input && Array.isArray(input.questions) ? input.questions : [];
+  return list
+    .filter((q) => q && typeof q.question === 'string')
+    .map((q) => ({ id: typeof q.id === 'string' ? q.id : null, question: q.question }));
+}
+
+// An answer value as the labels selected: a string, a list, or an object
+// holding either. The decline label contains a comma, so a string is never split.
+function selectedOf(value) {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(selectedOf);
+  if (value && typeof value === 'object') return selectedOf(value.answers ?? value.answer ?? value.selected ?? value.label ?? []);
+  return [];
+}
+
+/**
+ * Claude AskUserQuestion: the structured toolUseResult.answers when the
+ * transcript has it, else the result text's "question"="answer" pairs. A
+ * pair counts only when its question is one this call asked, exactly.
+ */
+function claudeAnswers(questions, toolUseResult, text) {
+  const asked = new Set(questions.map((q) => q.question));
+  const out = [];
+  const structured = toolUseResult && toolUseResult.answers && typeof toolUseResult.answers === 'object' ? toolUseResult.answers : null;
+  if (structured) {
+    for (const [question, value] of Object.entries(structured)) if (asked.has(question)) out.push({ question, selected: selectedOf(value) });
+    return out;
+  }
+  const pair = /"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"/g;
+  let m;
+  while ((m = pair.exec(text))) {
+    if (asked.has(m[1])) out.push({ question: m[1], selected: selectedOf(m[2]) });
+  }
+  return out;
+}
+
+/** Codex request_user_input output: answers keyed by question id (or text). */
+function codexAnswers(questions, output) {
+  const answers = output && typeof output === 'object' && output.answers && typeof output.answers === 'object' ? output.answers : null;
+  if (!answers) return [];
+  const out = [];
+  for (const [key, value] of Object.entries(answers)) {
+    const q = questions.find((x) => x.id === key) || questions.find((x) => x.question === key);
+    if (q) out.push({ question: q.question, selected: selectedOf(value) });
+  }
+  return out;
+}
+
 function codexItem(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const item = entry.type === 'response_item' && entry.payload ? entry.payload : entry;
@@ -500,28 +607,36 @@ function codexItem(entry) {
 
 /**
  * Settle ask-mode offers at Stop. An offer is answered only by a picker
- * whose question contains that offer's exact question text; it is declined
- * when the answer, with the question text taken out, contains the decline
- * label. A run of an offered route accepts it. Open offers stay (a typed
- * reply on the next prompt may still answer the latest one).
+ * answer to its exact question; it is declined when "No, just answer" is
+ * among the labels selected, and that answer wins over any run. Otherwise a
+ * run of an offered route that started after the offer accepts it. An
+ * unanswered offer survives one Stop: if this turn ended on the menu as text
+ * (its decline label is in the last reply), the next prompt may answer it
+ * by typing. After a second Stop it is dropped.
  */
 function settleOffers(state, turn, ran, host, sessionId) {
   const offers = liveOffers(state.offers);
-  if (!Object.keys(offers).length) return state;
+  if (!Object.keys(offers).length) return { ...state, offers, pendingAsk: null };
   let declined = declinedSet(state);
+  let pendingAsk = null;
+  const menuAsText = turn.lastAssistantText.includes(DECLINE_LABEL);
   for (const [question, offer] of Object.entries(offers)) {
-    const quoted = JSON.stringify(question).slice(1, -1);
-    const answer = turn.answers.find((a) => a.question.includes(question) || a.question.includes(quoted));
-    const accepted = ran.find((r) => offer.ids.includes(r.id));
-    if (!answer && !accepted) continue;
-    const rest = answer ? answer.answer.split(question).join(' ').split(quoted).join(' ') : '';
-    const isDecline = !accepted && answer && rest.includes(DECLINE_LABEL);
-    if (isDecline) declined = new Set([...declined, ...offer.ids]);
-    logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : offer.ids[0], tier: 'ask', accepted: Boolean(accepted), ...(isDecline ? { declined: true } : {}), host, session_id: sessionId || null });
-    delete offers[question];
+    const answer = [...turn.answers].reverse().find((a) => a.question === question);
+    const isDecline = !!answer && answer.selected.some((x) => String(x).trim() === DECLINE_LABEL);
+    const since = Date.parse(offer.at);
+    const accepted = isDecline ? null : ran.find((r) => offer.ids.includes(r.id) && (!r.ts || Date.parse(r.ts) >= since));
+    if (answer || accepted) {
+      if (isDecline) declined = new Set([...declined, ...offer.ids]);
+      logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : offer.ids[0], tier: 'ask', accepted: Boolean(accepted), ...(isDecline ? { declined: true } : {}), host, session_id: sessionId || null });
+      delete offers[question];
+    } else if (offer.stopped) {
+      delete offers[question];
+    } else {
+      offers[question] = { ...offer, stopped: true };
+      if (menuAsText && (!pendingAsk || Date.parse(offers[pendingAsk].at) < since)) pendingAsk = question;
+    }
   }
-  const open = Object.entries(offers).sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at));
-  return { ...state, declined: [...declined], offers, pendingAsk: open.length ? open[0][0] : null };
+  return { ...state, declined: [...declined], offers, pendingAsk };
 }
 
 // Codex (no Claude transcript format): fall back to skill-runs.jsonl, which
@@ -535,7 +650,7 @@ function recentSkillRuns(sessionId, sinceIso) {
       try {
         const run = JSON.parse(line);
         if (sessionId && run.session_id !== sessionId) continue;
-        if (Date.parse(run.ts) > since && skillIdFrom(run.skill)) runs.push({ id: skillIdFrom(run.skill), key: run.ts });
+        if (Date.parse(run.ts) > since && skillIdFrom(run.skill)) runs.push({ id: skillIdFrom(run.skill), key: run.ts, ts: run.ts });
       } catch {}
     }
     return runs;
@@ -559,6 +674,10 @@ function coolingDown(lastOfferAt) {
 
 function handleStop(data) {
   if ((data.hook_event_name || 'Stop') !== 'Stop') return emitSilent();
+  return withStateLock(data.session_id, () => handleStopLocked(data));
+}
+
+function handleStopLocked(data) {
   const sessionId = data.session_id;
   const state = loadState(sessionId);
   const turn = data.transcript_path ? scanTurn(readTail(data.transcript_path)) : { ran: [], muted: false, answers: [], lastAssistantText: '', claudeFormat: false };

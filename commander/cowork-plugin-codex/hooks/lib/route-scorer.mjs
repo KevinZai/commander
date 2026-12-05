@@ -601,6 +601,16 @@ export const ASK_CONTEXT_CHARS = 1000;
  * the block tells the model not to use a skill.
  */
 export function renderAskContext(candidates, host, opts = {}) {
+  const block = renderAskBlock(candidates, host, opts);
+  return block ? block.text : null;
+}
+
+/**
+ * renderAskContext's block plus the options it actually shows (`shown`, in
+ * menu order): the runner-up is dropped when the block would not fit, and
+ * the hook must remember only what the user saw.
+ */
+export function renderAskBlock(candidates, host, opts = {}) {
   const pick = opts.pick || askPick(candidates, !!opts.headless);
   if (!pick) return null;
   const { top } = pick;
@@ -611,10 +621,10 @@ export function renderAskContext(candidates, host, opts = {}) {
   if (opts.headless) {
     const name = invokeText(top.route, host);
     let body;
-    if (!pick.use) body = `Headless, no menu. CCC's best match ${name} (${shortLabel(top.route)}) needs a person's yes, so it is recorded, not run. Just do the task.`;
-    else if (opts.recorded === false) body = 'Headless, no menu. CCC could not record its skill pick, so use no CCC skill for this task. Just do the task.';
+    if (opts.recorded === false) body = 'Headless, no menu. CCC could not record its skill pick, so use no CCC skill for this task. Just do the task.';
+    else if (!pick.use) body = `Headless, no menu. CCC's best match ${name} (${shortLabel(top.route)}) needs a person's yes, so it is recorded, not run. Just do the task.`;
     else body = `Headless, no menu. CCC pick (recorded): ${name}, ${reasonFor(top)}. If it fits the task, ${askAction(top.route, host)} first and follow it; otherwise just do the task. Do not ask.`;
-    return wrap([top], body);
+    return { text: wrap([top], body), shown: [top] };
   }
   const build = (shown, level) => {
     const [first, second] = shown;
@@ -636,8 +646,8 @@ export function renderAskContext(candidates, host, opts = {}) {
   let last = null;
   for (const shown of shownSets) {
     for (const level of [0, 1, 2]) {
-      last = build(shown, level);
-      if (last.length <= ASK_CONTEXT_CHARS) return last;
+      last = { text: build(shown, level), shown };
+      if (last.text.length <= ASK_CONTEXT_CHARS) return last;
     }
   }
   return last; // one option with no reason: never cut, the action must stay whole
@@ -650,7 +660,8 @@ export function renderAskContext(candidates, host, opts = {}) {
  */
 export function renderAskCheckContext(host, declined = []) {
   const skills = host === 'codex' ? '$ccc-* skill' : 'commander:ccc-* skill';
-  const skip = declined.length ? ` Do not propose ${declined.slice(0, 8).join(', ')} (declined this session).` : '';
+  // Every declined id is named: the model cannot exclude what it is not told.
+  const skip = declined.length ? ` Do not propose ${declined.join(', ')} (declined this session).` : '';
   return `<ccc-route tier="check">\nNo CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and ask before using it ("${DECLINE_LABEL}" as the last option).${skip} For a quick answer, just answer.\n</ccc-route>`;
 }
 

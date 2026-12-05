@@ -202,13 +202,13 @@ test('checkout-local claude-fleet skill neither enables nor directs', async (t) 
 test('ask mode: Fleet is offered with the exact question; a decline suppresses it; headless records the pick', (t) => {
   const f = fixture(t, { skill: true });
   const ctx = run(f, 'fleet status');
-  assert.match(ctx, /ask before using it\. Ask "Use claude-fleet\?" with "No, just answer" as the last option\./);
+  assert.match(ctx, /ask before using it\. Ask "Use claude-fleet for status\?" with "No, just answer" as the last option\./);
   // Decline through the picker; the next Fleet prompt in the session gets no Fleet route.
   const file = path.join(f.root, 'transcript.jsonl');
   fs.writeFileSync(file, [
     { type: 'user', uuid: 'u1', message: { role: 'user', content: 'fleet status' } },
-    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a1', name: 'AskUserQuestion', input: { questions: [{ question: 'Use claude-fleet?' }] } }] } },
-    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a1', content: 'User has answered your questions: "Use claude-fleet?"="No, just answer".' }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a1', name: 'AskUserQuestion', input: { questions: [{ question: 'Use claude-fleet for status?' }] } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a1', content: 'User has answered your questions: "Use claude-fleet for status?"="No, just answer".' }] } },
   ].map((e) => JSON.stringify(e)).join('\n') + '\n');
   const clean = { ...process.env };
   for (const k of ['CCC_ROUTE_MODE', 'CCC_FLEET_ROUTE', 'CCC_CONFIG_DIR', 'PLUGIN_ROOT']) delete clean[k];
@@ -236,4 +236,25 @@ test('ask mode headless: a checkout-only Fleet skill is never offered', (t) => {
   fs.writeFileSync(path.join(checkout, '.claude', 'skills', 'claude-fleet', 'SKILL.md'), 'x');
   assert.match(run(f, 'fleet status', { CCC_FLEET_ROUTE: 'on' }, checkout), /ask before using it/);
   assert.doesNotMatch(run(f, 'fleet status', { CCC_FLEET_ROUTE: 'on', CCC_HEADLESS: '1' }, checkout), /ccc-fleet-route|ask before/);
+});
+
+test('ask mode: two open Fleet offers keep separate questions; a decline hits only its own', (t) => {
+  const f = fixture(t, { skill: true });
+  assert.match(run(f, 'fleet status'), /"Use claude-fleet for status\?"/);
+  assert.match(run(f, 'which lane has the most headroom?'), /"Use claude-fleet for usage\?"/);
+  const file = path.join(f.root, 't2.jsonl');
+  fs.writeFileSync(file, [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'fleet status' } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a1', name: 'AskUserQuestion', input: { questions: [{ question: 'Use claude-fleet for status?' }] } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a1', content: 'User has answered your questions: "Use claude-fleet for status?"="No, just answer".' }] } },
+  ].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const clean = { ...process.env };
+  for (const k of ['CCC_ROUTE_MODE', 'CCC_FLEET_ROUTE', 'CCC_CONFIG_DIR', 'PLUGIN_ROOT']) delete clean[k];
+  spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'test', transcript_path: file, stop_hook_active: false }),
+    encoding: 'utf8', timeout: 10000,
+    env: { ...clean, HOME: f.home, USERPROFILE: f.home, CLAUDE_CONFIG_DIR: f.cfg, CCC_TELEMETRY: '0' },
+  });
+  assert.doesNotMatch(run(f, 'fleet status'), /ccc-fleet-route/);
+  assert.match(run(f, 'which lane has the most headroom?'), /ccc-fleet-route intent="usage"/);
 });

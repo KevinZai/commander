@@ -792,3 +792,132 @@ test('ask: long blocks shorten reasons, never the actions or skill paths', async
   const huge = s.renderAskContext([{ route: long, score: 1, patternHits: 1, terms: ['review'], signals: {} }], 'claude-code', {});
   assert.match(huge, /invoke Skill commander:ccc-review\)\. On "No, just answer"/);
 });
+
+// ── ask mode: Codex review fixes (PR #332 round 2) ─────────────────────────
+
+function stateOf(home, session = 'stop-test') {
+  return JSON.parse(fs.readFileSync(path.join(home, '.claude', 'commander', 'route-state', `${session}.json`), 'utf8'));
+}
+
+test('ask: two prompts submitted at once both keep their offers', async function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const { spawn } = require('node:child_process');
+  const clean = { ...process.env };
+  for (const key of ['PLUGIN_ROOT', 'CCC_SOURCE_APP', 'CCC_ROUTE_MODE', 'CCC_ROUTE_MENU']) delete clean[key];
+  const runAsync = (prompt) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [HOOK], { env: { ...clean, HOME: home, USERPROFILE: home, CCC_TELEMETRY: '0' } });
+    child.on('exit', resolve);
+    child.stdin.end(JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'stop-test', prompt }));
+  });
+  for (let i = 0; i < 3; i += 1) {
+    await Promise.all([runAsync(REVIEW), runAsync('write my standup for today')]);
+    const offers = Object.keys(stateOf(home).offers || {});
+    assert.ok(offers.includes('Use /ccc-review?') && offers.includes('Use /ccc-standup?'), JSON.stringify(offers));
+  }
+});
+
+test('ask: answers are matched by exact question and selected label only', function () {
+  for (const [question, answer] of [
+    ["Do the docs show 'Use /ccc-review?' correctly?", 'No, just answer'],
+    ['Use /ccc-review?', 'Keep reviewing; do not choose No, just answer'],
+  ]) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+    ask(home, REVIEW);
+    stop(home, transcript(home, claudeAsk(question, answer)));
+    assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/, `${question} = ${answer}`);
+  }
+  // The structured toolUseResult answer is preferred when present.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  const turn = claudeAsk('Use /ccc-review?', 'ignored text');
+  turn[2].toolUseResult = { answers: { 'Use /ccc-review?': 'No, just answer' } };
+  stop(home, transcript(home, turn));
+  assert.doesNotMatch(ask(home, REVIEW), /\/ccc-review/);
+});
+
+test('ask: an explicit Codex decline wins over an earlier run of the same skill', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const env = { PLUGIN_ROOT: '/tmp/codex-plugin' };
+  fs.mkdirSync(path.join(home, '.claude', 'commander'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'commander', 'skill-runs.jsonl'), JSON.stringify({ ts: new Date(Date.now() - 60000).toISOString(), session_id: 'stop-test', skill: 'ccc-review' }) + '\n');
+  ask(home, REVIEW, 'stop-test', env);
+  const file = transcript(home, [
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: REVIEW }] } },
+    { type: 'response_item', payload: { type: 'function_call', name: 'request_user_input', call_id: 'c1', arguments: JSON.stringify({ questions: [{ id: 'q1', question: 'Use $ccc-review?' }] }) } },
+    { type: 'response_item', payload: { type: 'function_call_output', call_id: 'c1', output: JSON.stringify({ answers: { q1: { answers: ['No, just answer'] } } }) } },
+  ]);
+  runHook({ hook_event_name: 'Stop', session_id: 'stop-test', transcript_path: file, stop_hook_active: false }, { HOME: home, ...env });
+  const outcome = events(home).find((e) => e.event === 'outcome');
+  assert.strictEqual(outcome.declined, true);
+  assert.strictEqual(outcome.accepted, false);
+  assert.doesNotMatch(ask(home, REVIEW, 'stop-test', env), /\$ccc-review/);
+});
+
+test('ask: a typed decline needs a live menu shown as text, and is consumed once', function () {
+  const menu = [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: '1. /ccc-review 2. reviewer agent 3. No, just answer' }] } }];
+  const plain = [{ type: 'user', uuid: 'u2', message: { role: 'user', content: 'hello' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'What number would you like?' }] } }];
+  // Re-armed by a later Stop? No: the pending menu is consumed by "hello".
+  let home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  stop(home, transcript(home, menu));
+  ask(home, 'hello');
+  stop(home, transcript(home, plain));
+  ask(home, '3');
+  assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/);
+  // A reply that never showed the menu does not arm the number.
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  stop(home, transcript(home, plain));
+  ask(home, '3');
+  assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/);
+  // An offer past its 30-minute life no longer takes a typed decline.
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  stop(home, transcript(home, menu));
+  const file = path.join(home, '.claude', 'commander', 'route-state', 'stop-test.json');
+  const st = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const o of Object.values(st.offers)) o.at = new Date(Date.now() - 31 * 60000).toISOString();
+  fs.writeFileSync(file, JSON.stringify(st));
+  ask(home, '3');
+  assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/);
+});
+
+test('ask: the runner-up dropped to fit is not shown or remembered', async function () {
+  const s = await import(path.join(__dirname, '..', 'cowork-plugin', 'hooks', 'lib', 'route-scorer.mjs'));
+  const routes = s.loadRoutes();
+  const top = { route: { ...routes.find((r) => r.id === 'ccc-review'), label: 'y'.repeat(300) }, score: 1, patternHits: 1, terms: [], signals: {} };
+  // A hidden runner-up whose SKILL.md path alone is past the budget (a deep install path).
+  const deep = `ccc-standup-${'z'.repeat(900)}`;
+  const second = { route: { ...routes.find((r) => r.id === 'ccc-standup'), id: deep, invoke: `/${deep}`, manual: true }, score: 0.9, patternHits: 1, terms: [], signals: {} };
+  const block = s.renderAskBlock([top, second], 'claude-code', {});
+  assert.deepStrictEqual(block.shown.map((c) => c.route.id), ['ccc-review']);
+  assert.doesNotMatch(block.text, /ccc-standup/);
+  assert.match(block.text, /\/ccc-review \/ "No, just answer"/);
+});
+
+test('ask: a literal id equal to another id\'s hashed file name gets its own state', function () {
+  const { createHash } = require('node:crypto');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW, 'a.b');
+  stop(home, transcript(home, claudeAsk('Use /ccc-review?', 'No, just answer')), { session_id: 'a.b' });
+  const twin = `ab-${createHash('sha256').update('a.b').digest('hex').slice(0, 16)}`;
+  assert.match(ask(home, REVIEW, twin), /CCC pick: \/ccc-review/);
+});
+
+test('ask: the check line names every declined route', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, 'hi');
+  const file = path.join(home, '.claude', 'commander', 'route-state', 'stop-test.json');
+  const ids = Array.from({ length: 12 }, (_, i) => `ccc-x${i}`);
+  fs.writeFileSync(file, JSON.stringify({ declined: ids }));
+  const ctx = ask(home, 'write a for loop in python');
+  for (const id of ids) assert.ok(ctx.includes(id), id);
+});
+
+test('ask headless: a record-only pick whose record failed does not claim a record', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  fs.mkdirSync(path.join(home, '.claude', 'commander', 'route-events.jsonl'), { recursive: true });
+  const ctx = ask(home, 'brainstorm some onboarding ideas', 'h', { CCC_HEADLESS: '1' });
+  assert.match(ctx, /could not record its skill pick/);
+  assert.doesNotMatch(ctx, /is recorded|SKILL\.md/);
+});
