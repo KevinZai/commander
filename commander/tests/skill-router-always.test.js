@@ -17,10 +17,10 @@ const HOOKS = join(dirname(fileURLToPath(import.meta.url)), '..', 'cowork-plugin
 const routes = loadRoutes();
 const ctx = (out) => out && out.hookSpecificOutput && out.hookSpecificOutput.additionalContext;
 
-test('always is a valid route mode; default stays auto', () => {
+test('always is a valid route mode; default is ask', () => {
   assert.equal(routeMode({ CCC_ROUTE_MODE: 'always' }), 'always');
   assert.equal(routeMode({}, 'always'), 'always');
-  assert.equal(routeMode({}), 'auto');
+  assert.equal(routeMode({}), 'ask');
 });
 
 test('auto mode is unchanged: no hint tier, menus for medium', () => {
