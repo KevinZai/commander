@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Full local gate `scripts/cp-gate.sh` and `paseo.json` (CP-GIT-007).** `scripts/cp-gate.sh` runs `scripts/release-gate.js --require-plugin-validate`, the checks only `ci.yml` runs (shell and JS syntax, JSON, Code Mode smoke, secret and PII scans of tracked files, skill structure, `release.json`) and the `apps/mcp-server-cloud` typecheck, tests and build; it reports every step as PASS or FAIL and exits nonzero if any failed. Because the repo now tracks the script, the control plane's pre-push refuses a push without a green `cp-gate-run` receipt for that commit. `paseo.json` installs both lockfiles in a new worktree and runs the gate as its `test` script. Tooling only; no product change.
+
 ### Fixed
 - **Docs match the CLI (FLT-646, from the FLT-539 docs-vs-code audit; re-checked against 8.1.9).** Removed commands that do not exist: `ccc --skills browse` and `search` (now `list` and `available`) and `ccc --dashboard` (the local inspector starts with `node dashboard/server.js` and does not open a browser). `ccc --test` is described as a module self-test with no fixed count and `ccc --status` as inventory JSON that runs no tests (use `ccc doctor`). CONTRIBUTING launches the CLI with `node bin/kc.js --simple`; `tests/README.md` names `npm test` as the full suite. `/ccc-doc-sync` lists all eight template variables `sync.js` exports and says a `MISSING` file does not fail `--check`. `ccc --split` is kept in the docs: CC-2211 restored it. Text only; no behavior change.
 

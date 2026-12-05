@@ -68,6 +68,8 @@ node commander/cowork-plugin/skills/ccc-doc-sync/sync.js --check  # doc drift ch
 npm run check:parity                            # every count/version claim vs disk
 ```
 
+The full local gate is `sh scripts/cp-gate.sh` (release gate, the CI-only checks and the hosted MCP app's typecheck, tests and build). Maintainer machines run it through the control plane's `cp-gate-run`, and their pre-push hook refuses a push without its green receipt for that commit.
+
 ## Style
 
 - TypeScript strict, ESM only, functional preferred

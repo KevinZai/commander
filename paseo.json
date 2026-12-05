@@ -1,0 +1,13 @@
+{
+  "worktree": {
+    "setup": [
+      "npm ci --no-audit --no-fund",
+      "cd apps/mcp-server-cloud && npm ci --no-audit --no-fund"
+    ]
+  },
+  "scripts": {
+    "test": {
+      "command": "if [ -x \"$HOME/.control-plane/githooks/cp-gate-run\" ]; then \"$HOME/.control-plane/githooks/cp-gate-run\"; else sh scripts/cp-gate.sh; fi"
+    }
+  }
+}
