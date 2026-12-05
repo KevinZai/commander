@@ -266,7 +266,7 @@ test('ask mode: a typed number answers the Fleet menu actually shown, not the ne
   const file = path.join(f.root, 't3.jsonl');
   fs.writeFileSync(file, [
     { type: 'user', uuid: 'u1', message: { role: 'user', content: 'fleet status' } },
-    { type: 'assistant', message: { content: [{ type: 'text', text: 'We can return to "Use claude-fleet for usage?" later.\n\nUse claude-fleet for status?\n1. claude-fleet\n2. No, just answer' }] } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'We can return to "Use claude-fleet for usage?" later. Use claude-fleet for status?\n1. claude-fleet\n2. No, just answer' }] } },
   ].map((e) => JSON.stringify(e)).join('\n') + '\n');
   const clean = { ...process.env };
   for (const k of ['CCC_ROUTE_MODE', 'CCC_FLEET_ROUTE', 'CCC_CONFIG_DIR', 'PLUGIN_ROOT']) delete clean[k];

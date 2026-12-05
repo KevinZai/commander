@@ -668,9 +668,10 @@ const plainText = (text) => String(text).replace(/[`*]/g, '');
 const MENU_ITEM = /^\s*(?:-\s*)?_*(\d+)[.)]_*\s+(?:["'_\s]|🟢)*(.*)$/u;
 
 /**
- * True when the reply shows this offer's own menu as text: a line with its
- * exact question, then (blank lines aside) each option on its own line under
- * its menu number (1..n) and the decline label under declineIndex. A name or
+ * True when the reply shows this offer's own menu as text: a line ending in
+ * its exact question, then each option on its own line under its menu number
+ * (1..n) and the decline label under declineIndex. Blank lines and indented
+ * continuation lines (an option's reason) between them are skipped. A name or
  * the label quoted in prose, or a question not followed by its own menu,
  * does not count.
  */
@@ -680,12 +681,17 @@ function menuShown(reply, question, offer) {
   const lines = plainText(reply).split('\n');
   const q = plainText(question);
   return lines.some((line, at) => {
-    if (!line.includes(q)) return false;
-    const rest = lines.slice(at + 1).filter((l) => l.trim());
-    return expected.every(([n, text], i) => {
-      const m = MENU_ITEM.exec(rest[i] || '');
-      return !!m && Number(m[1]) === n && m[2].startsWith(plainText(text));
-    });
+    // The question ends its line, so a question quoted earlier in the line
+    // never claims the menu below it.
+    if (!line.trim().replace(/[\s:]+$/, '').endsWith(q)) return false;
+    const items = [];
+    for (const next of lines.slice(at + 1)) {
+      if (items.length === expected.length || !next.trim()) continue;
+      const m = MENU_ITEM.exec(next);
+      if (m) items.push(m);
+      else if (!/^\s/.test(next)) break; // an unindented line ends the menu; indented ones continue an item
+    }
+    return items.length === expected.length && expected.every(([n, text], i) => Number(items[i][1]) === n && items[i][2].startsWith(plainText(text)));
   });
 }
 

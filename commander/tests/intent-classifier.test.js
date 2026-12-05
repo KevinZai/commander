@@ -986,7 +986,7 @@ test('ask: prose that quotes the question and the label, without the numbered me
 test('ask: a text menu with code-formatted names still takes a typed decline (Claude and Codex)', function () {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
   ask(home, 'write my standup for today');
-  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'write my standup for today' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use `/ccc-standup`?\n1. `/ccc-standup`\n2. **No, just answer**' }] } }]));
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'write my standup for today' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use `/ccc-standup`?\n1. `/ccc-standup`\n   Drafts today\'s update from recent work.\n2. **No, just answer**' }] } }]));
   ask(home, '2');
   assert.doesNotMatch(ask(home, 'write my standup for today'), /\/ccc-standup/);
 
@@ -995,7 +995,7 @@ test('ask: a text menu with code-formatted names still takes a typed decline (Cl
   ask(codex, 'write my standup for today', 'stop-test', env);
   const file = transcript(codex, [
     { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'write my standup for today' }] } },
-    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Use `$ccc-standup`?\n\n1. `$ccc-standup`\n2. No, just answer' }] } },
+    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Use `$ccc-standup`?\n\n1. `$ccc-standup`\n   Drafts today\'s update from recent work.\n2. No, just answer' }] } },
   ]);
   runHook({ hook_event_name: 'Stop', session_id: 'stop-test', transcript_path: file, stop_hook_active: false }, { HOME: codex, ...env });
   ask(codex, '2', 'stop-test', env);
