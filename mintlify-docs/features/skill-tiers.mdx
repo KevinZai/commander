@@ -1,6 +1,6 @@
 ---
 title: "Skill Tiers"
-description: "568 skills, three tiers. Start lean, add depth on demand. Essential loads in seconds — full takes minutes."
+description: "568 skills under skills/, installed in tiers. Start lean, add depth on demand. Essential loads in seconds — full takes minutes."
 ---
 
 ## Why Tiers?
@@ -9,10 +9,12 @@ Loading all 568+ skills at once would bloat every session's context. Tiers solve
 
 The tier system is defined in `skills/_tiers.json`.
 
-## The Three Tiers
+## The Four Tiers
+
+The tiers are `essential`, `recommended`, `domain` and `full`, as defined in `skills/_tiers.json`. Run `ccc --skills` to see the current skill count for each tier in your checkout.
 
 <Tabs>
-  <Tab title="Essential (~37 skills)">
+  <Tab title="Essential">
     **Loads automatically on every session start.**
 
     These are the skills you reach for on every project — quality gates, session management, core workflows.
@@ -25,20 +27,20 @@ The tier system is defined in `skills/_tiers.json`.
     | Core workflow | tdd, build, deploy, debug |
     | CCC meta | ccc, init, caveman, context-budget |
 
-    **Why ~37 and not exactly 37?** The essential tier is tuned to stay under 10K tokens of context overhead. The exact count varies by version.
+    **Why no fixed count?** The essential tier is tuned to stay under 10K tokens of context overhead, so its size varies by version. `ccc --skills` prints the current count.
 
     ```bash
     ccc --skills tier essential
     ```
   </Tab>
 
-  <Tab title="Recommended (~100 skills)">
+  <Tab title="Recommended">
     **Install once, load per-project.**
 
     Covers the most common project types — SaaS, APIs, frontend, DevOps, testing.
 
     Includes everything in essential, plus:
-    - All 11 CCC domain routers
+    - All CCC domain routers
     - Stack-specific skills (nextjs-app-router, shadcn-ui, tailwind-v4, drizzle-neon)
     - Infrastructure skills (docker-development, senior-devops, aws-solution-architect)
     - Security (security-audit, secrets-scanner, owasp-top-10)
@@ -48,20 +50,30 @@ The tier system is defined in `skills/_tiers.json`.
     ```
   </Tab>
 
-  <Tab title="Full (568+ skills)">
+  <Tab title="Domain">
+    **Only the CCC domain routers.**
+
+    `domain` selects just the `ccc-*` domain routers listed under `domain` in `skills/_tiers.json`, each of which dispatches to specialist sub-skills. It does not include the rest of essential or recommended; essential already contains these routers.
+
+    ```bash
+    ccc --skills tier domain
+    ```
+  </Tab>
+
+  <Tab title="Full (every skill in skills/)">
     **Install everything. Load per-domain.**
 
-    All 568+ skills available, managed on-demand. You don't load all 568 at once — you browse, search, and load what a specific session needs.
+    `ccc --skills tier full` installs every top-level directory under the repo's `skills/` (names starting with `_` or `.` are skipped). The 568+ figure is the recursive count of skills under `skills/` (nested skills included); `tier full` selects only the eligible top-level directories, and `ccc --skills` prints that count for your checkout. You don't have to keep everything loaded: you list, install and remove what a specific session needs.
 
     ```bash
     ccc --skills tier full
     ```
 
-    Then browse and load as needed:
+    Then list what is installed and what is not:
 
     ```bash
-    ccc --skills browse
-    ccc --skills search "animation"
+    ccc --skills list
+    ccc --skills available
     ```
   </Tab>
 </Tabs>
@@ -69,13 +81,12 @@ The tier system is defined in `skills/_tiers.json`.
 ## Skill Management Commands
 
 ```bash
-ccc --skills                    # Open skill management menu
-ccc --skills list               # Show installed skills with tier
+ccc --skills                    # Print a summary: installed count, tiers, and these commands
+ccc --skills list               # List installed skill names
+ccc --skills available          # List skills that are not installed
 ccc --skills install <name>     # Add a skill by name
 ccc --skills remove <name>      # Remove a skill
 ccc --skills tier <tier>        # Switch to a tier
-ccc --skills search <keyword>   # Find skills by keyword
-ccc --skills browse             # Interactive browser (arrow keys)
 ccc --list-skills --json        # Output full catalog as JSON (for agents)
 ```
 
@@ -120,4 +131,4 @@ description: "What this skill does"
 Instructions for Claude when this skill is active.
 ```
 
-They appear in `ccc --skills browse` automatically.
+They appear in `ccc --skills list` automatically.

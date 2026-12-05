@@ -117,8 +117,8 @@ ccc --version   # should show the latest version (currently 8.1.9)
 Re-run the post-install verify:
 
 ```bash
-ccc --test      # runs the full test suite
-ccc --status    # shows plugin + cli + vendor + tests + integrations
+ccc --test      # runs a fixed list of self-checks (core CLI modules and bundled adventure files load); prints N/N passed and exits 1 on any failure. Not every module is covered and it is not the repo test suite (`npm test` in a checkout)
+ccc --status    # inventory JSON: version, skill count, vendor count (no tests or integration checks; use `ccc doctor` to diagnose)
 ```
 
 ## If you built from source

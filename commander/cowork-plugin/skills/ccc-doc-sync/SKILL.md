@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## When to use / when not to
 
-- Use inside the Commander repository after a change to `commander/contract.json` (`plugin_skills`, `specialist_agents`, `hook_handlers`) or to `package.json` `version`, or when `npm run docs:sync:check` fails.
+- Use inside the Commander repository after a change to `commander/contract.json` (`plugin_skills`, `specialist_agents`, `lifecycle_hooks`, `hook_handlers`, `bundled_mcp_servers`), to a plugin skill's `disable-model-invocation` frontmatter, or to `package.json` `version`, or when `npm run docs:sync:check` fails.
 - Do not hand-edit counts in docs; add or fix a pattern in `patterns.json` instead.
 - Not for prose drift in a project's CLAUDE.md; use `/ccc-claudemd`.
 - The script resolves the project root four levels above its own directory, so it runs only from a Commander repository checkout, not from an installed plugin cache.
@@ -29,17 +29,18 @@ disable-model-invocation: true
 |---|---|
 | `sync.js` | Runner: loads sources, applies patterns, prints drift, sets the exit code. Holds no counts. |
 | `patterns.json` | Declarative per-file regex replacements (the contract). |
-| `commander/contract.json` | Canonical `plugin_skills`, `specialist_agents`, `hook_handlers`. |
+| `commander/contract.json` | Canonical `plugin_skills`, `specialist_agents`, `lifecycle_hooks`, `hook_handlers`, `bundled_mcp_servers`. |
+| Plugin skill frontmatter | `disable-model-invocation` splits `plugin_skills` into `on_demand_skills` and `visible_skills`. |
 | `package.json` | Canonical `version`. |
 
-Templates use `${plugin_skills}`, `${specialist_agents}`, `${hook_handlers}` and `${version}`; any other variable is an error. The run is idempotent: a second `--apply` changes nothing.
+Templates use the variables `loadSources()` in `sync.js` exports: `${plugin_skills}`, `${specialist_agents}`, `${lifecycle_hooks}`, `${hook_handlers}`, `${bundled_mcp_servers}`, `${visible_skills}`, `${on_demand_skills}` and `${version}`; any other variable is an error. The run is idempotent: a second `--apply` changes nothing.
 
 ## What happens
 
 1. **Confirm the repo root.** Run `git rev-parse --show-toplevel` and check that `commander/contract.json` and `commander/cowork-plugin/skills/ccc-doc-sync/sync.js` exist there. If not, stop and say the skill needs a Commander checkout.
 2. **Show the canonical values.**
    ```bash
-   node -p "const c=require('./commander/contract.json'),p=require('./package.json');JSON.stringify({plugin_skills:c.plugin_skills,specialist_agents:c.specialist_agents,hook_handlers:c.hook_handlers,version:p.version})"
+   node -p "const c=require('./commander/contract.json'),p=require('./package.json');JSON.stringify({plugin_skills:c.plugin_skills,specialist_agents:c.specialist_agents,lifecycle_hooks:c.lifecycle_hooks,hook_handlers:c.hook_handlers,bundled_mcp_servers:c.bundled_mcp_servers,version:p.version})"
    ```
 3. **List covered files** (never quote a fixed list; read it):
    ```bash
@@ -49,7 +50,7 @@ Templates use `${plugin_skills}`, `${specialist_agents}`, `${hook_handlers}` and
    ```bash
    node commander/cowork-plugin/skills/ccc-doc-sync/sync.js --check   # same as: npm run docs:sync:check
    ```
-   Exit codes: `0` in sync, `1` drift found (file names printed), `2` regex or file error. On `2`, read the error, fix the pattern or missing path in `patterns.json`, and rerun; do not apply.
+   Exit codes: `0` in sync, `1` drift found (file names printed) or an unreadable source or `patterns.json` (stack trace, no table), `2` regex or template error. A covered file that does not exist is listed as `MISSING` in the table but does not change the exit code, so `--check` can still print PASS: read the table for `MISSING` rows. On `2` or a `MISSING` row, fix the pattern or path in `patterns.json` and rerun; do not apply.
 5. **Decide.** If `$ARGUMENTS` is `--check`, report the result and stop. If it is `--apply`, go to step 6. Otherwise, on drift, ask the picker below.
 6. **Apply.**
    ```bash
