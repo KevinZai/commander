@@ -48,10 +48,10 @@ The tier system is defined in `skills/_tiers.json`.
     ```
   </Tab>
 
-  <Tab title="Full (568+ skills)">
+  <Tab title="Full (every skill in skills/)">
     **Install everything. Load per-domain.**
 
-    All 568+ skills available, managed on-demand. You don't load all 568 at once — you list, install and remove what a specific session needs.
+    `ccc --skills tier full` installs every top-level directory under the repo's `skills/` (names starting with `_` or `.` are skipped). The wider ecosystem catalog (568+ skills) also counts the plugin skills and is not what this tier installs. You don't have to keep everything loaded: you list, install and remove what a specific session needs.
 
     ```bash
     ccc --skills tier full
