@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **Routing asks before it runs a skill: new default `ask` mode (fleet#473).** Every prompt is scored against the routing index (`hooks/lib/ccc-routes.json`: every skill except the three aliases, whose canonical skill is scored, plus agents). Any route scoring 0.3 or more is proposed as a top pick plus an optional runner-up, each with a one-line reason built from the route vocabulary that matched, and the model asks once (AskUserQuestion, Codex `request_user_input`, or a numbered list with `CCC_ROUTE_MENU=list`) before running it. On-demand (`disable-model-invocation`) and side-effect skills are proposed too; after a yes the model reads the on-demand skill's SKILL.md and follows it. "No, just answer" declines, and the declined routes are not proposed again in that session. A work request that matches nothing gets a one-line note to check the skill list and ask first. Headless sessions (CI, `CCC_HEADLESS=1`) get no menu: the pick and a content-free reason (signal counts and score, no terms) go to `route-events.jsonl` as a `picked` event and the model proceeds; a side-effect, on-demand or agent pick is recorded and not run. Fleet control-plane prompts offer the Fleet skill and ask in `ask` mode, and get the direct instruction when headless. Subagent hints treat `ask` like `auto`, since a worker cannot answer. `auto`, `always`, `suggest` and `off` are unchanged; set `routeMode` in `/ccc-settings` or `CCC_ROUTE_MODE=auto` for the previous default. Not enforced by a hook: the ask is an instruction to the model, so a model that ignores it can still run a skill without asking.
+
 ## [8.1.9] - 2026-12-03
 
 ### Added

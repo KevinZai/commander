@@ -91,11 +91,14 @@ function run(f, prompt, env = {}, cwd = undefined) {
 
 test('Fleet intent with tools: Fleet skill + read-only commands + check-in line; nothing executed', (t) => {
   const f = fixture(t, { skill: true });
-  const ctx = run(f, 'which lane has the most headroom?');
+  const ctx = run(f, 'which lane has the most headroom?', { CCC_ROUTE_MODE: 'auto' });
   assert.match(ctx, /^<ccc-fleet-route intent="usage">/);
   // The directive names the installed copy it means (Codex #302 M2).
   const installed = path.join(f.cfg, 'skills', 'claude-fleet', 'SKILL.md');
   assert.ok(ctx.includes('Use the claude-fleet skill installed at `' + installed + '`.'), ctx);
+  // ask (the default) offers it and asks first; headless ask directs it, since nobody can answer.
+  assert.ok(run(f, 'which lane has the most headroom?').includes('Offer the claude-fleet skill installed at `' + installed + '` as an option and ask before using it.'));
+  assert.ok(run(f, 'which lane has the most headroom?', { CCC_HEADLESS: '1' }).includes('Use the claude-fleet skill installed at `' + installed + '`.'));
   assert.match(ctx, /`fleet limits`, `fleet usage`/);
   assert.match(ctx, /CCC check-in: CCC check-in OK: .* lane ai4/);
   assert.match(ctx, /Do not launch, stop or message lanes/);
@@ -190,7 +193,7 @@ test('checkout-local claude-fleet skill neither enables nor directs', async (t) 
     cli: false, skill: true, skillPath: installed, localSkill: false, shadowedLocal: true,
   });
   // With both copies present the directive names the installed path and disowns the checkout copy.
-  const both = run(f, 'fleet status', {}, checkout);
+  const both = run(f, 'fleet status', { CCC_ROUTE_MODE: 'auto' }, checkout);
   assert.ok(both.includes('Use the claude-fleet skill installed at `' + installed + '`.'), both);
   assert.match(both, /A claude-fleet copy in this checkout is not that skill; do not use it\./);
   assert.ok(!both.includes(checkout + path.sep + '.claude'), 'the checkout copy is never named');

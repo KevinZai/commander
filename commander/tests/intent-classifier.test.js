@@ -36,6 +36,10 @@ function classify(prompt, env) {
   return runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'test', prompt }, env).out;
 }
 
+// auto mode: the older high / medium / hint tiers. The default is ask mode,
+// covered by its own tests below.
+const AUTO = { CCC_ROUTE_MODE: 'auto' };
+
 function routeContext(out) {
   return out.hookSpecificOutput && out.hookSpecificOutput.additionalContext;
 }
@@ -50,7 +54,7 @@ test('routes to the MODEL via additionalContext, not a user systemMessage', func
 });
 
 test('high tier: clear winner tells the model to run the skill and say so', function () {
-  const ctx = routeContext(classify('please do a code review, review my changes'));
+  const ctx = routeContext(classify('please do a code review, review my changes', AUTO));
   assert.match(ctx, /tier="high"/);
   assert.match(ctx, /Skill commander:ccc-review/);
   assert.match(ctx, /one line/);
@@ -86,7 +90,7 @@ test('topic mentions and requests to edit related artifacts never auto-run a ski
 });
 
 test('medium tier: AskUserQuestion menu with recommended first and "Just answer"', function () {
-  const ctx = routeContext(classify('should I deploy this branch now or wait'));
+  const ctx = routeContext(classify('should I deploy this branch now or wait', AUTO));
   assert.match(ctx, /tier="medium"/);
   assert.match(ctx, /AskUserQuestion once/);
   assert.match(ctx, /🟢/);
@@ -95,7 +99,7 @@ test('medium tier: AskUserQuestion menu with recommended first and "Just answer"
 
 // CC-2112: hidden (disable-model-invocation) skills are offered, never invoked.
 test('hidden-skill match: AskUserQuestion offer, no direct Skill invocation', function () {
-  const ctx = routeContext(classify('write my standup for today'));
+  const ctx = routeContext(classify('write my standup for today', AUTO));
   assert.match(ctx, /tier="medium"/);
   assert.match(ctx, /Hidden skill/);
   assert.match(ctx, /AskUserQuestion once/);
@@ -107,7 +111,7 @@ test('hidden-skill match: AskUserQuestion offer, no direct Skill invocation', fu
 });
 
 test('visible-skill match keeps the direct Skill instruction', function () {
-  const ctx = routeContext(classify('plan this feature before we write any code: team invites'));
+  const ctx = routeContext(classify('plan this feature before we write any code: team invites', AUTO));
   assert.match(ctx, /tier="high"/);
   assert.match(ctx, /invoke Skill commander:ccc-plan now/);
   assert.doesNotMatch(ctx, /Hidden skill/);
@@ -180,9 +184,9 @@ test('CCC_ROUTE_MODE overrides the saved routeMode both ways', function () {
   assert.ok(!classify(REVIEW_PROMPT, { CLAUDE_CONFIG_DIR: auto, CCC_ROUTE_MODE: 'off' }).hookSpecificOutput);
 });
 
-test('unknown or unreadable saved routeMode falls back to auto', function () {
+test('unknown or unreadable saved routeMode falls back to ask (the default)', function () {
   for (const config of [{ routeMode: 'sometimes' }, { routeMode: 3 }, '{not json', '[]']) {
-    assert.match(routeContext(classify(REVIEW_PROMPT, { CLAUDE_CONFIG_DIR: laneWithConfig(config) })), /tier="high"/, JSON.stringify(config));
+    assert.match(routeContext(classify(REVIEW_PROMPT, { CLAUDE_CONFIG_DIR: laneWithConfig(config) })), /tier="ask"/, JSON.stringify(config));
   }
 });
 
@@ -201,12 +205,13 @@ test('the lane config wins over the legacy ~/.claude copy, which is read until t
   assert.match(routeContext(classify(REVIEW_PROMPT, { HOME: home, CLAUDE_CONFIG_DIR: ownLane })), /tier="high"/);
 });
 
-test('routeMode(): env, then saved preference, then auto', async function () {
+test('routeMode(): env, then saved preference, then ask', async function () {
   const { routeMode } = await import(path.join(__dirname, '..', 'cowork-plugin', 'hooks', 'lib', 'route-scorer.mjs'));
-  assert.strictEqual(routeMode({}, null), 'auto');
+  assert.strictEqual(routeMode({}, null), 'ask');
   assert.strictEqual(routeMode({}, ' Suggest '), 'suggest');
+  assert.strictEqual(routeMode({}, 'auto'), 'auto');
   assert.strictEqual(routeMode({ CCC_ROUTE_MODE: 'OFF' }, 'auto'), 'off');
-  assert.strictEqual(routeMode({ CCC_ROUTE_MODE: 'nope' }, 'nope'), 'auto');
+  assert.strictEqual(routeMode({ CCC_ROUTE_MODE: 'nope' }, 'nope'), 'ask');
 });
 
 test('explicit /ccc-* and $ccc-* prompts are not routed', function () {
@@ -224,23 +229,35 @@ test('non-human turns (task notifications, system notices, sub-agents) are not r
 });
 
 test('whole-word matching: postgres is not post, preview is not review', function () {
-  assert.ok(!classify('add a postgres index on users.email').hookSpecificOutput);
+  assert.ok(!classify('add a postgres index on users.email', AUTO).hookSpecificOutput);
+  assert.ok(!classify('preview the image before uploading', AUTO).hookSpecificOutput);
+  // ask mode: no keyword route either; a work request gets only the check line.
+  assert.doesNotMatch(routeContext(classify('add a postgres index on users.email')), /tier="ask"/);
   assert.ok(!classify('preview the image before uploading').hookSpecificOutput);
 });
 
-test('control: "write a for loop in python" produces no routing', function () {
-  const r = classify('write a for loop in python');
+test('control: "write a for loop in python" produces no routing in auto mode', function () {
+  const r = classify('write a for loop in python', AUTO);
   assert.strictEqual(r.suppressOutput, true, 'expected suppressOutput=true on no match');
   assert.ok(!r.systemMessage && !r.hookSpecificOutput, 'expected silence, got: ' + JSON.stringify(r));
 });
 
 test('telemetry is content-free: route events never contain the prompt', function () {
   const secretish = 'review my changes before the zebra-umbrella-42 launch';
-  const { home } = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: secretish });
+  const { home } = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: secretish }, AUTO);
   const log = fs.readFileSync(path.join(home, '.claude', 'commander', 'route-events.jsonl'), 'utf8');
   assert.ok(!log.includes('zebra-umbrella-42'));
   const entry = JSON.parse(log.trim().split('\n').pop());
   assert.deepStrictEqual(Object.keys(entry).sort(), ['event', 'host', 'route', 'score', 'session_id', 'tier', 'ts']);
+  // ask mode adds a reason made of signal counts only: no terms, no prompt text.
+  for (const env of [{}, { CCC_HEADLESS: '1' }]) {
+    const ask = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt: secretish }, env).home;
+    const askLog = fs.readFileSync(path.join(ask, '.claude', 'commander', 'route-events.jsonl'), 'utf8');
+    assert.ok(!askLog.includes('zebra-umbrella-42'));
+    assert.ok(!askLog.includes('review my changes'));
+    const askEntry = JSON.parse(askLog.trim().split('\n').pop());
+    assert.deepStrictEqual(Object.keys(askEntry.reason).sort(), ['desc', 'path', 'pattern', 'score', 'trigger']);
+  }
 });
 
 // ── Stop: "what next" ─────────────────────────────────────────────────────
@@ -521,4 +538,133 @@ test('attended Remote Control (sdk-cli, no flag) stays interactive', function ()
   assert.match(JSON.stringify(prompt), /AskUserQuestion/);
   const out = launcherHook({ hook_event_name: 'Stop', session_id: 'rc', transcript_path: transcript(home, skillTurn('ccc-review')), stop_hook_active: false }, env, home);
   assert.strictEqual(out.decision, 'block');
+});
+
+// ── ask mode (default): propose with a reason, ask, then run ──────────────
+
+function askTurn(answer, ranSkill = null) {
+  const entries = [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'please do a code review, review my changes' } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'ask1', name: 'AskUserQuestion', input: { questions: [{ question: 'Use /ccc-review?' }] } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'ask1', content: `User has answered your questions: "Use /ccc-review?"="${answer}".` }] } },
+  ];
+  if (ranSkill) {
+    entries.push({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'sk1', name: 'Skill', input: { skill: `commander:${ranSkill}` } }] } });
+    entries.push({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'sk1', content: 'loaded' }] } });
+  }
+  entries.push({ type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } });
+  return entries;
+}
+
+function events(home) {
+  return fs.readFileSync(path.join(home, '.claude', 'commander', 'route-events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+}
+
+test('ask (default): proposes the top pick and a runner-up, each with a reason, and asks before running', function () {
+  const ctx = routeContext(classify('please do a code review, review my changes'));
+  assert.match(ctx, /tier="ask"/);
+  assert.match(ctx, /CCC pick: \/ccc-review, [^.]*; the request asks for this job/);
+  assert.match(ctx, /Runner-up: reviewer agent, /);
+  assert.match(ctx, /AskUserQuestion "Use \/ccc-review\?"/);
+  assert.match(ctx, /"No, just answer"/);
+  assert.match(ctx, /On yes, invoke Skill commander:ccc-review/);
+  assert.match(ctx, /Never run it before the answer/);
+  assert.doesNotMatch(ctx, /Clear match|now \(/, 'ask mode never auto-runs a clear match');
+  assert.ok(ctx.length <= 760, `${ctx.length} chars`);
+});
+
+test('ask: weak matches below the old 0.55 menu floor are proposed too', async function () {
+  const { scoreRoutes, loadRoutes, tierFor, MEDIUM_THRESHOLD } = await import(path.join(__dirname, '..', 'cowork-plugin', 'hooks', 'lib', 'route-scorer.mjs'));
+  const prompt = 'help me with the stripe webhook';
+  const [top] = scoreRoutes(prompt, loadRoutes());
+  assert.ok(top && top.score >= 0.3 && top.score < MEDIUM_THRESHOLD, `expected a 0.3-0.55 top score, got ${top && top.score}`);
+  assert.strictEqual(tierFor(scoreRoutes(prompt, loadRoutes()), 'auto'), 'low');
+  assert.match(routeContext(classify(prompt)), /tier="ask"/);
+});
+
+test('ask: on-demand (hidden) and side-effect skills are proposed, run only after a yes', function () {
+  const hidden = routeContext(classify('write my standup for today'));
+  assert.match(hidden, /CCC pick: \/ccc-standup\*/);
+  assert.match(hidden, /\*Hidden: on yes, read .*skills\/<id>\/SKILL\.md and follow it/);
+  assert.doesNotMatch(hidden, /never invoke it|user types it/i);
+  const deploy = routeContext(classify('should I deploy this branch now or wait'));
+  assert.match(deploy, /CCC pick: \/ccc-deploy-check/);
+  assert.match(deploy, /Never run it before the answer/);
+});
+
+test('ask: Codex uses request_user_input and $ccc-* names; list mode uses a numbered list', function () {
+  const codex = routeContext(classify('please do a code review, review my changes', { PLUGIN_ROOT: '/tmp/codex-plugin' }));
+  assert.match(codex, /request_user_input "Use \$ccc-review\?"/);
+  assert.match(codex, /\(Recommended\)/);
+  assert.ok(!codex.includes('AskUserQuestion'));
+  assert.match(routeContext(classify('please do a code review, review my changes', { CCC_ROUTE_MENU: 'list' })), /numbered list/);
+});
+
+test('ask: a yes that runs the pick is logged accepted', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'stop-test', prompt: 'please do a code review, review my changes' }, { HOME: home });
+  stop(home, transcript(home, askTurn('Use /ccc-review', 'ccc-review')));
+  const outcome = events(home).find((e) => e.event === 'outcome');
+  assert.strictEqual(outcome.accepted, true);
+  assert.strictEqual(outcome.route, 'ccc-review');
+  assert.strictEqual(outcome.declined, undefined);
+});
+
+test('ask: "No, just answer" declines; the route is not proposed again this session', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const prompt = { hook_event_name: 'UserPromptSubmit', session_id: 'stop-test', prompt: 'please do a code review, review my changes' };
+  assert.match(routeContext(runHook(prompt, { HOME: home }).out), /CCC pick: \/ccc-review/);
+  stop(home, transcript(home, askTurn('No, just answer')));
+  const outcome = events(home).find((e) => e.event === 'outcome');
+  assert.strictEqual(outcome.accepted, false);
+  assert.strictEqual(outcome.declined, true);
+  const again = routeContext(runHook(prompt, { HOME: home }).out) || '';
+  assert.doesNotMatch(again, /\/ccc-review|reviewer agent/);
+  // Another session still gets the proposal.
+  assert.match(routeContext(runHook({ ...prompt, session_id: 'other' }, { HOME: home }).out), /CCC pick: \/ccc-review/);
+});
+
+test('ask: tool output quoting the decline label does not decline', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'stop-test', prompt: 'please do a code review, review my changes' }, { HOME: home });
+  stop(home, transcript(home, [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'please do a code review, review my changes' } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: 'cat notes' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b1', content: 'No, just answer' }] } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } },
+  ]));
+  assert.strictEqual(events(home).find((e) => e.event === 'outcome').declined, undefined);
+  assert.match(routeContext(runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'stop-test', prompt: 'please do a code review, review my changes' }, { HOME: home }).out), /CCC pick: \/ccc-review/);
+});
+
+test('ask headless: records the pick and reason, proceeds without a menu', function () {
+  const { out, home } = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'please do a code review, review my changes' }, { CCC_HEADLESS: '1' });
+  const ctx = routeContext(out);
+  assert.match(ctx, /Headless, no menu\. CCC pick \(recorded\): \/ccc-review/);
+  assert.match(ctx, /invoke Skill commander:ccc-review first and follow it/);
+  assert.match(ctx, /Do not ask/);
+  assert.doesNotMatch(ctx, /AskUserQuestion|request_user_input/);
+  const picked = events(home).find((e) => e.event === 'picked');
+  assert.strictEqual(picked.route, 'ccc-review');
+  assert.strictEqual(picked.headless, true);
+  assert.strictEqual(picked.used, true);
+  assert.ok(picked.reason.pattern >= 1);
+});
+
+test('ask headless: a pick that needs a person is recorded, not run', function () {
+  const { out, home } = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'should I deploy this branch now or wait' }, { CCC_HEADLESS: '1' });
+  const ctx = routeContext(out);
+  assert.match(ctx, /needs a person's yes, so it is recorded, not run\. Just do the task/);
+  assert.doesNotMatch(ctx, /AskUserQuestion|invoke Skill|read .*SKILL\.md/);
+  const picked = events(home).find((e) => e.event === 'picked');
+  assert.strictEqual(picked.route, 'ccc-deploy-check');
+  assert.strictEqual(picked.used, false);
+});
+
+test('ask: a work request with no keyword match gets the check-then-ask line; chat stays silent', function () {
+  const ctx = routeContext(classify('write a for loop in python'));
+  assert.match(ctx, /tier="check"/);
+  assert.match(ctx, /one-line reason and ask before using it/);
+  assert.match(routeContext(classify('write a for loop in python', { CCC_HEADLESS: '1' })), /Do not ask/);
+  assert.ok(!classify('what time is it in tokyo').hookSpecificOutput);
 });
