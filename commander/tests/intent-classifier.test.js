@@ -986,7 +986,7 @@ test('ask: prose that quotes the question and the label, without the numbered me
 test('ask: a text menu with code-formatted names still takes a typed decline (Claude and Codex)', function () {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
   ask(home, 'write my standup for today');
-  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'write my standup for today' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use `/ccc-standup`?\n1. `/ccc-standup`\n   Drafts today\'s update from recent work.\n2. **No, just answer**' }] } }]));
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'write my standup for today' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use `/ccc-standup`?\n1. `/ccc-standup`\n   Drafts today\'s update from recent work:\n   1. Read recent work.\n   2. Draft the update.\n2. **No, just answer**' }] } }]));
   ask(home, '2');
   assert.doesNotMatch(ask(home, 'write my standup for today'), /\/ccc-standup/);
 

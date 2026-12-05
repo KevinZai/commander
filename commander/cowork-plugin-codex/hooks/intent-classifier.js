@@ -685,11 +685,15 @@ function menuShown(reply, question, offer) {
     // never claims the menu below it.
     if (!line.trim().replace(/[\s:]+$/, '').endsWith(q)) return false;
     const items = [];
+    let indent = null; // the menu's own item indent; deeper lines (details, nested lists) continue an item
     for (const next of lines.slice(at + 1)) {
       if (items.length === expected.length || !next.trim()) continue;
+      const depth = next.length - next.trimStart().length;
       const m = MENU_ITEM.exec(next);
-      if (m) items.push(m);
-      else if (!/^\s/.test(next)) break; // an unindented line ends the menu; indented ones continue an item
+      if (m && (indent === null || depth <= indent)) {
+        if (indent === null) indent = depth;
+        items.push(m);
+      } else if (depth <= (indent ?? 0)) break; // a line at the menu's own indent that is not an item ends it
     }
     return items.length === expected.length && expected.every(([n, text], i) => Number(items[i][1]) === n && items[i][2].startsWith(plainText(text)));
   });
