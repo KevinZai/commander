@@ -363,7 +363,7 @@ function handlePrompt(data) {
 // or its number on the next prompt still declines it.
 
 const OFFER_TTL_MS = 30 * 60 * 1000;
-const MAX_OFFERS = 6;
+const MAX_OFFERS = 20;
 
 function liveOffers(offers) {
   const now = Date.now();
