@@ -198,3 +198,42 @@ test('checkout-local claude-fleet skill neither enables nor directs', async (t) 
   assert.match(both, /A claude-fleet copy in this checkout is not that skill; do not use it\./);
   assert.ok(!both.includes(checkout + path.sep + '.claude'), 'the checkout copy is never named');
 });
+
+test('ask mode: Fleet is offered with the exact question; a decline suppresses it; headless records the pick', (t) => {
+  const f = fixture(t, { skill: true });
+  const ctx = run(f, 'fleet status');
+  assert.match(ctx, /ask before using it\. Ask "Use claude-fleet\?" with "No, just answer" as the last option\./);
+  // Decline through the picker; the next Fleet prompt in the session gets no Fleet route.
+  const file = path.join(f.root, 'transcript.jsonl');
+  fs.writeFileSync(file, [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'fleet status' } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a1', name: 'AskUserQuestion', input: { questions: [{ question: 'Use claude-fleet?' }] } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a1', content: 'User has answered your questions: "Use claude-fleet?"="No, just answer".' }] } },
+  ].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const clean = { ...process.env };
+  for (const k of ['CCC_ROUTE_MODE', 'CCC_FLEET_ROUTE', 'CCC_CONFIG_DIR', 'PLUGIN_ROOT']) delete clean[k];
+  const r = spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'test', transcript_path: file, stop_hook_active: false }),
+    encoding: 'utf8', timeout: 10000,
+    env: { ...clean, HOME: f.home, USERPROFILE: f.home, CLAUDE_CONFIG_DIR: f.cfg, CCC_TELEMETRY: '0' },
+  });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.doesNotMatch(run(f, 'fleet status'), /ccc-fleet-route/);
+
+  const g = fixture(t, { skill: true });
+  const headless = run(g, 'fleet status', { CCC_HEADLESS: '1' });
+  assert.match(headless, /Use the claude-fleet skill installed at/);
+  const log = fs.readFileSync(path.join(g.cfg, 'commander', 'route-events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const picked = log.find((e) => e.event === 'picked');
+  assert.strictEqual(picked.route, 'fleet:status');
+  assert.deepStrictEqual(picked.reason, { fleet: 1, score: 1 });
+});
+
+test('ask mode headless: a checkout-only Fleet skill is never offered', (t) => {
+  const f = fixture(t, { fleetCli: false, skill: false });
+  const checkout = path.join(f.root, 'checkout');
+  fs.mkdirSync(path.join(checkout, '.claude', 'skills', 'claude-fleet'), { recursive: true });
+  fs.writeFileSync(path.join(checkout, '.claude', 'skills', 'claude-fleet', 'SKILL.md'), 'x');
+  assert.match(run(f, 'fleet status', { CCC_FLEET_ROUTE: 'on' }, checkout), /ask before using it/);
+  assert.doesNotMatch(run(f, 'fleet status', { CCC_FLEET_ROUTE: 'on', CCC_HEADLESS: '1' }, checkout), /ccc-fleet-route|ask before/);
+});

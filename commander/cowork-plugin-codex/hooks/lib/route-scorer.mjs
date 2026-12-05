@@ -453,10 +453,6 @@ function menuInstruction(host, count) {
   return `Call AskUserQuestion once: 1 question, ${count + 1} options, best first marked 🟢, last "Just answer".`;
 }
 
-// The ask block carries a reason per option and the yes/no rule, so it gets
-// a little more room than the other tiers.
-export const ASK_CONTEXT_CHARS = 760;
-
 function clampTo(text, max) {
   return text.length <= max ? text : `${text.slice(0, max - 14)}…</ccc-route>`;
 }
@@ -529,7 +525,8 @@ function skillCall(route, host) {
 // ── ask tier ───────────────────────────────────────────────────────────────
 
 // The answer that declines an ask-tier proposal. intent-classifier.js reads
-// it back from the AskUserQuestion result at Stop.
+// it back from the picker's result (or a typed reply) for the question it
+// recorded with askQuestion().
 export const DECLINE_LABEL = 'No, just answer';
 const ASK_MAX_TERMS = 2;
 const ASK_LABEL_CHARS = 60;
@@ -539,14 +536,18 @@ function shortLabel(route) {
   return label.length <= ASK_LABEL_CHARS ? label : `${label.slice(0, ASK_LABEL_CHARS - 1)}…`;
 }
 
-/** One-line reason for proposing this candidate, from the route vocabulary that matched. */
-export function reasonFor(candidate) {
+/**
+ * One-line reason for proposing this candidate, from the route vocabulary
+ * that matched. withLabel false drops the skill's label (shorter blocks).
+ */
+export function reasonFor(candidate, withLabel = true) {
   const terms = (candidate.terms || []).slice(0, ASK_MAX_TERMS).map((t) => `"${t}"`);
   const why = [];
   if (candidate.patternHits > 0) why.push('the request asks for this job');
   if (terms.length) why.push(`it mentions ${terms.join(', ')}`);
   if (!why.length && candidate.signals && candidate.signals.path) why.push('it names a matching file type');
-  return `${shortLabel(candidate.route)}${why.length ? `; ${why.join(' and ')}` : ''}`;
+  const label = withLabel ? shortLabel(candidate.route) : '';
+  return [label, why.join(' and ')].filter(Boolean).join('; ');
 }
 
 /** Content-free reason for the route-events log: which kinds of signal matched, never terms. */
@@ -555,61 +556,102 @@ export function reasonSignals(candidate) {
 }
 
 /**
+ * May a headless ask-mode session use this route with nobody to approve it?
+ * Only a visible skill without side effects: hidden (on-demand) skills,
+ * side-effect skills and agents are recorded, never run.
+ */
+export function headlessUsable(route) {
+  return !!route && route.kind === 'skill' && !route.manual && !isSideEffect(route);
+}
+
+/**
  * The ask tier's proposal: top pick plus an optional runner-up. Headless,
- * only a route the model may follow on its own (a visible, non-side-effect
- * skill, or an allowlisted hidden one) is used; the rest are recorded only.
+ * only a headlessUsable route is used; otherwise the top match is recorded
+ * with use false.
  */
 export function askPick(candidates, headless = false) {
-  const listed = candidates.filter((c, i) => i === 0 || c.score >= MIN_LISTED_SCORE).slice(0, 2);
+  const listed = candidates.filter((c, i) => (i === 0 ? c.score >= HINT_THRESHOLD : c.score >= MIN_LISTED_SCORE)).slice(0, 2);
   if (!listed.length) return null;
   if (!headless) return { top: listed[0], runnerUp: listed[1] || null, use: true };
-  const usable = candidates.slice(0, 3).filter((c) => c.score >= HINT_THRESHOLD && autoFollowable(c.route));
+  const usable = candidates.slice(0, 3).filter((c) => c.score >= HINT_THRESHOLD && headlessUsable(c.route));
   if (usable.length) return { top: usable[0], runnerUp: null, use: true };
   return { top: listed[0], runnerUp: null, use: false };
 }
 
-function askHow(route, host) {
+/** The question the model asks. Stop matches the picker's answer to it. */
+export function askQuestion(route, host) {
+  return `Use ${invokeText(route, host)}?`;
+}
+
+function askAction(route, host) {
   if (route.kind === 'agent') return `spawn the ${route.invoke} agent`;
-  return skillCall(route, host);
+  if (route.manual) return `read ${join(PLUGIN_ROOT, 'skills', route.id, 'SKILL.md')} and follow it`;
+  return host === 'codex' ? `use the ${route.id} skill` : `invoke Skill commander:${route.id}`;
 }
 
-/** The <ccc-route tier="ask"> block, or null when nothing is worth proposing. */
+// The ask block names each option's own action and, for a hidden skill, its
+// full SKILL.md path, so it gets more room than the other tiers. When it
+// would not fit, reasons are shortened first; the actions are never cut.
+export const ASK_CONTEXT_CHARS = 1000;
+
+/**
+ * The <ccc-route tier="ask"> block, or null when nothing is worth proposing.
+ * opts.headless: no menu. opts.pick: a pick already made (and logged) by the
+ * caller. opts.recorded false: the headless record could not be written, so
+ * the block tells the model not to use a skill.
+ */
 export function renderAskContext(candidates, host, opts = {}) {
-  const pick = askPick(candidates, !!opts.headless);
+  const pick = opts.pick || askPick(candidates, !!opts.headless);
   if (!pick) return null;
-  const { top, runnerUp } = pick;
-  const list = [top, runnerUp].filter(Boolean).map((c) => `${invokeText(c.route, host)} ${c.score.toFixed(2)}`).join(' | ');
-  let body;
+  const { top } = pick;
+  const wrap = (shown, body) => {
+    const list = shown.map((c) => `${invokeText(c.route, host)} ${c.score.toFixed(2)}`).join(' | ');
+    return `<ccc-route tier="ask" candidates="${list}">\n${body}\n</ccc-route>`;
+  };
   if (opts.headless) {
-    body = pick.use
-      ? `Headless, no menu. CCC pick (recorded): ${invokeText(top.route, host)}, ${reasonFor(top)}. If it fits the task, ${askHow(top.route, host)} first and follow it; otherwise just do the task. Do not ask.`
-      : `Headless, no menu. CCC's best match ${invokeText(top.route, host)} (${shortLabel(top.route)}) needs a person's yes, so it is recorded, not run. Just do the task.`;
-  } else {
     const name = invokeText(top.route, host);
-    const opt = (c) => `${invokeText(c.route, host)}${c.route.manual ? '*' : ''}`;
-    const options = [opt(top), runnerUp ? opt(runnerUp) : null, `"${DECLINE_LABEL}"`].filter(Boolean).join(' / ');
-    const ask = useList()
-      ? `Ask with a numbered list (best first): ${options}.`
-      : host === 'codex'
-        ? `Ask once with request_user_input "Use ${name}?": ${options}, first "(Recommended)".`
-        : `Ask once with AskUserQuestion "Use ${name}?": ${options}, first 🟢, each with its reason.`;
-    const runner = runnerUp ? ` Runner-up: ${opt(runnerUp)}, ${reasonFor(runnerUp)}.` : '';
-    const hidden = [top, runnerUp].some((c) => c && c.route.manual)
-      ? ` *Hidden: on yes, read ${join(PLUGIN_ROOT, 'skills')}/<id>/SKILL.md and follow it.`
-      : '';
-    const run = top.route.manual ? 'run the pick' : `${askHow(top.route, host)}`;
-    body = `CCC pick: ${opt(top)}, ${reasonFor(top)}.${runner} ${ask} On yes, ${run}; on "${DECLINE_LABEL}", do the task without it. Never run it before the answer.${hidden}`;
+    let body;
+    if (!pick.use) body = `Headless, no menu. CCC's best match ${name} (${shortLabel(top.route)}) needs a person's yes, so it is recorded, not run. Just do the task.`;
+    else if (opts.recorded === false) body = 'Headless, no menu. CCC could not record its skill pick, so use no CCC skill for this task. Just do the task.';
+    else body = `Headless, no menu. CCC pick (recorded): ${name}, ${reasonFor(top)}. If it fits the task, ${askAction(top.route, host)} first and follow it; otherwise just do the task. Do not ask.`;
+    return wrap([top], body);
   }
-  return clampTo(`<ccc-route tier="ask" candidates="${list}">\n${body}\n</ccc-route>`, ASK_CONTEXT_CHARS);
+  const build = (shown, level) => {
+    const [first, second] = shown;
+    const q = askQuestion(first.route, host);
+    const names = shown.map((c) => invokeText(c.route, host));
+    const options = [...names, `"${DECLINE_LABEL}"`].join(' / ');
+    const ask = useList()
+      ? `Ask "${q}" as a numbered list: ${options}.`
+      : host === 'codex'
+        ? `Ask once with request_user_input "${q}" (if it is unavailable, a numbered list): ${options}, first "(Recommended)".`
+        : `Ask once with AskUserQuestion "${q}": ${options}, first 🟢, each with its reason.`;
+    const why = (c) => (level === 2 ? '' : `, ${reasonFor(c, level === 0)}`);
+    const intro = `CCC pick: ${names[0]}${why(first)}.${second ? ` Runner-up: ${names[1]}${why(second)}.` : ''}`;
+    const actions = shown.map((c, i) => `${names[i]}: ${askAction(c.route, host)}`).join('; ');
+    const body = `${intro} ${ask} Run only the option the user picked (${actions}). On "${DECLINE_LABEL}", do the task without a skill. Never run one before the answer.`;
+    return wrap(shown, body);
+  };
+  const shownSets = pick.runnerUp ? [[top, pick.runnerUp], [top]] : [[top]];
+  let last = null;
+  for (const shown of shownSets) {
+    for (const level of [0, 1, 2]) {
+      last = build(shown, level);
+      if (last.length <= ASK_CONTEXT_CHARS) return last;
+    }
+  }
+  return last; // one option with no reason: never cut, the action must stay whole
 }
 
-/** ask mode, nothing matched by keyword, and the prompt asks for work. */
-export function renderAskCheckContext(host, headless = false) {
+/**
+ * ask mode, interactive, nothing matched by keyword, and the prompt asks for
+ * work. Headless sessions never get this line: nothing was recorded, so they
+ * just do the task. declined: routes the user turned down this session.
+ */
+export function renderAskCheckContext(host, declined = []) {
   const skills = host === 'codex' ? '$ccc-* skill' : 'commander:ccc-* skill';
-  const body = headless
-    ? `No CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and use it; never deploy, push, publish or write trackers on your own. Do not ask.`
-    : `No CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and ask before using it ("${DECLINE_LABEL}" as the last option). For a quick answer, just answer.`;
-  return `<ccc-route tier="check">\n${body}\n</ccc-route>`;
+  const skip = declined.length ? ` Do not propose ${declined.slice(0, 8).join(', ')} (declined this session).` : '';
+  return `<ccc-route tier="check">\nNo CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and ask before using it ("${DECLINE_LABEL}" as the last option).${skip} For a quick answer, just answer.\n</ccc-route>`;
 }
 
 /** The <ccc-route> block for the model, or null for the low tier. */

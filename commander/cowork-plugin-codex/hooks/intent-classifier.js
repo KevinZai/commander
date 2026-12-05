@@ -68,6 +68,7 @@ import {
   renderNextContext,
   renderAskCheckContext,
   askPick,
+  askQuestion,
   reasonSignals,
   isHeadless,
   looksLikeWork,
@@ -76,6 +77,7 @@ import {
 } from './lib/route-scorer.mjs';
 import { fleetRouteEnabled, matchFleetIntent, fleetTools, checkinLine, renderFleetContext } from './lib/fleet-intent.mjs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { stateDir, readablePath, hookDataDir, readableHookDataPath } from '../lib/lane-state.js';
 import { existsSync, writeFileSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, fstatSync, closeSync, renameSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { isCodeModePoll, POLL_PASS } from './lib/code-mode.mjs';
@@ -138,8 +140,19 @@ function checkFableNudge(prompt) {
 
 // ── Per-session routing state (no prompt content) ─────────────────────────
 
+// An id that is already a safe file name keeps it; any other id gets a hash
+// of the whole id, so "a.b" and "ab" never share a file.
 function stateSlug(sessionId) {
-  return String(sessionId || 'default').replace(/[^\w-]/g, '').slice(0, 80) || 'default';
+  const raw = String(sessionId || 'default');
+  if (/^[\w-]{1,80}$/.test(raw)) return raw;
+  const base = raw.replace(/[^\w-]/g, '').slice(0, 60) || 'id';
+  return `${base}-${createHash('sha256').update(raw).digest('hex').slice(0, 16)}`;
+}
+
+// Declines are remembered per session; without a real session id there is
+// nothing to key them to, so ask mode keeps no decline state.
+function hasSessionId(sessionId) {
+  return typeof sessionId === 'string' && sessionId.trim() !== '';
 }
 
 function stateFile(sessionId) {
@@ -183,11 +196,15 @@ function pruneState() {
   }
 }
 
+// Returns whether the local route-events.jsonl line was written: a headless
+// ask-mode pick is used only when its record exists.
 function logRouteEvent(entry) {
+  let written = false;
   try {
     const dir = commanderDir();
     mkdirSync(dir, { recursive: true });
     appendFileSync(join(dir, 'route-events.jsonl'), JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n');
+    written = true;
   } catch {
     // telemetry is best-effort
   }
@@ -199,6 +216,7 @@ function logRouteEvent(entry) {
   } catch {
     // telemetry must never block the hook chain
   }
+  return written;
 }
 
 // ── UserPromptSubmit ───────────────────────────────────────────────────────
@@ -223,10 +241,12 @@ function handlePrompt(data) {
       // Fleet control-plane requests go to the Fleet skill, never dispatched from here.
       const intent = matchFleetIntent(rawPrompt);
       const tools = fleetTools();
-      // ask mode offers the Fleet skill like suggest does, unless nobody can answer.
-      const fleetMode = mode === 'ask' ? (headless ? 'auto' : 'suggest') : mode;
-      context = renderFleetContext(intent, tools, tools.cli || tools.skill || tools.localSkill ? checkinLine() : null, fleetMode);
-      logRouteEvent({ event: 'offered', route: `fleet:${intent.id}`, score: 1, tier: 'fleet', host, session_id: data.session_id || null });
+      if (mode === 'ask') {
+        context = handleFleetAsk(intent, tools, data, host, headless);
+      } else {
+        context = renderFleetContext(intent, tools, tools.cli || tools.skill || tools.localSkill ? checkinLine() : null, mode);
+        logRouteEvent({ event: 'offered', route: `fleet:${intent.id}`, score: 1, tier: 'fleet', host, session_id: data.session_id || null });
+      }
     } else if (mode === 'ask') {
       context = handleAsk(rawPrompt, data, host, headless);
     } else {
@@ -253,33 +273,118 @@ function handlePrompt(data) {
   return emitSilent();
 }
 
+// ── ask mode ───────────────────────────────────────────────────────────────
+//
+// State (per session, no prompt content): `declined` route ids; `offers`, the
+// open questions keyed by their exact text ("Use /ccc-review?") with the ids
+// each one offered; `pendingAsk`, the latest question that no picker answered
+// (a numbered list, or a host without a picker), so a typed "No, just answer"
+// or its number on the next prompt still declines it.
+
+const OFFER_TTL_MS = 30 * 60 * 1000;
+const MAX_OFFERS = 6;
+
+function liveOffers(offers) {
+  const now = Date.now();
+  const entries = Object.entries(offers && typeof offers === 'object' ? offers : {})
+    .filter(([, o]) => o && Array.isArray(o.ids) && now - Date.parse(o.at) < OFFER_TTL_MS)
+    .sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at))
+    .slice(0, MAX_OFFERS);
+  return Object.fromEntries(entries);
+}
+
+function declinedSet(state) {
+  return new Set(Array.isArray(state.declined) ? state.declined : []);
+}
+
+function withDeclined(state, ids) {
+  return [...new Set([...declinedSet(state), ...ids])];
+}
+
+// A typed reply that declines the pending question: the label itself or the
+// decline option's number in the list. A bare "no" is not enough: it may
+// answer some other question the model asked.
+function isTypedDecline(prompt, pending) {
+  const text = String(prompt || '').trim().toLowerCase().replace(/^["'`]+|["'`.!]+$/g, '').trim();
+  if (!text) return false;
+  if ([DECLINE_LABEL.toLowerCase(), 'just answer'].includes(text)) return true;
+  return pending && Number.isInteger(pending.declineIndex) && text === String(pending.declineIndex);
+}
+
+/** Record a newly asked question, keeping the other open ones. */
+function rememberOffer(state, question, ids, declineIndex) {
+  const offers = liveOffers(state.offers);
+  offers[question] = { ids, declineIndex, at: new Date().toISOString() };
+  return { ...state, offers: liveOffers(offers), pendingAsk: null };
+}
+
 /**
  * ask mode: propose the best route (and a runner-up) with a reason and have
- * the model ask before running it. Headless: record the pick and proceed.
+ * the model ask before running it. Headless: record the pick, then proceed.
  */
 function handleAsk(rawPrompt, data, host, headless) {
-  const state = loadState(data.session_id);
-  const declined = new Set(Array.isArray(state.declined) ? state.declined : []);
-  const candidates = scoreRoutes(rawPrompt, loadRoutes()).filter((c) => !declined.has(c.route.id));
-  const tier = tierFor(candidates, 'ask');
-  const context = tier === 'ask' ? renderRouteContext(candidates, tier, host, 'ask', { headless }) : null;
   const sessionId = data.session_id || null;
-  if (!context) {
-    if (!looksLikeWork(rawPrompt)) return null;
+  const persist = hasSessionId(data.session_id);
+  let state = persist ? loadState(data.session_id) : {};
+
+  // A typed answer to the last question no picker captured.
+  if (persist && !headless && state.pendingAsk && isTypedDecline(rawPrompt, state.offers && state.offers[state.pendingAsk])) {
+    const offer = (state.offers || {})[state.pendingAsk];
+    const offers = { ...liveOffers(state.offers) };
+    delete offers[state.pendingAsk];
+    saveState(data.session_id, { ...state, declined: withDeclined(state, offer ? offer.ids : []), offers, pendingAsk: null });
+    if (offer) logRouteEvent({ event: 'outcome', route: offer.ids[0], tier: 'ask', accepted: false, declined: true, host, session_id: sessionId });
+    return null;
+  }
+  if (state.pendingAsk) state = { ...state, pendingAsk: null };
+
+  const declined = declinedSet(state);
+  const all = scoreRoutes(rawPrompt, loadRoutes());
+  const candidates = all.filter((c) => !declined.has(c.route.id));
+  const tier = tierFor(candidates, 'ask');
+  if (tier !== 'ask') {
+    if (persist) saveState(data.session_id, state);
+    // Every qualifying match was declined: no fallback that could re-offer it.
+    const suppressed = tierFor(all, 'ask') === 'ask';
+    // Headless: nothing was picked or recorded, so the task runs as asked.
+    if (suppressed || headless || !looksLikeWork(rawPrompt)) return null;
     logRouteEvent({ event: 'offered', route: 'check', score: 0, tier: 'check', host, session_id: sessionId });
-    return renderAskCheckContext(host, headless);
+    return renderAskCheckContext(host, [...declined]);
   }
+
   const pick = askPick(candidates, headless);
-  const offered = [pick.top, pick.runnerUp].filter(Boolean).map((c) => c.route.id);
   if (headless) {
-    // Nobody to ask: the pick and its content-free reason are the record.
-    logRouteEvent({ event: 'picked', route: pick.top.route.id, score: pick.top.score, tier: 'ask', host, session_id: sessionId, headless: true, used: pick.use, reason: reasonSignals(pick.top) });
-    saveState(data.session_id, { ...state, offered: pick.use ? offered : [], offeredTier: 'ask-headless' });
-  } else {
-    logRouteEvent({ event: 'offered', route: pick.top.route.id, score: pick.top.score, tier: 'ask', host, session_id: sessionId, reason: reasonSignals(pick.top) });
-    saveState(data.session_id, { ...state, offered, offeredTier: 'ask' });
+    // Nobody to ask: the pick and its content-free reason are the record,
+    // and a pick is used only once that record is written.
+    const recorded = logRouteEvent({ event: 'picked', route: pick.top.route.id, score: pick.top.score, tier: 'ask', host, session_id: sessionId, headless: true, used: pick.use, reason: reasonSignals(pick.top) });
+    if (persist) saveState(data.session_id, state);
+    return renderRouteContext(candidates, tier, host, 'ask', { headless, pick, recorded });
   }
-  return context;
+  const shown = [pick.top, pick.runnerUp].filter(Boolean);
+  logRouteEvent({ event: 'offered', route: pick.top.route.id, score: pick.top.score, tier: 'ask', host, session_id: sessionId, reason: reasonSignals(pick.top) });
+  if (persist) saveState(data.session_id, rememberOffer(state, askQuestion(pick.top.route, host), shown.map((c) => c.route.id), shown.length + 1));
+  return renderRouteContext(candidates, tier, host, 'ask', { pick });
+}
+
+/** ask mode for a Fleet control-plane prompt: offer and ask, or record and direct when headless. */
+function handleFleetAsk(intent, tools, data, host, headless) {
+  const id = `fleet:${intent.id}`;
+  const sessionId = data.session_id || null;
+  const persist = hasSessionId(data.session_id);
+  const state = persist ? loadState(data.session_id) : {};
+  if (declinedSet(state).has(id)) return null;
+  if (headless) {
+    // A checkout-only copy needs a person's yes, which nobody can give here.
+    const usable = { ...tools, localSkill: false };
+    if (!usable.cli && !usable.skill) return null;
+    const recorded = logRouteEvent({ event: 'picked', route: id, score: 1, tier: 'fleet', host, session_id: sessionId, headless: true, used: true, reason: { fleet: 1, score: 1 } });
+    if (!recorded) return null;
+    return renderFleetContext(intent, usable, checkinLine(), 'auto');
+  }
+  const question = 'Use claude-fleet?';
+  logRouteEvent({ event: 'offered', route: id, score: 1, tier: 'fleet', host, session_id: sessionId });
+  if (persist && (tools.skill || tools.localSkill)) saveState(data.session_id, rememberOffer(state, question, [id], 2));
+  return renderFleetContext(intent, tools, tools.cli || tools.skill || tools.localSkill ? checkinLine() : null, 'suggest', { question, declineLabel: DECLINE_LABEL });
 }
 
 // ── Stop: "what next" ──────────────────────────────────────────────────────
@@ -327,12 +432,18 @@ function scanTurn(transcriptText) {
     const content = entry.message && entry.message.content;
     const isToolResult = Array.isArray(content) && content.some((b) => b && b.type === 'tool_result');
     if (entry.type === 'user' && !entry.isMeta && !isToolResult) break;
+    // Codex rollout: a user message item starts the turn.
+    const item = codexItem(entry);
+    if (item && item.type === 'message' && item.role === 'user') break;
   }
 
   const ran = [];
   const askIds = new Set();
+  // Picker questions asked this turn (tool id → the question's text) and
+  // their answers, for ask-mode declines. Only a picker's own result counts.
+  const askInputs = new Map();
+  const answers = [];
   let muted = false;
-  let declined = false;
   let lastAssistantText = '';
   const claudeFormat = turn.some((e) => (e.type === 'user' || e.type === 'assistant') && e.message);
   for (const entry of turn) {
@@ -344,12 +455,27 @@ function scanTurn(transcriptText) {
       if (cmd && skillIdFrom(cmd[1])) ran.push({ id: skillIdFrom(cmd[1]), key: entry.uuid || cmd[1] });
       // Mute only from the answer to an AskUserQuestion asked in this turn.
       if (Array.isArray(content) && content.some((b) => b && b.type === 'tool_result' && askIds.has(b.tool_use_id) && textOf([b]).includes(MUTE_NEXT_LABEL))) muted = true;
-      // Decline only from the answer to an AskUserQuestion asked in this turn.
-      if (Array.isArray(content) && content.some((b) => b && b.type === 'tool_result' && askIds.has(b.tool_use_id) && textOf([b]).includes(DECLINE_LABEL))) declined = true;
+      if (Array.isArray(content)) {
+        for (const b of content) {
+          if (b && b.type === 'tool_result' && askInputs.has(b.tool_use_id)) answers.push({ question: askInputs.get(b.tool_use_id), answer: textOf([b]) });
+        }
+      }
+    }
+    // Codex request_user_input call and its output.
+    const item = codexItem(entry);
+    if (item && item.type === 'function_call' && item.name === 'request_user_input' && item.call_id) {
+      askInputs.set(item.call_id, typeof item.arguments === 'string' ? item.arguments : JSON.stringify(item.arguments || ''));
+    }
+    if (item && item.type === 'function_call_output' && askInputs.has(item.call_id)) {
+      const out = item.output;
+      answers.push({ question: askInputs.get(item.call_id), answer: typeof out === 'string' ? out : JSON.stringify(out || '') });
     }
     if (entry.type === 'assistant' && Array.isArray(content)) {
       for (const block of content) {
-        if (block && block.type === 'tool_use' && block.name === 'AskUserQuestion') askIds.add(block.id);
+        if (block && block.type === 'tool_use' && block.name === 'AskUserQuestion') {
+          askIds.add(block.id);
+          askInputs.set(block.id, JSON.stringify(block.input || ''));
+        }
         if (block && block.type === 'tool_use' && block.name === 'Skill') {
           const id = skillIdFrom(block.input && (block.input.skill || block.input.command));
           if (id) ran.push({ id, key: block.id || id });
@@ -363,7 +489,39 @@ function scanTurn(transcriptText) {
       if (text.trim()) lastAssistantText = text.trim();
     }
   }
-  return { ran, muted, declined, lastAssistantText, claudeFormat };
+  return { ran, muted, answers, lastAssistantText, claudeFormat };
+}
+
+function codexItem(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const item = entry.type === 'response_item' && entry.payload ? entry.payload : entry;
+  return item && typeof item.type === 'string' ? item : null;
+}
+
+/**
+ * Settle ask-mode offers at Stop. An offer is answered only by a picker
+ * whose question contains that offer's exact question text; it is declined
+ * when the answer, with the question text taken out, contains the decline
+ * label. A run of an offered route accepts it. Open offers stay (a typed
+ * reply on the next prompt may still answer the latest one).
+ */
+function settleOffers(state, turn, ran, host, sessionId) {
+  const offers = liveOffers(state.offers);
+  if (!Object.keys(offers).length) return state;
+  let declined = declinedSet(state);
+  for (const [question, offer] of Object.entries(offers)) {
+    const quoted = JSON.stringify(question).slice(1, -1);
+    const answer = turn.answers.find((a) => a.question.includes(question) || a.question.includes(quoted));
+    const accepted = ran.find((r) => offer.ids.includes(r.id));
+    if (!answer && !accepted) continue;
+    const rest = answer ? answer.answer.split(question).join(' ').split(quoted).join(' ') : '';
+    const isDecline = !accepted && answer && rest.includes(DECLINE_LABEL);
+    if (isDecline) declined = new Set([...declined, ...offer.ids]);
+    logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : offer.ids[0], tier: 'ask', accepted: Boolean(accepted), ...(isDecline ? { declined: true } : {}), host, session_id: sessionId || null });
+    delete offers[question];
+  }
+  const open = Object.entries(offers).sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at));
+  return { ...state, declined: [...declined], offers, pendingAsk: open.length ? open[0][0] : null };
 }
 
 // Codex (no Claude transcript format): fall back to skill-runs.jsonl, which
@@ -403,20 +561,16 @@ function handleStop(data) {
   if ((data.hook_event_name || 'Stop') !== 'Stop') return emitSilent();
   const sessionId = data.session_id;
   const state = loadState(sessionId);
-  const turn = data.transcript_path ? scanTurn(readTail(data.transcript_path)) : { ran: [], muted: false, declined: false, lastAssistantText: '', claudeFormat: false };
+  const turn = data.transcript_path ? scanTurn(readTail(data.transcript_path)) : { ran: [], muted: false, answers: [], lastAssistantText: '', claudeFormat: false };
   // Claude Code transcripts are authoritative for this turn; the skill-runs
   // log is only for hosts whose transcript we cannot read (Codex).
   const ran = turn.claudeFormat ? turn.ran : recentSkillRuns(sessionId, state.lastNextAt);
-  const next = { ...state };
   const host = detectHost();
+  const next = hasSessionId(sessionId) ? settleOffers({ ...state }, turn, ran, host, sessionId) : { ...state };
 
   if (state.offered && state.offered.length) {
     const accepted = ran.find((r) => state.offered.includes(r.id));
-    // ask tier: "No, just answer" declines every route offered this turn, so
-    // they are not proposed again this session.
-    const declined = !accepted && state.offeredTier === 'ask' && turn.declined;
-    logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : state.offered[0], tier: state.offeredTier, accepted: Boolean(accepted), ...(declined ? { declined: true } : {}), host, session_id: sessionId || null });
-    if (declined) next.declined = [...new Set([...(Array.isArray(state.declined) ? state.declined : []), ...state.offered])].slice(-20);
+    logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : state.offered[0], tier: state.offeredTier, accepted: Boolean(accepted), host, session_id: sessionId || null });
     delete next.offered;
     delete next.offeredTier;
   }

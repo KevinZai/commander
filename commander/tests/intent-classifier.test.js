@@ -132,7 +132,7 @@ test('CCC_ROUTE_MENU=list falls back to a numbered list', function () {
 
 test('injected block stays under 600 characters', function () {
   for (const prompt of ['please do a code review, review my changes', 'should I deploy this branch now or wait', 'why is the dashboard so slow to load']) {
-    const ctx = routeContext(classify(prompt));
+    const ctx = routeContext(classify(prompt, AUTO));
     assert.ok(ctx && ctx.length <= 600, `${ctx && ctx.length} chars for: ${prompt}`);
   }
 });
@@ -567,10 +567,11 @@ test('ask (default): proposes the top pick and a runner-up, each with a reason, 
   assert.match(ctx, /Runner-up: reviewer agent, /);
   assert.match(ctx, /AskUserQuestion "Use \/ccc-review\?"/);
   assert.match(ctx, /"No, just answer"/);
-  assert.match(ctx, /On yes, invoke Skill commander:ccc-review/);
-  assert.match(ctx, /Never run it before the answer/);
+  // Each option carries its own action, so picking the runner-up never runs the top pick.
+  assert.match(ctx, /Run only the option the user picked \(\/ccc-review: invoke Skill commander:ccc-review; reviewer agent: spawn the reviewer agent\)/);
+  assert.match(ctx, /Never run one before the answer/);
   assert.doesNotMatch(ctx, /Clear match|now \(/, 'ask mode never auto-runs a clear match');
-  assert.ok(ctx.length <= 760, `${ctx.length} chars`);
+  assert.ok(ctx.length <= 1000, `${ctx.length} chars`);
 });
 
 test('ask: weak matches below the old 0.55 menu floor are proposed too', async function () {
@@ -584,12 +585,12 @@ test('ask: weak matches below the old 0.55 menu floor are proposed too', async f
 
 test('ask: on-demand (hidden) and side-effect skills are proposed, run only after a yes', function () {
   const hidden = routeContext(classify('write my standup for today'));
-  assert.match(hidden, /CCC pick: \/ccc-standup\*/);
-  assert.match(hidden, /\*Hidden: on yes, read .*skills\/<id>\/SKILL\.md and follow it/);
-  assert.doesNotMatch(hidden, /never invoke it|user types it/i);
+  assert.match(hidden, /CCC pick: \/ccc-standup, /);
+  assert.match(hidden, /\/ccc-standup: read \S*skills\/ccc-standup\/SKILL\.md and follow it/);
+  assert.doesNotMatch(hidden, /<id>|never invoke it|user types it/i);
   const deploy = routeContext(classify('should I deploy this branch now or wait'));
   assert.match(deploy, /CCC pick: \/ccc-deploy-check/);
-  assert.match(deploy, /Never run it before the answer/);
+  assert.match(deploy, /Never run one before the answer/);
 });
 
 test('ask: Codex uses request_user_input and $ccc-* names; list mode uses a numbered list', function () {
@@ -633,7 +634,7 @@ test('ask: tool output quoting the decline label does not decline', function () 
     { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b1', content: 'No, just answer' }] } },
     { type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } },
   ]));
-  assert.strictEqual(events(home).find((e) => e.event === 'outcome').declined, undefined);
+  assert.strictEqual(events(home).find((e) => e.event === 'outcome'), undefined);
   assert.match(routeContext(runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'stop-test', prompt: 'please do a code review, review my changes' }, { HOME: home }).out), /CCC pick: \/ccc-review/);
 });
 
@@ -665,6 +666,129 @@ test('ask: a work request with no keyword match gets the check-then-ask line; ch
   const ctx = routeContext(classify('write a for loop in python'));
   assert.match(ctx, /tier="check"/);
   assert.match(ctx, /one-line reason and ask before using it/);
-  assert.match(routeContext(classify('write a for loop in python', { CCC_HEADLESS: '1' })), /Do not ask/);
+  // Headless: nothing was picked or recorded, so no line that lets the model pick a skill itself.
+  assert.ok(!classify('write a for loop in python', { CCC_HEADLESS: '1' }).hookSpecificOutput);
   assert.ok(!classify('what time is it in tokyo').hookSpecificOutput);
+});
+
+// ── ask mode: Codex review fixes (PR #332 round 1) ─────────────────────────
+
+const REVIEW = 'please do a code review, review my changes';
+
+function ask(home, prompt, session = 'stop-test', env = {}) {
+  return routeContext(runHook({ hook_event_name: 'UserPromptSubmit', session_id: session, prompt }, { HOME: home, ...env }).out) || '';
+}
+
+function claudeAsk(question, answer, id = 'ask1') {
+  return [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'prompt' } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'AskUserQuestion', input: { questions: [{ question, options: [{ label: 'Yes' }, { label: 'No, just answer' }] }] } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: `User has answered your questions: "${question}"="${answer}".` }] } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } },
+  ];
+}
+
+test('ask headless: a hidden skill is recorded, never read and followed', function () {
+  const { out, home } = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'brainstorm some onboarding ideas' }, { CCC_HEADLESS: '1' });
+  const ctx = routeContext(out);
+  assert.match(ctx, /\/ccc-brainstorm .*needs a person's yes, so it is recorded, not run/);
+  assert.doesNotMatch(ctx, /SKILL\.md|invoke Skill/);
+  assert.strictEqual(events(home).find((e) => e.event === 'picked').used, false);
+});
+
+test('ask headless: when the record cannot be written, no skill is used', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  fs.mkdirSync(path.join(home, '.claude', 'commander', 'route-events.jsonl'), { recursive: true });
+  const ctx = ask(home, REVIEW, 'h', { CCC_HEADLESS: '1' });
+  assert.match(ctx, /could not record its skill pick, so use no CCC skill/);
+  assert.doesNotMatch(ctx, /invoke Skill|recorded\)/);
+});
+
+test('ask: an unrelated question that quotes the decline label does not decline', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  stop(home, transcript(home, claudeAsk('Retain the label No, just answer in documentation?', 'Yes')));
+  assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/);
+});
+
+test('ask: overlapping turns decline the route whose question was answered', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  ask(home, 'write my standup for today');
+  stop(home, transcript(home, claudeAsk('Use /ccc-review?', 'No, just answer')));
+  assert.doesNotMatch(ask(home, REVIEW), /\/ccc-review/);
+  assert.match(ask(home, 'write my standup for today'), /CCC pick: \/ccc-standup/);
+});
+
+test('ask: a typed reply (the label or the decline number) declines the pending question', function () {
+  for (const reply of ['No, just answer', '3']) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+    assert.match(ask(home, REVIEW, 'stop-test', { CCC_ROUTE_MENU: 'list' }), /numbered list/);
+    stop(home, transcript(home, [
+      { type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: '1. /ccc-review 2. reviewer agent 3. No, just answer. Which one?' }] } },
+    ]));
+    assert.strictEqual(ask(home, reply), '', `reply ${reply} gets no routing`);
+    assert.doesNotMatch(ask(home, REVIEW), /\/ccc-review/, `reply ${reply} declined`);
+  }
+  // Any other prompt clears the pending question instead.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Pick one?' }] } }]));
+  ask(home, 'what time is it in tokyo');
+  ask(home, 'No, just answer');
+  assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/);
+  // A bare "no" may answer another question, so it never declines.
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(other, REVIEW);
+  stop(other, transcript(other, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Should I continue?' }] } }]));
+  ask(other, 'no');
+  assert.match(ask(other, REVIEW), /CCC pick: \/ccc-review/);
+});
+
+test('ask: Codex request_user_input output declines', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const env = { PLUGIN_ROOT: '/tmp/codex-plugin' };
+  assert.match(ask(home, REVIEW, 'stop-test', env), /request_user_input "Use \$ccc-review\?" \(if it is unavailable, a numbered list\)/);
+  const file = transcript(home, [
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: REVIEW }] } },
+    { type: 'response_item', payload: { type: 'function_call', name: 'request_user_input', call_id: 'c1', arguments: JSON.stringify({ questions: [{ question: 'Use $ccc-review?' }] }) } },
+    { type: 'response_item', payload: { type: 'function_call_output', call_id: 'c1', output: JSON.stringify({ answers: { 'Use $ccc-review?': 'No, just answer' } }) } },
+  ]);
+  runHook({ hook_event_name: 'Stop', session_id: 'stop-test', transcript_path: file, stop_hook_active: false }, { HOME: home, ...env });
+  assert.doesNotMatch(ask(home, REVIEW, 'stop-test', env), /\$ccc-review/);
+});
+
+test('ask: no session id keeps no decline state; distinct ids never share a file', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  runHook({ hook_event_name: 'UserPromptSubmit', prompt: REVIEW }, { HOME: home });
+  runHook({ hook_event_name: 'Stop', transcript_path: transcript(home, claudeAsk('Use /ccc-review?', 'No, just answer')), stop_hook_active: false }, { HOME: home });
+  assert.match(routeContext(runHook({ hook_event_name: 'UserPromptSubmit', prompt: REVIEW }, { HOME: home }).out), /CCC pick: \/ccc-review/);
+  ask(home, REVIEW, 'a.b');
+  stop(home, transcript(home, claudeAsk('Use /ccc-review?', 'No, just answer')), { session_id: 'a.b' });
+  assert.doesNotMatch(ask(home, REVIEW, 'a.b'), /\/ccc-review/);
+  assert.match(ask(home, REVIEW, 'ab'), /CCC pick: \/ccc-review/);
+});
+
+test('ask: once every match is declined, no check line re-opens it', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  stop(home, transcript(home, claudeAsk('Use /ccc-review?', 'No, just answer')));
+  assert.strictEqual(ask(home, REVIEW), '');
+  // A genuine miss still gets the check line, naming what was declined.
+  assert.match(ask(home, 'write a for loop in python'), /Do not propose ccc-review, agent:reviewer \(declined this session\)/);
+});
+
+test('ask: long blocks shorten reasons, never the actions or skill paths', async function () {
+  const s = await import(path.join(__dirname, '..', 'cowork-plugin', 'hooks', 'lib', 'route-scorer.mjs'));
+  const routes = s.loadRoutes();
+  const prompt = 'adopt commander and commander conventions and reply to the review comments and reply to review comments';
+  const ctx = s.renderRouteContext(s.scoreRoutes(prompt, routes), 'ask', 'claude-code', 'ask', {});
+  assert.ok(ctx.length <= s.ASK_CONTEXT_CHARS);
+  assert.match(ctx, /skills\/ccc-pr-comments\/SKILL\.md and follow it\)/);
+  assert.match(ctx, /Never run one before the answer\.\n<\/ccc-route>$/);
+  // A label far past the budget still keeps the whole action.
+  const long = { ...routes.find((r) => r.id === 'ccc-review'), label: 'x'.repeat(2000) };
+  const huge = s.renderAskContext([{ route: long, score: 1, patternHits: 1, terms: ['review'], signals: {} }], 'claude-code', {});
+  assert.match(huge, /invoke Skill commander:ccc-review\)\. On "No, just answer"/);
 });
