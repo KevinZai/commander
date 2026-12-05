@@ -578,6 +578,11 @@ export function askPick(candidates, headless = false) {
   return { top: listed[0], runnerUp: null, use: false };
 }
 
+/** How an option is named in the menu: its slash command, its Codex $ name, or "<name> agent". */
+export function optionName(route, host) {
+  return invokeText(route, host);
+}
+
 /** The question the model asks. Stop matches the picker's answer to it. */
 export function askQuestion(route, host) {
   return `Use ${invokeText(route, host)}?`;

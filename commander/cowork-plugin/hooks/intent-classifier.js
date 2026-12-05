@@ -70,6 +70,7 @@ import {
   renderAskBlock,
   askPick,
   askQuestion,
+  optionName,
   reasonSignals,
   isHeadless,
   looksLikeWork,
@@ -80,7 +81,7 @@ import { fleetRouteEnabled, matchFleetIntent, fleetTools, checkinLine, renderFle
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { stateDir, readablePath, hookDataDir, readableHookDataPath } from '../lib/lane-state.js';
-import { existsSync, writeFileSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, fstatSync, closeSync, renameSync, readdirSync, statSync, unlinkSync, rmdirSync } from 'node:fs';
+import { existsSync, writeFileSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, fstatSync, closeSync, renameSync, readdirSync, statSync, unlinkSync, rmSync } from 'node:fs';
 import { isCodeModePoll, POLL_PASS } from './lib/code-mode.mjs';
 
 // Deep-reasoning signals for Fable escalation nudge
@@ -173,6 +174,9 @@ function loadState(sessionId) {
 }
 
 function saveState(sessionId, state) {
+  // Under withStateLock: write only while this hook still owns the lock, so
+  // a stale snapshot never overwrites a newer update.
+  if (!stateWritable()) return;
   try {
     const file = stateFile(sessionId);
     mkdirSync(join(file, '..'), { recursive: true });
@@ -186,54 +190,90 @@ function saveState(sessionId, state) {
 }
 
 // Serialize a session's read-modify-write of its state file across hook
-// processes (two prompts or a prompt and a Stop can overlap). mkdir is the
-// lock; a lock older than LOCK_STALE_MS is from a dead hook and is removed.
-// If the lock cannot be had within LOCK_WAIT_MS the update runs anyway:
-// routing state is advisory and the hook must never stall the prompt.
+// processes (two prompts or a prompt and a Stop can overlap). A directory is
+// the lock and an `owner` file in it names the holder. Hooks are killed after
+// at most 5 s, so a lock older than LOCK_STALE_MS has no live holder and is
+// removed. A hook that cannot take the lock within LOCK_WAIT_MS still emits
+// its routing block but writes no state; a holder whose lock was taken over
+// writes nothing either. Routing state is advisory; the prompt never stalls.
 const LOCK_WAIT_MS = 1500;
-const LOCK_STALE_MS = 4000;
+const LOCK_STALE_MS = 6000;
 const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
+let heldLock = null; // { dir, token } while fn runs under the lock
+let lockMissed = false; // fn runs without the lock: no state writes
+
+function readOwner(dir) {
+  try { return readFileSync(join(dir, 'owner'), 'utf8'); } catch { return null; }
+}
+
+function stateWritable() {
+  if (lockMissed) return false;
+  return !heldLock || readOwner(heldLock.dir) === heldLock.token;
+}
+
+function lockAge(dir) {
+  try { return Date.now() - statSync(join(dir, 'owner')).mtimeMs; } catch {}
+  try { return Date.now() - statSync(dir).mtimeMs; } catch { return 0; }
+}
 
 function withStateLock(sessionId, fn) {
   if (!hasSessionId(sessionId)) return fn();
-  let lock = null;
+  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  let dir = null;
   try {
     const target = `${stateFile(sessionId)}.lock`;
     mkdirSync(join(target, '..'), { recursive: true });
     const deadline = Date.now() + LOCK_WAIT_MS;
-    while (!lock && Date.now() < deadline) {
+    while (!dir && Date.now() < deadline) {
       try {
         mkdirSync(target);
-        lock = target;
+        writeFileSync(join(target, 'owner'), token);
+        dir = target;
       } catch (err) {
         if (err && err.code !== 'EEXIST') break;
-        try {
-          if (Date.now() - statSync(target).mtimeMs > LOCK_STALE_MS) { rmdirSync(target); continue; }
-        } catch {}
+        if (lockAge(target) > LOCK_STALE_MS) {
+          // Remove the dead holder's lock only if it is still the same one.
+          const seen = readOwner(target);
+          if (readOwner(target) === seen) try { rmSync(target, { recursive: true, force: true }); } catch {}
+          continue;
+        }
         Atomics.wait(SLEEP_CELL, 0, 0, 15);
       }
     }
   } catch {}
+  heldLock = dir ? { dir, token } : null;
+  lockMissed = !dir;
   try {
     return fn();
   } finally {
-    if (lock) try { rmdirSync(lock); } catch {}
+    if (dir && readOwner(dir) === token) try { rmSync(dir, { recursive: true, force: true }); } catch {}
+    heldLock = null;
+    lockMissed = false;
   }
 }
 
 const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Session state is only useful while a session is live; drop week-old files.
+// Only this hook's own entries: <session>.json files and <session>.json.lock
+// directories. Other entries (the subagent router's queues) are left alone,
+// and one entry that fails never ends the sweep.
 function pruneState() {
-  try {
-    const dir = join(privateDir(), 'route-state');
-    const cutoff = Date.now() - STATE_TTL_MS;
-    for (const name of readdirSync(dir)) {
+  let names = [];
+  const dir = join(privateDir(), 'route-state');
+  try { names = readdirSync(dir); } catch { return; }
+  const cutoff = Date.now() - STATE_TTL_MS;
+  for (const name of names) {
+    try {
       const file = join(dir, name);
-      if (statSync(file).mtimeMs < cutoff) unlinkSync(file);
+      if (name.endsWith('.json')) {
+        if (statSync(file).mtimeMs < cutoff) unlinkSync(file);
+      } else if (name.endsWith('.json.lock') && lockAge(file) > STATE_TTL_MS) {
+        rmSync(file, { recursive: true, force: true });
+      }
+    } catch {
+      // pruning is best-effort, entry by entry
     }
-  } catch {
-    // pruning is best-effort
   }
 }
 
@@ -357,9 +397,9 @@ function isTypedDecline(prompt, pending) {
  * menu order), keeping the other open ones. Asking a question again
  * replaces its earlier offer.
  */
-function rememberOffer(state, question, ids, declineIndex) {
+function rememberOffer(state, question, ids, declineIndex, names) {
   const offers = liveOffers(state.offers);
-  offers[question] = { ids, declineIndex, at: new Date().toISOString() };
+  offers[question] = { ids, names, declineIndex, at: new Date().toISOString() };
   return { ...state, offers: liveOffers(offers), pendingAsk: null };
 }
 
@@ -411,7 +451,7 @@ function handleAsk(rawPrompt, data, host, headless) {
   if (!block) return null;
   logRouteEvent({ event: 'offered', route: pick.top.route.id, score: pick.top.score, tier: 'ask', host, session_id: sessionId, reason: reasonSignals(pick.top) });
   // Remember exactly the options rendered: the runner-up may have been dropped to fit.
-  if (persist) saveState(data.session_id, rememberOffer(state, askQuestion(pick.top.route, host), block.shown.map((c) => c.route.id), block.shown.length + 1));
+  if (persist) saveState(data.session_id, rememberOffer(state, askQuestion(pick.top.route, host), block.shown.map((c) => c.route.id), block.shown.length + 1, block.shown.map((c) => optionName(c.route, host))));
   return block.text;
 }
 
@@ -433,7 +473,7 @@ function handleFleetAsk(intent, tools, data, host, headless) {
   // One question per Fleet intent, so two open Fleet offers never share a key.
   const question = `Use claude-fleet for ${intent.id}?`;
   logRouteEvent({ event: 'offered', route: id, score: 1, tier: 'fleet', host, session_id: sessionId });
-  if (persist && (tools.skill || tools.localSkill)) saveState(data.session_id, rememberOffer(state, question, [id], 2));
+  if (persist && (tools.skill || tools.localSkill)) saveState(data.session_id, rememberOffer(state, question, [id], 2, ['claude-fleet']));
   return renderFleetContext(intent, tools, tools.cli || tools.skill || tools.localSkill ? checkinLine() : null, 'suggest', { question, declineLabel: DECLINE_LABEL });
 }
 
@@ -503,7 +543,7 @@ function scanTurn(transcriptText) {
       // Slash commands appear in the user's own text, never inside tool output.
       const plain = typeof content === 'string' ? content : Array.isArray(content) ? textOf(content.filter((b) => b && b.type === 'text')) : '';
       const cmd = plain.match(/<command-name>\s*([^<\s]+)\s*<\/command-name>/);
-      if (cmd && skillIdFrom(cmd[1])) ran.push({ id: skillIdFrom(cmd[1]), key: entry.uuid || cmd[1] });
+      if (cmd && skillIdFrom(cmd[1])) ran.push({ id: skillIdFrom(cmd[1]), key: entry.uuid || cmd[1], ts: entry.timestamp });
       // Mute only from the answer to an AskUserQuestion asked in this turn.
       if (Array.isArray(content) && content.some((b) => b && b.type === 'tool_result' && askIds.has(b.tool_use_id) && textOf([b]).includes(MUTE_NEXT_LABEL))) muted = true;
       if (Array.isArray(content)) {
@@ -514,8 +554,12 @@ function scanTurn(transcriptText) {
         }
       }
     }
-    // Codex request_user_input call and its output.
+    // Codex request_user_input call and its output; assistant text for menus shown as text.
     const item = codexItem(entry);
+    if (item && item.type === 'message' && item.role === 'assistant') {
+      const text = textOf((Array.isArray(item.content) ? item.content : []).map((b) => (b && typeof b.text === 'string' ? { type: 'text', text: b.text } : b)));
+      if (text.trim()) lastAssistantText = text.trim();
+    }
     if (item && item.type === 'function_call' && item.name === 'request_user_input' && item.call_id) {
       askInputs.set(item.call_id, questionsOf(parseJson(item.arguments)));
     }
@@ -530,11 +574,11 @@ function scanTurn(transcriptText) {
         }
         if (block && block.type === 'tool_use' && block.name === 'Skill') {
           const id = skillIdFrom(block.input && (block.input.skill || block.input.command));
-          if (id) ran.push({ id, key: block.id || id });
+          if (id) ran.push({ id, key: block.id || id, ts: entry.timestamp });
         }
         if (block && block.type === 'tool_use' && (block.name === 'Agent' || block.name === 'Task')) {
           const id = skillIdFrom(block.input && block.input.subagent_type);
-          if (id) ran.push({ id: `agent:${id}`, key: block.id || id });
+          if (id) ran.push({ id: `agent:${id}`, key: block.id || id, ts: entry.timestamp });
         }
       }
       const text = textOf(content.filter((b) => b && b.type === 'text'));
@@ -610,16 +654,18 @@ function codexItem(entry) {
  * answer to its exact question; it is declined when "No, just answer" is
  * among the labels selected, and that answer wins over any run. Otherwise a
  * run of an offered route that started after the offer accepts it. An
- * unanswered offer survives one Stop: if this turn ended on the menu as text
- * (its decline label is in the last reply), the next prompt may answer it
- * by typing. After a second Stop it is dropped.
+ * unanswered offer stays open until its 30-minute life ends (another turn's
+ * Stop never drops it). When this turn's last reply shows an offer's menu as
+ * text (every option name plus the decline label), that offer is armed for a
+ * typed answer on the next prompt.
  */
 function settleOffers(state, turn, ran, host, sessionId) {
   const offers = liveOffers(state.offers);
   if (!Object.keys(offers).length) return { ...state, offers, pendingAsk: null };
   let declined = declinedSet(state);
   let pendingAsk = null;
-  const menuAsText = turn.lastAssistantText.includes(DECLINE_LABEL);
+  const reply = turn.lastAssistantText;
+  const shownAsText = (offer) => reply.includes(DECLINE_LABEL) && Array.isArray(offer.names) && offer.names.length > 0 && offer.names.every((n) => reply.includes(n));
   for (const [question, offer] of Object.entries(offers)) {
     const answer = [...turn.answers].reverse().find((a) => a.question === question);
     const isDecline = !!answer && answer.selected.some((x) => String(x).trim() === DECLINE_LABEL);
@@ -629,11 +675,8 @@ function settleOffers(state, turn, ran, host, sessionId) {
       if (isDecline) declined = new Set([...declined, ...offer.ids]);
       logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : offer.ids[0], tier: 'ask', accepted: Boolean(accepted), ...(isDecline ? { declined: true } : {}), host, session_id: sessionId || null });
       delete offers[question];
-    } else if (offer.stopped) {
-      delete offers[question];
-    } else {
-      offers[question] = { ...offer, stopped: true };
-      if (menuAsText && (!pendingAsk || Date.parse(offers[pendingAsk].at) < since)) pendingAsk = question;
+    } else if (shownAsText(offer) && (!pendingAsk || Date.parse(offers[pendingAsk].at) < since)) {
+      pendingAsk = question;
     }
   }
   return { ...state, declined: [...declined], offers, pendingAsk };

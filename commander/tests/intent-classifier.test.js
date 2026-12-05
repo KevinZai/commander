@@ -921,3 +921,90 @@ test('ask headless: a record-only pick whose record failed does not claim a reco
   assert.match(ctx, /could not record its skill pick/);
   assert.doesNotMatch(ctx, /is recorded|SKILL\.md/);
 });
+
+// ── ask mode: Codex review fixes (PR #332 round 3) ─────────────────────────
+
+function routeStateDir(home) {
+  return path.join(home, '.claude', 'commander', 'route-state');
+}
+
+test('ask: a hook that cannot take the session lock still routes but writes no state; a dead lock is reclaimed', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const lock = path.join(routeStateDir(home), 'stop-test.json.lock');
+  fs.mkdirSync(lock, { recursive: true });
+  fs.writeFileSync(path.join(lock, 'owner'), 'someone-else');
+  const started = Date.now();
+  assert.match(ask(home, REVIEW), /CCC pick: \/ccc-review/);
+  assert.ok(Date.now() - started < 4500, 'waits at most about 1.5 s for the lock');
+  assert.ok(!fs.existsSync(path.join(routeStateDir(home), 'stop-test.json')), 'no write without the lock');
+  assert.strictEqual(fs.readFileSync(path.join(lock, 'owner'), 'utf8'), 'someone-else', 'the live holder keeps its lock');
+  // Older than any hook can live: reclaimed, and the offer is saved.
+  const old = new Date(Date.now() - 60000);
+  fs.utimesSync(path.join(lock, 'owner'), old, old);
+  ask(home, REVIEW);
+  assert.ok(stateOf(home).offers['Use /ccc-review?']);
+  assert.ok(!fs.existsSync(lock), 'released after use');
+});
+
+test('ask: a Codex numbered menu shown as text takes a typed decline', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const env = { PLUGIN_ROOT: '/tmp/codex-plugin' };
+  ask(home, REVIEW, 'stop-test', env);
+  const file = transcript(home, [
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: REVIEW }] } },
+    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Use $ccc-review?\n1. $ccc-review\n2. reviewer agent\n3. No, just answer' }] } },
+  ]);
+  runHook({ hook_event_name: 'Stop', session_id: 'stop-test', transcript_path: file, stop_hook_active: false }, { HOME: home, ...env });
+  ask(home, '3', 'stop-test', env);
+  assert.doesNotMatch(ask(home, REVIEW, 'stop-test', env), /\$ccc-review/);
+});
+
+test('ask: a text menu arms only the offer it shows; a sentence quoting the label arms none', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  ask(home, 'write my standup for today');
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: '1. /ccc-review 2. reviewer agent 3. No, just answer' }] } }]));
+  ask(home, 'No, just answer');
+  assert.doesNotMatch(ask(home, REVIEW), /\/ccc-review/);
+  assert.match(ask(home, 'write my standup for today'), /CCC pick: \/ccc-standup/);
+
+  const doc = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(doc, REVIEW);
+  stop(doc, transcript(doc, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'The docs call the last option "No, just answer". How many copies do you need?' }] } }]));
+  ask(doc, '3');
+  assert.match(ask(doc, REVIEW), /CCC pick: \/ccc-review/);
+});
+
+test('ask: other turns\' Stops never drop an open offer before its own answer', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  ask(home, 'write my standup for today');
+  stop(home, transcript(home, claudeAsk('Use /ccc-review?', 'No, just answer')));
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u9', message: { role: 'user', content: 'hello' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Hi.' }] } }]));
+  stop(home, transcript(home, claudeAsk('Use /ccc-standup?', 'No, just answer', 'ask2')));
+  assert.doesNotMatch(ask(home, 'write my standup for today'), /\/ccc-standup/);
+});
+
+test('ask: a Claude skill run timed before the offer does not accept it', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, REVIEW);
+  const before = new Date(Date.now() - 120000).toISOString();
+  const turn = skillTurn('ccc-review').map((e) => ({ ...e, timestamp: before }));
+  stop(home, transcript(home, turn));
+  assert.strictEqual(events(home).find((e) => e.event === 'outcome'), undefined);
+  assert.ok(stateOf(home).offers['Use /ccc-review?'], 'offer still open');
+});
+
+test('Stop: pruning removes old state files and dead locks, keeps other entries, and survives a bad entry', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const dir = routeStateDir(home);
+  fs.mkdirSync(path.join(dir, 'a-old.json.lock'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'q-agents'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'b-old.json'), '{}');
+  const ancient = new Date(Date.now() - 9 * 24 * 60 * 60 * 1000);
+  for (const name of ['a-old.json.lock', 'q-agents', 'b-old.json']) fs.utimesSync(path.join(dir, name), ancient, ancient);
+  stop(home, transcript(home, skillTurn('ccc-review')));
+  assert.ok(!fs.existsSync(path.join(dir, 'b-old.json')), 'expired state file removed');
+  assert.ok(!fs.existsSync(path.join(dir, 'a-old.json.lock')), 'dead lock removed');
+  assert.ok(fs.existsSync(path.join(dir, 'q-agents')), 'subagent queue left alone');
+});
