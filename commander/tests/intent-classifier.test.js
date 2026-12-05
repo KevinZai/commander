@@ -726,7 +726,7 @@ test('ask: a typed reply (the label or the decline number) declines the pending 
     assert.match(ask(home, REVIEW, 'stop-test', { CCC_ROUTE_MENU: 'list' }), /numbered list/);
     stop(home, transcript(home, [
       { type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } },
-      { type: 'assistant', message: { content: [{ type: 'text', text: '1. /ccc-review 2. reviewer agent 3. No, just answer. Which one?' }] } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'Use /ccc-review?\n1. /ccc-review\n2. reviewer agent\n3. No, just answer\nWhich one?' }] } },
     ]));
     assert.strictEqual(ask(home, reply), '', `reply ${reply} gets no routing`);
     assert.doesNotMatch(ask(home, REVIEW), /\/ccc-review/, `reply ${reply} declined`);
@@ -854,7 +854,7 @@ test('ask: an explicit Codex decline wins over an earlier run of the same skill'
 });
 
 test('ask: a typed decline needs a live menu shown as text, and is consumed once', function () {
-  const menu = [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: '1. /ccc-review 2. reviewer agent 3. No, just answer' }] } }];
+  const menu = [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use /ccc-review?\n1. /ccc-review\n2. reviewer agent\n3. No, just answer' }] } }];
   const plain = [{ type: 'user', uuid: 'u2', message: { role: 'user', content: 'hello' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'What number would you like?' }] } }];
   // Re-armed by a later Stop? No: the pending menu is consumed by "hello".
   let home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
@@ -963,7 +963,7 @@ test('ask: a text menu arms only the offer it shows; a sentence quoting the labe
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
   ask(home, REVIEW);
   ask(home, 'write my standup for today');
-  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: '1. /ccc-review 2. reviewer agent 3. No, just answer' }] } }]));
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use /ccc-review?\n1. /ccc-review\n2. reviewer agent\n3. No, just answer' }] } }]));
   ask(home, 'No, just answer');
   assert.doesNotMatch(ask(home, REVIEW), /\/ccc-review/);
   assert.match(ask(home, 'write my standup for today'), /CCC pick: \/ccc-standup/);
@@ -973,6 +973,14 @@ test('ask: a text menu arms only the offer it shows; a sentence quoting the labe
   stop(doc, transcript(doc, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: REVIEW } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'The docs call the last option "No, just answer". How many copies do you need?' }] } }]));
   ask(doc, '3');
   assert.match(ask(doc, REVIEW), /CCC pick: \/ccc-review/);
+});
+
+test('ask: prose that quotes the question and the label, without the numbered menu, arms nothing', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, 'write my standup for today');
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'write my standup for today' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'The documentation for /ccc-standup says "Use /ccc-standup?" ends with "No, just answer". How many examples should I include?' }] } }]));
+  ask(home, '2');
+  assert.match(ask(home, 'write my standup for today'), /CCC pick: \/ccc-standup/);
 });
 
 test('ask: other turns\' Stops never drop an open offer before its own answer', function () {

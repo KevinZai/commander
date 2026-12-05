@@ -181,8 +181,12 @@ function saveState(sessionId, state) {
     const file = stateFile(sessionId);
     mkdirSync(join(file, '..'), { recursive: true });
     // Write-then-rename: an overlapping hook never reads a truncated file.
-    const tmp = `${file}.${process.pid}.tmp`;
+    // Under the lock the temp file lives in the lock directory, so a holder
+    // whose lock was reclaimed as stale finds its temp file removed with it
+    // and the rename fails instead of overwriting the newer update.
+    const tmp = heldLock ? join(heldLock.dir, `state.${process.pid}.tmp`) : `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(state));
+    if (!stateWritable()) return;
     renameSync(tmp, file);
   } catch {
     // state is best-effort
@@ -656,16 +660,33 @@ function codexItem(entry) {
  * run of an offered route that started after the offer accepts it. An
  * unanswered offer stays open until its 30-minute life ends (another turn's
  * Stop never drops it). When this turn's last reply shows an offer's menu as
- * text (every option name plus the decline label), that offer is armed for a
- * typed answer on the next prompt.
+ * text (its question, then the numbered options and decline label, see
+ * menuShown), that offer is armed for a typed answer on the next prompt.
  */
+const escapeRe = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * True when the reply shows this offer's own menu as text: its exact
+ * question, then each option on its own line under its menu number (1..n)
+ * and the decline label under declineIndex. A name or the label quoted in
+ * prose, or another offer's question, does not count.
+ */
+function menuShown(reply, question, offer) {
+  if (!reply || !Array.isArray(offer.names) || !offer.names.length || !Number.isInteger(offer.declineIndex)) return false;
+  const at = reply.indexOf(question);
+  if (at < 0) return false;
+  const menu = reply.slice(at + question.length);
+  const item = (n, text) => new RegExp(`(?:^|\\n)[ \\t]*(?:[-*][ \\t]*)?[*_]*${n}[.)][*_]*[ \\t]+(?:[*_\`"' ]|🟢)*${escapeRe(text)}`).test(menu);
+  return offer.names.every((name, i) => item(i + 1, name)) && item(offer.declineIndex, DECLINE_LABEL);
+}
+
 function settleOffers(state, turn, ran, host, sessionId) {
   const offers = liveOffers(state.offers);
   if (!Object.keys(offers).length) return { ...state, offers, pendingAsk: null };
   let declined = declinedSet(state);
   let pendingAsk = null;
   const reply = turn.lastAssistantText;
-  const shownAsText = (offer) => reply.includes(DECLINE_LABEL) && Array.isArray(offer.names) && offer.names.length > 0 && offer.names.every((n) => reply.includes(n));
+  const shownAsText = (question, offer) => menuShown(reply, question, offer);
   for (const [question, offer] of Object.entries(offers)) {
     const answer = [...turn.answers].reverse().find((a) => a.question === question);
     const isDecline = !!answer && answer.selected.some((x) => String(x).trim() === DECLINE_LABEL);
@@ -675,7 +696,7 @@ function settleOffers(state, turn, ran, host, sessionId) {
       if (isDecline) declined = new Set([...declined, ...offer.ids]);
       logRouteEvent({ event: 'outcome', route: accepted ? accepted.id : offer.ids[0], tier: 'ask', accepted: Boolean(accepted), ...(isDecline ? { declined: true } : {}), host, session_id: sessionId || null });
       delete offers[question];
-    } else if (shownAsText(offer) && (!pendingAsk || Date.parse(offers[pendingAsk].at) < since)) {
+    } else if (shownAsText(question, offer) && (!pendingAsk || Date.parse(offers[pendingAsk].at) < since)) {
       pendingAsk = question;
     }
   }

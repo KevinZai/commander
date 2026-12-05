@@ -258,3 +258,24 @@ test('ask mode: two open Fleet offers keep separate questions; a decline hits on
   assert.doesNotMatch(run(f, 'fleet status'), /ccc-fleet-route/);
   assert.match(run(f, 'which lane has the most headroom?'), /ccc-fleet-route intent="usage"/);
 });
+
+test('ask mode: a typed number answers the Fleet menu actually shown, not the newest offer', (t) => {
+  const f = fixture(t, { skill: true });
+  run(f, 'fleet status');
+  run(f, 'which lane has the most headroom?');
+  const file = path.join(f.root, 't3.jsonl');
+  fs.writeFileSync(file, [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'fleet status' } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Use claude-fleet for status?\n1. claude-fleet\n2. No, just answer' }] } },
+  ].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const clean = { ...process.env };
+  for (const k of ['CCC_ROUTE_MODE', 'CCC_FLEET_ROUTE', 'CCC_CONFIG_DIR', 'PLUGIN_ROOT']) delete clean[k];
+  spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'test', transcript_path: file, stop_hook_active: false }),
+    encoding: 'utf8', timeout: 10000,
+    env: { ...clean, HOME: f.home, USERPROFILE: f.home, CLAUDE_CONFIG_DIR: f.cfg, CCC_TELEMETRY: '0' },
+  });
+  run(f, '2');
+  assert.doesNotMatch(run(f, 'fleet status'), /ccc-fleet-route/);
+  assert.match(run(f, 'which lane has the most headroom?'), /ccc-fleet-route intent="usage"/);
+});
