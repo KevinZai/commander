@@ -1,8 +1,8 @@
 {
   "worktree": {
     "setup": [
-      "npm ci --no-audit --no-fund",
-      "cd apps/mcp-server-cloud && npm ci --no-audit --no-fund"
+      "c=\"$(npm config get cache)\"; if mkdir -p \"$c\" 2>/dev/null && [ -w \"$c\" ]; then npm ci --no-audit --no-fund; else echo \"paseo setup: npm cache $c is not usable; using ${TMPDIR:-/tmp}/paseo-npm-cache\" >&2; npm ci --no-audit --no-fund --cache \"${TMPDIR:-/tmp}/paseo-npm-cache\"; fi",
+      "(cd apps/mcp-server-cloud && c=\"$(npm config get cache)\"; if mkdir -p \"$c\" 2>/dev/null && [ -w \"$c\" ]; then npm ci --no-audit --no-fund; else echo \"paseo setup: npm cache $c is not usable; using ${TMPDIR:-/tmp}/paseo-npm-cache\" >&2; npm ci --no-audit --no-fund --cache \"${TMPDIR:-/tmp}/paseo-npm-cache\"; fi)"
     ]
   },
   "scripts": {
