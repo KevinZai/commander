@@ -9,10 +9,12 @@ Loading all 568+ skills at once would bloat every session's context. Tiers solve
 
 The tier system is defined in `skills/_tiers.json`.
 
-## The Three Tiers
+## The Four Tiers
+
+The tiers are `essential`, `recommended`, `domain` and `full`, as defined in `skills/_tiers.json`. Run `ccc --skills` to see the current skill count for each tier in your checkout.
 
 <Tabs>
-  <Tab title="Essential (~37 skills)">
+  <Tab title="Essential">
     **Loads automatically on every session start.**
 
     These are the skills you reach for on every project — quality gates, session management, core workflows.
@@ -25,14 +27,14 @@ The tier system is defined in `skills/_tiers.json`.
     | Core workflow | tdd, build, deploy, debug |
     | CCC meta | ccc, init, caveman, context-budget |
 
-    **Why ~37 and not exactly 37?** The essential tier is tuned to stay under 10K tokens of context overhead. The exact count varies by version.
+    **Why no fixed count?** The essential tier is tuned to stay under 10K tokens of context overhead, so its size varies by version. `ccc --skills` prints the current count.
 
     ```bash
     ccc --skills tier essential
     ```
   </Tab>
 
-  <Tab title="Recommended (~100 skills)">
+  <Tab title="Recommended">
     **Install once, load per-project.**
 
     Covers the most common project types — SaaS, APIs, frontend, DevOps, testing.
@@ -45,6 +47,16 @@ The tier system is defined in `skills/_tiers.json`.
 
     ```bash
     ccc --skills tier recommended
+    ```
+  </Tab>
+
+  <Tab title="Domain">
+    **Only the 11 CCC domain routers.**
+
+    `domain` selects just the 11 `ccc-*` domain routers (`ccc-data`, `ccc-design`, `ccc-devops`, `ccc-makeover`, `ccc-marketing`, `ccc-mobile`, `ccc-research`, `ccc-saas`, `ccc-security`, `ccc-seo`, `ccc-testing`), each of which dispatches to specialist sub-skills. It does not include the rest of essential or recommended; essential already contains these routers.
+
+    ```bash
+    ccc --skills tier domain
     ```
   </Tab>
 
