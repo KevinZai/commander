@@ -1155,7 +1155,7 @@ npx kit-commander           # Via npm
 ccc                         # Global binary
 
 # Flags
-ccc --test       # 22-point self-test
+ccc --test       # module self-test
 ccc --stats      # Quick stats
 ccc --repair     # Fix corrupt state
 ccc --help       # Usage

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Docs match the CLI (FLT-646, from the FLT-539 docs-vs-code audit; re-checked against 8.1.9).** Removed commands that do not exist: `ccc --skills browse` and `search` (now `list` and `available`) and `ccc --dashboard` (the local inspector starts with `node dashboard/server.js` and does not open a browser). `ccc --test` is described as a module self-test with no fixed count and `ccc --status` as inventory JSON that runs no tests (use `ccc doctor`). CONTRIBUTING launches the CLI with `node bin/kc.js --simple`; `tests/README.md` names `npm test` as the full suite. `/ccc-doc-sync` lists all eight template variables `sync.js` exports and says a `MISSING` file does not fail `--check`. `ccc --split` is kept in the docs: CC-2211 restored it. Text only; no behavior change.
+
 ## [8.1.9] - 2026-12-03
 
 ### Added
