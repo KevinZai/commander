@@ -983,6 +983,25 @@ test('ask: prose that quotes the question and the label, without the numbered me
   assert.match(ask(home, 'write my standup for today'), /CCC pick: \/ccc-standup/);
 });
 
+test('ask: a text menu with code-formatted names still takes a typed decline (Claude and Codex)', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  ask(home, 'write my standup for today');
+  stop(home, transcript(home, [{ type: 'user', uuid: 'u1', message: { role: 'user', content: 'write my standup for today' } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'Use `/ccc-standup`?\n1. `/ccc-standup`\n2. **No, just answer**' }] } }]));
+  ask(home, '2');
+  assert.doesNotMatch(ask(home, 'write my standup for today'), /\/ccc-standup/);
+
+  const codex = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const env = { PLUGIN_ROOT: '/tmp/codex-plugin' };
+  ask(codex, 'write my standup for today', 'stop-test', env);
+  const file = transcript(codex, [
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'write my standup for today' }] } },
+    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Use `$ccc-standup`?\n\n1. `$ccc-standup`\n2. No, just answer' }] } },
+  ]);
+  runHook({ hook_event_name: 'Stop', session_id: 'stop-test', transcript_path: file, stop_hook_active: false }, { HOME: codex, ...env });
+  ask(codex, '2', 'stop-test', env);
+  assert.doesNotMatch(ask(codex, 'write my standup for today', 'stop-test', env), /ccc-standup/);
+});
+
 test('ask: other turns\' Stops never drop an open offer before its own answer', function () {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
   ask(home, REVIEW);

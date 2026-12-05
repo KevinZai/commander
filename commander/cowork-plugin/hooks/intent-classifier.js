@@ -663,21 +663,30 @@ function codexItem(entry) {
  * text (its question, then the numbered options and decline label, see
  * menuShown), that offer is armed for a typed answer on the next prompt.
  */
-const escapeRe = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Markdown emphasis and code marks the model may wrap names in.
+const plainText = (text) => String(text).replace(/[`*]/g, '');
+const MENU_ITEM = /^\s*(?:-\s*)?_*(\d+)[.)]_*\s+(?:["'_\s]|🟢)*(.*)$/u;
 
 /**
- * True when the reply shows this offer's own menu as text: its exact
- * question, then each option on its own line under its menu number (1..n)
- * and the decline label under declineIndex. A name or the label quoted in
- * prose, or another offer's question, does not count.
+ * True when the reply shows this offer's own menu as text: a line with its
+ * exact question, then (blank lines aside) each option on its own line under
+ * its menu number (1..n) and the decline label under declineIndex. A name or
+ * the label quoted in prose, or a question not followed by its own menu,
+ * does not count.
  */
 function menuShown(reply, question, offer) {
   if (!reply || !Array.isArray(offer.names) || !offer.names.length || !Number.isInteger(offer.declineIndex)) return false;
-  const at = reply.indexOf(question);
-  if (at < 0) return false;
-  const menu = reply.slice(at + question.length);
-  const item = (n, text) => new RegExp(`(?:^|\\n)[ \\t]*(?:[-*][ \\t]*)?[*_]*${n}[.)][*_]*[ \\t]+(?:[*_\`"' ]|🟢)*${escapeRe(text)}`).test(menu);
-  return offer.names.every((name, i) => item(i + 1, name)) && item(offer.declineIndex, DECLINE_LABEL);
+  const expected = [...offer.names.map((n, i) => [i + 1, n]), [offer.declineIndex, DECLINE_LABEL]];
+  const lines = plainText(reply).split('\n');
+  const q = plainText(question);
+  return lines.some((line, at) => {
+    if (!line.includes(q)) return false;
+    const rest = lines.slice(at + 1).filter((l) => l.trim());
+    return expected.every(([n, text], i) => {
+      const m = MENU_ITEM.exec(rest[i] || '');
+      return !!m && Number(m[1]) === n && m[2].startsWith(plainText(text));
+    });
+  });
 }
 
 function settleOffers(state, turn, ran, host, sessionId) {
