@@ -10,6 +10,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const GATE = path.join(ROOT, 'scripts/cp-gate.sh');
+const LIB = path.join(ROOT, 'scripts/cp-gate-lib.sh');
 const dirs = [];
 const tmp = (tag) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `cp-gate-${tag}-`)); dirs.push(d); return d; };
 after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -19,7 +20,7 @@ const env = (extra = {}) => {
   for (const k of Object.keys(e)) if (k.startsWith('GIT_')) delete e[k];
   return { ...e, GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: os.tmpdir(), ...extra };
 };
-const scan = (cwd, fn) => spawnSync('sh', ['-c', `CP_GATE_LIB=1 . "${GATE}"; ${fn}`], { cwd, env: env(), encoding: 'utf8' });
+const scan = (cwd, fn) => spawnSync('sh', ['-c', `. "${LIB}"; ${fn}`], { cwd, env: env(), encoding: 'utf8' });
 const repo = (files) => {
   const d = tmp('repo');
   assert.strictEqual(spawnSync('git', ['init', '-q'], { cwd: d, env: env() }).status, 0);
@@ -84,4 +85,19 @@ test('paseo.json setup falls back to a temp npm cache when the default one is a 
   assert.ok(calls[1].startsWith(fs.realpathSync(path.join(d, 'apps/mcp-server-cloud'))), calls[1]);
   assert.ok(!calls[0].startsWith(fs.realpathSync(path.join(d, 'apps'))), calls[0]);
   assert.ok(!fs.existsSync(path.join(d, 'missing-volume')));
+});
+
+test('no environment setting makes the gate skip its steps', () => {
+  // Astra BLOCK on ecfaca01: CP_GATE_LIB=1 made `return` at top level exit 0 under dash before any step ran.
+  const body = fs.readFileSync(GATE, 'utf8');
+  assert.doesNotMatch(body, /CP_GATE_LIB|^\s*return\b/m);
+  assert.match(body, /^\. scripts\/cp-gate-lib\.sh \|\| exit 2$/m);
+  const lib = fs.readFileSync(LIB, 'utf8');
+  assert.doesNotMatch(lib.replace(/^#.*$/gm, ''), /^[^\s(){}#][^(]*$/m, 'the library must only define functions');
+  for (const shell of ['sh', 'dash', 'bash']) {
+    if (spawnSync('sh', ['-c', `command -v ${shell}`]).status !== 0) continue;
+    const r = spawnSync(shell, ['-c', `CP_GATE_LIB=1; export CP_GATE_LIB; . "${LIB}"; type secret_scan >/dev/null && echo defined`],
+      { env: env(), encoding: 'utf8' });
+    assert.strictEqual(r.stdout.trim(), 'defined', shell);
+  }
 });
