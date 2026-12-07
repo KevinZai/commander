@@ -53,8 +53,8 @@ function writeState(state, env) {
 }
 
 export function markDone(n, { env = process.env, now = new Date() } = {}) {
+  if (!/^[1-6]$/.test(String(n))) throw new Error('step must be a number from 1 to 6');
   const step = Number(n);
-  if (!Number.isInteger(step) || step < 1 || step > 6) throw new Error('step must be a number from 1 to 6');
   const s = readState({ env });
   const completed = [...new Set([...s.completed, step])].sort((a, b) => a - b);
   writeState({ completed, updatedAt: now.toISOString() }, env);
@@ -112,7 +112,7 @@ export function detect({ env = process.env, cwd = process.cwd(), claudeVersion }
     3: { seen: mcp > 0, detail: `${mcp} MCP server(s) configured` },
     4: { seen: skills > 0, detail: `${skills} personal skill(s) in ~/.claude/skills` },
     5: { seen: agents > 0, detail: `${agents} personal agent(s) in ~/.claude/agents` },
-    6: { seen: null, detail: 'cloud schedules live on claude.ai/code/routines; check with /schedule list' },
+    6: { seen: null, detail: 'local tasks are in the Desktop app under Scheduled tasks; cloud ones on claude.ai/code/routines' },
   };
 }
 

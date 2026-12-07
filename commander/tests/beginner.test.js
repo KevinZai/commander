@@ -15,8 +15,12 @@ const SCRIPT = path.join(__dirname, '..', 'cowork-plugin', 'scripts', 'beginner.
 const SKILL = path.join(__dirname, '..', 'cowork-plugin', 'skills', 'ccc-beginner', 'SKILL.md');
 const libP = import(SCRIPT);
 
+const homes = [];
+test.after(() => { for (const h of homes) fs.rmSync(h, { recursive: true, force: true }); });
+
 function sandbox() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-beginner-'));
+  homes.push(home);
   return { HOME: home, USERPROFILE: home, PATH: process.env.PATH };
 }
 
@@ -45,7 +49,7 @@ test('markDone is idempotent and sorted; reset clears it', async () => {
 test('markDone rejects anything but 1-6', async () => {
   const lib = await libP;
   const env = sandbox();
-  for (const bad of [0, 7, 'x', 1.5, undefined]) {
+  for (const bad of [0, 7, 'x', 1.5, undefined, '0x4', '1e0', ' 3 ', '2.0']) {
     assert.throws(() => lib.markDone(bad, { env }), /1 to 6/);
   }
 });

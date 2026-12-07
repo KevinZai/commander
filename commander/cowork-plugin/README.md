@@ -54,7 +54,7 @@ Codex runs the generated mirror in `commander/cowork-plugin-codex/`; review its 
 
 | Directory | Contents |
 |---|---|
-| `skills/` | 93 `/ccc-*` skills: 29 model-visible, 65 on demand (`disable-model-invocation: true`); long tables in each skill's `references/` |
+| `skills/` | 94 `/ccc-*` skills: 29 model-visible, 65 on demand (`disable-model-invocation: true`); long tables in each skill's `references/` |
 | `agents/` | 23 specialist agents on model aliases |
 | `hooks/hooks.json` | 28 lifecycle hooks, 47 handlers |
 | `mods/commander-hud/` | The Commander HUD mod and its `/ccc-hud` command |

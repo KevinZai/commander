@@ -29,7 +29,7 @@ On Codex, AskUserQuestion becomes a plain-text question with the same options an
 
 - Ask before writing any file in the home folder. Show the exact text first, then write only after a "Yes" on the picker.
 - Never overwrite an existing `~/.claude/CLAUDE.md`, skill or agent. Add to it, or pick a new name.
-- Never put a password, API key or token in CLAUDE.md, a skill or an agent. Sign-ins happen in the browser window the tool opens.
+- Never put a password, API key or token in CLAUDE.md, a skill or an agent, and never ask the person to paste one into the chat. Sign-ins happen in the browser window the tool opens; for a tool that needs a key, hand off to `$ccc-connect`.
 - One AskUserQuestion per decision, at most four options, with the recommended option first.
 - Each step teaches in at most three short sentences, then does the work together, then links to the ReadyIQ lesson for anyone who wants the longer version.
 
@@ -85,7 +85,7 @@ Teach: Claude Code is Claude that can read your files, run commands and use your
 
 Do: if this skill is running, they are already in. Show `detail` from status (the version, if the CLI is on PATH). Offer the surfaces they do not have yet, as one picker (header "Surface"): **Keep what I have (Recommended)** · **Terminal** · **Desktop app** · **VS Code**.
 
-- Terminal: `curl -fsSL https://claude.ai/install.sh | bash` on macOS or Linux; on Windows, point to the official setup page (https://code.claude.com/docs/en/setup). Print the command for them to run; do not run an installer yourself.
+- Terminal: `curl -fsSL https://claude.ai/install.sh | bash` on macOS or Linux; on Windows PowerShell, `irm https://claude.ai/install.ps1 | iex` (other options on https://code.claude.com/docs/en/setup). Print the command for them to run; do not run an installer yourself.
 - Desktop app: https://claude.ai/download
 - VS Code: search "Claude Code" in the Extensions panel.
 
@@ -119,7 +119,7 @@ Show the draft, then ask (header "Save"): **Save it (Recommended)** · **Change 
 
 Teach: an agent is only as useful as what it can reach. MCP is the plug that lets Claude act inside apps like Gmail, Google Drive, Notion, Slack or HubSpot.
 
-Do: ask (header "Workflow") which job they want help with first: **Email and calendar** · **Docs and notes** · **Sales and CRM** · **Something else**. Recommend the two or three servers that job needs. On claude.ai and the Desktop app, many apps are one click in Settings → Connectors; prefer that path and say so. For the terminal, add each with `claude mcp add` only after a "Yes", run one harmless read action per tool (list, search) to prove it works, and list which ones still need a browser sign-in. For a guided picker with more services, offer `$ccc-connect`.
+Do: ask (header "Workflow") which job they want help with first: **Email and calendar** · **Docs and notes** · **Sales and CRM** · **Something else**. Recommend the two or three servers that job needs. On claude.ai and the Desktop app, many apps are one click in Settings → Connectors; prefer that path and say so. For the terminal, add each with `claude mcp add --scope user` (so it works in every folder) only after a "Yes", prefer servers that sign in through the browser over ones that need a pasted key, then tell them to restart Claude Code (or open `/mcp`) so the new tool loads, run one harmless read action per tool (list, search) to prove it works, and list which ones still need a browser sign-in. For a guided picker with more services, offer `$ccc-connect`.
 
 ### Step 4 · Build a skill
 
@@ -129,21 +129,26 @@ Do: ask what they do every week that takes a long prompt (or reuse the step 3 jo
 
 ### Step 5 · Build agents
 
-Teach: an agent is one file with one job. A good team: a strategist (Opus) that thinks, a builder (Sonnet) that does the work, and a reviewer that sends back anything under 95/100.
+Teach: an agent is one file with one job. A good team: a strategist (Opus) that thinks, a builder (Sonnet) that does the work, and a reviewer that scores the result. Agents don't call each other; your skill runs them in order.
 
-Do: take the step 4 workflow and create three subagents in `~/.claude/agents/`: `<name>-strategist.md` (`model: opus`), `<name>-builder.md` (`model: sonnet`) and `<name>-reviewer.md`, whose instructions score the work out of 100 and send it back to the builder with fixes when the score is under 95. Each file has frontmatter `name`, `description` and `model`, then a short system prompt. Show all three, save after a "Yes", and explain `/agents` lists them.
+Do: take the step 4 workflow and create three subagents in `~/.claude/agents/`: `<name>-strategist.md` (`model: opus`), `<name>-builder.md` (`model: sonnet`) and `<name>-reviewer.md` (`model: opus`), whose instructions score the work out of 100 and list fixes when the score is under 95. Each file has frontmatter `name`, `description` and `model`, then a short system prompt. Then add the loop to the step 4 skill (after a "Yes"): use the strategist, then the builder, then the reviewer, and send the reviewer's fixes back to the builder until the score is 95 or more (at most three rounds). Show every file, save after a "Yes", and explain `/agents` lists them.
 
 ### Step 6 · Run on autopilot
 
-Teach: a scheduled task runs your skill in Anthropic's cloud on a timer, even with your laptop closed. It needs a Pro, Max, Team or Enterprise plan and a claude.ai login.
+Teach: a scheduled task runs your skill on a timer without you typing anything. A local task in the Claude Desktop app runs on this computer, so it can use the skill, agents and tools you just made, but only while the app is open and the computer is awake. A cloud task runs in Anthropic's cloud even with your laptop closed, but it can't see anything in `~/.claude`: the skill must be committed to a GitHub repository, and its tools must be claude.ai connectors.
 
-Do: ask (header "When"): **Every weekday at 8am (Recommended)** · **Every Monday** · **Pick a time**. Then ask where the result goes (Slack, Notion, email or just the run history). Write the exact command for them to confirm, for example:
+Do: ask (header "Where"): **This computer (Recommended)** · **Anthropic's cloud** · **Skip for now**.
+
+- **This computer:** in the Claude Desktop app, open Scheduled tasks, add a task with "Only on this computer", pick a folder, set the prompt to `/<skill>` and the time (for example Weekdays at 8am). Walk them through it; the app does the scheduling. If they only use the terminal, offer `$ccc-loop` for a loop while a session stays open.
+- **Anthropic's cloud:** needs a Pro, Max, Team or Enterprise plan and a claude.ai login. First copy the skill and agents into a repository they choose (`.claude/skills/<skill>/SKILL.md`, `.claude/agents/`), after a "Yes", and have them commit and push it; check the tools it uses are connected under claude.ai Settings → Connectors. Then ask (header "When"): **Every weekday at 8am (Recommended)** · **Every Monday** · **Pick a time**, and where the result goes. Write the exact command for them to confirm, for example:
 
 ```text
-/schedule Run my /<skill> every weekday at 8am. Post the result to Slack and message me only if something fails.
+/schedule Run /<skill> in <owner>/<repo> every weekday at 8am. Post the result to Slack and message me only if something fails.
 ```
 
-Creating a schedule is the person's call. Ask (header "Schedule"): **Create it (Recommended)** · **I'll paste it later**. Run it only on **Create it**; otherwise leave the command for them to paste. Mention that claude.ai/code/routines lists every schedule. For loops on this machine instead of the cloud, offer `$ccc-loop`.
+Creating a schedule is the person's call. Ask (header "Schedule"): **Create it (Recommended)** · **I'll paste it later**. Run it only on **Create it**; otherwise leave the command for them to paste. Mention that claude.ai/code/routines lists cloud schedules.
+
+Either way, before marking step 6 done, run the task once now (Desktop "Run now", or the cloud task's run button) and check it finished. If it failed, fix it together or keep the step open.
 
 ### Finale
 
