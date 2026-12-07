@@ -60,11 +60,21 @@ function textForScan(toolName, input, toolInput) {
 // allowlist: placeholder/test-key terms. Only the token containing the term is blanked out, so one
 // placeholder (e.g. REPLACE_ME) elsewhere in a file or command cannot exempt a real key next to it.
 function stripAllowlistedTerms(text, allowlist) {
-  let out = text;
-  for (const term of allowlist || []) {
-    if (typeof term !== 'string' || !term) continue;
+  const terms = (allowlist || []).filter((term) => typeof term === 'string' && term);
+  if (!terms.length) return text;
+  // Terms made only of token characters: split the text into maximal tokens once and blank each token that
+  // contains a term. Linear in the text length; the old per-term `[..]*term[..]*` regex backtracked
+  // quadratically on long token runs (a 60 KB hex or base64 blob took ~12 s and timed the hook out).
+  const tokenTerms = terms.filter((term) => /^[A-Za-z0-9_-]+$/.test(term));
+  let out = tokenTerms.length
+    ? text.replace(/[A-Za-z0-9_-]+/g, (tok) => (tokenTerms.some((term) => tok.includes(term)) ? ' ' : tok))
+    : text;
+  // A term with other characters (rare: none ship by default) keeps the regex form, with the token runs
+  // on each side bounded so the backtracking stays linear.
+  for (const term of terms) {
+    if (tokenTerms.includes(term)) continue;
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`[A-Za-z0-9_\\-]*${escaped}[A-Za-z0-9_\\-]*`, 'g'), ' ');
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9_\\-])[A-Za-z0-9_\\-]{0,256}${escaped}[A-Za-z0-9_\\-]*`, 'g'), ' ');
   }
   return out;
 }

@@ -729,6 +729,20 @@ describe('secret-leak-guard.js', () => {
     }
   });
 
+  it('scans a 200 KB token run quickly (allowlist stripping is linear, not quadratic)', () => {
+    const blob = 'a'.repeat(200000);
+    const t = Date.now();
+    const r = runHook('secret-leak-guard.js', { tool_name: 'Write', tool_input: { file_path: '/tmp/blob.txt', content: blob } });
+    assert.equal(r.parsed?.continue, true);
+    assert.notEqual(r.parsed?.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(Date.now() - t < 2000, `took ${Date.now() - t} ms`);
+    const keyed = runHook('secret-leak-guard.js', {
+      tool_name: 'Write',
+      tool_input: { file_path: '/tmp/blob.txt', content: blob + ' REPLACE_ME ' + ['ghp', 'A'.repeat(36)].join('_') },
+    });
+    assert.equal(keyed.parsed?.hookSpecificOutput?.permissionDecision, 'deny');
+  });
+
   it('scans PowerShell commands like Bash', () => {
     const r = runHook('secret-leak-guard.js', {
       tool_name: 'PowerShell',
