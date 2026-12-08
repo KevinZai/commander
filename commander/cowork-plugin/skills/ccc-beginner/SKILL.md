@@ -59,7 +59,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/beginner.mjs" status
 It prints JSON: `steps[]` (each with `n`, `title`, `done`, `seen`, `detail`) and `next`. `seen: true` means the machine already shows the step's result (for example a skill exists in `~/.claude/skills`). If `node` fails, start at step 1 and keep progress in the conversation.
 
 - `status` → show the progress card (below) and stop.
-- `reset` → run `node "${CLAUDE_PLUGIN_ROOT}/scripts/beginner.mjs" reset`, say progress is cleared, and stop.
+- `reset` → run `node "${CLAUDE_PLUGIN_ROOT}/scripts/beginner.mjs" reset`. Say progress is cleared only if it exits 0 with `"ok":true`; otherwise show its `error` and say progress was kept. Then stop.
 - `1`–`6` → jump to that step.
 - No argument → show the progress card, then go to step `next` (or the finale when every step is done).
 
@@ -83,7 +83,7 @@ After each step, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/beginner.mjs" done <n>
 
 Teach: Claude Code is Claude that can read your files, run commands and use your apps. It comes as a terminal app, a desktop app and a VS Code extension; all share one login.
 
-Do: if `detail` from status shows a Claude Code version, the CLI is installed; show it. If it shows none (for example when this wizard runs inside Codex), ask (header "Have it?"): **I use the Claude Desktop app** · **I use VS Code** · **Not yet**, and on **Not yet** treat "Keep what I have" as unavailable. Mark step 1 done only after a detected CLI or their confirmed Desktop or VS Code install. Offer the surfaces they do not have yet, as one picker (header "Surface"): **Keep what I have (Recommended)** · **Terminal** · **Desktop app** · **VS Code**.
+Do: if `detail` from status shows a Claude Code version, the CLI is installed; show it. If it shows none (for example when this wizard runs inside Codex), ask (header "Have it?"): **I use the Claude Desktop app** · **I use the Claude Code extension in VS Code** · **Not yet**, and on **Not yet** treat "Keep what I have" as unavailable. Mark step 1 done only after a detected CLI, a confirmed Claude Desktop app, or a confirmed Claude Code extension in VS Code (VS Code alone does not count). Offer the surfaces they do not have yet, as one picker (header "Surface"): **Keep what I have (Recommended)** · **Terminal** · **Desktop app** · **VS Code**.
 
 - Terminal: `curl -fsSL https://claude.ai/install.sh | bash` on macOS or Linux; on Windows PowerShell, `irm https://claude.ai/install.ps1 | iex` (other options on https://code.claude.com/docs/en/setup). Print the command for them to run; do not run an installer yourself.
 - Desktop app: https://claude.ai/download
