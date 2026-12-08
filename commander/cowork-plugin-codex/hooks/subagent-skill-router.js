@@ -19,7 +19,8 @@
  * mode a worker whose task matched nothing gets the same check.
  *
  * Follows the lane's route mode (CCC_ROUTE_MODE, then config.json routeMode):
- * off and suggest stay silent; auto and always inject. CCC_SUBAGENT_ROUTE=off
+ * off and suggest stay silent; ask, auto and always inject (a worker cannot
+ * answer a question, so ask mode hints it like auto). CCC_SUBAGENT_ROUTE=off
  * turns off only this hook. Never blocks: any error is silent. Task text is
  * scored in memory and never logged; a queued call stores only its scored
  * route ids and hashes of its text; a session's expired entries are removed
@@ -103,7 +104,7 @@ function ownQueue(sessionId) {
 function routingOn(env = process.env) {
   if (String(env.CCC_SUBAGENT_ROUTE || '').toLowerCase() === 'off') return false;
   const mode = routeMode(env, savedRouteMode());
-  return mode === 'auto' || mode === 'always';
+  return mode === 'ask' || mode === 'auto' || mode === 'always';
 }
 
 let seq = 0;
@@ -280,7 +281,9 @@ export function taskText(input = {}) {
 export function run(input = {}, env = process.env) {
   try {
     if (!routingOn(env)) return emitSilent();
-    const mode = routeMode(env, savedRouteMode());
+    // A worker cannot answer a question: ask mode hints workers exactly like auto.
+    const lane = routeMode(env, savedRouteMode());
+    const mode = lane === 'ask' ? 'auto' : lane;
     // A worker that carries its own task consumes only its own queue entry.
     const own = taskText(input);
     const claimed = claimTask(input, own);

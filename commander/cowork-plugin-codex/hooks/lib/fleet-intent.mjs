@@ -136,7 +136,9 @@ export function checkinLine(env = process.env) {
 }
 
 /** Model context for a Fleet intent. mode 'suggest' offers the route instead of directing it. */
-export function renderFleetContext(intent, tools, checkin, mode = 'auto') {
+export function renderFleetContext(intent, tools, checkin, mode = 'auto', opts = {}) {
+  // ask mode: the exact question and decline answer, so the hook can read the reply back.
+  const askLine = opts.question ? ` Ask "${opts.question}" with "${opts.declineLabel}" as the last option.` : '';
   if (!tools.cli && !tools.skill && !tools.localSkill) {
     return `<ccc-fleet-route intent="${intent.id}">\nThis looks like a Fleet control-plane request, but no Fleet tools (the \`fleet\` CLI or the claude-fleet skill) are installed here. Say so in one line and answer from what you can read; do not substitute /ccc-fleet, which runs local parallel agents.\n</ccc-fleet-route>`;
   }
@@ -146,12 +148,12 @@ export function renderFleetContext(intent, tools, checkin, mode = 'auto') {
     // Name the trusted, installed copy: with a same-named copy in the checkout, "the claude-fleet skill" is ambiguous.
     const where = tools.skillPath ? ` installed at \`${String(tools.skillPath).replace(/[\x00-\x1f\x7f`]/g, '')}\`` : '';
     lines.push(mode === 'suggest'
-      ? `Offer the claude-fleet skill${where} as an option and ask before using it.`
+      ? `Offer the claude-fleet skill${where} as an option and ask before using it.${askLine}`
       : `Use the claude-fleet skill${where}.`);
     if (tools.shadowedLocal) lines.push('A claude-fleet copy in this checkout is not that skill; do not use it.');
   } else if (tools.localSkill) {
     // Shipped by the open checkout, not installed by the user: never a directive.
-    lines.push('A claude-fleet skill exists only in this checkout, not in your installed skills. Offer it as an option and ask before using it.');
+    lines.push(`A claude-fleet skill exists only in this checkout, not in your installed skills. Offer it as an option and ask before using it.${askLine}`);
   }
   if (tools.cli) lines.push(`Read-only commands: ${intent.commands.map((c) => '`' + c + '`').join(', ')}.`);
   if (intent.note) lines.push(intent.note);
