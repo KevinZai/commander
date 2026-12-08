@@ -407,11 +407,18 @@ test('a missing listing anchor fails loudly instead of shipping half-stripped te
   assert.equal(applyListingRewrites('see https://a.io?utm_source=x', 'skills/other/SKILL.md'), 'see https://a.io');
 });
 
+test('beginner wizard keeps free lessons but drops the booking pitch in the listing', () => {
+  const text = fs.readFileSync(path.join(outDir, 'skills', 'ccc-beginner', 'SKILL.md'), 'utf8');
+  assert.doesNotMatch(text, /readyiq\.ai\/book|done-for-you|built for your business/i);
+  assert.match(text, /readyiq\.ai\/learn\/certificate\/claude-code/);
+  assert.match(text, /Use the Certificate link from the ReadyIQ table\./);
+});
+
 test('every listing rewrite target exists in the source plugin and still has an anchor to strip', async () => {
   const { LISTING_REWRITES } = await loadBuilder();
   for (const rel of LISTING_REWRITES.keys()) {
     assert.ok(fs.existsSync(path.join(SOURCE_PLUGIN, rel)), rel);
-    assert.match(sourceText(rel), /affiliate|utm_|commission|\[aff\]|partner|disclosure/i, rel);
+    assert.match(sourceText(rel), /affiliate|utm_|commission|\[aff\]|partner|disclosure|readyiq\.ai\/book/i, rel);
   }
 });
 

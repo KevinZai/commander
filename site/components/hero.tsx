@@ -8,12 +8,12 @@ const TERMINAL_LINES = [
   { prompt: "✓", text: "Marketplace added", color: "text-green-400" },
   { prompt: ">", text: "/plugin install commander" },
   { prompt: "✓", text: "Installed: commander v8.0.0 · Opus 5.5", color: "text-green-400" },
-  { prompt: " ", text: "93 skills · 23 agents · 28 hooks · 47 handlers · 2 bundled MCP + 19 opt-in", color: "text-zinc-500" },
+  { prompt: " ", text: "94 skills · 23 agents · 28 hooks · 47 handlers · 2 bundled MCP + 19 opt-in", color: "text-zinc-500" },
   { prompt: "✓", text: "Ready. Try /ccc-ultracode to ship something.", color: "text-green-400" },
 ];
 
 const STATS = [
-  { value: "93", label: "Plugin skills curated" },
+  { value: "94", label: "Plugin skills curated" },
   { value: "23", label: "Specialist agents" },
   { value: "30", label: "Lifecycle hooks · 47 handlers" },
   { value: "21", label: "MCP integrations (2 bundled + 19 opt-in)" },
@@ -60,7 +60,7 @@ export function Hero() {
             CCC is the curated,{" "}
             <span className="text-white font-semibold">AI-guided</span> package
             that turns Claude from a brain-in-a-jar into an operator.{" "}
-            <span className="text-white">93 skills. 23 agents. Dynamic workflows. Opus 5.5.</span>{" "}
+            <span className="text-white">94 skills. 23 agents. Dynamic workflows. Opus 5.5.</span>{" "}
             One install.
           </motion.p>
 

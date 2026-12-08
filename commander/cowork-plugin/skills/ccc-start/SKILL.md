@@ -23,6 +23,7 @@ On Codex, AskUserQuestion becomes a plain-text question with the same options, s
 
 - Use on first install, when `/ccc` routes here because onboarding is not complete, or when the user asks how to start.
 - Use `/ccc` for the main hub once onboarding is done, `/ccc-onboard` to onboard a contributor to a repository, and `/ccc-adopt` to merge Commander conventions into an existing project's CLAUDE.md.
+- Use `/ccc-beginner` for someone new to Claude Code itself: a six-step beginner mode that builds a first agent.
 
 ## What happens
 
