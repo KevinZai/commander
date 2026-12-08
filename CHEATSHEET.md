@@ -245,7 +245,7 @@ Switch your entire workflow persona with one command. Each mode adjusts behavior
 | `ccc --dispatch "task" --json` | JSON output (session_id, cost, result) |
 | `ccc --list-skills --json` | All skills as JSON array |
 | `ccc --list-sessions --json` | Session history as JSON |
-| `ccc --status` | Health check JSON |
+| `ccc --status` | Inventory JSON (version, skills, vendors; `health` is always `ok`) |
 
 ### Daemon Mode
 
@@ -1155,7 +1155,7 @@ npx kit-commander           # Via npm
 ccc                         # Global binary
 
 # Flags
-ccc --test       # 22-point self-test
+ccc --test       # module self-test
 ccc --stats      # Quick stats
 ccc --repair     # Fix corrupt state
 ccc --help       # Usage
