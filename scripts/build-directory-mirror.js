@@ -454,6 +454,16 @@ export const LISTING_REWRITES = new Map([
     ],
   ],
   [
+    'skills/ccc-beginner/SKILL.md',
+    [
+      // The wizard's done-for-you booking pitch is a paid-service placement; the
+      // listing keeps the free lessons and the certificate only.
+      ['| Done-for-you | https://www.readyiq.ai/book |\n', ''],
+      ['- Want this built for your business? ReadyIQ maps your processes and runs the agents for you: <Done-for-you link>\n', ''],
+      ['Use the Certificate and Done-for-you links from the ReadyIQ table.', 'Use the Certificate link from the ReadyIQ table.'],
+    ],
+  ],
+  [
     'skills/ccc-start/references/sustain.md',
     [
       [
@@ -486,7 +496,7 @@ export function applyListingRewrites(text, rel) {
 // routing row, which routes a user's own referral-program topic.
 // A utm parameter prefix, not the word "UTM" in prose: utm_ as written, utm%5F
 // (checked percent-decoded) and utm&lowbar; or any other named reference.
-const LISTING_GATE = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)/i;
+const LISTING_GATE = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)|readyiq\.ai\/book|done-for-you/i;
 const LISTING_GATE_ALLOWED = new Set([
   'skills/ccc-marketing/references/routing.md\n| Referral or affiliate program | `referral-program` |',
 ]);

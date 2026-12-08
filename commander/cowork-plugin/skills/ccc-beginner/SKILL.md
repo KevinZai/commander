@@ -44,7 +44,7 @@ Each step links to a free lesson in the ReadyIQ Claude Code course. These are li
 | 3 | https://www.readyiq.ai/learn/modules/claude-code-mastery/mcp-servers |
 | 4 | https://www.readyiq.ai/learn/modules/claude-code/skills |
 | 5 | https://www.readyiq.ai/learn/modules/claude-code/agents |
-| 6 | https://www.readyiq.ai/learn/modules/claude-code/advanced-patterns |
+| 6 | https://www.readyiq.ai/learn/modules/claude-code/advanced-patterns (general patterns; there is no scheduling lesson yet, so say so when sharing it) |
 | Certificate | https://www.readyiq.ai/learn/certificate/claude-code |
 | Done-for-you | https://www.readyiq.ai/book |
 
@@ -83,7 +83,7 @@ After each step, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/beginner.mjs" done <n>
 
 Teach: Claude Code is Claude that can read your files, run commands and use your apps. It comes as a terminal app, a desktop app and a VS Code extension; all share one login.
 
-Do: if this skill is running, they are already in. Show `detail` from status (the version, if the CLI is on PATH). Offer the surfaces they do not have yet, as one picker (header "Surface"): **Keep what I have (Recommended)** · **Terminal** · **Desktop app** · **VS Code**.
+Do: if `detail` from status shows a Claude Code version, the CLI is installed; show it. If it shows none (for example when this wizard runs inside Codex), ask (header "Have it?"): **I use the Claude Desktop app** · **I use VS Code** · **Not yet**, and on **Not yet** treat "Keep what I have" as unavailable. Mark step 1 done only after a detected CLI or their confirmed Desktop or VS Code install. Offer the surfaces they do not have yet, as one picker (header "Surface"): **Keep what I have (Recommended)** · **Terminal** · **Desktop app** · **VS Code**.
 
 - Terminal: `curl -fsSL https://claude.ai/install.sh | bash` on macOS or Linux; on Windows PowerShell, `irm https://claude.ai/install.ps1 | iex` (other options on https://code.claude.com/docs/en/setup). Print the command for them to run; do not run an installer yourself.
 - Desktop app: https://claude.ai/download
@@ -148,7 +148,7 @@ Do: ask (header "Where"): **This computer (Recommended)** · **Anthropic's cloud
 
 Creating a schedule is the person's call. Ask (header "Schedule"): **Create it (Recommended)** · **I'll paste it later**. Run it only on **Create it**; otherwise leave the command for them to paste. Mention that claude.ai/code/routines lists cloud schedules.
 
-Either way, before marking step 6 done, run the task once now (Desktop "Run now", or the cloud task's run button) and check it finished. If it failed, fix it together or keep the step open.
+Either way, before marking step 6 done (never on **Skip for now** or **I'll paste it later**; those leave it open), run the task once now (Desktop "Run now", or the cloud task's run button) and check it finished. If it failed, fix it together or keep the step open.
 
 ### Finale
 
@@ -157,7 +157,7 @@ When all six are done, show the full progress card, then:
 ```markdown
 You built a working agent: context, tools, a skill, a team and a schedule.
 
-- Take the free ReadyIQ Claude Code course and get your certificate: <Certificate link>
+- Take the free ReadyIQ Claude Code course and get your certificate (a free ReadyIQ sign-in is needed): <Certificate link>
 - Want this built for your business? ReadyIQ maps your processes and runs the agents for you: <Done-for-you link>
 ```
 
@@ -165,7 +165,7 @@ Use the Certificate and Done-for-you links from the ReadyIQ table. Then offer `/
 
 ## Done when
 
-- Every completed step left a real result: a saved file, a connected tool or a schedule (or, for step 6, the exact command they chose to keep).
+- Every completed step left a real result: a saved file, a connected tool or a schedule that ran once successfully. If they skip scheduling or keep the command to paste later, step 6 stays open.
 - Nothing in the home folder was written or changed without a "Yes" on a picker.
 - Progress is saved, so `/ccc-beginner` resumes at the next step.
 

@@ -92,7 +92,7 @@ test('detect sees CLAUDE.md sections, skills, agents and MCP names without leaki
 test('SKILL.md links each of the six steps to an https readyiq.ai lesson', () => {
   const md = fs.readFileSync(SKILL, 'utf8');
   for (let n = 1; n <= 6; n++) {
-    const row = new RegExp(`^\\| ${n} \\| https://www\\.readyiq\\.ai/learn/modules/[a-z0-9-]+/[a-z0-9-]+ \\|$`, 'm');
+    const row = new RegExp(`^\\| ${n} \\| https://www\\.readyiq\\.ai/learn/modules/[a-z0-9-]+/[a-z0-9-]+(?: \\([^|]+\\))? \\|$`, 'm');
     assert.match(md, row, `step ${n}`);
   }
   assert.match(md, /^\| Certificate \| https:\/\/www\.readyiq\.ai\//m);
@@ -115,4 +115,16 @@ test('CLI: done/status/reset print one JSON line; bad input exits 1', () => {
   assert.strictEqual(bad.status, 1);
   assert.strictEqual(JSON.parse(bad.stdout).ok, false);
   assert.deepStrictEqual(JSON.parse(run('reset').stdout).completed, []);
+});
+
+test('reset ignores a missing state file but reports other failures', async () => {
+  const lib = await libP;
+  const env = sandbox();
+  assert.doesNotThrow(() => lib.reset({ env }));
+  lib.markDone(1, { env });
+  const p = lib.statePath(env);
+  fs.rmSync(p);
+  fs.mkdirSync(p); // a directory where the state file should be: rmSync fails with a non-ENOENT code
+  assert.throws(() => lib.reset({ env }));
+  fs.rmdirSync(p);
 });

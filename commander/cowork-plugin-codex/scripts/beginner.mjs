@@ -32,7 +32,7 @@ function homeOf(env) {
   return env.HOME || env.USERPROFILE || os.homedir();
 }
 
-function statePath(env) {
+export function statePath(env) {
   return path.join(homeOf(env), '.claude', 'commander', 'beginner.json');
 }
 
@@ -62,7 +62,7 @@ export function markDone(n, { env = process.env, now = new Date() } = {}) {
 }
 
 export function reset({ env = process.env } = {}) {
-  try { fs.rmSync(statePath(env)); } catch { /* nothing to clear */ }
+  try { fs.rmSync(statePath(env)); } catch (err) { if (err.code !== 'ENOENT') throw err; }
 }
 
 function countSubdirsWith(dir, file) {
