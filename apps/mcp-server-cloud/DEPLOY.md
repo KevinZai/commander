@@ -87,6 +87,22 @@ Deploys run from GitHub Actions; a push to `main` that touches `apps/mcp-server-
 git tag rollback/<name> <current-prod-sha> && git push origin refs/tags/rollback/<name>
 ```
 
+### The catalog ships inside the image
+
+The Fly build context is `apps/mcp-server-cloud/`, so the repo's `skills/` are not visible to the Dockerfile. `node scripts/bundle-catalog.mjs` copies `commander/core/registry.yaml` and every file it references into `data/` (git-ignored), with a `catalog-manifest.json` of SHA-256 hashes. Both deploy workflows and `scripts/deploy.sh` run it before `flyctl deploy`. For a manual deploy, run it yourself first:
+
+```bash
+node scripts/bundle-catalog.mjs && fly deploy --app commander-mcp
+```
+
+The image build fails when `data/` is missing, incomplete or changed since bundling, and its last step (`scripts/check-image-catalog.mjs`) fails unless the built server returns a known skill with `fetch` disabled. To run the same acceptance check on a local build with networking off:
+
+```bash
+bash scripts/verify-image.sh   # bundle, docker build, docker run --network none
+```
+
+The hosted server now reads the registry from the image and no longer fetches it from GitHub `main` at runtime. A skill added on `main` reaches the hosted server on the next deploy of this app.
+
 Two workflows deploy to the same app (they share the `deploy-commander-production` concurrency group):
 
 | Workflow | Triggers | Deploy step |

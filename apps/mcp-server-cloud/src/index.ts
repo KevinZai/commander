@@ -10,6 +10,7 @@ import { logger } from "./lib/logger.js";
 import { initRegistry, getRegistryState } from "./lib/registry.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { rateLimitMiddleware } from "./middleware/ratelimit.js";
+import { DEFAULT_BODY_LIMIT_BYTES, jsonBodyLimit } from "./middleware/body-limit.js";
 import {
   TOOL_NAMES,
   buildToolCatalog,
@@ -198,6 +199,9 @@ app.get("/v1", (c) => {
 const mcp = new Hono();
 mcp.use("*", authMiddleware);
 mcp.use("*", rateLimitMiddleware);
+// After auth and rate limit, so an unauthenticated or throttled request is
+// refused without its body being read at all.
+mcp.use("*", jsonBodyLimit(DEFAULT_BODY_LIMIT_BYTES));
 
 // ─── SSE transport for MCP-over-HTTP ──────────────────────────────────────
 mcp.get("/sse", (c) => {
@@ -408,6 +412,7 @@ app.get("/.well-known/oauth-protected-resource/mcp", protectedResourceMetadata);
 const mcpStreamable = new Hono();
 mcpStreamable.use("*", mcpAuthMiddleware);
 mcpStreamable.use("*", rateLimitMiddleware);
+mcpStreamable.use("*", jsonBodyLimit(DEFAULT_BODY_LIMIT_BYTES));
 mcpStreamable.route(
   "/",
   createMcpTransportApp({ dispatchTool, recordCall })

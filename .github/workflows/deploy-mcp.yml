@@ -31,10 +31,10 @@ jobs:
         working-directory: apps/mcp-server-cloud
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -55,17 +55,35 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Builds the production image and checks, with networking disabled, that
+      # it returns a known skill from its bundled catalog.
+      - name: Image serves the catalog offline
+        run: bash scripts/verify-image.sh
+
   deploy:
     name: Deploy to Fly.io
     runs-on: ubuntu-latest
     needs: verify
     if: ${{ github.event_name == 'push' || inputs.deploy }}
+    environment: production
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      # The Fly build context is apps/mcp-server-cloud, so the registry and the
+      # files it references are copied into it first. The image build fails
+      # when this bundle is missing or incomplete.
+      - name: Bundle catalog into the build context
+        working-directory: apps/mcp-server-cloud
+        run: node scripts/bundle-catalog.mjs
 
       - name: Setup Fly
-        uses: superfly/flyctl-actions/setup-flyctl@master
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
 
       - name: Deploy
         working-directory: apps/mcp-server-cloud

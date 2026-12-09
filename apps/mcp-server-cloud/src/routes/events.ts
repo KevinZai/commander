@@ -15,9 +15,12 @@
 
 import { Hono } from "hono";
 import { logger } from "../lib/logger.js";
+import { EVENTS_BODY_LIMIT_BYTES, jsonBodyLimit } from "../middleware/body-limit.js";
 
 // ─── Configuration ─────────────────────────────────────────────────────────
 const MAX_EVENTS_PER_BATCH = 50;
+// Cap on the re-serialized batch. The raw request body is capped earlier, at
+// EVENTS_BODY_LIMIT_BYTES, before it is read or parsed.
 const MAX_PAYLOAD_BYTES = 50 * 1024; // 50KB
 const RATE_LIMIT_BATCHES_PER_HOUR = 100;
 
@@ -218,8 +221,8 @@ function validateEvent(raw: unknown): ValidationResult {
 // ─── Router ─────────────────────────────────────────────────────────────────
 export const eventsRouter = new Hono();
 
-eventsRouter.post("/", async (c) => {
-  // Parse JSON body
+eventsRouter.post("/", jsonBodyLimit(EVENTS_BODY_LIMIT_BYTES), async (c) => {
+  // Parse JSON body (already capped at EVENTS_BODY_LIMIT_BYTES)
   let body: unknown;
   try {
     body = await c.req.json();
