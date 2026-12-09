@@ -29,24 +29,36 @@ function log(msg) {
   if (!process.env.CCC_DAEMON_QUIET) process.stdout.write("  [daemon] " + msg + "\n");
 }
 
-/** Write a terminal status, retrying briefly. Returns true once the queue file holds it. */
-function recordTerminal(id, status, extra) {
+/** The queue entry a job was read from: the file name getNext() saw, not the id written inside the file. */
+function entryOf(job) {
+  return job && typeof job.entry === "string" ? job.entry : job && job.id;
+}
+
+/**
+ * Write a terminal status to queue entry `entry`, retrying briefly. Returns "recorded" once the queue
+ * file holds it, "missing" when the entry no longer exists, or "error" when the write kept failing.
+ */
+function recordTerminal(entry, status, extra) {
   for (var attempt = 1; attempt <= 3; attempt++) {
     try {
-      queue.updateStatus(id, status, extra);
-      return true;
+      if (queue.updateStatus(entry, status, extra)) return "recorded";
+      log("Queue: could not record " + entry + " as " + status + " — the queue entry is gone");
+      return "missing";
     } catch (e) {
-      log("Queue: could not record " + id + " as " + status + " (attempt " + attempt + ") — " + e.message);
+      log("Queue: could not record " + entry + " as " + status + " (attempt " + attempt + ") — " + e.message);
     }
   }
-  return false;
+  return "error";
 }
 
 /** Retry a terminal status that an earlier tick could not write. True when nothing is left pending. */
 function reconcileUnrecorded() {
   if (!unrecorded) return true;
-  if (!recordTerminal(unrecorded.id, unrecorded.status, unrecorded.extra)) return false;
-  log("Queue: " + unrecorded.id + " recorded as " + unrecorded.status + " (reconciled)");
+  var outcome = recordTerminal(unrecorded.id, unrecorded.status, unrecorded.extra);
+  if (outcome === "error") return false;
+  // An entry that is gone has nowhere to hold the status. Its task is in the consumed ledger (or was never
+  // run), so dropping it cannot lead to a rerun.
+  log("Queue: " + unrecorded.id + (outcome === "recorded" ? " recorded as " + unrecorded.status + " (reconciled)" : " is no longer in the queue; its " + unrecorded.status + " status is not recorded"));
   unrecorded = null;
   return true;
 }
@@ -58,11 +70,12 @@ function reconcileUnrecorded() {
  */
 function runJob(job) {
   var settled = false;
+  var entry = entryOf(job);
   function settle(status, extra) {
     if (settled) return status;
     settled = true;
-    if (recordTerminal(job.id, status, extra)) return status;
-    unrecorded = { id: job.id, status: status, extra: extra };
+    if (recordTerminal(entry, status, extra) === "recorded") return status;
+    unrecorded = { id: entry, status: status, extra: extra };
     return "unrecorded";
   }
 
@@ -71,7 +84,9 @@ function runJob(job) {
       // The task runs where it was queued, with the permission mode recorded then, never in the daemon's
       // own directory with a mode of the daemon's choosing (CC-2258). runContext() checks the item's
       // signature and that the directory is still the same one; tick() ran the same check before claiming
-      // the job, and this one covers the moment of dispatch and callers that skip tick().
+      // the job, and this one covers callers that skip tick(). The check runs again immediately before
+      // every launch, retries included: a directory replaced during a retry wait is refused, not used
+      // (Codex #341 F1).
       var where = queue.runContext(job);
       return dispatcher.dispatchAsync(job.task, {
         model: "opus",
@@ -81,6 +96,11 @@ function runJob(job) {
         stream: false,
         cwd: where.cwd,
         permissionMode: where.permissionMode,
+      }, {
+        dispatch: function (task, options) {
+          queue.runContext(job);
+          return dispatcher.dispatch(task, options);
+        },
       });
     })
     .then(function (result) {
@@ -153,22 +173,28 @@ function tick(config) {
   }
 
   // Verified before the job is claimed: an item whose task, directory or permission mode cannot be shown
-  // to be what was queued is failed here and never marked running.
+  // to be what was queued, that sits under another task's file name, or that has already been run, is
+  // failed here and never marked running. Every write goes to the entry that was read (Codex #341 F2).
+  var entry = entryOf(next);
   var where;
   try {
     where = queue.runContext(next);
+    if (next.id !== entry) {
+      throw new Error("Queue entry " + entry + " holds task " + String(next.id) + ", a task queued under another name. It was not run.");
+    }
+    queue.claim(next);
   } catch (e) {
     var refused = { error: e.message };
-    log("Queue: " + next.id + " refused — " + e.message);
-    if (!recordTerminal(next.id, "failed", refused)) {
-      unrecorded = { id: next.id, status: "failed", extra: refused };
-      return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
-    }
-    return Promise.resolve({ actions: actions, job: next, status: "failed" });
+    log("Queue: " + entry + " refused — " + e.message);
+    var outcome = recordTerminal(entry, "failed", refused);
+    if (outcome === "recorded") return Promise.resolve({ actions: actions, job: next, status: "failed" });
+    // Nothing ran. A write that kept failing is retried by a later tick; a vanished entry is left alone.
+    if (outcome === "error") unrecorded = { id: entry, status: "failed", extra: refused };
+    return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
   }
 
   log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60) + " (in " + where.cwd + ", permission mode " + where.permissionMode + ")");
-  queue.updateStatus(next.id, "running");
+  queue.updateStatus(entry, "running");
   actions.push({ type: "queue", task: next });
   inFlight = next;
   return runJob(next).then(function (status) {

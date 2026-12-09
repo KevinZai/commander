@@ -293,11 +293,15 @@ function estimateDispatchCost(task, options) {
  * Anything that is not a plain non-negative amount throws, as does zero unless `allowZero`: a budget or
  * ceiling that was asked for and cannot be applied must stop the dispatch, not vanish from it.
  */
+function parseDollars(value) {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value.trim())) return parseFloat(value);
+  return NaN;
+}
+
 function dollarAmount(value, name, allowZero) {
   if (value === undefined || value === null) return null;
-  var n = NaN;
-  if (typeof value === 'number') n = value;
-  else if (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value.trim())) n = parseFloat(value);
+  var n = parseDollars(value);
   if (!isFinite(n) || n < 0 || (n === 0 && !allowZero)) {
     throw dispatchError('Invalid ' + name + ': ' + JSON.stringify(value) + '. Give a dollar amount ' + (allowZero ? 'of 0 or more' : 'above 0') + ', such as 5 or 2.50.', 'invalid-option');
   }
@@ -314,7 +318,11 @@ var DEFAULT_COST_BLOCK_USD = 2.00;
  *   1. `costCeilingUsd`, when the caller gives one. Zero is a ceiling: nothing runs under it.
  *   2. the run's budget, when the person running the command chose it (`options.budgetFromCaller`, the
  *      `--budget` flag) and it is above the configured threshold. Asking for a $10 run is the go-ahead.
- *   3. the operator's costBlockThresholdUsd.
+ *   3. the operator's costBlockThresholdUsd. A numeric string ("0.25") is read as that amount; a value that
+ *      is not a dollar amount refuses the run rather than falling back to the $2 default, which would raise
+ *      the operator's limit (Codex #341 F5).
+ * A ceiling the caller gives is checked before the haiku and under-$0.10 shortcuts: they skip only the
+ * operator's threshold, never a ceiling the caller set (Codex #341 F4).
  * A budget picked for the run by a level default or by complexity scoring never raises the ceiling: the
  * operator's threshold wins, and the caller asks the person or refuses (CC-2257).
  * @param {string} task
@@ -332,12 +340,20 @@ function evaluateCostGate(task, options, costCeilingUsd) {
 
   var estimate = estimateDispatchCost(task, options);
   var threshold = config.costBlockThresholdUsd;
-  var configured = typeof threshold === 'number' && isFinite(threshold) && threshold >= 0 ? threshold : DEFAULT_COST_BLOCK_USD;
+  var configured = threshold === undefined ? DEFAULT_COST_BLOCK_USD : parseDollars(threshold);
   var ceiling = configured;
   var ceilingSource = 'config';
   if (explicitCeiling != null) {
     ceiling = explicitCeiling;
     ceilingSource = 'explicit';
+  } else if (!isFinite(configured) || configured < 0) {
+    var badConfigPath = 'commander/config.json';
+    try { badConfigPath = require('./lib/lane').readable('config.json'); } catch (_e) {}
+    return {
+      allowed: false, reason: 'invalid-cost-config', estimate: estimate, ceiling: null, ceilingSource: 'config-invalid', warn: false,
+      message: '\u{1F4B0} Not started: costBlockThresholdUsd in ' + badConfigPath + ' is ' + JSON.stringify(threshold)
+        + ', which is not a dollar amount, so the cost ceiling cannot be applied. Set it to a number such as 2 or 0.25, or set CC_COST_GATE=off to turn the gate off.',
+    };
   } else if (options.budgetFromCaller === true && budget != null && budget > configured) {
     ceiling = budget;
     ceilingSource = 'caller-budget';
@@ -355,10 +371,12 @@ function evaluateCostGate(task, options, costCeilingUsd) {
     });
   }
 
-  // Haiku dispatches always allowed (fast + cheap)
-  if (estimate.modelKey === 'haiku') return verdict(true, 'haiku-fast');
-  // Under $0.10 always allowed, no interrupt
-  if (estimate.estimateHigh < 0.10) return verdict(true, 'under-threshold');
+  // Haiku and sub-$0.10 runs skip the operator's threshold, but not a ceiling the caller set.
+  if (ceilingSource !== 'explicit') {
+    // No ceiling is recorded for them, so a retry is judged by the same shortcut, not by the threshold.
+    if (estimate.modelKey === 'haiku') return verdict(true, 'haiku-fast', { ceiling: null });
+    if (estimate.estimateHigh < 0.10) return verdict(true, 'under-threshold', { ceiling: null });
+  }
 
   if (estimate.estimateHigh > ceiling) {
     var configPath = 'commander/config.json';
@@ -497,19 +515,28 @@ function dispatch(task, options) {
   }
   var stream = options.stream !== false;
 
+  function costRefusal(gateMessage) {
+    if (sync) {
+      if (stream) return Promise.reject(dispatchError(gateMessage, 'cost-gate'));
+      throw dispatchError(gateMessage, 'cost-gate');
+    }
+    return { error: gateMessage, kind: 'cost-gate' };
+  }
+
   // Cost-intelligence gate: warn/block before dispatching
   var ceilingInForce = null;
   if (!resume && task) {
     var costCheck = checkCostCeiling(task, { model: model || 'sonnet', effort: effort, maxTurns: maxTurns, maxBudgetUsd: maxBudgetUsd, budgetFromCaller: options.budgetFromCaller === true }, costCeiling);
     ceilingInForce = costCheck.ceiling;
-    if (!costCheck.allowed) {
-      var gateMessage = costCheck.message || 'Cost ceiling exceeded';
-      if (sync) {
-        if (stream) return Promise.reject(dispatchError(gateMessage, 'cost-gate'));
-        throw dispatchError(gateMessage, 'cost-gate');
-      }
-      return { error: gateMessage, kind: 'cost-gate' };
+    if (!costCheck.allowed) return costRefusal(costCheck.message || 'Cost ceiling exceeded');
+  } else if (costCeiling != null && !(process.env.CC_COST_GATE === 'off' || !loadCostConfig().costGateEnabled)) {
+    // A resumed session has no task text to estimate, so a ceiling the caller gave is applied as the run's
+    // dollar cap: the run stops at it, and a $0 ceiling starts nothing (Codex #341 F4).
+    if (costCeiling === 0) {
+      return costRefusal('\u{1F4B0} Not started: this dispatch was given a $0 cost ceiling, which allows no run. To run it, raise the costCeiling it was given, or set CC_COST_GATE=off to turn the gate off.');
     }
+    if (maxBudgetUsd == null || maxBudgetUsd > costCeiling) maxBudgetUsd = costCeiling;
+    ceilingInForce = costCeiling;
   }
 
   var args = [];
@@ -737,13 +764,18 @@ function parseResultJson(stdout) {
   }
 }
 
-/** The error text of a failed result: what the CLI reported, never the model's answer. */
-function resultErrorText(result) {
-  if (!result) return '';
+/** Each error a failed result reports: what the CLI reported, never the model's answer. */
+function resultErrors(result) {
+  if (!result) return [];
   var parts = [];
   if (Array.isArray(result.errors)) parts = result.errors.filter(function(x) { return typeof x === 'string'; });
   if (result.is_error && typeof result.result === 'string') parts.push(result.result);
-  return parts.join(' ');
+  return parts.filter(function(x) { return x.trim(); });
+}
+
+/** The error text of a failed result, as one line of prose. */
+function resultErrorText(result) {
+  return resultErrors(result).join(' ');
 }
 
 /** A one-line reason for a failed result, or '' when the result says nothing useful. */
@@ -766,11 +798,31 @@ var RATE_LIMIT_TEXT = /\bAPI Error: 429\b|\brate_limit_error\b/;
 var SERVER_TEXT = /\bAPI Error: (?:Repeated )?5\d\d\b|\boverloaded_error\b/;
 var NETWORK_TEXT = /\bAPI Error: Connection error\b|\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)\b|\bsocket hang up\b|\bfetch failed\b/;
 
+/**
+ * The transient kind one error names, or 'fatal'. A text that names two different transient kinds is
+ * ambiguous and counts as 'fatal'.
+ */
 function transientKind(text) {
-  if (RATE_LIMIT_TEXT.test(text)) return 'rate-limit';
-  if (SERVER_TEXT.test(text)) return 'server';
-  if (NETWORK_TEXT.test(text)) return 'network';
-  return 'fatal';
+  var kinds = [];
+  if (RATE_LIMIT_TEXT.test(text)) kinds.push('rate-limit');
+  if (SERVER_TEXT.test(text)) kinds.push('server');
+  if (NETWORK_TEXT.test(text)) kinds.push('network');
+  return kinds.length === 1 ? kinds[0] : 'fatal';
+}
+
+/**
+ * One kind for all the errors a result reports. Each error is classified on its own, by its last line, never joined to the
+ * others: a run is retried only when every reported error names the same transient cause. A recovered
+ * connection warning beside a permanent error (an invalid configuration, say) is a conflict, and a
+ * conflicting or ambiguous cause is 'fatal' (Codex #341 F7).
+ */
+function reportedKind(errors) {
+  // A multi-line error ends on the cause it stopped with; lines before it are what it went through.
+  var kinds = errors.map(function(text) {
+    var lines = text.split(/\r?\n/).filter(function(line) { return line.trim(); });
+    return transientKind(lines[lines.length - 1]);
+  });
+  return kinds.every(function(k) { return k === kinds[0]; }) ? kinds[0] : 'fatal';
 }
 
 /**
@@ -779,7 +831,8 @@ function transientKind(text) {
  *
  * One source decides, in this order, and a later one is never consulted once an earlier one speaks:
  *   1. the result's subtype (turn limit, budget) and its api_error_status;
- *   2. the error text the result reports (`errors`, or `result` when is_error);
+ *   2. the errors the result reports (`errors`, and `result` when is_error), each classified on its own:
+ *      transient only when every one names the same transient cause;
  *   3. only when the result names no cause, or there is no result: the last line the CLI wrote to
  *      stderr, the diagnostic it died on.
  * Earlier stderr lines are not read. A connection warning the run recovered from says nothing about why
@@ -797,8 +850,8 @@ function classifyCliFailure(result, stderr) {
     if (status === 429) return 'rate-limit';
     if (status >= 500 && status <= 599) return 'server';
     if (status >= 400 && status <= 499) return 'fatal';
-    var cause = resultErrorText(result).trim();
-    if (cause) return transientKind(cause);
+    var reported = resultErrors(result);
+    if (reported.length) return reportedKind(reported);
   }
   var lines = (typeof stderr === 'string' ? stderr.slice(-STDERR_TAIL_CHARS) : '').split(/\r?\n/).filter(function(line) { return line.trim(); });
   return lines.length ? transientKind(lines[lines.length - 1]) : 'fatal';

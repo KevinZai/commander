@@ -224,14 +224,29 @@ describe('simple mode asks before a build over the cost ceiling (CC-2257)', () =
     assert.equal(decision.proceed, true);
     assert.equal(decision.asked, true);
     assert.match(ui.seen.text, /Estimated cost \$0\.76-\$2\.32 .* is over your \$2 cost ceiling/);
-    assert.match(ui.seen.text, /It stops at its \$10 budget/);
+    // Codex #341 F6: the cap the menu shows is the cap the run gets, not the build's $10 budget.
+    assert.match(ui.seen.text, /If you run it, it stops at \$2\.32\./);
+    assert.doesNotMatch(ui.seen.text, /\$10/);
     assert.deepEqual(ui.seen.asked[0].items.map((item) => item.label), ['Run it', 'Cancel']);
+    assert.equal(ui.seen.asked[0].items[0].description, 'Start this build once, stopped at $2.32');
     // The approval is for the estimate the person saw, not for the build's whole budget.
     assert.equal(decision.options.costCeiling, 2.32);
+    assert.equal(decision.options.maxBudgetUsd, 2.32);
     assert.equal(build.costCeiling, undefined, 'the build options are not changed in place');
+    assert.equal(build.maxBudgetUsd, 10);
     const { value } = await quiet(() => dispatcher.dispatch(task, Object.assign({}, decision.options, { stream: false })));
     assert.equal(value.result, 'done');
-    assert.deepEqual(budgetsPassed(), ['10']);
+    assert.deepEqual(budgetsPassed(), ['2.32']);
+  });
+
+  it('shows and passes the build\'s own budget when it is below the estimate (Codex #341 F6)', fakeCli, async () => {
+    const ui = io(0);
+    const decision = await confirmCost(dispatcher, task, Object.assign({}, build, { maxBudgetUsd: 2.1 }), ui);
+    assert.equal(decision.proceed, true);
+    assert.equal(ui.seen.asked[0].items[0].description, 'Start this build once, stopped at $2.1');
+    assert.equal(decision.options.maxBudgetUsd, 2.1);
+    await quiet(() => dispatcher.dispatch(task, Object.assign({}, decision.options, { stream: false })));
+    assert.deepEqual(budgetsPassed(), ['2.1']);
   });
 
   it('starts nothing on cancel, or when the menu is dismissed', async () => {
@@ -563,5 +578,85 @@ describe('retry policy (CC-2257)', () => {
     assert.equal(calls().length, 2);
     assert.deepEqual(slept, [60000]);
     assert.match(stderr.join(''), /Rate limited\. Waiting 60s, then retrying \(1\/2\)/);
+  });
+});
+
+describe('Codex #341 review findings', () => {
+  const task = 'build a dashboard with charts and a login page';
+  const power = dispatcher.getDefaultsForLevel('power');
+
+  it('F4: a ceiling the caller set is checked before the haiku and under-$0.10 shortcuts', fakeCli, () => {
+    const cheap = { model: 'sonnet', maxTurns: 4 };
+    assert.equal(dispatcher.estimateDispatchCost('fix it', cheap).estimateHigh, 0.06);
+    assert.equal(dispatcher.evaluateCostGate('fix it', cheap).reason, 'under-threshold', 'no ceiling given: the shortcut applies');
+    const check = dispatcher.evaluateCostGate('fix it', cheap, 0.01);
+    assert.equal(check.allowed, false);
+    assert.equal(check.ceilingSource, 'explicit');
+    assert.match(check.message, /is over the \$0\.01 cost ceiling this dispatch was given/);
+    assert.equal(dispatcher.evaluateCostGate('fix it', cheap, 0.06).allowed, true, 'a ceiling that covers the estimate allows it');
+    const haiku = { model: 'haiku', maxTurns: 50 };
+    const haikuHigh = dispatcher.estimateDispatchCost(task, haiku).estimateHigh;
+    assert.ok(haikuHigh > 0.01);
+    assert.equal(dispatcher.evaluateCostGate(task, haiku, 0.01).allowed, false);
+    assert.throws(() => dispatcher.dispatch('fix it', Object.assign({ costCeiling: 0.01, stream: false, cwd: TMP }, cheap)), (e) => e.kind === 'cost-gate');
+    assert.equal(calls().length, 0);
+  });
+
+  it('F4: a resumed dispatch runs under the ceiling the caller gave it', fakeCli, async () => {
+    for (const opts of [{ stream: false }, { sync: false }]) {
+      assert.throws(() => {
+        const r = dispatcher.dispatch(null, Object.assign({ resume: 'sess-1', costCeiling: 0, cwd: TMP }, opts));
+        if (r && r.error) throw Object.assign(new Error(r.error), { kind: r.kind });
+      }, (e) => e.kind === 'cost-gate' && /\$0 cost ceiling/.test(e.message), JSON.stringify(opts));
+    }
+    await assert.rejects(dispatcher.dispatch(null, { resume: 'sess-1', costCeiling: '0', stream: true, cwd: TMP }), (e) => e.kind === 'cost-gate');
+    assert.equal(calls().length, 0, 'a $0 ceiling starts no resumed run');
+    await quiet(() => dispatcher.dispatch(null, { resume: 'sess-1', costCeiling: 0.5, stream: false, cwd: TMP }));
+    await quiet(() => dispatcher.dispatch(null, { resume: 'sess-1', costCeiling: 0.5, maxBudgetUsd: 3, stream: false, cwd: TMP }));
+    await quiet(() => dispatcher.dispatch(null, { resume: 'sess-1', costCeiling: 5, maxBudgetUsd: 3, stream: false, cwd: TMP }));
+    assert.deepEqual(budgetsPassed(), ['0.5', '0.5', '3'], 'the run is capped at the ceiling, or at a lower budget');
+  });
+
+  it('F5: a numeric-string threshold is read as that amount, not replaced by $2', () => {
+    setConfig({ costWarnThresholdUsd: 0.1, costBlockThresholdUsd: '0.25', costGateEnabled: true });
+    const check = dispatcher.evaluateCostGate(task, { model: power.model, maxTurns: power.maxTurns });
+    assert.equal(check.allowed, false);
+    assert.equal(check.ceiling, 0.25);
+    assert.match(check.message, /is over your \$0\.25 cost ceiling/);
+  });
+
+  it('F5: a threshold that is not a dollar amount refuses the run instead of raising the limit', async () => {
+    const { confirmCost } = require('../lib/cost-confirm');
+    for (const bad of ['abc', '', '-1', -1, null, true, '1e3', {}]) {
+      setConfig({ costWarnThresholdUsd: 0.1, costBlockThresholdUsd: bad, costGateEnabled: true });
+      const check = dispatcher.evaluateCostGate('fix it', { model: 'sonnet', maxTurns: 10 });
+      assert.equal(check.allowed, false, JSON.stringify(bad));
+      assert.equal(check.reason, 'invalid-cost-config');
+      assert.match(check.message, /costBlockThresholdUsd in .*config\.json is .*not a dollar amount/);
+      // Simple mode does not offer to waive a limit it cannot read.
+      let asked = false;
+      const decision = await confirmCost(dispatcher, 'fix it', { model: 'sonnet', maxTurns: 10 }, { interactive: true, write: () => {}, select: async () => { asked = true; return 0; } });
+      assert.equal(decision.proceed, false);
+      assert.equal(asked, false);
+    }
+    // An explicit ceiling is the caller's own limit and does not depend on the configured one.
+    assert.equal(dispatcher.evaluateCostGate('fix it', { model: 'sonnet', maxTurns: 10 }, 1).allowed, true);
+  });
+
+  it('F7: a recovered network error beside a terminal error is not a network failure', () => {
+    const classify = dispatcher.classifyCliFailure;
+    const warn = 'warn: request failed (ECONNRESET), retrying in 1s';
+    const config = 'Invalid MCP configuration: server "db" has no command';
+    assert.equal(classify({ subtype: 'error_during_execution', is_error: true, errors: [warn, config] }), 'fatal');
+    assert.equal(classify({ subtype: 'error_during_execution', is_error: true, errors: [config, warn] }), 'fatal');
+    assert.equal(classify({ is_error: true, errors: [warn], result: config }), 'fatal');
+    assert.equal(classify({ is_error: true, result: warn + '\n' + config }), 'fatal', 'the last line is the cause it stopped on');
+    // Conflicting or ambiguous transient causes are not retried either.
+    assert.equal(classify({ is_error: true, errors: ['API Error: 429 rate_limit_error', 'API Error: Connection error.'] }), 'fatal');
+    assert.equal(classify({ is_error: true, result: 'API Error: 429 rate_limit_error after ECONNRESET' }), 'fatal');
+    assert.equal(classify(null, 'API Error: 500 overloaded_error ECONNRESET'), 'fatal');
+    // One cause, reported once or agreed on by every error, is still retried.
+    assert.equal(classify({ is_error: true, errors: ['API Error: Connection error.', 'fetch failed'] }), 'network');
+    assert.equal(classify({ is_error: true, errors: [config + '\n' + 'API Error: Connection error.'] }), 'network');
   });
 });

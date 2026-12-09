@@ -9,6 +9,10 @@ var crypto = require("crypto");
 var QUEUE_DIR = path.join(os.homedir(), ".claude", "commander", "queue");
 // Kept beside the queue directory, not in it: write access to the queue files does not give this key.
 var KEY_FILE = path.join(os.homedir(), ".claude", "commander", "queue-signing.key");
+// The ids of signed tasks the daemon has claimed, one per line. Kept beside the key, outside the queue
+// directory, and written only by the daemon: resetting a queue file to "pending" does not make its task
+// runnable again (Codex #341 F3).
+var CONSUMED_FILE = path.join(os.homedir(), ".claude", "commander", "queue-consumed.txt");
 var SIGNATURE_VERSION = 1;
 
 function ensureDir() {
@@ -23,14 +27,18 @@ function ensureDir() {
 // the directory is still the same one. The key protects against writers of the queue files who cannot read
 // this user's private files; a process running as this user can read the key and is outside what it covers.
 
-/** Refuse a key file that someone else could have written or can read. No-op where modes do not apply. */
-function assertPrivateKeyFile(stat) {
-  if (!stat.isFile()) throw new Error("Queue signing key " + KEY_FILE + " is not a regular file. Move it aside and queue the task again.");
+/** Refuse a private file that someone else could have written or can read. No-op where modes do not apply. */
+function assertPrivateFile(stat, what, file, fix) {
+  if (!stat.isFile()) throw new Error(what + " " + file + " is not a regular file. " + fix);
   if (process.platform === "win32" || typeof process.getuid !== "function") return;
   if (stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) {
-    throw new Error("Queue signing key " + KEY_FILE + " must be owned by you and readable by nobody else (mode 600); it is mode "
-      + (stat.mode & 0o777).toString(8) + ", owner " + stat.uid + ". Move it aside and queue the task again.");
+    throw new Error(what + " " + file + " must be owned by you and readable by nobody else (mode 600); it is mode "
+      + (stat.mode & 0o777).toString(8) + ", owner " + stat.uid + ". " + fix);
   }
+}
+
+function assertPrivateKeyFile(stat) {
+  assertPrivateFile(stat, "Queue signing key", KEY_FILE, "Move it aside and queue the task again.");
 }
 
 /** The signing key. `create` makes one when none exists (the queuer); the daemon only ever reads it. */
@@ -163,6 +171,46 @@ function runContext(item) {
   return { cwd: item.cwd, permissionMode: item.permissionMode };
 }
 
+// ─── Consumed-task ledger ─────────────────────────────────────
+
+var LEDGER_FIX = "Check it, then move it aside to reset it (every task it lists may then be run again).";
+
+/** The ids in the consumed-task ledger. Throws when the ledger exists but cannot be trusted. */
+function consumedIds() {
+  var stat = null;
+  try { stat = fs.lstatSync(CONSUMED_FILE); } catch (e) { if (e.code !== "ENOENT") throw e; }
+  if (!stat) return [];
+  assertPrivateFile(stat, "Queue ledger", CONSUMED_FILE, LEDGER_FIX);
+  return fs.readFileSync(CONSUMED_FILE, "utf8").split("\n").filter(Boolean);
+}
+
+/**
+ * Record that the daemon is running a signed item, before it starts. Throws, and the daemon then refuses
+ * the item, when its id is already in the ledger (a finished or started task whose queue file was set back
+ * to "pending", or a copy of it) or the ledger cannot be read or written. Claimed before the run, so a
+ * daemon that dies mid-run does not run the task a second time either.
+ */
+function claim(item) {
+  var label = "Task " + (item && item.id);
+  if (!item || typeof item.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(item.id)) {
+    throw new Error(label + " has an id that cannot be recorded. It was not run.");
+  }
+  var seen;
+  try { seen = consumedIds(); } catch (e) {
+    throw new Error(label + " was not run: the record of tasks already run cannot be read. " + e.message);
+  }
+  if (seen.indexOf(item.id) !== -1) {
+    throw new Error(label + " has already been run (it is in " + CONSUMED_FILE + "), so it was not run again. Queue it again to run it again.");
+  }
+  fs.mkdirSync(path.dirname(CONSUMED_FILE), { recursive: true });
+  fs.appendFileSync(CONSUMED_FILE, item.id + "\n", { mode: 0o600 });
+}
+
+/**
+ * The next pending item. It carries `entry` (not enumerable): the name of the queue file it was read
+ * from. Status writes go to that entry, never to a path built from the id inside the file, which nothing
+ * has verified for an item that is refused (Codex #341 F2).
+ */
 function getNext() {
   ensureDir();
   var files = fs.readdirSync(QUEUE_DIR).filter(function (f) { return f.endsWith(".json"); });
@@ -170,7 +218,9 @@ function getNext() {
   files.forEach(function (f) {
     try {
       var item = JSON.parse(fs.readFileSync(path.join(QUEUE_DIR, f), "utf8"));
-      if (item.status === "pending") pending.push(item);
+      if (!item || item.status !== "pending") return;
+      Object.defineProperty(item, "entry", { value: f.slice(0, -".json".length), enumerable: false });
+      pending.push(item);
     } catch (_) {}
   });
   if (pending.length === 0) return null;
@@ -178,7 +228,14 @@ function getNext() {
   return pending[0];
 }
 
+/**
+ * Set the status of queue entry `id` (a queue file's name without .json). Returns the updated item, or
+ * null when there is no such entry. A name that is not a plain file name in the queue directory throws.
+ */
 function updateStatus(id, status, extra) {
+  if (typeof id !== "string" || !id || path.basename(id) !== id || id === "." || id === ".." || /[\\/]/.test(id)) {
+    throw new Error("Not a queue entry: " + JSON.stringify(id));
+  }
   var fp = path.join(QUEUE_DIR, id + ".json");
   if (!fs.existsSync(fp)) return null;
   var item = JSON.parse(fs.readFileSync(fp, "utf8"));
@@ -224,4 +281,4 @@ function clearDone() {
   return cleared;
 }
 
-module.exports = { addTask: addTask, runContext: runContext, defaultPermissionMode: defaultPermissionMode, PERMISSION_MODES: PERMISSION_MODES, KEY_FILE: KEY_FILE, getNext: getNext, updateStatus: updateStatus, listTasks: listTasks, clearDone: clearDone, QUEUE_DIR: QUEUE_DIR };
+module.exports = { addTask: addTask, runContext: runContext, defaultPermissionMode: defaultPermissionMode, PERMISSION_MODES: PERMISSION_MODES, KEY_FILE: KEY_FILE, CONSUMED_FILE: CONSUMED_FILE, claim: claim, getNext: getNext, updateStatus: updateStatus, listTasks: listTasks, clearDone: clearDone, QUEUE_DIR: QUEUE_DIR };

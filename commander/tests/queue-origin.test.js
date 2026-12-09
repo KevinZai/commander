@@ -339,6 +339,121 @@ describe('a queued task cannot be redirected after it is queued', () => {
   });
 });
 
+describe('Codex #341 review findings: the daemon queue', () => {
+  const CONSUMED = path.join(TMP, '.claude', 'commander', 'queue-consumed.txt');
+  let origDispatchAsync;
+  let origDispatch;
+  let origUpdateStatus;
+  beforeEach(() => {
+    origDispatchAsync = dispatcher.dispatchAsync;
+    origDispatch = dispatcher.dispatch;
+    origUpdateStatus = queue.updateStatus;
+  });
+  afterEach(() => {
+    dispatcher.dispatchAsync = origDispatchAsync;
+    dispatcher.dispatch = origDispatch;
+    queue.updateStatus = origUpdateStatus;
+  });
+
+  it('F1: the directory is verified again before a retry launches', async () => {
+    const dir = path.join(TMP, 'retry-swapped-project');
+    fs.mkdirSync(dir);
+    const item = queue.addTask('tidy the docs', 1, { cwd: dir, permissionMode: 'auto' });
+    const launches = [];
+    dispatcher.dispatch = (task, opts) => { launches.push(opts.cwd); return { result: 'ok', cost_usd: 0 }; };
+    // Stands in for dispatchAsync's retry: one launch, the wait (during which the directory is replaced), another.
+    dispatcher.dispatchAsync = async (task, opts, deps) => {
+      await deps.dispatch(task, opts);
+      fs.renameSync(dir, path.join(TMP, 'retry-swapped-project.orig-' + item.id));
+      fs.mkdirSync(dir);
+      return deps.dispatch(task, opts);
+    };
+    const out = await daemon.tick({ budget: 15000 });
+    assert.equal(out.status, 'failed');
+    assert.match(failureReason(item.id), /retry-swapped-project is not the directory the task was queued from \(it was replaced\)/);
+    assert.deepEqual(launches, [dir], 'the second launch never happened');
+  });
+
+  it('F2: a refused record cannot write another task\'s status, or outside the queue', async () => {
+    const victim = queue.addTask('the real task', 9, { cwd: PROJECT, permissionMode: 'plan' });
+    const before = fs.readFileSync(path.join(QUEUE_DIR, victim.id + '.json'), 'utf8');
+    for (const id of [victim.id, '../../escape', '../queue-signing']) {
+      fs.writeFileSync(path.join(QUEUE_DIR, 'task-evil.json'), JSON.stringify({ id, task: 'x', priority: 1, status: 'pending', created: new Date().toISOString() }));
+      const out = await quiet(() => daemon.tick({ budget: 15000 }));
+      assert.equal(out.status, 'failed', id);
+      assert.equal(readItem('task-evil').status, 'failed', 'the entry that was read holds the refusal');
+      assert.equal(fs.readFileSync(path.join(QUEUE_DIR, victim.id + '.json'), 'utf8'), before, 'the other task is untouched');
+    }
+    assert.ok(!fs.existsSync(path.join(TMP, '.claude', 'escape.json')));
+    assert.ok(!fs.existsSync(path.join(TMP, '.claude', 'commander', 'queue-signing.json')));
+    assert.equal(calls().length, 0);
+  });
+
+  it('F2: a signed record copied under another name is refused, and the original is left alone', async () => {
+    const item = queue.addTask('tidy the docs', 9, { cwd: PROJECT, permissionMode: 'plan' });
+    fs.copyFileSync(path.join(QUEUE_DIR, item.id + '.json'), path.join(QUEUE_DIR, 'task-0-copy.json'));
+    const copy = JSON.parse(fs.readFileSync(path.join(QUEUE_DIR, 'task-0-copy.json'), 'utf8'));
+    fs.writeFileSync(path.join(QUEUE_DIR, 'task-0-copy.json'), JSON.stringify(Object.assign(copy, { priority: 1 })));
+    const out = await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.equal(out.status, 'failed');
+    assert.match(readItem('task-0-copy').error, /holds task .*queued under another name/);
+    assert.equal(readItem(item.id).status, 'pending');
+  });
+
+  it('F2: a refusal the queue did not store is not reported as failed', async () => {
+    fs.mkdirSync(QUEUE_DIR, { recursive: true });
+    fs.writeFileSync(path.join(QUEUE_DIR, 'task-1-old.json'), JSON.stringify({ id: 'task-1-old', task: 'legacy', priority: 1, status: 'pending', created: new Date().toISOString() }));
+    queue.updateStatus = () => null;
+    const out = await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.notEqual(out.status, 'failed');
+    assert.equal(out.status, 'unrecorded');
+  });
+
+  it('F2: a finished job whose status the queue did not store is not reported done', async () => {
+    queue.addTask('tidy the docs', 1, { cwd: PROJECT, permissionMode: 'plan' });
+    dispatcher.dispatchAsync = () => ({ result: 'ok', cost_usd: 0 });
+    queue.updateStatus = (id, status, extra) => (status === 'done' ? null : origUpdateStatus.call(queue, id, status, extra));
+    const out = await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.equal(out.status, 'unrecorded');
+  });
+
+  it('F3: a finished signed job set back to pending is not run again', async () => {
+    const item = queue.addTask('tidy the docs', 1, { cwd: PROJECT, permissionMode: 'plan' });
+    let runs = 0;
+    dispatcher.dispatchAsync = () => { runs++; return { result: 'ok', cost_usd: 0 }; };
+    assert.equal((await quiet(() => daemon.tick({ budget: 15000 }))).status, 'done');
+    // Whoever can write the queue file sets it back to pending, signature intact.
+    const done = readItem(item.id);
+    fs.writeFileSync(path.join(QUEUE_DIR, item.id + '.json'), JSON.stringify(Object.assign(done, { status: 'pending', started: null, completed: null })));
+    assert.deepEqual(queue.runContext(readItem(item.id)), { cwd: PROJECT, permissionMode: 'plan' }, 'the record itself still verifies');
+    const replay = await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.equal(replay.status, 'failed');
+    assert.match(failureReason(item.id), /has already been run/);
+    assert.equal(runs, 1);
+    // The ledger lives outside the queue directory, private to the user.
+    assert.notEqual(path.dirname(queue.CONSUMED_FILE), QUEUE_DIR);
+    assert.equal(queue.CONSUMED_FILE, CONSUMED);
+    assert.ok(fs.readFileSync(CONSUMED, 'utf8').split('\n').includes(item.id));
+    if (process.platform !== 'win32') assert.equal(fs.statSync(CONSUMED).mode & 0o777, 0o600);
+  });
+
+  it('F3: a ledger that is not private refuses to run anything', posix, async () => {
+    queue.addTask('first', 1, { cwd: PROJECT, permissionMode: 'plan' });
+    fs.mkdirSync(path.dirname(CONSUMED), { recursive: true });
+    fs.appendFileSync(CONSUMED, '', { mode: 0o600 });
+    fs.chmodSync(CONSUMED, 0o666);
+    let runs = 0;
+    dispatcher.dispatchAsync = () => { runs++; return { result: 'ok', cost_usd: 0 }; };
+    try {
+      const out = await quiet(() => daemon.tick({ budget: 15000 }));
+      assert.equal(out.status, 'failed');
+      assert.equal(runs, 0);
+    } finally {
+      fs.chmodSync(CONSUMED, 0o600);
+    }
+  });
+});
+
 describe('ccc --queue', () => {
   function kc(args, env) {
     return spawnSync(process.execPath, [KC].concat(args), {

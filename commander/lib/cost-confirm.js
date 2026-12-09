@@ -11,8 +11,9 @@
  * @param {object} options - the dispatch options the build will use
  * @param {{ interactive: boolean, select: function(Array, string): Promise<number>, write: function(string): void }} io
  * @returns {Promise<{ proceed: boolean, asked: boolean, options: object }>} `options` is what to dispatch
- *   with: unchanged when the gate allows the run, and carrying the approved `costCeiling` (the estimate
- *   the person saw) when they said yes.
+ *   with: unchanged when the gate allows the run. When they said yes it carries the approved amount as both
+ *   `costCeiling` and `maxBudgetUsd`, so the run is stopped at the very cap the menu showed: the top of the
+ *   estimate, or the build's own budget when that is lower (Codex #341 F6).
  */
 async function confirmCost(dispatcher, task, options, io) {
   var check = dispatcher.evaluateCostGate(task, options, options.costCeiling);
@@ -25,18 +26,20 @@ async function confirmCost(dispatcher, task, options, io) {
   }
 
   var estimate = check.estimate;
-  var cap = options.maxBudgetUsd != null ? 'It stops at its $' + options.maxBudgetUsd + ' budget.' : 'It has no budget cap.';
+  // The amount approved is the amount enforced: the child is started with exactly this --max-budget-usd.
+  var budget = options.maxBudgetUsd != null ? Number(options.maxBudgetUsd) : null;
+  var cap = budget != null && budget < estimate.estimateHigh ? budget : estimate.estimateHigh;
   io.write('\n  Estimated cost $' + estimate.estimateLow + '-$' + estimate.estimateHigh + ' (' + estimate.breakdown + ') is over your $' + check.ceiling + ' cost ceiling.\n');
-  io.write('  ' + cap + ' To stop being asked, raise costBlockThresholdUsd in your commander/config.json.\n');
+  io.write('  If you run it, it stops at $' + cap + '. To stop being asked, raise costBlockThresholdUsd in your commander/config.json.\n');
   var choice = await io.select([
-    { label: 'Run it', description: 'Start this build once, up to the estimate above' },
+    { label: 'Run it', description: 'Start this build once, stopped at $' + cap },
     { label: 'Cancel', description: 'Nothing is dispatched' },
   ], 'Over your cost ceiling. Run this build?');
   if (choice !== 0) {
     io.write('\n  Not started.\n');
     return { proceed: false, asked: true, options: options };
   }
-  return { proceed: true, asked: true, options: Object.assign({}, options, { costCeiling: estimate.estimateHigh }) };
+  return { proceed: true, asked: true, options: Object.assign({}, options, { costCeiling: estimate.estimateHigh, maxBudgetUsd: cap }) };
 }
 
 module.exports = { confirmCost: confirmCost };
