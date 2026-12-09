@@ -15,7 +15,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -42,14 +42,27 @@ after(async () => {
 // A throwaway repo: a registry plus whatever files the test puts beside it.
 async function fixtureRepo(name: string, registryPaths: string[], files: Record<string, string>) {
   const repo = path.join(sandbox, name);
-  const yaml = ["skills:", ...registryPaths.flatMap((p, i) => [`  - id: entry-${i}`, `    path: ${p}`])].join("\n");
-  await mkdir(path.join(repo, path.dirname(REGISTRY_REL)), { recursive: true });
-  await writeFile(path.join(repo, REGISTRY_REL), yaml);
+  await writeRegistry(repo, registryPaths);
   for (const [rel, content] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(repo, rel)), { recursive: true });
     await writeFile(path.join(repo, rel), content);
   }
   return repo;
+}
+
+async function writeRegistry(repo: string, registryPaths: string[]) {
+  const yaml = ["skills:", ...registryPaths.flatMap((p, i) => [`  - id: entry-${i}`, `    path: ${p}`])].join("\n");
+  await mkdir(path.join(repo, path.dirname(REGISTRY_REL)), { recursive: true });
+  await writeFile(path.join(repo, REGISTRY_REL), yaml);
+}
+
+/** Every file under `dir`, as forward-slash paths relative to it. */
+async function listFiles(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile()) out.push(path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
+  }
+  return out.sort();
 }
 
 describe("AC-4 catalog bundle from the real registry", () => {
@@ -71,6 +84,12 @@ describe("AC-4 catalog bundle from the real registry", () => {
 
   it("skips only extensionless entries (vendor directories)", () => {
     assert.ok(manifest.skipped.every((p) => path.posix.extname(p) === ""), manifest.skipped.join(", "));
+    assert.ok(manifest.skipped.every((p) => p.startsWith("vendor/")), manifest.skipped.join(", "));
+  });
+
+  it("holds no file the manifest does not list", async () => {
+    const expected = [...Object.keys(manifest.files), "registry.yaml", MANIFEST_NAME].sort();
+    assert.deepEqual(await listFiles(bundled), expected);
   });
 
   it("passes verification, and the server's resolver reads the probe skill out of the bundle", async () => {
@@ -119,6 +138,13 @@ describe("AC-4 verification refuses a bad bundle", () => {
     });
   });
 
+  it("fails when the bundle holds a file the manifest does not list", async () => {
+    const dir = await copyOfBundle("stray-file");
+    await mkdir(path.join(dir, "skills", "retired"), { recursive: true });
+    await writeFile(path.join(dir, "skills", "retired", "SKILL.md"), "# retired\n");
+    await assert.rejects(verifyCatalog({ outDir: dir }), /not in the manifest: skills\/retired\/SKILL\.md/);
+  });
+
   it("fails when the manifest is missing", async () => {
     const dir = await copyOfBundle("no-manifest");
     await rm(path.join(dir, MANIFEST_NAME));
@@ -130,7 +156,10 @@ describe("AC-4 bundling refuses a bad registry", () => {
   const ok = { "skills/ok/SKILL.md": "# ok\n" };
 
   it("bundles a well-formed fixture repo", async () => {
-    const repo = await fixtureRepo("repo-ok", ["skills/ok/SKILL.md", "vendor/thing"], ok);
+    const repo = await fixtureRepo("repo-ok", ["skills/ok/SKILL.md", "vendor/thing"], {
+      ...ok,
+      "vendor/thing/README.md": "vendor\n",
+    });
     const out = path.join(sandbox, "out-ok");
     const m = await bundleCatalog({ repoRoot: repo, outDir: out });
     assert.deepEqual(Object.keys(m.files), ["skills/ok/SKILL.md"]);
@@ -144,6 +173,40 @@ describe("AC-4 bundling refuses a bad registry", () => {
       bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-missing") }),
       /skills\/gone\/SKILL\.md is not a file in the repo/
     );
+  });
+
+  it("refuses an extensionless entry that is missing from the repo, such as a removed LICENSE", async () => {
+    const repo = await fixtureRepo("repo-no-license", ["skills/ok/SKILL.md", "LICENSE", "vendor/thing"], {
+      ...ok,
+      "vendor/thing/README.md": "vendor\n",
+    });
+    await assert.rejects(
+      bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-no-license") }),
+      /entry-1: LICENSE is missing from the repo/
+    );
+    // With the file back it is bundled as a file, not skipped.
+    await writeFile(path.join(repo, "LICENSE"), "MIT\n");
+    const m = await bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-no-license") });
+    assert.deepEqual(Object.keys(m.files).sort(), ["LICENSE", "skills/ok/SKILL.md"]);
+    assert.deepEqual(m.skipped, ["vendor/thing"]);
+  });
+
+  it("skips a submodule listed in .gitmodules even when it is not checked out", async () => {
+    const repo = await fixtureRepo("repo-submodule", ["skills/ok/SKILL.md", "vendor/sub", "vendor/unknown"], {
+      ...ok,
+      ".gitmodules": '[submodule "vendor/sub"]\n\tpath = vendor/sub\n\turl = https://example.invalid/sub.git\n',
+    });
+    await assert.rejects(
+      bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-submodule") }),
+      (err: Error) => {
+        assert.match(err.message, /vendor\/unknown is missing from the repo/);
+        assert.doesNotMatch(err.message, /vendor\/sub /);
+        return true;
+      }
+    );
+    await writeRegistry(repo, ["skills/ok/SKILL.md", "vendor/sub"]);
+    const m = await bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-submodule") });
+    assert.deepEqual(m.skipped, ["vendor/sub"]);
   });
 
   it("refuses traversal and absolute paths", async () => {
@@ -167,5 +230,41 @@ describe("AC-4 bundling refuses a bad registry", () => {
       bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-symlink") }),
       /skills\/link\/SKILL\.md resolves outside the repo/
     );
+  });
+});
+
+describe("AC-4 rebundling replaces the data dir", () => {
+  it("removes the content of an entry retired from the registry", async () => {
+    const files = { "skills/keep/SKILL.md": "# keep\n", "skills/retire/SKILL.md": "# retire\n" };
+    const repo = await fixtureRepo("repo-retire", Object.keys(files), files);
+    const out = path.join(sandbox, "out-retire");
+    await bundleCatalog({ repoRoot: repo, outDir: out });
+    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", ...Object.keys(files)].sort());
+
+    await writeRegistry(repo, ["skills/keep/SKILL.md"]);
+    const m = await bundleCatalog({ repoRoot: repo, outDir: out });
+    assert.deepEqual(Object.keys(m.files), ["skills/keep/SKILL.md"]);
+    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", "skills/keep/SKILL.md"].sort());
+    await verifyCatalog({ outDir: out });
+    assert.deepEqual(await readdir(sandbox).then((names) => names.filter((n) => n.startsWith("out-retire"))), [
+      "out-retire",
+    ]);
+  });
+
+  it("leaves the previous data dir untouched when bundling is refused", async () => {
+    const ok = { "skills/ok/SKILL.md": "# ok\n" };
+    const repo = await fixtureRepo("repo-refused", ["skills/ok/SKILL.md"], ok);
+    const out = path.join(sandbox, "out-refused");
+    await bundleCatalog({ repoRoot: repo, outDir: out });
+    const before = await listFiles(out);
+
+    await writeRegistry(repo, ["skills/ok/SKILL.md", "skills/gone/SKILL.md"]);
+    await assert.rejects(bundleCatalog({ repoRoot: repo, outDir: out }), /skills\/gone\/SKILL\.md/);
+    assert.deepEqual(await listFiles(out), before);
+    await writeRegistry(repo, ["skills/ok/SKILL.md"]);
+    await verifyCatalog({ outDir: out });
+    assert.deepEqual(await readdir(sandbox).then((names) => names.filter((n) => n.startsWith("out-refused"))), [
+      "out-refused",
+    ]);
   });
 });

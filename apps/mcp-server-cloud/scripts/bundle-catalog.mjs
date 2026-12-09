@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -41,31 +41,100 @@ function isInside(root, target) {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
-/** Every `path:` entry with the `id:` it belongs to, in registry order. */
+// A YAML null (`path: null`, `path: ~`, `path:`) means the entry has no path,
+// such as an external opt-in package that is not in the repo.
+const YAML_NULL = new Set(["", "null", "Null", "NULL", "~"]);
+
+/** Every `path:` entry with the `id:` it belongs to, in registry order. Null paths are left out. */
 export function registryEntries(raw) {
   const entries = [];
   let id = "";
   for (const line of raw.split("\n")) {
     if (/^  - id:/.test(line)) id = line.replace(/^  - id:\s*/, "").trim();
-    else if (/^    path:/.test(line)) entries.push({ id, path: line.replace(/^    path:\s*/, "").trim() });
+    else if (/^    path:/.test(line)) {
+      const relPath = line.replace(/^    path:\s*/, "").trim();
+      if (!YAML_NULL.has(relPath)) entries.push({ id, path: relPath });
+    }
   }
   return entries;
 }
 
-// An entry that names a file (it has an extension) must be bundled. An
-// extensionless entry is a directory, such as a vendor submodule: the server
-// cannot serve it as content, so it is recorded and skipped.
+/** Submodule paths declared in the repo's .gitmodules (empty when there is none). */
+export async function submodulePaths(repoRoot) {
+  const raw = await readFile(path.join(repoRoot, ".gitmodules"), "utf8").catch(() => "");
+  const paths = new Set();
+  for (const line of raw.split("\n")) {
+    const match = /^\s*path\s*=\s*(.+?)\s*$/.exec(line);
+    if (match) paths.add(match[1]);
+  }
+  return paths;
+}
+
+// An entry that names a file (it has an extension) must be bundled. The server
+// cannot serve a directory as content, so an entry is skipped only when it is a
+// directory in the repo or a submodule declared in .gitmodules (which may not be
+// checked out). Any other entry that is not a file is an error: a missing
+// extensionless file such as LICENSE must not pass as a directory.
 const namesAFile = (relPath) => path.posix.extname(relPath) !== "";
+
+/** Every file under `dir`, as forward-slash paths relative to it; anything else is reported in `other`. */
+async function walk(dir) {
+  const files = [];
+  const other = [];
+  const visit = async (abs, rel) => {
+    for (const entry of await readdir(abs, { withFileTypes: true })) {
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await visit(path.join(abs, entry.name), childRel);
+      else if (entry.isFile()) files.push(childRel);
+      else other.push(childRel);
+    }
+  };
+  await visit(dir, "");
+  return { files, other };
+}
 
 /**
  * Copy the registry and every file it references from `repoRoot` into `outDir`.
- * Throws when an entry is unsafe, leaves the repo through a symlink, or names a
- * file that does not exist.
+ * Throws when an entry is unsafe, leaves the repo through a symlink, or is not
+ * a file, a directory or a declared submodule.
+ *
+ * The bundle is built in a fresh staging directory beside `outDir`, verified,
+ * and only then swapped in, so `outDir` never keeps files from an earlier
+ * bundle and is left as it was when bundling fails.
  */
 export async function bundleCatalog({ repoRoot = DEFAULT_REPO_ROOT, outDir = DEFAULT_DATA_DIR } = {}) {
+  const staging = `${outDir}.staging-${process.pid}`;
+  await rm(staging, { recursive: true, force: true });
+  try {
+    const manifest = await writeBundle({ repoRoot, outDir: staging });
+    await verifyCatalog({ outDir: staging });
+    await swapInto(staging, outDir);
+    return manifest;
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+/** Replace `outDir` with `staging`; the old contents are removed, never merged. */
+async function swapInto(staging, outDir) {
+  const retired = `${outDir}.retired-${process.pid}`;
+  await rm(retired, { recursive: true, force: true });
+  const hadOld = await lstat(outDir).then(() => true, () => false);
+  if (hadOld) await rename(outDir, retired);
+  try {
+    await rename(staging, outDir);
+  } catch (err) {
+    if (hadOld) await rename(retired, outDir).catch(() => {});
+    throw err;
+  }
+  await rm(retired, { recursive: true, force: true });
+}
+
+async function writeBundle({ repoRoot, outDir }) {
   const registryRaw = await readFile(path.join(repoRoot, REGISTRY_REL));
   const realRepo = await realpath(repoRoot);
   const entries = registryEntries(registryRaw.toString("utf8"));
+  const submodules = await submodulePaths(repoRoot);
   const files = {};
   const skipped = [];
   const problems = [];
@@ -82,10 +151,11 @@ export async function bundleCatalog({ repoRoot = DEFAULT_REPO_ROOT, outDir = DEF
       problems.push(`${entry.id}: ${entry.path} resolves outside the repo`);
       continue;
     }
-    const isFile = real ? (await lstat(real)).isFile() : false;
-    if (!isFile) {
+    const realStat = real ? await lstat(real) : null;
+    if (!realStat?.isFile()) {
       if (namesAFile(entry.path)) problems.push(`${entry.id}: ${entry.path} is not a file in the repo`);
-      else skipped.push(entry.path);
+      else if (realStat?.isDirectory() || submodules.has(entry.path)) skipped.push(entry.path);
+      else problems.push(`${entry.id}: ${entry.path} is missing from the repo (not a file, directory or submodule)`);
       continue;
     }
     const content = await readFile(real);
@@ -100,7 +170,7 @@ export async function bundleCatalog({ repoRoot = DEFAULT_REPO_ROOT, outDir = DEF
   }
 
   await mkdir(outDir, { recursive: true });
-  await copyFile(path.join(repoRoot, REGISTRY_REL), path.join(outDir, "registry.yaml"));
+  await writeFile(path.join(outDir, "registry.yaml"), registryRaw);
   const probe = entries.find((e) => e.path.endsWith("/SKILL.md") && files[e.path]);
   if (!probe) throw new Error("catalog bundle refused: the registry lists no SKILL.md file");
 
@@ -117,8 +187,9 @@ export async function bundleCatalog({ repoRoot = DEFAULT_REPO_ROOT, outDir = DEF
 
 /**
  * Check a bundled data dir: the registry matches the manifest, every file the
- * manifest lists is present with the recorded hash, and every registry entry
- * that names a file is in the manifest. Throws with the full list of problems.
+ * manifest lists is present with the recorded hash, every registry entry is
+ * either bundled or recorded as skipped, and the dir holds nothing else.
+ * Throws with the full list of problems.
  */
 export async function verifyCatalog({ outDir = DEFAULT_DATA_DIR } = {}) {
   const hint = "Run `node scripts/bundle-catalog.mjs` from a checkout before building the image.";
@@ -141,9 +212,17 @@ export async function verifyCatalog({ outDir = DEFAULT_DATA_DIR } = {}) {
     if (!content) problems.push(`missing: ${relPath}`);
     else if (sha256(content) !== expected) problems.push(`changed since bundling: ${relPath}`);
   }
+  const skipped = new Set(manifest.skipped ?? []);
   for (const entry of registryEntries(registryRaw.toString("utf8"))) {
-    if (namesAFile(entry.path) && !(entry.path in manifest.files)) problems.push(`not bundled: ${entry.path}`);
+    if (entry.path in manifest.files) continue;
+    if (namesAFile(entry.path) || !skipped.has(entry.path)) problems.push(`not bundled: ${entry.path}`);
   }
+  // A file the manifest does not list (say, a skill retired from the registry
+  // and left behind by an earlier bundle) must not ship in the image.
+  const known = new Set([...Object.keys(manifest.files), "registry.yaml", MANIFEST_NAME]);
+  const { files: present, other } = await walk(outDir);
+  for (const relPath of present) if (!known.has(relPath)) problems.push(`not in the manifest: ${relPath}`);
+  for (const relPath of other) problems.push(`not a regular file: ${relPath}`);
   if (!manifest.probe || !(manifest.probe.path in manifest.files)) problems.push("manifest has no usable probe skill");
 
   if (problems.length > 0) {
