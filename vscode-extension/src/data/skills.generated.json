@@ -30,6 +30,12 @@
     "command": "/ccc-babysit-pr"
   },
   {
+    "id": "ccc-beginner",
+    "name": "ccc-beginner",
+    "description": "Beginner mode: a six-step wizard that teaches Claude Code by doing it with you: install, CLAUDE.md, MCP tools, a skill, agents and a scheduled run, each linked to a free ReadyIQ lesson. Use when someone is new to Claude or asks how to use it.",
+    "command": "/ccc-beginner"
+  },
+  {
     "id": "ccc-brainstorm",
     "name": "ccc-brainstorm",
     "description": "Design-first ideation gate: three parallel agents propose a simple, a scalable and a user-delight approach, rendered as a tradeoff matrix, then you pick a direction. No code is written. Use when the user asks how to build X, which approach to take, is torn between options, or types /ccc-brainstorm.",
@@ -50,7 +56,7 @@
   {
     "id": "ccc-build",
     "name": "ccc-build",
-    "description": "Scaffold a new web app, API or CLI from a three-question spec, built by a background agent and verified. Use to start a new project or app.",
+    "description": "Build against the sprint contract or scaffold a new app; an independent verifier checks the acceptance criteria. Use to build or start a project.",
     "command": "/ccc-build"
   },
   {
@@ -338,7 +344,7 @@
   {
     "id": "ccc-plan",
     "name": "ccc-plan",
-    "description": "Turn an idea, bug, refactor or Linear issue into a reviewed plan file with evals before coding. Use to plan a feature or scope work.",
+    "description": "Turn an idea, bug or refactor into a reviewed plan and a sprint contract of acceptance criteria before coding. Use to plan or scope work.",
     "command": "/ccc-plan"
   },
   {
@@ -476,7 +482,7 @@
   {
     "id": "ccc-start",
     "name": "ccc-start",
-    "description": "First-run Commander onboarding: detects the setup, offers new project, import, tour or skip, writes a start plan. Use just after install.",
+    "description": "First run: one question, then a finished result (repo x-ray or plan) in minutes; guided setup after. Use right after install or to get started.",
     "command": "/ccc-start"
   },
   {
