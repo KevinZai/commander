@@ -88,7 +88,14 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: '24' }
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+      # The Fly build context is apps/mcp-server-cloud: copy the registry and the
+      # files it references into it. The image build fails without this bundle.
+      - name: Bundle catalog into the build context
+        working-directory: apps/mcp-server-cloud
+        run: node scripts/bundle-catalog.mjs
       - name: Deploy MCP cloud (canary)
         working-directory: apps/mcp-server-cloud
         run: flyctl deploy --strategy canary --app commander-mcp --remote-only

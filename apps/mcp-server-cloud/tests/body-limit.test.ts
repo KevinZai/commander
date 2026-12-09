@@ -121,7 +121,7 @@ function mockBackends(t: TestContext): void {
 
 const AUTH = { authorization: `Bearer ${jwt.sign({ sub: "body-limit-user" }, process.env.JWT_SECRET!)}` };
 
-describe("POST /v1/events body limit (64 KB, unauthenticated)", () => {
+describe("AC-1 POST /v1/events body limit (64 KB, unauthenticated)", () => {
   it("refuses a 40 MB body by Content-Length without reading any of it", async () => {
     const before = getTelemetryCounters();
     const { res, pulled } = await postBytes(app, "/v1/events", 40 * MB, { declareLength: true });
@@ -160,7 +160,7 @@ describe("POST /v1/events body limit (64 KB, unauthenticated)", () => {
   });
 });
 
-describe("POST /webhooks/stripe body limit (1 MB)", () => {
+describe("AC-2 POST /webhooks/stripe body limit (1 MB)", () => {
   function harness() {
     const seen: string[] = [];
     const webhook = createStripeWebhookApp({
@@ -203,7 +203,7 @@ for (const route of [
   { path: "/v1/call", headers: {} },
   { path: "/mcp", headers: { accept: "application/json, text/event-stream" } },
 ]) {
-  describe(`POST ${route.path} body limit (1 MB, after auth)`, () => {
+  describe(`AC-2 POST ${route.path} body limit (1 MB, after auth)`, () => {
     it("refuses an authenticated oversize body by Content-Length without reading it", async (t) => {
       mockBackends(t);
       const { res, pulled } = await postBytes(app, route.path, 40 * MB, {

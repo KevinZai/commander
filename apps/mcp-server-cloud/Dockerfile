@@ -15,11 +15,15 @@ WORKDIR /app
 COPY tsconfig.json ./
 COPY src/ ./src/
 COPY scripts/ ./scripts/
+# The catalog: registry.yaml plus every file it references, bundled into the
+# build context by `node scripts/bundle-catalog.mjs` before this build. The
+# context is this directory, so the repo's skills/ are not visible from here.
+COPY data/ ./data/
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/package.json ./package.json
 
-# The data/ directory with registry.yaml should already exist from the local prebuild step.
-# If it doesn't, npm run build will fail gracefully and skip bundling.
+# prebuild has no repo to bundle from in here, so it verifies data/ against its
+# manifest instead and fails the build when the catalog is missing or incomplete.
 RUN npm run build
 
 FROM node:22-alpine AS runner
@@ -35,9 +39,14 @@ RUN npm ci --prefer-offline --omit=dev --no-audit \
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/data ./data
+COPY scripts/bundle-catalog.mjs scripts/check-image-catalog.mjs ./scripts/
 
 RUN addgroup -g 1001 -S nodejs && adduser -S commander -u 1001
 USER commander
+
+# Acceptance check on the finished image, as the runtime user: the built server
+# returns a known skill from /app/data with fetch disabled, or the build fails.
+RUN node scripts/check-image-catalog.mjs
 
 EXPOSE 8080
 

@@ -58,7 +58,7 @@ after(async () => {
   await rm(sandbox, { recursive: true, force: true });
 });
 
-describe("isSafeRegistryPath", () => {
+describe("AC-3 isSafeRegistryPath", () => {
   it("accepts relative forward-slash paths", () => {
     for (const p of ["skills/ok/SKILL.md", "commander/cowork-plugin/agents/builder.md", "a..b/SKILL.md"]) {
       assert.equal(isSafeRegistryPath(p), true, p);
@@ -86,7 +86,7 @@ describe("isSafeRegistryPath", () => {
   });
 });
 
-describe("resolveRegistryPath", () => {
+describe("AC-3 resolveRegistryPath", () => {
   it("resolves a file inside the root", async () => {
     assert.equal(
       await resolveRegistryPath(root, "skills/ok/SKILL.md"),
@@ -129,7 +129,7 @@ describe("resolveRegistryPath", () => {
   });
 });
 
-describe("readRegistryFile", () => {
+describe("AC-3 readRegistryFile", () => {
   it("reads content inside the root", async () => {
     assert.match((await readRegistryFile(root, "skills/ok/SKILL.md")) ?? "", /Safe content/);
   });
@@ -150,7 +150,7 @@ describe("readRegistryFile", () => {
   });
 });
 
-describe("registry ingest", () => {
+describe("AC-3 registry ingest", () => {
   it("drops entries whose path is absolute or contains `..`, and keeps the rest", () => {
     const yaml = [
       "skills:",

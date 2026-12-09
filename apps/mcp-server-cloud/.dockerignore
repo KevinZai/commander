@@ -1,0 +1,8 @@
+# Keep local installs, build output, tests and env files out of the build
+# context. data/ must stay in: it carries the bundled catalog (see Dockerfile).
+node_modules
+dist
+tests
+.env
+.env.*
+!.env.example
