@@ -80,8 +80,7 @@ function stripAllowlistedTerms(text, allowlist) {
 }
 
 // allowlistRegex: case-sensitive token patterns (full git SHAs, sha256 digests) blanked out before scanning.
-// The scan below is case-insensitive, so a lowercase 40-hex commit SHA containing "ac" + 32 hex matched the
-// Twilio SID pattern and stalled lanes on every git command. Only the matched token is removed.
+// Only the matched token is removed.
 function stripAllowlistedTokens(text, allowlistRegex) {
   let out = text;
   for (const source of allowlistRegex || []) {
@@ -136,7 +135,9 @@ export async function run(input = {}) {
     const detected = [];
     for (const pattern of patternsConfig.patterns || []) {
       try {
-        const re = new RegExp(pattern.regex, 'i');
+        // Case-insensitive unless the pattern says its letters are exact. The Twilio SID prefix is: matched
+        // case-insensitively, "AC" + 32 hex was found inside any long lowercase hex string (CC-2259).
+        const re = new RegExp(pattern.regex, pattern.caseSensitive === true ? '' : 'i');
         if (re.test(textToScan)) {
           detected.push({ id: pattern.id, label: pattern.label, severity: pattern.severity });
         }

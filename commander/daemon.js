@@ -17,6 +17,8 @@ var inFlight = null;
 // A finished job whose terminal status could not be written to the queue. No new job is claimed until it is
 // recorded, and the job itself is never rerun (audit #12).
 var unrecorded = null;
+// Queue files skipped as invalid, logged once each.
+var skippedEntries = {};
 
 function log(msg) {
   var line = new Date().toISOString() + " " + msg + "\n";
@@ -29,24 +31,41 @@ function log(msg) {
   if (!process.env.CCC_DAEMON_QUIET) process.stdout.write("  [daemon] " + msg + "\n");
 }
 
-/** Write a terminal status, retrying briefly. Returns true once the queue file holds it. */
-function recordTerminal(id, status, extra) {
+/** The queue entry a job was read from: the file name getNext() saw, not the id written inside the file. */
+function entryOf(job) {
+  return job && typeof job.entry === "string" ? job.entry : job && job.id;
+}
+
+/**
+ * Write a terminal status to queue entry `entry`, retrying briefly. Returns "recorded" once the queue
+ * file holds it, "missing" when the entry no longer exists, or "error" when the write kept failing.
+ */
+function recordTerminal(entry, status, extra) {
   for (var attempt = 1; attempt <= 3; attempt++) {
     try {
-      queue.updateStatus(id, status, extra);
-      return true;
+      if (queue.updateStatus(entry, status, extra)) return "recorded";
+      log("Queue: could not record " + entry + " as " + status + " — the queue entry is gone");
+      return "missing";
     } catch (e) {
-      log("Queue: could not record " + id + " as " + status + " (attempt " + attempt + ") — " + e.message);
+      // An entry that is not a regular file never will be: retrying it would stall the queue.
+      if (e && e.code === "ENOTQUEUEENTRY") {
+        log("Queue: could not record " + entry + " as " + status + " — " + e.message);
+        return "missing";
+      }
+      log("Queue: could not record " + entry + " as " + status + " (attempt " + attempt + ") — " + e.message);
     }
   }
-  return false;
+  return "error";
 }
 
 /** Retry a terminal status that an earlier tick could not write. True when nothing is left pending. */
 function reconcileUnrecorded() {
   if (!unrecorded) return true;
-  if (!recordTerminal(unrecorded.id, unrecorded.status, unrecorded.extra)) return false;
-  log("Queue: " + unrecorded.id + " recorded as " + unrecorded.status + " (reconciled)");
+  var outcome = recordTerminal(unrecorded.id, unrecorded.status, unrecorded.extra);
+  if (outcome === "error") return false;
+  // An entry that is gone has nowhere to hold the status. Its task is in the consumed ledger (or was never
+  // run), so dropping it cannot lead to a rerun.
+  log("Queue: " + unrecorded.id + (outcome === "recorded" ? " recorded as " + unrecorded.status + " (reconciled)" : " is no longer in the queue; its " + unrecorded.status + " status is not recorded"));
   unrecorded = null;
   return true;
 }
@@ -58,22 +77,37 @@ function reconcileUnrecorded() {
  */
 function runJob(job) {
   var settled = false;
+  var entry = entryOf(job);
   function settle(status, extra) {
     if (settled) return status;
     settled = true;
-    if (recordTerminal(job.id, status, extra)) return status;
-    unrecorded = { id: job.id, status: status, extra: extra };
+    if (recordTerminal(entry, status, extra) === "recorded") return status;
+    unrecorded = { id: entry, status: status, extra: extra };
     return "unrecorded";
   }
 
   return Promise.resolve()
     .then(function () {
+      // The task runs where it was queued, with the permission mode recorded then, never in the daemon's
+      // own directory with a mode of the daemon's choosing (CC-2258). runContext() checks the item's
+      // signature and that the directory is still the same one; tick() ran the same check before claiming
+      // the job, and this one covers callers that skip tick(). The check runs again immediately before
+      // every launch, retries included: a directory replaced during a retry wait is refused, not used
+      // (Codex #341 F1).
+      var where = queue.runContext(job);
       return dispatcher.dispatchAsync(job.task, {
         model: "opus",
         maxTurns: 30,
         maxBudgetUsd: 5,
         bare: true,
         stream: false,
+        cwd: where.cwd,
+        permissionMode: where.permissionMode,
+      }, {
+        dispatch: function (task, options) {
+          queue.runContext(job);
+          return dispatcher.dispatch(task, options);
+        },
       });
     })
     .then(function (result) {
@@ -139,14 +173,49 @@ function tick(config) {
   }
 
   // 3. Claim and run the next queued task
-  var next = queue.getNext();
+  var next = queue.getNext(function (name, why) {
+    if (skippedEntries[name]) return;
+    skippedEntries[name] = true;
+    log("Queue: skipping " + name + " — " + why + "; it is not run and its status is not written");
+  });
   if (!next) {
     if (actions.length === 0) log("Tick: nothing to do");
     return Promise.resolve({ actions: actions, job: null, status: null });
   }
 
-  log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60));
-  queue.updateStatus(next.id, "running");
+  // Verified before the job is claimed: an item whose task, directory or permission mode cannot be shown
+  // to be what was queued, that sits under another task's file name, or that has already been run, is
+  // failed here and never marked running. Every write goes to the entry that was read (Codex #341 F2).
+  var entry = entryOf(next);
+  var where;
+  try {
+    where = queue.runContext(next);
+    if (next.id !== entry) {
+      throw new Error("Queue entry " + entry + " holds task " + String(next.id) + ", a task queued under another name. It was not run.");
+    }
+    queue.claim(next);
+  } catch (e) {
+    var refused = { error: e.message };
+    log("Queue: " + entry + " refused — " + e.message);
+    var outcome = recordTerminal(entry, "failed", refused);
+    if (outcome === "recorded") return Promise.resolve({ actions: actions, job: next, status: "failed" });
+    // Nothing ran. A write that kept failing is retried by a later tick; a vanished entry is left alone.
+    if (outcome === "error") unrecorded = { id: entry, status: "failed", extra: refused };
+    return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
+  }
+
+  log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60) + " (in " + where.cwd + ", permission mode " + where.permissionMode + ")");
+  // The job starts only once the queue holds "running" for it. An entry that vanished or cannot be written
+  // is not launched: the task is claimed, so it will not run later either (Codex #341 round 3, F4).
+  var marked = null;
+  try { marked = queue.updateStatus(entry, "running"); } catch (e) {
+    log("Queue: " + entry + " not started — its running status could not be written: " + e.message);
+    return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
+  }
+  if (!marked) {
+    log("Queue: " + entry + " not started — the queue entry is gone");
+    return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
+  }
   actions.push({ type: "queue", task: next });
   inFlight = next;
   return runJob(next).then(function (status) {
@@ -175,13 +244,115 @@ function runDream() {
 // { startTime, command } for a live pid, or null (commander/lib/process-identity.js, shared with the MCP store locks).
 var processIdentity = require('./lib/process-identity').processIdentity;
 
-function writePidFile(pidFile) {
+
+// ─── Start lock ────────────────────────────────────────────────
+// <pidfile>.lock is a file naming its owner ({ pid, startTime, nonce }). It is created whole, by linking a
+// finished temp file to the lock name (which fails if a lock exists), so nobody ever reads a half-written
+// lock. A lock whose owner is gone (a starter killed mid-start) is reclaimed: it is renamed aside, and only
+// if what was renamed is still that dead owner's lock is it dropped; a lock another starter took in the
+// meantime is put back (Codex #341 round 4, F3).
+
+function readText(file) {
+  try { return fs.readFileSync(file, "utf8"); } catch (_) { return null; }
+}
+
+/**
+ * True only when `pid` is confirmed gone: kill(pid, 0) fails with ESRCH. A live pid, one we may not signal
+ * (EPERM) and any other answer count as not gone. `isAlive` is a test seam (true when alive).
+ */
+function pidGone(pid, isAlive) {
+  if (isAlive) return !isAlive(pid);
+  try { process.kill(pid, 0); return false; } catch (e) { return !!(e && e.code === "ESRCH"); }
+}
+
+/**
+ * True unless the lock text names a process that is provably gone: its pid no longer exists, or the
+ * process now at that pid has a start time that positively differs. When the identity cannot be read (a
+ * `ps` error or timeout) and the pid may be alive, the owner keeps the lock (Codex #341 round 5).
+ */
+function lockOwnerAlive(text, identityOf, isAlive) {
+  var owner;
+  try { owner = JSON.parse(text); } catch (_) { return true; }
+  if (!owner || !Number.isInteger(owner.pid)) return true;
+  var live = identityOf(owner.pid);
+  if (!live) return !pidGone(owner.pid, isAlive);
+  return !owner.startTime || live.startTime === owner.startTime;
+}
+
+function lockBusy(lock) {
+  return new Error("Another daemon is starting (" + lock + " is held by a live process). If none is, remove that file and start again.");
+}
+
+function acquireStartLock(lock, options) {
+  var identityOf = (options && options.identity) || processIdentity;
+  var isAlive = options && options.isAlive;
+  var self = processIdentity(process.pid) || {};
+  var mine = JSON.stringify({ pid: process.pid, startTime: self.startTime || null, nonce: require("crypto").randomBytes(8).toString("hex") });
+  var tmp = lock + "." + process.pid + "." + require("crypto").randomBytes(4).toString("hex") + ".tmp";
+  fs.writeFileSync(tmp, mine, { flag: "wx", mode: 0o600 });
+  try {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try { fs.linkSync(tmp, lock); return mine; } catch (e) { if (e.code !== "EEXIST") throw e; }
+      var held = readText(lock);
+      if (held === null) {
+        if (fs.existsSync(lock)) throw lockBusy(lock); // not a readable file (an old lock directory, say)
+        continue; // released meanwhile
+      }
+      if (lockOwnerAlive(held, identityOf, isAlive)) throw lockBusy(lock);
+      var aside = lock + ".stale-" + process.pid + "-" + require("crypto").randomBytes(4).toString("hex");
+      try { fs.renameSync(lock, aside); } catch (e) { if (e.code === "ENOENT") continue; throw e; }
+      if (readText(aside) !== held) {
+        // Another starter's fresh lock was taken: give it back and step aside.
+        try { fs.linkSync(aside, lock); } catch (_) {}
+        try { fs.unlinkSync(aside); } catch (_) {}
+        throw lockBusy(lock);
+      }
+      fs.unlinkSync(aside);
+    }
+    throw lockBusy(lock);
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) {}
+  }
+}
+
+function releaseStartLock(lock, mine) {
+  if (readText(lock) === mine) { try { fs.unlinkSync(lock); } catch (_) {} }
+}
+
+/**
+ * Create the PID file for this process, exclusively (O_EXCL), so the check that no daemon is running and
+ * the claim of the PID file are one step (Codex #341 round 3, F2). An existing file is replaced only when
+ * startBlocker() finds it stale; the replacement runs under a start lock, so two starters cannot both
+ * clear the same stale file and both start. Throws (with `blocker` when a daemon holds it) otherwise.
+ * `options` are startBlocker's test seams.
+ */
+function writePidFile(pidFile, options) {
   pidFile = pidFile || PID_FILE;
   var identity = processIdentity(process.pid) || {};
   var record = { pid: process.pid, startTime: identity.startTime || null, command: identity.command || null };
+  var data = JSON.stringify(record);
   fs.mkdirSync(path.dirname(pidFile), { recursive: true });
-  fs.writeFileSync(pidFile, JSON.stringify(record));
-  return record;
+  var lock = pidFile + ".lock";
+  var held = acquireStartLock(lock, options);
+  try {
+    try {
+      fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
+      return record;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    var blocker = startBlocker(Object.assign({}, options, { pidFile: pidFile }));
+    if (blocker) {
+      var err = new Error("Daemon already running (PID " + blocker.pid + ", " + blocker.reason + "); " + pidFile + " was left as it is.");
+      err.blocker = blocker;
+      throw err;
+    }
+    fs.unlinkSync(pidFile);
+    fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
+    return record;
+  } finally {
+    releaseStartLock(lock, held);
+  }
 }
 
 function readPidFile(pidFile) {
@@ -216,7 +387,12 @@ function verifyDaemon(options) {
 }
 
 function start(config) {
-  writePidFile();
+  try {
+    writePidFile();
+  } catch (e) {
+    process.stderr.write("  [daemon] Not started: " + e.message + "\n");
+    process.exit(1);
+  }
 
   log("=== CCC Daemon started (PID " + process.pid + ") ===");
   log("Tick interval: " + (config.interval / 1000) + "s | Budget: " + (config.budget / 1000) + "s | Dream: " + (config.dreamInterval / 60000) + "min");
@@ -272,6 +448,11 @@ function startBlocker(options) {
     };
     if (v.pid !== process.pid && alive(v.pid)) return { pid: v.pid, reason: "unverifiable-live" };
   }
+  // No identity could be read for the recorded pid. That proves it stale only when the pid is gone; a pid
+  // that may still be alive (a `ps` error or timeout) keeps its PID file (Codex #341 round 5).
+  if (v.reason === "not-running" && v.pid !== process.pid && !pidGone(v.pid, opts.isAlive)) {
+    return { pid: v.pid, reason: "identity-unavailable" };
+  }
   return null;
 }
 
@@ -299,7 +480,7 @@ function stop(options) {
   try { kill(v.pid, "SIGTERM"); return true; } catch (_) { return false; }
 }
 
-function _resetForTests() { inFlight = null; unrecorded = null; }
+function _resetForTests() { inFlight = null; unrecorded = null; skippedEntries = {}; }
 
 module.exports = {
   start: start,

@@ -153,19 +153,28 @@ describe('dispatcher.dispatchAsync', () => {
 
   it('turns a non-throwing { error } result into a rejection', async () => {
     await assert.rejects(
-      dispatcher.dispatchAsync('t', {}, { dispatch: () => ({ error: 'Estimated cost exceeds ceiling' }) }),
-      /Budget exceeded/
+      dispatcher.dispatchAsync('t', {}, { dispatch: () => ({ error: 'Estimated cost exceeds ceiling', kind: 'cost-gate' }) }),
+      (e) => e.message === 'Estimated cost exceeds ceiling' && e.kind === 'cost-gate'
     );
   });
 
-  it('retries a synchronous throw, then rejects once', async () => {
+  it('rejects a synchronous throw once, without rerunning the task', async () => {
+    let calls = 0;
+    await assert.rejects(
+      dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw new Error('boom'); }, sleep: async () => {} }),
+      /boom/
+    );
+    assert.equal(calls, 1);
+  });
+
+  it('retries a transient failure, then rejects once', async () => {
     let calls = 0;
     const origWrite = process.stderr.write;
     process.stderr.write = () => true;
     try {
       await assert.rejects(
-        dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw new Error('boom'); }, sleep: async () => {} }),
-        /boom/
+        dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw Object.assign(new Error('overloaded'), { kind: 'server', costUsd: 0 }); }, sleep: async () => {} }),
+        /overloaded/
       );
     } finally {
       process.stderr.write = origWrite;
@@ -281,5 +290,75 @@ describe('daemon stop verifies process identity', () => {
     assert.equal(rec.pid, process.pid);
     assert.deepEqual(daemon.readPidFile(pidFile), { pid: process.pid, startTime: rec.startTime, command: rec.command, legacy: false });
     assert.equal(daemon.isRunning({ pidFile }), process.pid);
+  });
+
+  it('writePidFile creates the file exclusively and never replaces a live daemon\'s (Codex #341 round 3, F2)', () => {
+    liveIdentity(process.pid);
+    const first = daemon.writePidFile(pidFile);
+    const held = fs.readFileSync(pidFile, 'utf8');
+    // A second starter that passed its own startBlocker() check before the file existed still loses.
+    assert.throws(() => daemon.writePidFile(pidFile), (e) => e.blocker && e.blocker.reason === 'running' && e.blocker.pid === first.pid);
+    assert.equal(fs.readFileSync(pidFile, 'utf8'), held);
+    assert.equal(fs.statSync(pidFile).mode & 0o777, 0o600);
+    assert.ok(!fs.existsSync(pidFile + '.lock'), 'the lock is released');
+    // A stale record (a process that is gone) is replaced.
+    fs.writeFileSync(pidFile, JSON.stringify({ pid: 999999, startTime: '1', command: 'gone' }));
+    assert.equal(daemon.writePidFile(pidFile, { identity: () => null }).pid, process.pid);
+    // While another starter holds the lock, nothing is written.
+    fs.rmSync(pidFile);
+    fs.mkdirSync(pidFile + '.lock');
+    assert.throws(() => daemon.writePidFile(pidFile), /Another daemon is starting/);
+    assert.ok(!fs.existsSync(pidFile));
+    fs.rmdirSync(pidFile + '.lock');
+  });
+
+  it('a start lock left by a starter that died is reclaimed; a live owner\'s is not (Codex #341 round 4, F3)', () => {
+    const me = liveIdentity(process.pid);
+    const lock = pidFile + '.lock';
+    // Killed right after taking the lock: no PID file, a lock naming a process that is gone.
+    fs.writeFileSync(lock, JSON.stringify({ pid: 999999, startTime: '1', nonce: 'dead' }));
+    const rec = daemon.writePidFile(pidFile, { identity: (pid) => (pid === 999999 ? null : me) });
+    assert.equal(rec.pid, process.pid);
+    assert.equal(daemon.readPidFile(pidFile).pid, process.pid);
+    assert.ok(!fs.existsSync(lock), 'released after use');
+    assert.deepEqual(fs.readdirSync(path.dirname(pidFile)).filter((f) => f.startsWith(path.basename(lock) + '.')), [], 'no temp or stale files left');
+    // A lock whose owner is alive blocks, and is left as it is.
+    fs.rmSync(pidFile);
+    const live = JSON.stringify({ pid: process.pid, startTime: me.startTime, nonce: 'other-starter' });
+    fs.writeFileSync(lock, live);
+    assert.throws(() => daemon.writePidFile(pidFile), /Another daemon is starting/);
+    assert.equal(fs.readFileSync(lock, 'utf8'), live);
+    assert.ok(!fs.existsSync(pidFile));
+    // A recycled pid (same number, another start time) is a dead owner.
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, startTime: 'earlier', nonce: 'recycled' }));
+    assert.equal(daemon.writePidFile(pidFile).pid, process.pid);
+    assert.ok(!fs.existsSync(lock));
+  });
+
+  it('an owner whose identity cannot be read but may be alive keeps its lock and its PID file (Codex #341 round 5)', () => {
+    const me = liveIdentity(process.pid);
+    const lock = pidFile + '.lock';
+    const noIdentity = () => null; // `ps` failed or timed out
+    // The other starter is this test runner's parent process: alive, but its identity is unavailable.
+    const ownerLock = JSON.stringify({ pid: process.ppid, startTime: 'x', nonce: 'live-owner' });
+    fs.writeFileSync(lock, ownerLock);
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity }), /Another daemon is starting/);
+    assert.equal(fs.readFileSync(lock, 'utf8'), ownerLock, 'the lock is not reclaimed');
+    assert.ok(!fs.existsSync(pidFile), 'no PID file is published');
+    // Liveness unknown (we may not signal it) is not gone either.
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity, isAlive: () => true }), /Another daemon is starting/);
+    fs.rmSync(lock);
+
+    // The same rule for a stale-looking PID file: a live daemon whose identity cannot be read is not replaced.
+    const daemonRecord = JSON.stringify({ pid: process.ppid, startTime: 'proc:1', command: 'node daemon' });
+    fs.writeFileSync(pidFile, daemonRecord);
+    assert.deepEqual(daemon.startBlocker({ pidFile, identity: noIdentity }), { pid: process.ppid, reason: 'identity-unavailable' });
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity }), (e) => e.blocker && e.blocker.reason === 'identity-unavailable');
+    assert.equal(fs.readFileSync(pidFile, 'utf8'), daemonRecord);
+    // Gone (ESRCH), or a start time that positively differs, is still replaced.
+    assert.equal(daemon.startBlocker({ pidFile, identity: noIdentity, isAlive: () => false }), null);
+    assert.equal(daemon.startBlocker({ pidFile, identity: () => ({ startTime: 'proc:2', command: 'node daemon' }) }), null);
+    assert.equal(daemon.writePidFile(pidFile, { identity: noIdentity, isAlive: () => false }).pid, process.pid);
+    assert.equal(daemon.readPidFile(pidFile).startTime, me.startTime);
   });
 });

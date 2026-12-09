@@ -45,13 +45,21 @@ function parseDispatch(split) {
   if (f.indexOf('--agent') !== -1 && (typeof agent !== 'string' || !AGENT_RE.test(agent))) {
     return { error: '--agent needs an agent name (letters, digits, dashes). ' + usage };
   }
+  // A budget that was typed is applied or refused here: `--budget 0`, `--budget abc` and a bare `--budget`
+  // used to start the run with no dollar cap.
+  var budget;
+  if (f.indexOf('--budget') !== -1) {
+    var rawBudget = flagValue(f, '--budget');
+    budget = typeof rawBudget === 'string' && /^\d+(\.\d+)?$/.test(rawBudget) ? parseFloat(rawBudget) : NaN;
+    if (!isFinite(budget) || budget <= 0) return { error: '--budget needs a dollar amount above 0, such as 5 or 2.50. ' + usage };
+  }
   return {
     task: task,
     agent: agent,
     json: f.indexOf('--json') !== -1,
     model: flagValue(f, '--model'),
     maxTurns: f.indexOf('--max-turns') !== -1 ? parseInt(flagValue(f, '--max-turns'), 10) : 30,
-    maxBudgetUsd: f.indexOf('--budget') !== -1 ? parseFloat(flagValue(f, '--budget')) : undefined,
+    maxBudgetUsd: budget,
     cwd: flagValue(f, '--cwd'),
   };
 }

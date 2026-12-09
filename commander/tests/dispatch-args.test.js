@@ -118,3 +118,16 @@ test('a dry-run or rejected dispatch records nothing in the savings ledger', fun
   assert.ok(over.error || over.command, 'cost-gated dry run returns');
   assert.strictEqual(fs.existsSync(LEDGER), false, 'no fictional dispatch was recorded');
 });
+
+test('--budget is a dollar amount above 0, or the dispatch is refused (CC-2257)', function() {
+  function parse(args) { return da.parseDispatch(da.splitArgs(['--dispatch'].concat(args, ['--', 'fix the bug']))); }
+  assert.strictEqual(parse([]).maxBudgetUsd, undefined, 'no flag, no budget');
+  assert.strictEqual(parse(['--budget', '5']).maxBudgetUsd, 5);
+  assert.strictEqual(parse(['--budget', '2.50']).maxBudgetUsd, 2.5);
+  // Each of these used to reach the run as "no dollar cap".
+  [['--budget', '0'], ['--budget', '0.00'], ['--budget', 'abc'], ['--budget', '5abc'], ['--budget', '-2'], ['--budget', '1e3'], ['--budget', ''], ['--budget']].forEach(function(args) {
+    var p = parse(args);
+    assert.match(p.error || '', /--budget needs a dollar amount above 0/, args.join(' '));
+    assert.strictEqual(p.task, undefined, 'nothing to dispatch');
+  });
+});

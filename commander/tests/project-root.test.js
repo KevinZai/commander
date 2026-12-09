@@ -17,6 +17,9 @@ process.env.CCC_CONFIG_DIR = path.join(tmp, 'config');
 process.env.HOME = tmp; // modules that still write ~/.claude/commander write the temp home
 process.env.USERPROFILE = tmp;
 delete process.env.CCC_TMUX_SESSION;
+// These builds are power-level and run with no terminal, where the cost gate refuses instead of asking
+// (CC-2257). The gate is not what this file tests, so it is off except in the one test that turns it on.
+process.env.CC_COST_GATE = 'off';
 
 // Codex #302 delta3 NH3: no credential may reach the real Linear API from this suite. Every
 // variable the integration reads is cleared, and any outbound request is recorded and refused,
@@ -160,6 +163,26 @@ test('headless build binds the session to the project root and sends that projec
   assert.ok(calls[0].task.indexOf('(' + dirA + ')') !== -1, 'project context names the same root as the cwd');
   var session = state.listSessions().find(function(s) { return /health endpoint/.test(s.task); });
   assert.strictEqual(session.projectDir, dirA);
+});
+
+// CC-2257: the menu's budget is picked for the person, so it never lifts the cost ceiling; with nobody to
+// ask, a build over the ceiling is refused and nothing claims to have been built.
+test('headless build over the cost ceiling dispatches nothing and says why', async function() {
+  state.updateState({ activeProject: { dir: dirA, name: 'project-a' }, user: { level: 'power' } });
+  var calls = stubDispatch();
+  delete process.env.CC_COST_GATE;
+  var out;
+  try {
+    out = await quietly(function() { return quietEngine().executeBuild('add a metrics endpoint'); });
+  } finally {
+    process.env.CC_COST_GATE = 'off';
+  }
+  assert.strictEqual(calls.length, 0, 'the build was not dispatched');
+  assert.match(out, /Not started: estimated cost \$[\d.]+-\$[\d.]+ .* is over your \$2 cost ceiling/);
+  assert.match(out, /The \$10 budget was picked for this run, not by you/);
+  assert.doesNotMatch(out, /BUILD COMPLETE|Claude is working/);
+  var session = state.listSessions().find(function(s) { return /metrics endpoint/.test(s.task); });
+  assert.strictEqual(session.outcome, 'cancelled', 'recorded as not run, not as a success or an error');
 });
 
 test('headless build with a missing imported project dispatches nothing', async function() {
