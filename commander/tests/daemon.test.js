@@ -334,4 +334,31 @@ describe('daemon stop verifies process identity', () => {
     assert.equal(daemon.writePidFile(pidFile).pid, process.pid);
     assert.ok(!fs.existsSync(lock));
   });
+
+  it('an owner whose identity cannot be read but may be alive keeps its lock and its PID file (Codex #341 round 5)', () => {
+    const me = liveIdentity(process.pid);
+    const lock = pidFile + '.lock';
+    const noIdentity = () => null; // `ps` failed or timed out
+    // The other starter is this test runner's parent process: alive, but its identity is unavailable.
+    const ownerLock = JSON.stringify({ pid: process.ppid, startTime: 'x', nonce: 'live-owner' });
+    fs.writeFileSync(lock, ownerLock);
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity }), /Another daemon is starting/);
+    assert.equal(fs.readFileSync(lock, 'utf8'), ownerLock, 'the lock is not reclaimed');
+    assert.ok(!fs.existsSync(pidFile), 'no PID file is published');
+    // Liveness unknown (we may not signal it) is not gone either.
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity, isAlive: () => true }), /Another daemon is starting/);
+    fs.rmSync(lock);
+
+    // The same rule for a stale-looking PID file: a live daemon whose identity cannot be read is not replaced.
+    const daemonRecord = JSON.stringify({ pid: process.ppid, startTime: 'proc:1', command: 'node daemon' });
+    fs.writeFileSync(pidFile, daemonRecord);
+    assert.deepEqual(daemon.startBlocker({ pidFile, identity: noIdentity }), { pid: process.ppid, reason: 'identity-unavailable' });
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity }), (e) => e.blocker && e.blocker.reason === 'identity-unavailable');
+    assert.equal(fs.readFileSync(pidFile, 'utf8'), daemonRecord);
+    // Gone (ESRCH), or a start time that positively differs, is still replaced.
+    assert.equal(daemon.startBlocker({ pidFile, identity: noIdentity, isAlive: () => false }), null);
+    assert.equal(daemon.startBlocker({ pidFile, identity: () => ({ startTime: 'proc:2', command: 'node daemon' }) }), null);
+    assert.equal(daemon.writePidFile(pidFile, { identity: noIdentity, isAlive: () => false }).pid, process.pid);
+    assert.equal(daemon.readPidFile(pidFile).startTime, me.startTime);
+  });
 });

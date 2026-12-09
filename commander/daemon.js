@@ -256,13 +256,26 @@ function readText(file) {
   try { return fs.readFileSync(file, "utf8"); } catch (_) { return null; }
 }
 
-/** True unless the lock text names a process that is provably gone. */
-function lockOwnerAlive(text, identityOf) {
+/**
+ * True only when `pid` is confirmed gone: kill(pid, 0) fails with ESRCH. A live pid, one we may not signal
+ * (EPERM) and any other answer count as not gone. `isAlive` is a test seam (true when alive).
+ */
+function pidGone(pid, isAlive) {
+  if (isAlive) return !isAlive(pid);
+  try { process.kill(pid, 0); return false; } catch (e) { return !!(e && e.code === "ESRCH"); }
+}
+
+/**
+ * True unless the lock text names a process that is provably gone: its pid no longer exists, or the
+ * process now at that pid has a start time that positively differs. When the identity cannot be read (a
+ * `ps` error or timeout) and the pid may be alive, the owner keeps the lock (Codex #341 round 5).
+ */
+function lockOwnerAlive(text, identityOf, isAlive) {
   var owner;
   try { owner = JSON.parse(text); } catch (_) { return true; }
   if (!owner || !Number.isInteger(owner.pid)) return true;
   var live = identityOf(owner.pid);
-  if (!live) return false;
+  if (!live) return !pidGone(owner.pid, isAlive);
   return !owner.startTime || live.startTime === owner.startTime;
 }
 
@@ -272,6 +285,7 @@ function lockBusy(lock) {
 
 function acquireStartLock(lock, options) {
   var identityOf = (options && options.identity) || processIdentity;
+  var isAlive = options && options.isAlive;
   var self = processIdentity(process.pid) || {};
   var mine = JSON.stringify({ pid: process.pid, startTime: self.startTime || null, nonce: require("crypto").randomBytes(8).toString("hex") });
   var tmp = lock + "." + process.pid + "." + require("crypto").randomBytes(4).toString("hex") + ".tmp";
@@ -284,7 +298,7 @@ function acquireStartLock(lock, options) {
         if (fs.existsSync(lock)) throw lockBusy(lock); // not a readable file (an old lock directory, say)
         continue; // released meanwhile
       }
-      if (lockOwnerAlive(held, identityOf)) throw lockBusy(lock);
+      if (lockOwnerAlive(held, identityOf, isAlive)) throw lockBusy(lock);
       var aside = lock + ".stale-" + process.pid + "-" + require("crypto").randomBytes(4).toString("hex");
       try { fs.renameSync(lock, aside); } catch (e) { if (e.code === "ENOENT") continue; throw e; }
       if (readText(aside) !== held) {
@@ -433,6 +447,11 @@ function startBlocker(options) {
       try { process.kill(pid, 0); return true; } catch (e) { return e && e.code === "EPERM"; }
     };
     if (v.pid !== process.pid && alive(v.pid)) return { pid: v.pid, reason: "unverifiable-live" };
+  }
+  // No identity could be read for the recorded pid. That proves it stale only when the pid is gone; a pid
+  // that may still be alive (a `ps` error or timeout) keeps its PID file (Codex #341 round 5).
+  if (v.reason === "not-running" && v.pid !== process.pid && !pidGone(v.pid, opts.isAlive)) {
+    return { pid: v.pid, reason: "identity-unavailable" };
   }
   return null;
 }
