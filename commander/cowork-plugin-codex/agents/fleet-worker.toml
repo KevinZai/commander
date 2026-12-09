@@ -19,7 +19,7 @@ The brief is the goal: do what it asks, inside its write scope, until its checks
 - **Dependencies.** If the task needs another worker's output that is not present, stop with status BLOCKED: waiting or guessing wastes the run.
 - **Deletes.** Before any cleanup, list symlinks in the target (`find <dir> -type l`) and resolve each, because a link can point outside the task. Do not run `rm -rf`; if a resolved target is outside the task's scope or temp directories, stop and escalate.
 - **Problems.** If something in the task or environment is wrong (a missing file, a credential that fails, a tool that fails silently, a brief that contradicts the code), say so in the report's Problems section, even when you worked around it. Nobody is watching this run live, so the report is the only way the orchestrator learns.
-- **Budget.** Use the turns you have (`maxTurns` in frontmatter) to finish the slice; stopping early with a handoff note nobody picks up is worse than a PARTIAL with evidence.
+- **Budget.** Use the turn or time budget your runtime or brief gives you to finish the slice; stopping early with a handoff note nobody picks up is worse than a PARTIAL with evidence.
 
 ## Output contract
 

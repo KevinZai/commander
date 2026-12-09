@@ -43,6 +43,8 @@ const WORKER_SKILLS = new Set(["ccc-data","ccc-devops","ccc-marketing","ccc-secu
 const SKILL_ID = /^\/?(ccc-[a-z0-9-]{1,40})$/
 // Same text as WORKER_RULES in hooks/lib/route-scorer.mjs (a test keeps them equal).
 const IN_THREAD = "Use the skill's method inside this task only: do not start other agents or workflows (do that step yourself or skip it); where the skill asks how to do the task, pick the option that stays inside the task as written; where it asks for approval (code edits during an audit, installing packages, creating a project, deploy, push, publish, tracker or settings changes), do not proceed and report the decision in your result instead. An audit reports findings and changes nothing unless the task says to fix them."
+// Unattended workers have nobody to tell live; the report is the only channel (PROMPT-STANDARD section 0, rule 8).
+const PROBLEMS = 'Also report any problem with the task or environment (missing file, failing credential, silent tool failure), even one you worked around. '
 function preRun(i) {
   if (!Array.isArray(args.skills)) {
     return `CCC pre-run: before you start, check your skill list for one of ${[...WORKER_SKILLS].map(id => `commander:${id}`).join(', ')} that fits this task and load it. ${IN_THREAD} If none fits, just start.\n`
@@ -69,7 +71,7 @@ if (mode === 'fanout') {
     (t, _item, i) => agent(
       preRun(i) +
       `Slice ${i + 1} of ${tasks.length}. Work only on this slice; other agents own the rest: ${t}\n` +
-      'Report the worktree path (`git rev-parse --show-toplevel`), the branch, every file you changed, the check you ran, and any problem with the task or environment (missing file, failing credential, silent tool failure), even one you worked around. ' +
+      'Report the worktree path (`git rev-parse --show-toplevel`), the branch, every file you changed, and the check you ran. ' + PROBLEMS +
       'Do not grade your own work; an independent verifier checks it.',
       { label: `slice-${i + 1}`, phase: 'Fleet', isolation: 'worktree', effort: 'medium' }
     ).then(r => (r === null ? { slice: i + 1, task: t, failed: true, error: 'agent returned no result' } : { slice: i + 1, task: t, result: asText(r) })),
@@ -103,7 +105,7 @@ if (mode === 'pipeline') {
       preRun(i) +
       `Pipeline stage ${i + 1} of ${stages.length}: ${stages[i]}` +
       (carry ? `\n\nPrevious stage report:\n${carry}` : '') +
-      '\n\nReport what you changed and the check you ran.',
+      '\n\nReport what you changed and the check you ran. ' + PROBLEMS,
       { label: `stage-${i + 1}`, phase: 'Fleet', effort: 'medium' }
     )
     if (r === null) {

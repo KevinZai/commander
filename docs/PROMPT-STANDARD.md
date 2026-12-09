@@ -27,7 +27,8 @@ before the shape rules in sections 1 to 4, and wins where they conflict.
    done criteria and send specific failures back, with a retry cap. No
    "double-check your work", "re-read each edit", per-step or per-tool-call
    reviewers, or repeat lookups: in the source benchmark a per-call reviewer
-   cost 89% more and a repeat-lookup ritual 23% more, with no accuracy gain.
+   cost 89% more and a repeat-lookup ritual 23% more, with no accuracy gain. This is about quality review only: safety checks (authorization, worktree
+   isolation, delete guards) still run before the action they guard.
 3. **Effort is a parameter, not wording.** Set `effort` (session `/effort`,
    Agent tool `effort`, agent frontmatter). No boosters (IMPORTANT, MUST,
    CRITICAL, ALWAYS, NEVER in capitals, "be extra careful"): they are an

@@ -81,7 +81,7 @@ Every executor's first command is `git rev-parse --show-toplevel`; it must equal
 A step's "done" does not advance the loop; its check does:
 
 - Mechanical condition: run the command yourself in the worktree and read the exit code. This is cheap, so every step that has one runs it.
-- Reading condition: no per-step reviewer agent, because per-step review raises cost without raising accuracy on current models (`docs/PROMPT-STANDARD.md` section 0). Spawn one fresh `Agent` (`haiku` or `sonnet`, `subagent_type: "Explore"`, prompted to refute and to default to refuted when unsure) only for a step whose output later steps build on and that no command can check, and once more on the finished loop against the plan's acceptance criteria.
+- Reading condition: no per-step reviewer agent, because per-step review raises cost without raising accuracy on current models (`docs/PROMPT-STANDARD.md` section 0). Spawn one fresh `Agent` (`haiku` or `sonnet`, `subagent_type: "Explore"`, prompted to refute and to default to refuted when unsure) only for a step whose output later steps build on and that no command can check, and once more on the finished loop against the plan's acceptance criteria, naming every reading-only step that advanced without its own check.
 
 On failure, retry that step once with the verifier's reason attached; on a second failure, stop the loop and report the step, the reason and the steps already done.
 
@@ -134,7 +134,7 @@ Run-it picker (step 4): 🟢 Run as planned / Edit the plan first (describe the 
 - Never plan and execute on the same expensive model; that is a one-shot prompt.
 - Never let the plan phase write or edit files.
 - Never switch the lead session's model; delegate capable work with an explicit `model`.
-- Never advance past a step without its independent verify.
+- Never advance past a step whose command check failed or whose required refuting agent (step 7) refuted it. Reading-only steps without such a check advance, and the final verifier checks each of them by name.
 - Never run a code-writing loop outside its worktree, and never merge, push or delete the loop branch or worktree; those need the user's explicit go-ahead.
 - On Codex: ask the tier question in plain text, and run steps with `codex exec -m <model> --cd <worktree>` (`gpt-6-luna` for guided, `gpt-6.2-sol` for assisted, `gpt-6.2-astra` for power) instead of `Agent`/`Workflow`.
 
