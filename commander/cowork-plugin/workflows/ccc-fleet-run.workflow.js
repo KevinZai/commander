@@ -69,7 +69,7 @@ if (mode === 'fanout') {
     (t, _item, i) => agent(
       preRun(i) +
       `Slice ${i + 1} of ${tasks.length}. Work only on this slice; other agents own the rest: ${t}\n` +
-      'Report the worktree path (`git rev-parse --show-toplevel`), the branch, every file you changed, and the check you ran. ' +
+      'Report the worktree path (`git rev-parse --show-toplevel`), the branch, every file you changed, the check you ran, and any problem with the task or environment (missing file, failing credential, silent tool failure), even one you worked around. ' +
       'Do not grade your own work; an independent verifier checks it.',
       { label: `slice-${i + 1}`, phase: 'Fleet', isolation: 'worktree', effort: 'medium' }
     ).then(r => (r === null ? { slice: i + 1, task: t, failed: true, error: 'agent returned no result' } : { slice: i + 1, task: t, result: asText(r) })),

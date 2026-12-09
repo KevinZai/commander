@@ -13,6 +13,7 @@ Ambient session rules for CC Commander. The lead session is a thin control plane
 | Recurring or unattended work | `/loop` locally, cloud scheduled tasks (formerly Routines) via `/schedule`, `/goal` for a verifiable stop condition (gate in fable-method Pillar 3) |
 
 - Opus 5.5 delegates readily. Delegate only large, independent, parallelizable work and keep spawn counts low; spawn overhead is real.
+- Delegation is a judgment call, never a mandate. One agent loading the right skill often beats a fixed team of specialist roles; split work by the context each part needs, not by an org chart (`docs/PROMPT-STANDARD.md` section 0).
 - Prefer `pipeline()` over barriers in workflow scripts so no stage idles waiting on the slowest sibling.
 - After you delegate a search, do not also run it yourself. Wait for the result.
 - Agents do the reading; you keep the decision.
@@ -49,4 +50,4 @@ Code Mode (Claude Code CLI, experimental; on when the session exposes the `REPL`
 - Without `REPL` (Desktop, Codex, Code Mode off), use the skill's normal path: one Bash call with every check guarded, or the plugin workflow. The output shape stays the same, so later steps do not branch.
 - Code Mode changes how calls are made, not what is allowed: permission prompts, hooks and the skill's read-only or write limits still apply.
 
-**Bottom line:** delegate the doing, keep the deciding.
+**Bottom line:** delegate what needs its own context, keep the deciding.

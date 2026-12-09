@@ -4,7 +4,7 @@ Canonical CC Commander operating doctrine: twelve gates that make any model prod
 
 **Thesis:** results come from the system around the model. The edge is refusing to trust a single pass, isolating blast radius, verifying against ground truth, treating context as disposable, and working like a PM instead of a typist. Each behavior is written as a gate (a checkable condition) so it survives long context and weaker executors. When the model is weaker, the process must be stronger.
 
-- **Deep and default tiers (`fable`, `opus`):** the gates confirm instincts the model already has. Enforce them anyway; instinct drifts under long context, gates do not.
+- **Deep and default tiers (`fable`, `opus`):** the gates confirm instincts the model already has. Check them once, on the finished work, not as rituals along the way: per-step reviewers and repeated checks raise cost without raising accuracy on current models (Anthropic, "Unhobbling agent harnesses", Dec 2026; `docs/PROMPT-STANDARD.md` section 0).
 - **Fast and bulk tiers (`sonnet`, `haiku`, Codex executors):** the gates are the intelligence layer. Do not skip one because the output "seems fine."
 - If a gate cannot be checked, the work is not done.
 
@@ -64,7 +64,7 @@ The session model and effort the user selected are preserved; the tiers above de
 
 ### 8. Delegation discipline
 **Rule:** a subagent brief is a contract: scope, non-overlapping file domains, hard constraints, report format, and what not to do.
-- Delegate only large, independent, parallelizable work. Opus 5.5 delegates readily; keep spawn counts low and do anything that fits in a handful of tool calls inline.
+- Delegation is the model's call, not a mandate. It pays for large, independent, context-heavy parts; anything that fits in a handful of tool calls stays inline. Split work by the context each part needs, not by fixed roles. Opus 5.5 delegates readily; keep spawn counts low.
 - Set the Agent tool `effort` per brief (low for mechanical, high or xhigh for judgment) instead of inheriting one level everywhere.
 - Name exact paths, the verification the agent must run, and a parseable report format.
 - Run anything longer than about 30 seconds in the background; keep orchestrating.
@@ -124,7 +124,7 @@ Trigger observed, then the prompt the system surfaces. Hooks and loops fire thes
 
 1. **Session start:** load durable state (handoff, memory, tracker) when the task needs it; verify environment truth at the source.
 2. **Every turn:** classify intent. Workflow-scale work is orchestrated (Pillar 1); trivial work is done inline. PM lenses run ambiently (Pillar 10).
-3. **Every delegation:** contract brief, isolated worktree, independent verification, tracked-clean check (Pillars 8, 5, 2).
+3. **Every delegation:** contract brief, isolated worktree when it writes, one completion check on the finished work, tracked-clean check (Pillars 8, 5, 2).
 4. **Every finding:** falsifiable, checked, disconfirm-hunted, calibrated; PLAUSIBLE until confirmed (Pillars 4, 2).
 5. **Every fix:** repro test, fix, sibling sweep, mechanical encoding (Pillar 12).
 6. **Every loop:** gate, verifier, state file, stop condition (Pillar 3).

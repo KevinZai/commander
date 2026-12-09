@@ -12,6 +12,56 @@ and over-comply with vague emphasis. Write for them.
 Facts (model ids, hook events, frontmatter keys) come from
 `docs/reference/platform-facts-2026-10.md`. Do not invent any.
 
+## 0. Get out of the model's way (unhobbling, Dec 2026)
+
+Source: Anthropic, "Unhobbling agent harnesses" (claude.dev/blog/unhobbling-agent-harnesses, 2026-12-08).
+Structure that helped older models now over-constrains Opus 5.5, Sonnet 5.5
+and Fable 5.2: it raises cost with no accuracy gain. Every rule below applies
+before the shape rules in sections 1 to 4, and wins where they conflict.
+
+1. **Goal, reason, done.** Give the goal, why it matters, and the completion
+   criteria. Prescribe steps only where their order or completeness matters
+   (a migration, a gate, an authorization point); otherwise state the outcome
+   and let the model choose the path.
+2. **One completion check, not rituals.** Verify finished work against the
+   done criteria and send specific failures back, with a retry cap. No
+   "double-check your work", "re-read each edit", per-step or per-tool-call
+   reviewers, or repeat lookups: in the source benchmark a per-call reviewer
+   cost 89% more and a repeat-lookup ritual 23% more, with no accuracy gain.
+3. **Effort is a parameter, not wording.** Set `effort` (session `/effort`,
+   Agent tool `effort`, agent frontmatter). No boosters (IMPORTANT, MUST,
+   CRITICAL, ALWAYS, NEVER in capitals, "be extra careful"): they are an
+   uncalibrated effort signal. Severity labels in an output format are data,
+   not boosters, and stay. If output looks shallow, raise effort before
+   adding instructions.
+4. **No reasoning scaffolds.** No "think step by step", `<brainstorm>` or
+   `<thinking>` tags, dedicated think tools, or "write out your reasoning
+   first": interleaved thinking replaced them, and on Opus 5.5 a request to
+   write out reasoning can be declined.
+5. **Delegation is the model's call.** Say when delegation pays (large,
+   independent, context-heavy parts) and let the model split work by the
+   context each part needs. No mandatory delegation ("always spawn", "must
+   use the X agent") and no fixed role pipelines that mirror an org chart:
+   a must-delegate line cost 55% more because both agents ran the same
+   lookups. Named agents stay available as options.
+6. **General tools first.** Prefer general tools with simple interfaces (shell,
+   SQL, the Skill tool). Keep a narrow tool only where it enforces a boundary
+   (permissions, secrets, a gate) or an eval shows it helps.
+7. **Real resource signals.** Show the real time or token limit the work must
+   plan around, and say whether to finish fast or to use the resources
+   available. No undersized budgets or artificial countdowns; keep hard caps
+   only as backstops. If the model stops early, name the kinds of stop to
+   avoid while keeping required approvals.
+8. **Unattended runs report problems.** A headless or fleet run gets a place to
+   report trouble with its task or environment (a missing file, a dead
+   credential, a tool that fails silently) and is told to use it.
+9. **Rules carry their when and why.** Every rule kept says when it applies and
+   why. Delete outdated rules instead of stacking exceptions on them.
+10. **Measure the change.** Before adopting a prompt or harness change, run the
+    evals before and after (`claude plugin eval`) and compare score and cost.
+    `/doctor prompt-audit` (run `claude update` first) and
+    `/commander:ccc-prompt-audit` check prompt surfaces against this section.
+
 ## 1. Shape of a skill
 
 ```markdown
@@ -44,13 +94,13 @@ Rules:
 1. **Frontmatter is the contract.** `name` equals the directory name. `description` is ≤ 300 characters, starts with the outcome, and ends with the trigger ("Use when …"). `allowed-tools` is a permission grant, not a tool list: every listed tool runs without a prompt during the turn the skill is invoked, workspace trust does not gate it, and unlisted tools stay callable under the user's permission settings. List only what must run unprompted, scoped where possible (`Bash(git status *)`); a skill Claude can invoke on its own (no `disable-model-invocation`) never grants bare `Bash`, `Write` or `Edit`. `model` and `effort` are not set in plugin skills (the session model is kept; a pin would switch the user's session model and effort for the rest of the turn); `model: inherit` only where explicit, and `commander/tests/skill-model-pins.test.js` enforces this. Agents keep `model` as an alias, never a dated or full id. The model-visible set is the 12 core skills plus every skill a visible skill dispatches through the Skill tool; every other plugin skill sets `disable-model-invocation: true` so the session-start listing fits its budget, and visible descriptions stay ≤ 150 characters (`npm run check:listing`). Hand off to a hidden skill by asking the user to type it (one sentence, e.g. "Ask the user to type `/ccc-x` (it is not invocable from here)"), never through the Skill tool; `npm run check:listing` fails a hand-off to a hidden skill that does not say "type" in the same sentence. Read-heavy audits may set `context: fork` + `agent:`; routers and reference skills never do.
 2. **Body under 400 lines** (hard platform limit is 500). Reference tables, long checklists and examples move to `references/*.md` beside the skill and are linked by relative path. The first 5,000 tokens must carry the whole operating procedure, because compaction re-attaches only that much.
 3. **Lead with the procedure, not the pitch.** No marketing paragraphs, no "Why this matters" essays, no competitor comparisons inside skills. One header line names the product; the rest is instruction.
-4. **Numbered steps with exact commands.** Each step says what to run (fenced command, with the plugin-root form `node "${CLAUDE_PLUGIN_ROOT}/…"` and the repo fallback where the skill needs a script), what output to look for, and what to do on failure. Never "run the tests" without naming the command.
+4. **Exact commands where a command is needed.** Number steps only where order matters (section 0, rule 1). A step that runs something says what to run (fenced command, with the plugin-root form `node "${CLAUDE_PLUGIN_ROOT}/…"` and the repo fallback where the skill needs a script), what output to look for, and what to do on failure. Never "run the tests" without naming the command.
 5. **Choices are AskUserQuestion pickers.** 2 to 4 options, the recommended one first and marked 🟢, each with a one-line consequence. `header` is at most 12 characters ("Memory", "More (2/3)"; branding goes in the question text). Options use only `label`, `description` and, where a visual comparison helps, `preview`; free text is built in, so never add `autocomplete`, `value` or a hand-made "Other". Never a typed-letter menu ("Reply A/B/C"), never a table pretending to be a menu.
 6. **Counts and versions are never literals.** Say "every plugin skill" or read `commander/contract.json`; never write "82 skills" or "v7.4.2" inside a skill body. Historical release notes belong in `CHANGELOG.md`, not in skills.
 7. **Models by role, not by nostalgia.** Name the tier (`fable`/`opus`/`sonnet`/`haiku`; Codex `gpt-6.2-astra`/`gpt-6.2-sol`/`gpt-6-sol`/`gpt-6-luna`) only where the skill actually routes work. State that the user's selected model is preserved unless they choose otherwise. No "Opus 5", "Fable 5", "GPT-5.6", "Sol/Terra", "Haiku 4.5" anywhere.
-8. **Verification before "done".** Every skill that changes state ends with the check it runs (test command, `git status`, curl of the live URL, `claude plugin validate`) and reports the actual result. A self-report is a claim; load-bearing claims get a fresh-context verifier (Commander Method pillar 2).
+8. **One check before "done".** Every skill that changes state ends with the completion check it runs (test command, `git status`, curl of the live URL, `claude plugin validate`) and reports the actual result. A self-report is a claim; load-bearing claims that no deterministic check covers get one fresh-context verifier on the finished work (Commander Method pillar 2), not a reviewer per step.
 9. **Authorization is explicit.** Publishing, deploying, posting, deleting, paying, pushing, and writing to trackers each need authorization in the current request or conversation. The skill says so once, in Guardrails, and asks with a picker at the exact moment, not at the start.
-10. **No persona theater.** No "You are a world-class…", no ALL-CAPS emphasis, no exclamation marks, no emoji outside the fixed semantic palette (🎯 💡 🚀 📊 💰 ✅ ❌ 🔄 ⏭️ ⏳ 🔒 🟢 🟡 🔴 ⚠️ 🎉 🏗️ 🔧 🧪 📝 🎨 🔐 🤖 🔬 🧠 📦 🌐 ⌨️). Instructions are imperative sentences.
+10. **No persona theater.** No "You are a world-class…", no ALL-CAPS emphasis or boosters (section 0, rule 3), no exclamation marks, no emoji outside the fixed semantic palette (🎯 💡 🚀 📊 💰 ✅ ❌ 🔄 ⏭️ ⏳ 🔒 🟢 🟡 🔴 ⚠️ 🎉 🏗️ 🔧 🧪 📝 🎨 🔐 🤖 🔬 🧠 📦 🌐 ⌨️). Instructions are imperative sentences.
 11. **Platform-current.** Where a skill touches a surface that changed, use the current primitive: Agent tool `effort`, `isolation: worktree`; Workflow tool and `/workflows`; `/effort ultracode`; Routines (`/schedule`) and `/loop`; Artifact tool (`publish`, `capabilities`, ArtifactData `db`, comments); `claude plugin validate --strict`, `claude plugin details`, `claude plugin eval`, `/doctor prompt-audit`; auto permission mode; Codex `exec --json`, `review --uncommitted`, `cloud exec`, `doctor --json`, `agents`, `plugin`, `remote-control`.
 12. **Privacy and portability.** No personal paths (`/Users/<name>`), hostnames, agent rosters, private services (OpenClaw, Hermes, Paperclip) or credentials. Only `claude-code` and `codex` are first-class sources. Anything optional (claude-mem, Linear, connectors) is described as opt-in and absent-by-default.
 13. **The Fable contract footer.** Every plugin SKILL.md ends with exactly one copy of this line, verbatim (the audit in `commander/tests/audit-fable-contract.test.js` pins the wording; `node scripts/add-fable-contract.js` re-adds a missing one and `--check` reports them):
@@ -108,6 +158,7 @@ The Codex plugin is generated by `scripts/build-codex.js`; never hand-edit `comm
 - [ ] No stale model name (grep: `Fable 5\b`, `Fable 5\.1`, `Opus 5\b`, `Sonnet 5\b`, `Haiku 4\.5`, `claude-fable-5\b`, `claude-fable-5-1`, `claude-opus-5\b`, `claude-sonnet-5\b`, `claude-haiku-4-5`, `GPT-5\.`, `gpt-5\.`, `Terra`, `\bSol\b` without `6.1`/`GPT-6`).
 - [ ] No count or version literal (`\b\d{2,3} (skills|agents|handlers|hooks)\b`, `v?7\.\d\.\d`).
 - [ ] No typed-letter menu, no marketing prose, no persona theater.
+- [ ] Section 0: no booster words (`\b(IMPORTANT|CRITICAL|MUST|ALWAYS|NEVER)\b` outside severity labels and code), no verification ritual (`double-check`, `re-read each`, per-step reviewer), no reasoning scaffold (`think step by step`, `<brainstorm>`), no mandatory delegation; unattended prompts have a problem-report slot.
 - [ ] Relative links and script paths resolve inside the repo.
 - [ ] No PII, private hostnames, personal paths, or private service names.
 - [ ] Every state-changing step names its verification command.

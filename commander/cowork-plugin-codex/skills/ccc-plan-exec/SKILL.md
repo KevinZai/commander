@@ -76,12 +76,12 @@ Every executor's first command is `git rev-parse --show-toplevel`; it must equal
 - A handful of steps: call `Agent` per step with the same `model` and `effort` choice.
 - Run steps sequentially when they touch the same files; run independent steps in parallel.
 
-### 7. Verify each step (verifier ≠ worker)
+### 7. Check steps, verify the result (verifier ≠ worker)
 
-A step's "done" does not advance the loop. A separate check does:
+A step's "done" does not advance the loop; its check does:
 
-- Mechanical condition: run the command yourself in the worktree and read the exit code.
-- Reading condition: a fresh `Agent` on `haiku` or `sonnet` with `subagent_type: "Explore"`, prompted to refute the step's claim and to default to refuted when unsure.
+- Mechanical condition: run the command yourself in the worktree and read the exit code. This is cheap, so every step that has one runs it.
+- Reading condition: no per-step reviewer agent, because per-step review raises cost without raising accuracy on current models (`docs/PROMPT-STANDARD.md` section 0). Spawn one fresh `Agent` (`haiku` or `sonnet`, `subagent_type: "Explore"`, prompted to refute and to default to refuted when unsure) only for a step whose output later steps build on and that no command can check, and once more on the finished loop against the plan's acceptance criteria.
 
 On failure, retry that step once with the verifier's reason attached; on a second failure, stop the loop and report the step, the reason and the steps already done.
 
@@ -99,7 +99,7 @@ Progress card while it runs:
 ```
 📊 Plan-exec running — N steps planned on <plan-model>, executing on <execute-model>.
 Steps flagged reasoning: high use the capable model; the rest stay cheap.
-Each step is verified before the next; a failure retries that step only.
+Each step's check runs before the next; a failure retries that step only.
 ```
 
 ## Decision points
