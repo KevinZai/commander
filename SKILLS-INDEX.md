@@ -71,7 +71,7 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `/ccc-onboard` | Contributor first-hour plan for the current repository: reads CLAUDE.md, BIBLE.md and package.json, checks required tools, asks the contributor's role, and… | on demand |
 | `/ccc-orchestrate` | Write a goal file, run it on a separate executor (Codex GPT-6 or a Sonnet subagent) in an isolated worktree, then verify every acceptance criterion. | on demand |
 | `/ccc-plan` | Turn an idea, bug or refactor into a reviewed plan and a sprint contract of acceptance criteria before coding. | visible |
-| `/ccc-plan-exec` | Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree… | on demand |
+| `/ccc-plan-exec` | Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree,… | on demand |
 | `/ccc-pr-comments` | Format agent-authored GitHub comments with a model attribution note and a direct style. | on demand |
 | `/ccc-prompt-fix` | Diagnose a prompt against the six prompt-quality patterns and return a tighter rewrite with the reason for each change, a 0-6 score, or the best matching… | on demand |
 | `/ccc-qa` | Pre-ship QA pass: runs unit, integration and E2E suites, coverage delta and a flaky-test audit. | visible |

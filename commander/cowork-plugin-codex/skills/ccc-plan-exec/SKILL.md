@@ -1,6 +1,6 @@
 ---
 name: ccc-plan-exec
-description: "Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree with an independent verifier. Use when work repeats one body over many items, or the user says plan-exec, write a loop, or types $ccc-plan-exec."
+description: "Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree, verified independently. Use when work repeats one body over many items, or the user says plan-exec, write a loop, or types $ccc-plan-exec."
 allowed-tools:
   - Read
   - Bash
@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 # $ccc-plan-exec — plan cheap, execute capable
 
-**CC Commander** · $ccc-plan-exec · a repeated job split into a cheap planning pass and capable per-step execution, each step verified before the next.
+**CC Commander** · $ccc-plan-exec · a repeated job split into a cheap planning pass and capable per-step execution, each step checked before the next and the finished loop verified independently.
 
 The cheap model decides the shape; the capable model does the thinking. This is `rules/workflow-first.md` applied to cost. Background and examples: [references/loops-vs-prompts.md](references/loops-vs-prompts.md).
 
@@ -99,7 +99,7 @@ Progress card while it runs:
 ```
 📊 Plan-exec running — N steps planned on <plan-model>, executing on <execute-model>.
 Steps flagged reasoning: high use the capable model; the rest stay cheap.
-Each step's check runs before the next; a failure retries that step only.
+Command checks run before the next step; reading-only steps are checked by the final verifier. A failure retries that step only.
 ```
 
 ## Decision points

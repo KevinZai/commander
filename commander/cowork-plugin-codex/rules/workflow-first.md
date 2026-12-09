@@ -16,7 +16,7 @@ Ambient session rules for CC Commander. The lead session is a thin control plane
 - Delegation is a judgment call, never a mandate. One agent loading the right skill often beats a fixed team of specialist roles; split work by the context each part needs, not by an org chart (`docs/PROMPT-STANDARD.md` section 0).
 - Prefer `pipeline()` over barriers in workflow scripts so no stage idles waiting on the slowest sibling.
 - After you delegate a search, do not also run it yourself. Wait for the result.
-- Agents do the reading; you keep the decision.
+- When you delegate a search, the agent does that reading and returns conclusions; you keep the decision.
 - `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` stays enabled where `/ccc-fleet` teams need it. Teammates coordinate through `SendMessage` inside the team; for unattended cross-session hand-offs, use the tracker's comments when one is configured.
 
 ## 2. Keep context slim
