@@ -29,7 +29,7 @@ On Codex, AskUserQuestion becomes a plain-text question with the same options an
 
 - Ask before writing any file in the home folder. Show the exact text first, then write only after a "Yes" on the picker.
 - Never overwrite an existing `~/.claude/CLAUDE.md`, skill or agent. Add to it, or pick a new name.
-- Never put a password, API key or token in CLAUDE.md, a skill or an agent, and never ask the person to paste one into the chat. Sign-ins happen in the browser window the tool opens; for a tool that needs a key, hand off to `/ccc-connect`.
+- Never put a password, API key or token in CLAUDE.md, a skill or an agent, and never ask the person to paste one into the chat. Sign-ins happen in the browser window the tool opens; for a tool that needs a key, ask the person to type `/ccc-connect` (it is not invocable from here).
 - One AskUserQuestion per decision, at most four options, with the recommended option first.
 - Each step teaches in at most three short sentences, then does the work together, then links to the ReadyIQ lesson for anyone who wants the longer version.
 
