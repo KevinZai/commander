@@ -251,6 +251,17 @@ describe("AC-4 rebundling replaces the data dir", () => {
     ]);
   });
 
+  it("bundles and verifies an entry written with a leading ./", async () => {
+    const repo = await fixtureRepo("repo-dot-slash", ["./skills/example/SKILL.md"], {
+      "skills/example/SKILL.md": "# example\n",
+    });
+    const out = path.join(sandbox, "out-dot-slash");
+    const m = await bundleCatalog({ repoRoot: repo, outDir: out });
+    assert.deepEqual(Object.keys(m.files), ["./skills/example/SKILL.md"]);
+    await verifyCatalog({ outDir: out });
+    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", "skills/example/SKILL.md"].sort());
+  });
+
   it("leaves the previous data dir untouched when bundling is refused", async () => {
     const ok = { "skills/ok/SKILL.md": "# ok\n" };
     const repo = await fixtureRepo("repo-refused", ["skills/ok/SKILL.md"], ok);

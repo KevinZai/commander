@@ -219,7 +219,13 @@ export async function verifyCatalog({ outDir = DEFAULT_DATA_DIR } = {}) {
   }
   // A file the manifest does not list (say, a skill retired from the registry
   // and left behind by an earlier bundle) must not ship in the image.
-  const known = new Set([...Object.keys(manifest.files), "registry.yaml", MANIFEST_NAME]);
+  // Registry paths may be written as `./skills/x/SKILL.md`; the walk reports
+  // `skills/x/SKILL.md`. Compare normalized forms of the paths that passed the
+  // safety check above (unsafe ones are already reported).
+  const known = new Set(["registry.yaml", MANIFEST_NAME]);
+  for (const relPath of Object.keys(manifest.files)) {
+    if (isSafeRegistryPath(relPath)) known.add(path.posix.normalize(relPath));
+  }
   const { files: present, other } = await walk(outDir);
   for (const relPath of present) if (!known.has(relPath)) problems.push(`not in the manifest: ${relPath}`);
   for (const relPath of other) problems.push(`not a regular file: ${relPath}`);
