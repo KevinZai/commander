@@ -3,7 +3,7 @@
 # CC Commander — One-Line Remote Installer
 # ============================================================================
 # Download the script from a release tag, read it, then run it:
-#   curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.9/install-remote.sh
+#   curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.0/install-remote.sh
 #   bash install-remote.sh
 #
 
@@ -47,7 +47,7 @@ REPO_URL="${CCC_REPO_URL:-https://github.com/KevinZai/commander.git}"
 INSTALL_DIR="${CCC_INSTALL_DIR:-$HOME/.cc-commander}"
 # The release this script ships with. scripts/bump-version.js rewrites it and
 # scripts/check-version-parity.js checks it against package.json.
-CCC_SHIPPED_REF="v8.1.9"
+CCC_SHIPPED_REF="v8.2.0"
 REF="${CCC_REF:-$CCC_SHIPPED_REF}"
 PINNED_COMMIT="${CCC_EXPECTED_COMMIT:-}"
 

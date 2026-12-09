@@ -38,7 +38,7 @@ Without CC Commander, Claude Code is a general-purpose assistant. With CC Comman
 Open your terminal and download the installer from a release tag, read it, then run it:
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.9/install-remote.sh
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.0/install-remote.sh
 less install-remote.sh        # read what it will do
 bash install-remote.sh
 ```

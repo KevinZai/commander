@@ -1,11 +1,11 @@
 ---
-title: "Upgrade to v8.1.9"
-description: "Upgrade an existing CC Commander plugin install to v8.1.9 in Claude Code Desktop, Claude Code CLI, or npm."
+title: "Upgrade to v8.2.0"
+description: "Upgrade an existing CC Commander plugin install to v8.2.0 in Claude Code Desktop, Claude Code CLI, or npm."
 ---
 
-# ⬆️ Upgrade to v8.1.9
+# ⬆️ Upgrade to v8.2.0
 
-You already have CC Commander installed? Here's how to pick up v8.1.9 with zero drama.
+You already have CC Commander installed? Here's how to pick up v8.2.0 with zero drama.
 
 <Warning>
   Third-party plugin marketplaces do **not** auto-refresh by default. If you
@@ -74,7 +74,7 @@ restart, and verifies the new version + hooks are actually live afterward.
 
 ```
 /plugin list | grep commander
-# should show the latest version (currently v8.1.9), Kevin Zicherman
+# should show the latest version (currently v8.2.0), Kevin Zicherman
 ```
 
 Or in a fresh Claude Code session:
@@ -91,7 +91,7 @@ The 8.1.7 release ships the safe installer to people installing from the latest 
 and cloud test/startup fixes. Every force-push form denied before is still denied.
 The table below includes the v8 platform changes for users upgrading from v7.
 
-| Surface | Before (v7.4.2) | Now (v8.1.9) |
+| Surface | Before (v7.4.2) | Now (v8.2.0) |
 |---------|-----------------|----------------------|
 | Plugin skills | 83 | 93 (new in v8.0: `/ccc-codex`; new in v8.1.5: nine tstack PR workflows) |
 | Agents | 22 specialist personas | 22, on model aliases (`fable`, `opus`, `sonnet`) |
@@ -110,8 +110,8 @@ Your `~/.claude/commander/` state files, knowledge base, and learned-skills dire
 ## CLI toolkit
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.9/install-remote.sh && bash install-remote.sh
-ccc --version   # should show the latest version (currently 8.1.9)
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.0/install-remote.sh && bash install-remote.sh
+ccc --version   # should show the latest version (currently 8.2.0)
 ```
 
 Re-run the post-install verify:
@@ -136,7 +136,7 @@ npm test
 Or the one-liner reinstall:
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.1.9/install-remote.sh && bash install-remote.sh
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.0/install-remote.sh && bash install-remote.sh
 ```
 
 ## Rollback
