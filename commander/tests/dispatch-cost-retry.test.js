@@ -617,6 +617,20 @@ describe('Codex #341 review findings', () => {
     assert.deepEqual(budgetsPassed(), ['0.5', '0.5', '3'], 'the run is capped at the ceiling, or at a lower budget');
   });
 
+  it('round 3 F1: retries of a resumed run share the caller\'s ceiling instead of resetting it', fakeCli, async () => {
+    process.env.FAKE_CLAUDE_MODE = 'rate-limit-always';
+    await quiet(() => assert.rejects(
+      dispatcher.dispatchAsync(null, { resume: 'sess-1', costCeiling: 3, stream: false, cwd: TMP }, { sleep: async () => {} }),
+      (e) => e.kind === 'rate-limit' && e.notRetried === 'budget-spent'
+    ));
+    assert.deepEqual(budgetsPassed(), ['3', '0.5'], '$2.50 spent of $3 leaves $0.50, then nothing');
+    fs.rmSync(LOG, { force: true });
+    process.env.FAKE_CLAUDE_MODE = 'rate-limit-then-ok';
+    const { value } = await quiet(() => dispatcher.dispatchAsync(null, { resume: 'sess-1', costCeiling: 3, stream: false, cwd: TMP }, { sleep: async () => {} }));
+    assert.equal(value.result, 'done');
+    assert.deepEqual(budgetsPassed(), ['3', '0.5']);
+  });
+
   it('F5: a numeric-string threshold is read as that amount, not replaced by $2', () => {
     setConfig({ costWarnThresholdUsd: 0.1, costBlockThresholdUsd: '0.25', costGateEnabled: true });
     const check = dispatcher.evaluateCostGate(task, { model: power.model, maxTurns: power.maxTurns });

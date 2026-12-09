@@ -9,10 +9,11 @@ var crypto = require("crypto");
 var QUEUE_DIR = path.join(os.homedir(), ".claude", "commander", "queue");
 // Kept beside the queue directory, not in it: write access to the queue files does not give this key.
 var KEY_FILE = path.join(os.homedir(), ".claude", "commander", "queue-signing.key");
-// The ids of signed tasks the daemon has claimed, one per line. Kept beside the key, outside the queue
-// directory, and written only by the daemon: resetting a queue file to "pending" does not make its task
-// runnable again (Codex #341 F3).
-var CONSUMED_FILE = path.join(os.homedir(), ".claude", "commander", "queue-consumed.txt");
+// One empty file per signed task the daemon has claimed, named by its id, in a private (700) directory.
+// Kept beside the key, outside the queue directory, and written only by the daemon: resetting a queue file
+// to "pending" does not make its task runnable again (Codex #341 F3). Each claim is an exclusive create, so
+// two daemons cannot both claim one task (Codex #341 round 3, F2).
+var CONSUMED_DIR = path.join(os.homedir(), ".claude", "commander", "queue-claimed");
 var SIGNATURE_VERSION = 1;
 
 function ensureDir() {
@@ -175,35 +176,48 @@ function runContext(item) {
 
 var LEDGER_FIX = "Check it, then move it aside to reset it (every task it lists may then be run again).";
 
-/** The ids in the consumed-task ledger. Throws when the ledger exists but cannot be trusted. */
-function consumedIds() {
+/** The claim directory, created private when missing. Throws when it exists but cannot be trusted. */
+function claimDir() {
   var stat = null;
-  try { stat = fs.lstatSync(CONSUMED_FILE); } catch (e) { if (e.code !== "ENOENT") throw e; }
-  if (!stat) return [];
-  assertPrivateFile(stat, "Queue ledger", CONSUMED_FILE, LEDGER_FIX);
-  return fs.readFileSync(CONSUMED_FILE, "utf8").split("\n").filter(Boolean);
+  try { stat = fs.lstatSync(CONSUMED_DIR); } catch (e) { if (e.code !== "ENOENT") throw e; }
+  if (!stat) {
+    fs.mkdirSync(path.dirname(CONSUMED_DIR), { recursive: true });
+    try { fs.mkdirSync(CONSUMED_DIR, { mode: 0o700 }); } catch (e) { if (e.code !== "EEXIST") throw e; }
+    stat = fs.lstatSync(CONSUMED_DIR);
+  }
+  if (!stat.isDirectory()) throw new Error("Queue ledger " + CONSUMED_DIR + " is not a directory. " + LEDGER_FIX);
+  if (process.platform !== "win32" && typeof process.getuid === "function"
+    && (stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0)) {
+    throw new Error("Queue ledger " + CONSUMED_DIR + " must be owned by you and open to nobody else (mode 700); it is mode "
+      + (stat.mode & 0o777).toString(8) + ", owner " + stat.uid + ". " + LEDGER_FIX);
+  }
+  return CONSUMED_DIR;
 }
 
 /**
  * Record that the daemon is running a signed item, before it starts. Throws, and the daemon then refuses
- * the item, when its id is already in the ledger (a finished or started task whose queue file was set back
- * to "pending", or a copy of it) or the ledger cannot be read or written. Claimed before the run, so a
- * daemon that dies mid-run does not run the task a second time either.
+ * the item, when its id was already claimed (a finished or started task whose queue file was set back to
+ * "pending", a copy of it, or the same task claimed by another daemon a moment earlier) or the ledger
+ * cannot be trusted or written. The claim is one exclusive create (O_EXCL), so it is decided once across
+ * processes. Claimed before the run, so a daemon that dies mid-run does not run the task again either.
  */
 function claim(item) {
   var label = "Task " + (item && item.id);
   if (!item || typeof item.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(item.id)) {
     throw new Error(label + " has an id that cannot be recorded. It was not run.");
   }
-  var seen;
-  try { seen = consumedIds(); } catch (e) {
-    throw new Error(label + " was not run: the record of tasks already run cannot be read. " + e.message);
+  var dir;
+  try { dir = claimDir(); } catch (e) {
+    throw new Error(label + " was not run: the record of tasks already run cannot be used. " + e.message);
   }
-  if (seen.indexOf(item.id) !== -1) {
-    throw new Error(label + " has already been run (it is in " + CONSUMED_FILE + "), so it was not run again. Queue it again to run it again.");
+  try {
+    fs.writeFileSync(path.join(dir, item.id), "", { flag: "wx", mode: 0o600 });
+  } catch (e) {
+    if (e.code === "EEXIST") {
+      throw new Error(label + " has already been run (it is claimed in " + dir + "), so it was not run again. Queue it again to run it again.");
+    }
+    throw new Error(label + " was not run: its claim could not be recorded. " + e.message);
   }
-  fs.mkdirSync(path.dirname(CONSUMED_FILE), { recursive: true });
-  fs.appendFileSync(CONSUMED_FILE, item.id + "\n", { mode: 0o600 });
 }
 
 /**
@@ -237,8 +251,15 @@ function updateStatus(id, status, extra) {
     throw new Error("Not a queue entry: " + JSON.stringify(id));
   }
   var fp = path.join(QUEUE_DIR, id + ".json");
-  if (!fs.existsSync(fp)) return null;
-  var item = JSON.parse(fs.readFileSync(fp, "utf8"));
+  // Only a regular file in the queue directory is an entry. It is read without following a link, and
+  // replaced by renaming a new file over it, so a link planted at the entry's name is never written
+  // through (Codex #341 round 3, F3).
+  var stat;
+  try { stat = fs.lstatSync(fp); } catch (e) { if (e.code === "ENOENT") return null; throw e; }
+  if (!stat.isFile()) throw new Error("Queue entry " + id + " is not a regular file; its status was not written.");
+  var fd = fs.openSync(fp, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+  var item;
+  try { item = JSON.parse(fs.readFileSync(fd, "utf8")); } finally { fs.closeSync(fd); }
   item.status = status;
   if (status === "running") item.started = new Date().toISOString();
   if (status === "done" || status === "failed") item.completed = new Date().toISOString();
@@ -247,7 +268,9 @@ function updateStatus(id, status, extra) {
     if (extra.cost) item.cost = extra.cost;
     if (extra.error) item.error = extra.error;
   }
-  fs.writeFileSync(fp, JSON.stringify(item, null, 2));
+  var tmp = path.join(QUEUE_DIR, "." + id + "." + process.pid + "." + crypto.randomBytes(4).toString("hex") + ".tmp");
+  fs.writeFileSync(tmp, JSON.stringify(item, null, 2), { flag: "wx", mode: 0o600 });
+  try { fs.renameSync(tmp, fp); } catch (e) { try { fs.unlinkSync(tmp); } catch (_) {} throw e; }
   return item;
 }
 
@@ -281,4 +304,4 @@ function clearDone() {
   return cleared;
 }
 
-module.exports = { addTask: addTask, runContext: runContext, defaultPermissionMode: defaultPermissionMode, PERMISSION_MODES: PERMISSION_MODES, KEY_FILE: KEY_FILE, CONSUMED_FILE: CONSUMED_FILE, claim: claim, getNext: getNext, updateStatus: updateStatus, listTasks: listTasks, clearDone: clearDone, QUEUE_DIR: QUEUE_DIR };
+module.exports = { addTask: addTask, runContext: runContext, defaultPermissionMode: defaultPermissionMode, PERMISSION_MODES: PERMISSION_MODES, KEY_FILE: KEY_FILE, CONSUMED_DIR: CONSUMED_DIR, claim: claim, getNext: getNext, updateStatus: updateStatus, listTasks: listTasks, clearDone: clearDone, QUEUE_DIR: QUEUE_DIR };

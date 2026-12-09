@@ -666,7 +666,7 @@ function dispatch(task, options) {
         if (code !== 0) {
           var failed = lastResult || parseResultJson(output);
           var detail = failureDetail(failed, options) || output.trim().split('\n').slice(-3).join(' ').slice(0, 300);
-          reject(runFailure('Claude Code exited with code ' + code + (detail ? ': ' + detail : ''), classifyCliFailure(failed, stderrTail), failed, ceilingInForce));
+          reject(runFailure('Claude Code exited with code ' + code + (detail ? ': ' + detail : ''), classifyCliFailure(failed, stderrTail), failed, ceilingInForce, maxBudgetUsd));
           return;
         }
         if (lastResult) {
@@ -716,7 +716,7 @@ function dispatch(task, options) {
     var failedSync = err.code ? null : parseResultJson(err.stdout);
     var stderrText = err.stderr ? err.stderr.toString() : '';
     var message = failureDetail(failedSync, options) || (stderrText ? stderrText.slice(0, 200) : err.message);
-    throw runFailure('Claude Code dispatch failed: ' + message, err.code ? 'fatal' : classifyCliFailure(failedSync, stderrText), failedSync, ceilingInForce);
+    throw runFailure('Claude Code dispatch failed: ' + message, err.code ? 'fatal' : classifyCliFailure(failedSync, stderrText), failedSync, ceilingInForce, maxBudgetUsd);
   }
 }
 
@@ -743,10 +743,13 @@ function resultCost(result) {
  * to keep one task inside one budget: `costUsd`, what the failed attempt reported spending (null when it
  * reported nothing), and `costCeiling`, the cost ceiling the task was started under.
  */
-function runFailure(message, kind, result, ceilingInForce) {
+function runFailure(message, kind, result, ceilingInForce, budgetCap) {
   var e = dispatchError(message, kind);
   e.costUsd = resultCost(result);
   e.costCeiling = ceilingInForce;
+  // The --max-budget-usd the attempt actually ran with: for a resumed run that is the caller's ceiling,
+  // which the options do not carry as a budget (Codex #341 round 3, F1).
+  e.budgetCap = typeof budgetCap === 'number' ? budgetCap : null;
   return e;
 }
 
@@ -899,12 +902,15 @@ function retryPlan(err, options, retries) {
     throw err;
   }
   var next = Object.assign({}, options);
-  if (options.maxBudgetUsd != null) {
+  // The cap the failed attempt ran under: the caller's budget, or else the one dispatch() applied (a
+  // resumed run's ceiling). Each attempt's spend comes off it, so retries cannot reset it.
+  var cap = options.maxBudgetUsd != null ? Number(options.maxBudgetUsd) : err.budgetCap;
+  if (typeof cap === 'number') {
     // Whole cents, rounded down; the epsilon keeps 7.5 - 7.49 at one cent instead of 0.99 of one.
-    var remaining = Math.floor((Number(options.maxBudgetUsd) - spent) * 100 + 1e-6) / 100;
+    var remaining = Math.floor((cap - spent) * 100 + 1e-6) / 100;
     if (!(remaining >= MIN_RETRY_BUDGET_USD)) {
       err.notRetried = 'budget-spent';
-      process.stderr.write('\n  ' + retry.label + '. Not retried: the failed attempt spent $' + spent.toFixed(2) + ' of the task\'s $' + options.maxBudgetUsd + ' budget, and nothing is left for another.\n');
+      process.stderr.write('\n  ' + retry.label + '. Not retried: the failed attempt spent $' + spent.toFixed(2) + ' of the task\'s $' + cap + ' budget, and nothing is left for another.\n');
       throw err;
     }
     next.maxBudgetUsd = remaining;

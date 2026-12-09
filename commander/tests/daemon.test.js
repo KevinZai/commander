@@ -291,4 +291,24 @@ describe('daemon stop verifies process identity', () => {
     assert.deepEqual(daemon.readPidFile(pidFile), { pid: process.pid, startTime: rec.startTime, command: rec.command, legacy: false });
     assert.equal(daemon.isRunning({ pidFile }), process.pid);
   });
+
+  it('writePidFile creates the file exclusively and never replaces a live daemon\'s (Codex #341 round 3, F2)', () => {
+    liveIdentity(process.pid);
+    const first = daemon.writePidFile(pidFile);
+    const held = fs.readFileSync(pidFile, 'utf8');
+    // A second starter that passed its own startBlocker() check before the file existed still loses.
+    assert.throws(() => daemon.writePidFile(pidFile), (e) => e.blocker && e.blocker.reason === 'running' && e.blocker.pid === first.pid);
+    assert.equal(fs.readFileSync(pidFile, 'utf8'), held);
+    assert.equal(fs.statSync(pidFile).mode & 0o777, 0o600);
+    assert.ok(!fs.existsSync(pidFile + '.lock'), 'the lock is released');
+    // A stale record (a process that is gone) is replaced.
+    fs.writeFileSync(pidFile, JSON.stringify({ pid: 999999, startTime: '1', command: 'gone' }));
+    assert.equal(daemon.writePidFile(pidFile, { identity: () => null }).pid, process.pid);
+    // While another starter holds the lock, nothing is written.
+    fs.rmSync(pidFile);
+    fs.mkdirSync(pidFile + '.lock');
+    assert.throws(() => daemon.writePidFile(pidFile), /Another daemon is starting/);
+    assert.ok(!fs.existsSync(pidFile));
+    fs.rmdirSync(pidFile + '.lock');
+  });
 });

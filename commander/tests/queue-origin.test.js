@@ -340,7 +340,7 @@ describe('a queued task cannot be redirected after it is queued', () => {
 });
 
 describe('Codex #341 review findings: the daemon queue', () => {
-  const CONSUMED = path.join(TMP, '.claude', 'commander', 'queue-consumed.txt');
+  const CONSUMED = path.join(TMP, '.claude', 'commander', 'queue-claimed');
   let origDispatchAsync;
   let origDispatch;
   let origUpdateStatus;
@@ -431,17 +431,16 @@ describe('Codex #341 review findings: the daemon queue', () => {
     assert.match(failureReason(item.id), /has already been run/);
     assert.equal(runs, 1);
     // The ledger lives outside the queue directory, private to the user.
-    assert.notEqual(path.dirname(queue.CONSUMED_FILE), QUEUE_DIR);
-    assert.equal(queue.CONSUMED_FILE, CONSUMED);
-    assert.ok(fs.readFileSync(CONSUMED, 'utf8').split('\n').includes(item.id));
-    if (process.platform !== 'win32') assert.equal(fs.statSync(CONSUMED).mode & 0o777, 0o600);
+    assert.notEqual(path.dirname(queue.CONSUMED_DIR), QUEUE_DIR);
+    assert.equal(queue.CONSUMED_DIR, CONSUMED);
+    assert.ok(fs.existsSync(path.join(CONSUMED, item.id)));
+    if (process.platform !== 'win32') assert.equal(fs.statSync(CONSUMED).mode & 0o777, 0o700);
   });
 
   it('F3: a ledger that is not private refuses to run anything', posix, async () => {
     queue.addTask('first', 1, { cwd: PROJECT, permissionMode: 'plan' });
-    fs.mkdirSync(path.dirname(CONSUMED), { recursive: true });
-    fs.appendFileSync(CONSUMED, '', { mode: 0o600 });
-    fs.chmodSync(CONSUMED, 0o666);
+    fs.mkdirSync(CONSUMED, { recursive: true, mode: 0o700 });
+    fs.chmodSync(CONSUMED, 0o777);
     let runs = 0;
     dispatcher.dispatchAsync = () => { runs++; return { result: 'ok', cost_usd: 0 }; };
     try {
@@ -449,7 +448,85 @@ describe('Codex #341 review findings: the daemon queue', () => {
       assert.equal(out.status, 'failed');
       assert.equal(runs, 0);
     } finally {
-      fs.chmodSync(CONSUMED, 0o600);
+      fs.chmodSync(CONSUMED, 0o700);
+    }
+  });
+
+  it('round 3 F2: a task is claimed once, by whichever claimer creates its claim first', async () => {
+    const item = queue.addTask('tidy the docs', 1, { cwd: PROJECT, permissionMode: 'plan' });
+    // Two daemons that both read the queue before either claimed: separate processes race the claim.
+    const script = "const q = require(" + JSON.stringify(path.join(__dirname, '..', 'queue')) + ");"
+      + "const item = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));"
+      + "try { q.claim(item); process.stdout.write('won'); } catch (e) { process.stdout.write('lost'); }";
+    const file = path.join(QUEUE_DIR, item.id + '.json');
+    const { spawn } = require('node:child_process');
+    const runs = await Promise.all(Array.from({ length: 8 }, () => new Promise((resolve) => {
+      const child = spawn(process.execPath, ['-e', script, file], { env: process.env });
+      let out = '';
+      child.stdout.on('data', (d) => { out += d; });
+      child.on('close', () => resolve(out));
+    })));
+    assert.equal(runs.filter((r) => r === 'won').length, 1, runs.join(','));
+    assert.equal(runs.filter((r) => r === 'lost').length, 7);
+    assert.throws(() => queue.claim(readItem(item.id)), /has already been run/);
+  });
+
+  it('round 3 F2: another daemon claiming between this one\'s check and its write still wins alone', () => {
+    const item = queue.addTask('tidy the docs again', 1, { cwd: PROJECT, permissionMode: 'plan' });
+    const file = path.join(QUEUE_DIR, item.id + '.json');
+    const script = "const q = require(" + JSON.stringify(path.join(__dirname, '..', 'queue')) + ");"
+      + "q.claim(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))); process.stdout.write('won');";
+    // The other daemon's claim lands at the last moment before this one records its own.
+    const realWrite = fs.writeFileSync;
+    const realAppend = fs.appendFileSync;
+    let raced = '';
+    function race(target) {
+      if (!raced && /queue-c/.test(String(target))) raced = spawnSync(process.execPath, ['-e', script, file], { env: process.env, encoding: 'utf8' }).stdout;
+    }
+    fs.writeFileSync = function (target) { race(target); return realWrite.apply(fs, arguments); };
+    fs.appendFileSync = function (target) { race(target); return realAppend.apply(fs, arguments); };
+    try {
+      assert.throws(() => queue.claim(readItem(item.id)), /has already been run/);
+    } finally {
+      fs.writeFileSync = realWrite;
+      fs.appendFileSync = realAppend;
+    }
+    assert.equal(raced, 'won');
+  });
+
+  it('round 3 F3: a status write never follows a link planted at the entry', posix, async () => {
+    const target = path.join(TMP, 'link-target-' + Date.now() + '.json');
+    const original = JSON.stringify({ id: 'outside', status: 'pending', note: 'not a queue file' });
+    fs.writeFileSync(target, original);
+    fs.mkdirSync(QUEUE_DIR, { recursive: true });
+    fs.symlinkSync(target, path.join(QUEUE_DIR, 'task-link.json'));
+    assert.throws(() => queue.updateStatus('task-link', 'failed', { error: 'x' }), /not a regular file/);
+    assert.equal(fs.readFileSync(target, 'utf8'), original, 'the link target is untouched');
+    // The daemon's refusal of that entry does not write through it either.
+    await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.equal(fs.readFileSync(target, 'utf8'), original);
+    fs.unlinkSync(path.join(QUEUE_DIR, 'task-link.json'));
+    // A normal entry is replaced whole, by rename, and no temporary file is left behind.
+    const item = queue.addTask('tidy the docs', 1, { cwd: PROJECT, permissionMode: 'plan' });
+    const before = fs.statSync(path.join(QUEUE_DIR, item.id + '.json')).ino;
+    queue.updateStatus(item.id, 'failed', { error: 'x' });
+    assert.notEqual(fs.statSync(path.join(QUEUE_DIR, item.id + '.json')).ino, before);
+    assert.equal(readItem(item.id).status, 'failed');
+    assert.equal(fs.statSync(path.join(QUEUE_DIR, item.id + '.json')).mode & 0o777, 0o600);
+    assert.deepEqual(fs.readdirSync(QUEUE_DIR).filter((f) => f.endsWith('.tmp')), []);
+  });
+
+  it('round 3 F4: a job whose running status cannot be written is not launched', async () => {
+    for (const fail of [() => null, () => { throw new Error('EACCES'); }]) {
+      fs.rmSync(QUEUE_DIR, { recursive: true, force: true });
+      daemon._resetForTests();
+      queue.addTask('tidy the docs', 1, { cwd: PROJECT, permissionMode: 'plan' });
+      let launched = 0;
+      dispatcher.dispatchAsync = () => { launched++; return { result: 'ok', cost_usd: 0 }; };
+      queue.updateStatus = (id, status, extra) => (status === 'running' ? fail() : origUpdateStatus.call(queue, id, status, extra));
+      const out = await quiet(() => daemon.tick({ budget: 15000 }));
+      assert.equal(out.status, 'unrecorded');
+      assert.equal(launched, 0);
     }
   });
 });

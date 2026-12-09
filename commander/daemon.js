@@ -194,7 +194,17 @@ function tick(config) {
   }
 
   log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60) + " (in " + where.cwd + ", permission mode " + where.permissionMode + ")");
-  queue.updateStatus(entry, "running");
+  // The job starts only once the queue holds "running" for it. An entry that vanished or cannot be written
+  // is not launched: the task is claimed, so it will not run later either (Codex #341 round 3, F4).
+  var marked = null;
+  try { marked = queue.updateStatus(entry, "running"); } catch (e) {
+    log("Queue: " + entry + " not started — its running status could not be written: " + e.message);
+    return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
+  }
+  if (!marked) {
+    log("Queue: " + entry + " not started — the queue entry is gone");
+    return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
+  }
   actions.push({ type: "queue", task: next });
   inFlight = next;
   return runJob(next).then(function (status) {
@@ -223,13 +233,43 @@ function runDream() {
 // { startTime, command } for a live pid, or null (commander/lib/process-identity.js, shared with the MCP store locks).
 var processIdentity = require('./lib/process-identity').processIdentity;
 
-function writePidFile(pidFile) {
+/**
+ * Create the PID file for this process, exclusively (O_EXCL), so the check that no daemon is running and
+ * the claim of the PID file are one step (Codex #341 round 3, F2). An existing file is replaced only when
+ * startBlocker() finds it stale; the replacement runs under a lock directory, so two starters cannot both
+ * clear the same stale file and both start. Throws (with `blocker` when a daemon holds it) otherwise.
+ * `options` are startBlocker's test seams.
+ */
+function writePidFile(pidFile, options) {
   pidFile = pidFile || PID_FILE;
   var identity = processIdentity(process.pid) || {};
   var record = { pid: process.pid, startTime: identity.startTime || null, command: identity.command || null };
+  var data = JSON.stringify(record);
   fs.mkdirSync(path.dirname(pidFile), { recursive: true });
-  fs.writeFileSync(pidFile, JSON.stringify(record));
-  return record;
+  var lock = pidFile + ".lock";
+  try { fs.mkdirSync(lock, { mode: 0o700 }); } catch (e) {
+    if (e.code !== "EEXIST") throw e;
+    throw new Error("Another daemon is starting (" + lock + " exists). If none is, remove that directory and start again.");
+  }
+  try {
+    try {
+      fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
+      return record;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    var blocker = startBlocker(Object.assign({}, options, { pidFile: pidFile }));
+    if (blocker) {
+      var err = new Error("Daemon already running (PID " + blocker.pid + ", " + blocker.reason + "); " + pidFile + " was left as it is.");
+      err.blocker = blocker;
+      throw err;
+    }
+    fs.unlinkSync(pidFile);
+    fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
+    return record;
+  } finally {
+    try { fs.rmdirSync(lock); } catch (_) {}
+  }
 }
 
 function readPidFile(pidFile) {
@@ -264,7 +304,12 @@ function verifyDaemon(options) {
 }
 
 function start(config) {
-  writePidFile();
+  try {
+    writePidFile();
+  } catch (e) {
+    process.stderr.write("  [daemon] Not started: " + e.message + "\n");
+    process.exit(1);
+  }
 
   log("=== CCC Daemon started (PID " + process.pid + ") ===");
   log("Tick interval: " + (config.interval / 1000) + "s | Budget: " + (config.budget / 1000) + "s | Dream: " + (config.dreamInterval / 60000) + "min");
