@@ -10,30 +10,30 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@icons-pack/react-simple-icons": "^13.16.0",
-    "@stripe/stripe-js": "^10.5.0",
-    "@supabase/supabase-js": "^2.120.0",
-    "@vercel/og": "^1.0.3",
+    "@icons-pack/react-simple-icons": "^13.13.0",
+    "@stripe/stripe-js": "^9.12.1",
+    "@supabase/supabase-js": "^2.105.4",
+    "@vercel/og": "^0.11.1",
     "@vercel/postgres": "^0.10.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "framer-motion": "^15.0.2",
-    "lucide-react": "^1.89.0",
-    "next": "^16.5.1",
+    "framer-motion": "^12.43.0",
+    "lucide-react": "^1.28.0",
+    "next": "^16.4.5",
     "next-auth": "5.0.0-beta.32",
-    "posthog-js": "^1.458.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "stripe": "^23.3.0",
-    "tailwind-merge": "^3.7.3"
+    "posthog-js": "^1.409.5",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "stripe": "^22.4.0",
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "postcss": "^8.5.34",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "@tailwindcss/postcss": "^4.2.4",
+    "@types/node": "^25.6.2",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "postcss": "^8.5.25",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3"
   }
 }
