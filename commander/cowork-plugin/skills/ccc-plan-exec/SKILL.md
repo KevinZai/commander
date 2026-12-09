@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 # /ccc-plan-exec — plan cheap, execute capable
 
-**CC Commander** · /ccc-plan-exec · a repeated job split into a cheap planning pass and capable per-step execution, each step checked before the next and the finished loop verified independently.
+**CC Commander** · /ccc-plan-exec · a repeated job split into a cheap planning pass and capable per-step execution, command checks between steps, and an independent verifier on the finished loop.
 
 The cheap model decides the shape; the capable model does the thinking. This is `rules/workflow-first.md` applied to cost. Background and examples: [references/loops-vs-prompts.md](references/loops-vs-prompts.md).
 

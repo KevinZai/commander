@@ -350,7 +350,7 @@
   {
     "id": "ccc-plan-exec",
     "name": "ccc-plan-exec",
-    "description": "Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree with an independent verifier. Use when work repeats one body over many items, or the user says plan-exec, write a loop, or types /ccc-plan-exec.",
+    "description": "Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree, verified independently. Use when work repeats one body over many items, or the user says plan-exec, write a loop, or types /ccc-plan-exec.",
     "command": "/ccc-plan-exec"
   },
   {
