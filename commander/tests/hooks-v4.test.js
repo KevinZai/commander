@@ -776,6 +776,62 @@ describe('secret-leak-guard.js', () => {
     }
   });
 
+  // CC-2259: the pattern ran case-insensitively, so "ac" + 32 hex inside any hex string was a "Twilio SID".
+  it('lets ordinary hex through: only AC + 32 lowercase hex standing alone is a Twilio SID', () => {
+    const hex32 = '0123456789abcdef0123456789abcdef';
+    const plain = {
+      'ac + 32 hex on its own (34 hex)': 'ac' + hex32,
+      'md5 followed by more hex (66 hex)': 'd41d8cd98f00b204e9800998ecf8427e' + 'ac' + hex32,
+      'sha512-length hex (128 hex)': ('7f' + 'ac' + hex32).repeat(3) + 'ac' + hex32.slice(0, 18),
+      'abbreviated object id run': 'deadbeefac' + hex32 + 'cafe',
+      'uppercase hex dump': 'AC' + hex32.toUpperCase(),
+      'mixed-case hex with a lowercase prefix': 'aC' + hex32,
+      'SID-shaped run inside a longer token': 'AC' + hex32 + 'ff',
+      'SID-shaped run after other characters of the same token': 'x9' + 'AC' + hex32,
+    };
+    for (const [what, hex] of Object.entries(plain)) {
+      const bash = runHook('secret-leak-guard.js', { tool_name: 'Bash', tool_input: { command: `echo ${hex} | xxd -r -p` } });
+      assert.equal(bash.parsed?.continue, true, what);
+      assert.notEqual(bash.parsed?.hookSpecificOutput?.permissionDecision, 'deny', what);
+      const write = runHook('secret-leak-guard.js', { tool_name: 'Write', tool_input: { file_path: '/tmp/sums.txt', content: `checksum: "${hex}"\n` } });
+      assert.equal(write.parsed?.continue, true, what);
+      assert.notEqual(write.parsed?.hookSpecificOutput?.permissionDecision, 'deny', what);
+    }
+  });
+
+  it('blocks a Twilio Account SID wherever it stands alone', () => {
+    const sid = 'AC' + '0123456789abcdef0123456789abcdef';
+    const hex = 'ac' + 'f'.repeat(32);
+    const texts = [
+      sid,
+      `TWILIO_ACCOUNT_SID=${sid}`,
+      `export TWILIO_ACCOUNT_SID="${sid}"`,
+      `curl https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
+      `account_sid_${sid}`,
+      `md5 ${hex} then ${sid}.`,
+    ];
+    for (const command of texts) {
+      const r = runHook('secret-leak-guard.js', { tool_name: 'Bash', tool_input: { command } });
+      assert.equal(r.parsed?.hookSpecificOutput?.permissionDecision, 'deny', command);
+      assert.match(r.parsed?.hookSpecificOutput?.permissionDecisionReason || '', /Twilio/, command);
+    }
+  });
+
+  it('checks a long run of SID-shaped hex in linear time', () => {
+    // One 204 KB token: every "AC" + 32 hex in it is followed by another letter, so none stands alone.
+    const blob = ('AC' + '0123456789abcdef0123456789abcdef').repeat(6000);
+    const t = Date.now();
+    const r = runHook('secret-leak-guard.js', { tool_name: 'Write', tool_input: { file_path: '/tmp/blob.txt', content: blob } });
+    assert.equal(r.parsed?.continue, true);
+    assert.notEqual(r.parsed?.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.ok(Date.now() - t < 2000, `took ${Date.now() - t} ms`);
+    const withSid = runHook('secret-leak-guard.js', {
+      tool_name: 'Write',
+      tool_input: { file_path: '/tmp/blob.txt', content: blob + '\n' + 'AC' + 'f'.repeat(32) + '\n' },
+    });
+    assert.equal(withSid.parsed?.hookSpecificOutput?.permissionDecision, 'deny');
+  });
+
   it('returns continue:true on malformed input', () => {
     const hookPath = path.join(HOOKS_DIR, 'secret-leak-guard.js');
     const result = spawnSync('node', [hookPath], {

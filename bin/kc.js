@@ -71,7 +71,7 @@ if (flags.includes('--help') || flags.includes('-h')) {
   console.log('  hold         Fleet pause control: hold set [--until ISO] [--reason T] | clear | show (--json)');
   console.log('  --template   Print the latest CLAUDE.md template (pipe to file)');
   console.log('  --daemon     Start persistent background daemon');
-  console.log('  --queue "task"  Add task to daemon queue');
+  console.log('  --queue "task"  Add task to daemon queue; it runs in this directory (--priority N, --permission-mode MODE)');
   console.log('  --queue-list Show pending daemon tasks');
   console.log('  --daemon-stop  Stop running daemon');
   console.log('  --ingest <url> Evaluate a GitHub repo for inclusion as vendor package');
@@ -863,8 +863,15 @@ if (flags.includes('--queue') && !flags.includes('--queue-list')) {
   if (!qtask || qtask.startsWith('--')) { console.error('Usage: ccc --queue "task description"'); process.exit(1); }
   var qpri = flags.includes('--priority') ? parseInt(flags[flags.indexOf('--priority') + 1]) : 3;
   var q = require(path.join(__dirname, '..', 'commander', 'queue'));
-  var item = q.addTask(qtask, qpri);
+  // The daemon runs the task in this directory with this permission mode, not in its own (CC-2258).
+  var qmode = flags.includes('--permission-mode') ? flags[flags.indexOf('--permission-mode') + 1] : undefined;
+  if (flags.includes('--permission-mode') && q.PERMISSION_MODES.indexOf(qmode) === -1) {
+    console.error('--permission-mode for a queued task must be one of: ' + q.PERMISSION_MODES.join(', '));
+    process.exit(1);
+  }
+  var item = q.addTask(qtask, qpri, { cwd: process.cwd(), permissionMode: qmode });
   console.log('Queued: ' + item.id + ' (priority ' + item.priority + ')');
+  console.log('  Runs in ' + item.cwd + ' with permission mode ' + item.permissionMode + '.');
   process.exit(0);
 }
 if (flags.includes('--queue-list')) {

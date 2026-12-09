@@ -288,12 +288,24 @@ function estimateDispatchCost(task, options) {
   };
 }
 
+/** A finite number above zero, or null. */
+function positiveNumber(value) {
+  var n = typeof value === 'number' ? value : parseFloat(value);
+  return isFinite(n) && n > 0 ? n : null;
+}
+
 /**
  * Check cost ceiling. Returns { allowed: bool, reason: string, estimate: object }.
  * Side effect: writes warning to stderr if warn threshold crossed.
+ *
+ * The ceiling is `costCeilingUsd` when the caller sets one. Otherwise it is the configured
+ * costBlockThresholdUsd, raised to the run's own budget when that is higher: a run started with
+ * --max-budget-usd cannot spend past that cap, so an estimate inside it is not refused. The default
+ * $2 threshold used to refuse every power-level build (Fable, 50+ turns, $10 budget) before it started
+ * (CC-2257).
  * @param {string} task
- * @param {object} options
- * @param {number} [costCeilingUsd] - Override from --cost-ceiling flag
+ * @param {{ model?: string, effort?: string, maxTurns?: number, maxBudgetUsd?: number }} options
+ * @param {number} [costCeilingUsd] - Explicit ceiling (dispatch option `costCeiling`)
  */
 function checkCostCeiling(task, options, costCeilingUsd) {
   var config = loadCostConfig();
@@ -303,7 +315,10 @@ function checkCostCeiling(task, options, costCeilingUsd) {
 
   var estimate = estimateDispatchCost(task, options);
   var warnThreshold = config.costWarnThresholdUsd;
-  var blockThreshold = costCeilingUsd != null ? costCeilingUsd : config.costBlockThresholdUsd;
+  var explicitCeiling = positiveNumber(costCeilingUsd);
+  var budget = positiveNumber(options && options.maxBudgetUsd);
+  var configured = positiveNumber(config.costBlockThresholdUsd) || 0;
+  var blockThreshold = explicitCeiling != null ? explicitCeiling : Math.max(configured, budget || 0);
 
   // Haiku dispatches always allowed (fast + cheap)
   if (estimate.modelKey === 'haiku') return { allowed: true, reason: 'haiku-fast', estimate: estimate };
@@ -311,11 +326,18 @@ function checkCostCeiling(task, options, costCeilingUsd) {
   if (estimate.estimateHigh < 0.10) return { allowed: true, reason: 'under-threshold', estimate: estimate };
 
   if (estimate.estimateHigh > blockThreshold) {
+    var configPath = 'commander/config.json';
+    try { configPath = require('./lib/lane').readable('config.json'); } catch (_e) {}
+    // Name only what changes the outcome: a caller's own ceiling beats both the budget and the config.
+    var howToRun = explicitCeiling != null
+      ? 'To run it, raise the costCeiling this dispatch was given, or set CC_COST_GATE=off to turn the gate off.'
+      : 'To run it, give the run a budget that covers the estimate (ccc --dispatch --budget ' + Math.ceil(estimate.estimateHigh) + ' -- "task"), '
+        + 'raise costBlockThresholdUsd in ' + configPath + ', or set CC_COST_GATE=off to turn the gate off.';
     return {
       allowed: false,
       reason: 'cost-ceiling-exceeded',
       estimate: estimate,
-      message: '\u{1F4B0} Estimated cost $' + estimate.estimateLow + '-' + estimate.estimateHigh + ' exceeds ceiling $' + blockThreshold + '. Use --cost-ceiling to raise or CC_COST_GATE=off to disable.',
+      message: '\u{1F4B0} Not started: estimated cost $' + estimate.estimateLow + '-$' + estimate.estimateHigh + ' (' + estimate.breakdown + ') is over the $' + blockThreshold + ' cost ceiling. ' + howToRun,
     };
   }
 
@@ -428,13 +450,14 @@ function dispatch(task, options) {
 
   // Cost-intelligence gate: warn/block before dispatching
   if (!resume && task) {
-    var costCheck = checkCostCeiling(task, { model: model || 'sonnet', effort: effort, maxTurns: maxTurns }, costCeiling);
+    var costCheck = checkCostCeiling(task, { model: model || 'sonnet', effort: effort, maxTurns: maxTurns, maxBudgetUsd: maxBudgetUsd }, costCeiling);
     if (!costCheck.allowed) {
+      var gateMessage = costCheck.message || 'Cost ceiling exceeded';
       if (sync) {
-        if (stream) return Promise.reject(new Error(costCheck.message || 'Cost ceiling exceeded'));
-        throw new Error(costCheck.message || 'Cost ceiling exceeded');
+        if (stream) return Promise.reject(dispatchError(gateMessage, 'cost-gate'));
+        throw dispatchError(gateMessage, 'cost-gate');
       }
-      return { error: costCheck.message || 'Cost ceiling exceeded' };
+      return { error: gateMessage, kind: 'cost-gate' };
     }
   }
 
@@ -554,14 +577,18 @@ function dispatch(task, options) {
         }
       });
 
+      var stderrTail = '';
       proc.stderr.on('data', function(chunk) {
-        process.stderr.write(chunk.toString());
+        var errText = chunk.toString();
+        stderrTail = (stderrTail + errText).slice(-STDERR_TAIL_CHARS);
+        process.stderr.write(errText);
       });
 
       proc.on('close', function(code) {
         if (code !== 0) {
-          var detail = output.trim().split('\n').slice(-3).join(' ').slice(0, 300);
-          reject(new Error('Claude Code exited with code ' + code + (detail ? ': ' + detail : '')));
+          var failed = lastResult || parseResultJson(output);
+          var detail = failureDetail(failed, options) || output.trim().split('\n').slice(-3).join(' ').slice(0, 300);
+          reject(dispatchError('Claude Code exited with code ' + code + (detail ? ': ' + detail : ''), classifyCliFailure(failed, stderrTail)));
           return;
         }
         if (lastResult) {
@@ -583,9 +610,9 @@ function dispatch(task, options) {
 
       proc.on('error', function(err) {
         if (err.code === 'ENOENT') {
-          reject(new Error('Claude Code CLI not found. Install it with: npm install -g @anthropic-ai/claude-code'));
+          reject(dispatchError('Claude Code CLI not found. Install it with: npm install -g @anthropic-ai/claude-code', 'cli-not-found'));
         } else {
-          reject(new Error('Claude Code dispatch failed: ' + err.message));
+          reject(dispatchError('Claude Code dispatch failed: ' + err.message, 'fatal'));
         }
       });
     });
@@ -605,10 +632,91 @@ function dispatch(task, options) {
     try { return JSON.parse(stdout); } catch (_e) { return { result: stdout.trim(), session_id: null, cost_usd: 0 }; }
   } catch (err) {
     try { childProcess.execSync('which claude', { encoding: 'utf8' }); }
-    catch (_e2) { throw new Error('Claude Code CLI not found. Install: npm i -g @anthropic-ai/claude-code'); }
-    var message = err.stderr ? err.stderr.toString().slice(0, 200) : err.message;
-    throw new Error('Claude Code dispatch failed: ' + message);
+    catch (_e2) { throw dispatchError('Claude Code CLI not found. Install: npm i -g @anthropic-ai/claude-code', 'cli-not-found'); }
+    // err.code is set when the process could not be run to completion (ETIMEDOUT is this dispatcher's own
+    // 10 minute limit, ENOBUFS its output cap): rerunning the whole task would hit the same wall.
+    var failedSync = err.code ? null : parseResultJson(err.stdout);
+    var stderrText = err.stderr ? err.stderr.toString() : '';
+    var message = failureDetail(failedSync, options) || (stderrText ? stderrText.slice(0, 200) : err.message);
+    throw dispatchError('Claude Code dispatch failed: ' + message, err.code ? 'fatal' : classifyCliFailure(failedSync, stderrText));
   }
+}
+
+// ─── Failure classification ───────────────────────────────────
+
+var STDERR_TAIL_CHARS = 4000;
+
+/** An Error carrying why the dispatch failed; retryPlan() reads `kind`. */
+function dispatchError(message, kind) {
+  var e = new Error(message);
+  e.kind = kind;
+  return e;
+}
+
+/** The CLI's result object from `--output-format json` output, or null. */
+function parseResultJson(stdout) {
+  var text = typeof stdout === 'string' ? stdout.trim() : '';
+  var start = text.lastIndexOf('\n{') + 1;
+  if (!text || text[start] !== '{') return null;
+  try {
+    var parsed = JSON.parse(text.slice(start));
+    var isResult = parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed.type === undefined || parsed.type === 'result');
+    return isResult ? parsed : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** The error text of a failed result: what the CLI reported, never the model's answer. */
+function resultErrorText(result) {
+  if (!result) return '';
+  var parts = [];
+  if (Array.isArray(result.errors)) parts = result.errors.filter(function(x) { return typeof x === 'string'; });
+  if (result.is_error && typeof result.result === 'string') parts.push(result.result);
+  return parts.join(' ');
+}
+
+/** A one-line reason for a failed result, or '' when the result says nothing useful. */
+function failureDetail(result, options) {
+  if (!result) return '';
+  if (result.subtype === 'error_max_turns') {
+    return 'stopped at the turn limit (' + ((options && options.maxTurns) || 30) + ' turns) before finishing. Raise --max-turns to give it more.';
+  }
+  if (result.subtype === 'error_max_budget_usd') {
+    var cap = options && options.maxBudgetUsd;
+    return 'stopped at its ' + (cap ? '$' + cap + ' ' : '') + 'budget before finishing. Raise it with --budget N on ccc --dispatch.';
+  }
+  return resultErrorText(result).replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
+// Transient failures only. Each pattern names the API's own error wording, and it is matched against
+// the CLI's error text and stderr, never the model's answer, so a task about "rate limiting" or one
+// that prints "context" cannot look like a retryable failure.
+var RATE_LIMIT_TEXT = /\bAPI Error: 429\b|\brate_limit_error\b/;
+var SERVER_TEXT = /\bAPI Error: (?:Repeated )?5\d\d\b|\boverloaded_error\b/;
+var NETWORK_TEXT = /\bAPI Error: Connection error\b|\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)\b|\bsocket hang up\b|\bfetch failed\b/;
+
+/**
+ * Why a `claude` run that exited non-zero failed: 'rate-limit', 'server' or 'network' (transient,
+ * retried), or 'max-turns', 'budget' or 'fatal' (not retried). The result's own fields decide when
+ * they are present (subtype, api_error_status); the error text is read only when they are not.
+ * @param {object|null} result - the CLI's result object, when one was printed
+ * @param {string} [stderr]
+ */
+function classifyCliFailure(result, stderr) {
+  if (result) {
+    if (result.subtype === 'error_max_turns') return 'max-turns';
+    if (result.subtype === 'error_max_budget_usd') return 'budget';
+    var status = Number(result.api_error_status);
+    if (status === 429) return 'rate-limit';
+    if (status >= 500 && status <= 599) return 'server';
+    if (status >= 400 && status <= 499) return 'fatal';
+  }
+  var text = resultErrorText(result) + '\n' + (typeof stderr === 'string' ? stderr.slice(-STDERR_TAIL_CHARS) : '');
+  if (RATE_LIMIT_TEXT.test(text)) return 'rate-limit';
+  if (SERVER_TEXT.test(text)) return 'server';
+  if (NETWORK_TEXT.test(text)) return 'network';
+  return 'fatal';
 }
 
 function isClaudeAvailable() {
@@ -620,29 +728,26 @@ function getClaudeVersion() {
 }
 
 var MAX_DISPATCH_RETRIES = 2;
-var RATE_LIMIT_WAIT_MS = 60000;
+// Kinds worth a second attempt, with the wait before it. Everything else fails once: a run that hit its
+// turn limit, its budget, a bad argument or a model error would fail the same way again, and a rerun
+// repeats (and bills) the whole task (CC-2257).
+var RETRYABLE = {
+  'rate-limit': { delayMs: 60000, label: 'Rate limited' },
+  'server': { delayMs: 30000, label: 'Claude API unavailable' },
+  'network': { delayMs: 5000, label: 'Network error' },
+};
 
 /**
- * Retry policy shared by dispatchWithRetry and dispatchAsync. Throws when the
- * error must not be retried; otherwise returns { delayMs, options } for the
- * next attempt.
+ * Retry policy shared by dispatchWithRetry and dispatchAsync. Throws the error
+ * unchanged when it must not be retried (any `kind` outside RETRYABLE, including
+ * an error with no kind); otherwise returns { delayMs, options } for the next attempt.
  */
 function retryPlan(err, options, retries) {
   options = options || {};
-  if (retries >= MAX_DISPATCH_RETRIES) throw err;
-  var msg = ((err && err.message) || '').toLowerCase();
-  if (msg.includes('budget') || msg.includes('cost')) throw new Error('Budget exceeded. Use --budget to increase. ' + err.message);
-  if (msg.includes('rate') || msg.includes('429') || msg.includes('limit')) {
-    process.stderr.write('\n  Rate limited. Waiting 60s...\n');
-    return { delayMs: RATE_LIMIT_WAIT_MS, options: options };
-  }
-  if (msg.includes('context') || msg.includes('compact') || msg.includes('thrash')) {
-    var reducedOptions = Object.assign({}, options, { maxTurns: Math.round((options.maxTurns || 30) * 0.6) });
-    process.stderr.write('\n  Context issue. Retrying with ' + reducedOptions.maxTurns + ' turns...\n');
-    return { delayMs: 0, options: reducedOptions };
-  }
-  process.stderr.write('\n  Dispatch failed, retrying (' + (retries + 1) + '/' + MAX_DISPATCH_RETRIES + ')...\n');
-  return { delayMs: 0, options: options };
+  var retry = err && Object.prototype.hasOwnProperty.call(RETRYABLE, err.kind) ? RETRYABLE[err.kind] : null;
+  if (!retry || retries >= MAX_DISPATCH_RETRIES) throw err;
+  process.stderr.write('\n  ' + retry.label + '. Waiting ' + (retry.delayMs / 1000) + 's, then retrying (' + (retries + 1) + '/' + MAX_DISPATCH_RETRIES + ')...\n');
+  return { delayMs: retry.delayMs, options: options };
 }
 
 /**
@@ -681,7 +786,7 @@ async function dispatchAsync(task, options, deps) {
     try {
       var result = await run(task, opts);
       if (result && typeof result === 'object' && result.error && result.result === undefined && !result.async) {
-        throw new Error(String(result.error));
+        throw dispatchError(String(result.error), result.kind);
       }
       return result;
     } catch (err) {
@@ -723,4 +828,4 @@ function childEnv(base) {
   return Object.assign({}, base, { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '70', CCC_HEADLESS: '1' });
 }
 
-module.exports = { childEnv: childEnv, dispatch: dispatch, dispatchWithRetry: dispatchWithRetry, dispatchAsync: dispatchAsync, retryPlan: retryPlan,scoreComplexity: scoreComplexity, estimateScope: estimateScope, isClaudeAvailable: isClaudeAvailable, getClaudeVersion: getClaudeVersion, generateSessionName: generateSessionName, getDefaultsForLevel: getDefaultsForLevel, estimateDispatchCost: estimateDispatchCost, selectModelForComplexity: selectModelForComplexity, MODEL_PRICING: MODEL_PRICING };
+module.exports = { childEnv: childEnv, dispatch: dispatch, dispatchWithRetry: dispatchWithRetry, dispatchAsync: dispatchAsync, retryPlan: retryPlan, classifyCliFailure: classifyCliFailure, checkCostCeiling: checkCostCeiling, scoreComplexity: scoreComplexity, estimateScope: estimateScope, isClaudeAvailable: isClaudeAvailable, getClaudeVersion: getClaudeVersion, generateSessionName: generateSessionName, getDefaultsForLevel: getDefaultsForLevel, estimateDispatchCost: estimateDispatchCost, selectModelForComplexity: selectModelForComplexity, MODEL_PRICING: MODEL_PRICING };

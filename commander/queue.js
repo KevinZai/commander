@@ -10,7 +10,30 @@ function ensureDir() {
   fs.mkdirSync(QUEUE_DIR, { recursive: true });
 }
 
-function addTask(task, priority) {
+// Permission modes a queued task may run with. A queued task runs later with nobody watching, so it
+// never gets more than the dispatcher's own default ("auto"); bypassPermissions is not accepted.
+var PERMISSION_MODES = ["plan", "default", "dontAsk", "acceptEdits", "auto"];
+
+/**
+ * The permission mode recorded when the queuer names none. A person at a terminal gets "auto", the
+ * same as `ccc --dispatch` from that directory. Inside a Claude Code session (CLAUDECODE is set) the
+ * session's own mode cannot be read and may be narrower than auto, so the task gets "default", where a
+ * headless run is refused anything that would need approval; the session passes a mode to allow more.
+ */
+function defaultPermissionMode(env) {
+  return (env || process.env).CLAUDECODE ? "default" : "auto";
+}
+
+/**
+ * Queue a task. `origin.cwd` is the directory it was queued from (default: this process's cwd) and
+ * `origin.permissionMode` the mode it may run with; the daemon runs the task there, with that mode.
+ */
+function addTask(task, priority, origin) {
+  origin = origin || {};
+  var permissionMode = origin.permissionMode == null ? defaultPermissionMode(origin.env) : origin.permissionMode;
+  if (PERMISSION_MODES.indexOf(permissionMode) === -1) {
+    throw new Error("Unknown permission mode for a queued task: " + String(permissionMode) + ". Use one of: " + PERMISSION_MODES.join(", "));
+  }
   ensureDir();
   priority = priority || 3;
   var id = "task-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
@@ -18,6 +41,8 @@ function addTask(task, priority) {
     id: id,
     task: task,
     priority: priority,
+    cwd: path.resolve(origin.cwd || process.cwd()),
+    permissionMode: permissionMode,
     status: "pending",
     created: new Date().toISOString(),
     started: null,
@@ -28,6 +53,22 @@ function addTask(task, priority) {
   };
   fs.writeFileSync(path.join(QUEUE_DIR, id + ".json"), JSON.stringify(item, null, 2));
   return item;
+}
+
+/**
+ * Where and how a queued item runs: { cwd, permissionMode } as recorded by addTask. Throws for an
+ * item that records neither (queued before CC-2258, or edited by hand): running it in the daemon's
+ * own directory, or with a mode nobody chose, is the fault this replaces.
+ */
+function runContext(item) {
+  var label = "Task " + (item && item.id);
+  if (!item || typeof item.cwd !== "string" || !path.isAbsolute(item.cwd)) {
+    throw new Error(label + " has no recorded working directory (it was queued by an older CC Commander). Queue it again from its project directory.");
+  }
+  if (PERMISSION_MODES.indexOf(item.permissionMode) === -1) {
+    throw new Error(label + " has no usable permission mode recorded (" + String(item.permissionMode) + "). Queue it again from its project directory.");
+  }
+  return { cwd: item.cwd, permissionMode: item.permissionMode };
 }
 
 function getNext() {
@@ -91,4 +132,4 @@ function clearDone() {
   return cleared;
 }
 
-module.exports = { addTask: addTask, getNext: getNext, updateStatus: updateStatus, listTasks: listTasks, clearDone: clearDone, QUEUE_DIR: QUEUE_DIR };
+module.exports = { addTask: addTask, runContext: runContext, defaultPermissionMode: defaultPermissionMode, PERMISSION_MODES: PERMISSION_MODES, getNext: getNext, updateStatus: updateStatus, listTasks: listTasks, clearDone: clearDone, QUEUE_DIR: QUEUE_DIR };

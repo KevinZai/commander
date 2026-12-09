@@ -153,19 +153,28 @@ describe('dispatcher.dispatchAsync', () => {
 
   it('turns a non-throwing { error } result into a rejection', async () => {
     await assert.rejects(
-      dispatcher.dispatchAsync('t', {}, { dispatch: () => ({ error: 'Estimated cost exceeds ceiling' }) }),
-      /Budget exceeded/
+      dispatcher.dispatchAsync('t', {}, { dispatch: () => ({ error: 'Estimated cost exceeds ceiling', kind: 'cost-gate' }) }),
+      (e) => e.message === 'Estimated cost exceeds ceiling' && e.kind === 'cost-gate'
     );
   });
 
-  it('retries a synchronous throw, then rejects once', async () => {
+  it('rejects a synchronous throw once, without rerunning the task', async () => {
+    let calls = 0;
+    await assert.rejects(
+      dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw new Error('boom'); }, sleep: async () => {} }),
+      /boom/
+    );
+    assert.equal(calls, 1);
+  });
+
+  it('retries a transient failure, then rejects once', async () => {
     let calls = 0;
     const origWrite = process.stderr.write;
     process.stderr.write = () => true;
     try {
       await assert.rejects(
-        dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw new Error('boom'); }, sleep: async () => {} }),
-        /boom/
+        dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw Object.assign(new Error('overloaded'), { kind: 'server' }); }, sleep: async () => {} }),
+        /overloaded/
       );
     } finally {
       process.stderr.write = origWrite;

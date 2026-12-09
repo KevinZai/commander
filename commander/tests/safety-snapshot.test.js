@@ -437,6 +437,14 @@ test('redact: Google API keys are redacted (pattern library is wired in)', () =>
   assert.ok(!out.includes(FAKE_GOOGLE_KEY), 'AIza key must not survive redaction');
 });
 
+test('redact: a Twilio Account SID is redacted, ordinary hex is not (CC-2259)', () => {
+  const sid = 'AC' + '0123456789abcdef0123456789abcdef';
+  const hex = '7f' + 'ac' + '0123456789abcdef0123456789abcdef' + '99';
+  const out = redact(`sid ${sid} for build ${hex}`);
+  assert.ok(!out.includes(sid), 'SID must not survive redaction');
+  assert.ok(out.includes(hex), 'a hex string is not a SID');
+});
+
 test('redactedSample: home-dir username is folded out of display samples', () => {
   const out = redactedSample('ENOENT: /Users/somebody/clawd/projects/x/file.txt missing');
   assert.ok(!out.includes('/Users/somebody'), 'username must not reach a published sample');

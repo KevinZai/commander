@@ -253,7 +253,7 @@ Switch your entire workflow persona with one command. Each mode adjusts behavior
 |---------|-------------|
 | `ccc --daemon` | Start background daemon |
 | `ccc --daemon-stop` | Stop running daemon |
-| `ccc --queue "task"` | Add task to queue |
+| `ccc --queue "task"` | Add task to queue; the daemon runs it in the directory you queued it from (`--priority N`, `--permission-mode MODE`) |
 | `ccc --queue-list` | Show pending tasks |
 
 ### Intelligence Layer

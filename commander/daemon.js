@@ -68,12 +68,17 @@ function runJob(job) {
 
   return Promise.resolve()
     .then(function () {
+      // The task runs where it was queued, with the permission mode recorded then, never in the daemon's
+      // own directory with a mode of the daemon's choosing (CC-2258). A job that records neither fails.
+      var where = queue.runContext(job);
       return dispatcher.dispatchAsync(job.task, {
         model: "opus",
         maxTurns: 30,
         maxBudgetUsd: 5,
         bare: true,
         stream: false,
+        cwd: where.cwd,
+        permissionMode: where.permissionMode,
       });
     })
     .then(function (result) {
@@ -145,7 +150,7 @@ function tick(config) {
     return Promise.resolve({ actions: actions, job: null, status: null });
   }
 
-  log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60));
+  log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60) + " (in " + (next.cwd || "no recorded directory") + ", permission mode " + (next.permissionMode || "none recorded") + ")");
   queue.updateStatus(next.id, "running");
   actions.push({ type: "queue", task: next });
   inFlight = next;
