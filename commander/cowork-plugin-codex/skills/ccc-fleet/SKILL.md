@@ -120,6 +120,7 @@ The same workflow runs from the prompt as `/commander:ccc-fleet-run`; inspect ru
 - Each prompt names the non-overlapping file domain, the check command to run, "do not push, do not force, do not merge", and the report shape: files changed, check run and result, worktree path, branch.
 - Naming: worker branches are `feat/fleet-<slug>-<n>` (or `feat/<task-slug>` for a single background agent) and worktrees live at `.claude/worktrees/<branch-slug>`; the Workflow runtime and `isolation: "worktree"` create their own paths, so only the fallback dispatch applies these names.
 - Background agents get a time budget: 60 minutes by default, or the number the user names. State it in the prompt ("stop and report at the budget, even if unfinished") and in the plan echo.
+- Give each brief the goal, why it matters, and the done criteria, not a step script (`docs/PROMPT-STANDARD.md` section 0). State the real limits (time budget, turns) and whether to finish fast or use them, and ask for a "Problems with the task or environment" line in the report, because nobody watches a worker live.
 
 Per pattern:
 

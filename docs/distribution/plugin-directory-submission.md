@@ -106,7 +106,7 @@ Evidence: the mirror was built to a scratch directory with `node scripts/build-d
 
 | Item | State | Evidence |
 |---|---|---|
-| Pin every `npx`/`uvx` package to an exact version | done | `@upstash/context7-mcp@4.3.0`, `@modelcontextprotocol/server-sequential-thinking@1.0.0`. Expected: held for a reviewer ("Runs a pinned npx or uvx package"), not rejected. |
+| Pin every `npx`/`uvx` package to an exact version | done | `@upstash/context7-mcp@4.9.8`, `@modelcontextprotocol/server-sequential-thinking@1.0.0`. Expected: held for a reviewer ("Runs a pinned npx or uvx package"), not rejected. |
 | No registry config (`.npmrc`, `bunfig.toml`, `uv.toml`) | done | None in the mirror. |
 | No real credentials in any file; secrets via `userConfig` with `sensitive: true` | done | Regex scan on 2026-12-02 of the mirror built from this branch found no key literals; the portal scan is the final word. `lib/secret-patterns.json` contains key-shaped regexes by design; explain it in the notes. |
 | No ambient credential read and sent to a server | done | README: no credentials are read; telemetry carries an anonymous id, hook and skill names, timings. |

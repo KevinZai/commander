@@ -4,7 +4,7 @@ description: "CC Commander Hub — interactive menu derived from adventure JSON 
 
 # /ccc — CC Commander Hub
 
-When activated, ALWAYS start by displaying this ASCII banner:
+When activated, start by displaying this ASCII banner:
 
 ```
  ██████╗ ██████╗ ██████╗
@@ -240,13 +240,11 @@ Respond: "Done. Type /ccc anytime to return." No further output.
 
 ## Proactive Intelligence Protocol
 
-After EVERY action (build, review, skill browse, stats check, etc.), you MUST:
+After an action (build, review, skill browse, stats check), work out the logical next step from what was just done and the project state, then:
 
-1. **Analyze context** — What was just done? What's the project state? What's the logical next step?
-2. **Suggest 3-4 next actions** via AskUserQuestion with these options:
-   - The most logical next step based on context (marked "Recommended")
-   - 1-2 related follow-up actions
-   - "Something else — I'll tell you what I need" (always last, always present)
+- **Clear, reversible next step inside the user's ask** (run the tests after a build, write the regression test after a fix): do it and say what you did. Waiting for a click here only slows the user down.
+- **A real choice** (several sensible directions, or a step that changes the goal): ask once with AskUserQuestion, 2-4 options, the recommended one first with a one-line reason. "Something else" is built in.
+- **Irreversible or outward-facing step** (deploy, publish, push, tracker write, delete): ask at that moment, every time, because the user may not see it until later.
 
 ### Intelligence Triggers
 
@@ -265,7 +263,7 @@ After EVERY action (build, review, skill browse, stats check, etc.), you MUST:
 
 ### Skill Recommendation Format
 
-When suggesting a CCC skill, always use this exact format:
+When suggesting a CCC skill, use this format:
 
 > I recommend the **[skill-name]** skill here because [specific reason based on current context].
 
@@ -276,12 +274,12 @@ Then include it as an AskUserQuestion option:
 
 ### Override Protocol
 
-The user can ALWAYS:
+The user can at any time:
 - Pick "Something else" to type any instruction
 - Say "skip" or "just do it" to bypass suggestions
 - Say "auto" to let CCC pick the next 3 actions automatically
 
-Never proceed without asking. Never assume. Always present options.
+Ask before irreversible or outward-facing steps and before choices that change the goal; otherwise act on the clear next step and report it.
 
 ---
 
@@ -320,7 +318,7 @@ When `/ccc` is called with arguments, skip the menu and route directly:
 
 ## Nested Sub-Menu Pattern
 
-Every sub-menu MUST follow this pattern:
+Every sub-menu follows this pattern:
 
 1. **Show context header** — What section are we in? What's the current state?
 2. **Recommend the best option** — Mark one choice as "(Recommended)" with a reason

@@ -1,6 +1,6 @@
 ---
 name: ccc-plan-exec
-description: "Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree with an independent verifier. Use when work repeats one body over many items, or the user says plan-exec, write a loop, or types $ccc-plan-exec."
+description: "Plan cheap, execute capable: a fast model drafts the loop (steps, per-step body, verify condition), a capable model runs each step in an isolated worktree, verified independently. Use when work repeats one body over many items, or the user says plan-exec, write a loop, or types $ccc-plan-exec."
 allowed-tools:
   - Read
   - Bash
@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 # $ccc-plan-exec — plan cheap, execute capable
 
-**CC Commander** · $ccc-plan-exec · a repeated job split into a cheap planning pass and capable per-step execution, each step verified before the next.
+**CC Commander** · $ccc-plan-exec · a repeated job split into a cheap planning pass and capable per-step execution, command checks between steps, and an independent verifier on the finished loop.
 
 The cheap model decides the shape; the capable model does the thinking. This is `rules/workflow-first.md` applied to cost. Background and examples: [references/loops-vs-prompts.md](references/loops-vs-prompts.md).
 
@@ -76,12 +76,12 @@ Every executor's first command is `git rev-parse --show-toplevel`; it must equal
 - A handful of steps: call `Agent` per step with the same `model` and `effort` choice.
 - Run steps sequentially when they touch the same files; run independent steps in parallel.
 
-### 7. Verify each step (verifier ≠ worker)
+### 7. Check steps, verify the result (verifier ≠ worker)
 
-A step's "done" does not advance the loop. A separate check does:
+A step's "done" does not advance the loop; its check does:
 
-- Mechanical condition: run the command yourself in the worktree and read the exit code.
-- Reading condition: a fresh `Agent` on `haiku` or `sonnet` with `subagent_type: "Explore"`, prompted to refute the step's claim and to default to refuted when unsure.
+- Mechanical condition: run the command yourself in the worktree and read the exit code. This is cheap, so every step that has one runs it.
+- Reading condition: no per-step reviewer agent, because per-step review raises cost without raising accuracy on current models (`docs/PROMPT-STANDARD.md` section 0). Spawn one fresh `Agent` (`haiku` or `sonnet`, `subagent_type: "Explore"`, prompted to refute and to default to refuted when unsure) only for a step whose output later steps build on and that no command can check, and once more on the finished loop against the plan's acceptance criteria, naming every reading-only step that advanced without its own check.
 
 On failure, retry that step once with the verifier's reason attached; on a second failure, stop the loop and report the step, the reason and the steps already done.
 
@@ -99,7 +99,7 @@ Progress card while it runs:
 ```
 📊 Plan-exec running — N steps planned on <plan-model>, executing on <execute-model>.
 Steps flagged reasoning: high use the capable model; the rest stay cheap.
-Each step is verified before the next; a failure retries that step only.
+Command checks run before the next step; reading-only steps are checked by the final verifier. A failure retries that step only.
 ```
 
 ## Decision points
@@ -134,7 +134,7 @@ Run-it picker (step 4): 🟢 Run as planned / Edit the plan first (describe the 
 - Never plan and execute on the same expensive model; that is a one-shot prompt.
 - Never let the plan phase write or edit files.
 - Never switch the lead session's model; delegate capable work with an explicit `model`.
-- Never advance past a step without its independent verify.
+- Never advance past a step whose command check failed or whose required refuting agent (step 7) refuted it. Reading-only steps without such a check advance, and the final verifier checks each of them by name.
 - Never run a code-writing loop outside its worktree, and never merge, push or delete the loop branch or worktree; those need the user's explicit go-ahead.
 - On Codex: ask the tier question in plain text, and run steps with `codex exec -m <model> --cd <worktree>` (`gpt-6-luna` for guided, `gpt-6.2-sol` for assisted, `gpt-6.2-astra` for power) instead of `Agent`/`Workflow`.
 
