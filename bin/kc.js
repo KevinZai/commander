@@ -869,7 +869,13 @@ if (flags.includes('--queue') && !flags.includes('--queue-list')) {
     console.error('--permission-mode for a queued task must be one of: ' + q.PERMISSION_MODES.join(', '));
     process.exit(1);
   }
-  var item = q.addTask(qtask, qpri, { cwd: process.cwd(), permissionMode: qmode });
+  var item;
+  try {
+    item = q.addTask(qtask, qpri, { cwd: process.cwd(), permissionMode: qmode });
+  } catch (queueErr) {
+    console.error('Not queued: ' + queueErr.message);
+    process.exit(1);
+  }
   console.log('Queued: ' + item.id + ' (priority ' + item.priority + ')');
   console.log('  Runs in ' + item.cwd + ' with permission mode ' + item.permissionMode + '.');
   process.exit(0);
@@ -906,7 +912,15 @@ if (flags.includes('--dispatch')) {
   if (dreq.error) { console.error(dreq.error); process.exit(1); }
   var jm = dreq.json;
   var d = require(path.join(__dirname,'..','commander','dispatcher'));
-  var result = d.dispatch(dreq.task, { agent: dreq.agent, model: dreq.model, maxTurns: dreq.maxTurns, maxBudgetUsd: dreq.maxBudgetUsd, cwd: dreq.cwd, bare: true, stream: false });
+  // A --budget is this person's own go-ahead for that spend, so it may lift the configured cost ceiling (budgetFromCaller).
+  var result;
+  try {
+    result = d.dispatch(dreq.task, { agent: dreq.agent, model: dreq.model, maxTurns: dreq.maxTurns, maxBudgetUsd: dreq.maxBudgetUsd, budgetFromCaller: dreq.maxBudgetUsd !== undefined, cwd: dreq.cwd, bare: true, stream: false });
+  } catch (dispatchErr) {
+    // A refusal (cost gate, bad option) or a failed run: one readable line, not a stack trace.
+    if (jm) console.log(JSON.stringify({ error: dispatchErr.message })); else console.error('Error: ' + dispatchErr.message);
+    process.exit(1);
+  }
   if (result && typeof result.then === 'function') {
     result
       .then(function(r) { if (jm) console.log(JSON.stringify(r)); else console.log(r.result || 'Done'); process.exit(0); })

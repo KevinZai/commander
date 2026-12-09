@@ -69,7 +69,9 @@ function runJob(job) {
   return Promise.resolve()
     .then(function () {
       // The task runs where it was queued, with the permission mode recorded then, never in the daemon's
-      // own directory with a mode of the daemon's choosing (CC-2258). A job that records neither fails.
+      // own directory with a mode of the daemon's choosing (CC-2258). runContext() checks the item's
+      // signature and that the directory is still the same one; tick() ran the same check before claiming
+      // the job, and this one covers the moment of dispatch and callers that skip tick().
       var where = queue.runContext(job);
       return dispatcher.dispatchAsync(job.task, {
         model: "opus",
@@ -150,7 +152,22 @@ function tick(config) {
     return Promise.resolve({ actions: actions, job: null, status: null });
   }
 
-  log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60) + " (in " + (next.cwd || "no recorded directory") + ", permission mode " + (next.permissionMode || "none recorded") + ")");
+  // Verified before the job is claimed: an item whose task, directory or permission mode cannot be shown
+  // to be what was queued is failed here and never marked running.
+  var where;
+  try {
+    where = queue.runContext(next);
+  } catch (e) {
+    var refused = { error: e.message };
+    log("Queue: " + next.id + " refused — " + e.message);
+    if (!recordTerminal(next.id, "failed", refused)) {
+      unrecorded = { id: next.id, status: "failed", extra: refused };
+      return Promise.resolve({ actions: actions, job: next, status: "unrecorded" });
+    }
+    return Promise.resolve({ actions: actions, job: next, status: "failed" });
+  }
+
+  log("Queue: processing " + next.id + " — " + String(next.task).slice(0, 60) + " (in " + where.cwd + ", permission mode " + where.permissionMode + ")");
   queue.updateStatus(next.id, "running");
   actions.push({ type: "queue", task: next });
   inFlight = next;

@@ -430,6 +430,18 @@ class KitCommander {
     await this.ask('\n  Press Enter...');
   }
 
+  // Simple mode's cost gate (CC-2257): the dispatch options to build with, or null when the build must not
+  // start. The menu has no flag to pass and its budget is picked for the person, so a build whose estimate
+  // is over the operator's cost ceiling is asked about; with no terminal to ask in, it is refused.
+  async costApprovedOptions(d, task, options) {
+    var decision = await require('./lib/cost-confirm').confirmCost(d, task, options, {
+      interactive: !!(process.stdin.isTTY && process.stdout.isTTY),
+      select: tui.select,
+      write: function(text) { process.stdout.write(text); },
+    });
+    return decision.proceed ? decision.options : null;
+  }
+
   // opts.projectDir: run in that stored root (a session's binding) instead of the active project.
   async executeBuild(task, opts) {
     var currentState = state.loadState();
@@ -555,24 +567,28 @@ class KitCommander {
           state.completeSession(session.id, 'error');
         }
       } else {
-        // Simple mode: run headless with streaming output
-        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
-        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
-        var dispatchP = d.dispatchWithRetry(dispatchTask, {
+        // Simple mode: run headless with streaming output. A build over the cost ceiling is asked about first.
+        var buildOptions = await this.costApprovedOptions(d, dispatchTask, {
           stream: true, maxTurns: defaults.maxTurns, effort: defaults.effort,
           model: defaults.model, maxBudgetUsd: defaults.maxBudgetUsd,
           fallbackModel: "sonnet", bare: false,
           name: d.generateSessionName(fullTask), systemPrompt: sysPrompt,
           cwd: root.dir
         });
+        var notStarted = !buildOptions;
+        if (notStarted) { state.completeSession(session.id, 'cancelled'); } else {
+        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
+        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
+        var dispatchP = d.dispatchWithRetry(dispatchTask, buildOptions);
         var result = await cancellableDispatch(dispatchP, fullTask.slice(0, 60));
         if (result.cancelled) { state.completeSession(session.id, 'cancelled'); } else {
         state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
         state.completeSession(session.id, 'success');
         }
         try { var knowledge2 = require("./knowledge"); knowledge2.extractAndStore(state.getSession(session.id) || {task:fullTask,cost:0}, result.result || ""); } catch(_e) {}
+        }
       }
-      if (!inSplitMode()) {
+      if (!inSplitMode() && !notStarted) {
         // Only show completion UI in simple mode (split mode: Claude handles it in right pane)
         try {
           var linearDone = require("./integrations/linear");
@@ -647,24 +663,28 @@ class KitCommander {
           state.completeSession(session.id, 'error');
         }
       } else {
-        // Simple mode: run headless with streaming output
-        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
-        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
-        var dispatchP = d.dispatchWithRetry(dispatchTask, {
+        // Simple mode: run headless with streaming output. A build over the cost ceiling is asked about first.
+        var buildOptions = await this.costApprovedOptions(d, dispatchTask, {
           stream: true, maxTurns: defaults.maxTurns, effort: defaults.effort,
           model: defaults.model, maxBudgetUsd: defaults.maxBudgetUsd,
           fallbackModel: "sonnet", bare: false,
           name: d.generateSessionName(fullTask), systemPrompt: sysPrompt,
           cwd: root.dir
         });
+        var notStarted = !buildOptions;
+        if (notStarted) { state.completeSession(session.id, 'cancelled'); } else {
+        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
+        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
+        var dispatchP = d.dispatchWithRetry(dispatchTask, buildOptions);
         var result = await cancellableDispatch(dispatchP, fullTask.slice(0, 60));
         if (result.cancelled) { state.completeSession(session.id, 'cancelled'); } else {
         state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
         state.completeSession(session.id, 'success');
         }
         try { var knowledge2 = require("./knowledge"); knowledge2.extractAndStore(state.getSession(session.id) || {task:fullTask,cost:0}, result.result || ""); } catch(_e) {}
+        }
       }
-      if (!inSplitMode()) {
+      if (!inSplitMode() && !notStarted) {
         try { var linearDone = require("./integrations/linear"); var doneSession = state.getSession(session.id); if (doneSession) linearDone.syncSession(doneSession, "success").catch(function(){}); } catch(_e) { try { require('./error-logger').log(_e, 'linear-issue-done'); } catch(_) {} }
         tmuxStatus('BUILD COMPLETE');
         try { require('fs').writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'COMPLETE: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}

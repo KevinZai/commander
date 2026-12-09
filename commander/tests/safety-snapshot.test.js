@@ -439,9 +439,11 @@ test('redact: Google API keys are redacted (pattern library is wired in)', () =>
 
 test('redact: a Twilio Account SID is redacted, ordinary hex is not (CC-2259)', () => {
   const sid = 'AC' + '0123456789abcdef0123456789abcdef';
+  const upperSid = 'AC' + '0123456789ABCDEF0123456789ABCDEF';
   const hex = '7f' + 'ac' + '0123456789abcdef0123456789abcdef' + '99';
-  const out = redact(`sid ${sid} for build ${hex}`);
+  const out = redact(`sid ${sid} or ${upperSid} for build ${hex}`);
   assert.ok(!out.includes(sid), 'SID must not survive redaction');
+  assert.ok(!out.includes(upperSid), 'an uppercase-hex SID must not survive redaction');
   assert.ok(out.includes(hex), 'a hex string is not a SID');
 });
 

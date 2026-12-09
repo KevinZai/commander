@@ -173,7 +173,7 @@ describe('dispatcher.dispatchAsync', () => {
     process.stderr.write = () => true;
     try {
       await assert.rejects(
-        dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw Object.assign(new Error('overloaded'), { kind: 'server' }); }, sleep: async () => {} }),
+        dispatcher.dispatchAsync('t', {}, { dispatch: () => { calls++; throw Object.assign(new Error('overloaded'), { kind: 'server', costUsd: 0 }); }, sleep: async () => {} }),
         /overloaded/
       );
     } finally {
