@@ -13,6 +13,8 @@ Hosted MCP server for CC Commander v4.0 Beta. Serves MCP tools with auth, rate l
 - `POST /v1/events` — opt-in plugin/CLI telemetry (no auth; see below)
 - `GET /metrics` — Prometheus counters (Bearer `METRICS_AUTH_TOKEN` when set)
 
+Request bodies are capped before they are read or parsed: 64 KB on `/v1/events`, 1 MB on `/v1/call`, `/mcp` and `/webhooks/stripe`. A larger body gets `413` with `{"error": "Payload exceeds <n> byte limit"}`.
+
 ### Telemetry (`POST /v1/events`)
 
 The plugin and CLI post here only when the user opts in (`CCC_TELEMETRY=1` or `"telemetry": true`). The server validates each batch (event-name allowlist, max 50 events, 50 KB, 100 batches/hour per anon device ID), scrubs sensitive property keys, then acknowledges and **discards** the events. There is no telemetry table and nothing is forwarded to a third party; the server has no analytics SDK. Only two process-lifetime counters survive, `commander_telemetry_batches_total` and `commander_telemetry_events_discarded_total` on `/metrics`, plus one log line per batch with those counts (no device ID, no properties). The rate limiter holds the anon device ID in memory for up to one hour.

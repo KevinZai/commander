@@ -22,6 +22,7 @@ import { Hono } from "hono";
 import Stripe from "stripe";
 import { db } from "../db/client.js";
 import { logger } from "../lib/logger.js";
+import { DEFAULT_BODY_LIMIT_BYTES, jsonBodyLimit } from "../middleware/body-limit.js";
 import type { AccountTier } from "../lib/paywall.js";
 
 // ─── Env (read at call time — see PAYWALL.md) ──────────────────────────────
@@ -125,7 +126,7 @@ export function createStripeWebhookApp(overrides?: Partial<StripeWebhookDeps>): 
   const deps: StripeWebhookDeps = { ...defaultDeps(), ...overrides };
   const app = new Hono();
 
-  app.post("/", async (c) => {
+  app.post("/", jsonBodyLimit(DEFAULT_BODY_LIMIT_BYTES), async (c) => {
     const secret = webhookSecret();
     if (!secret) {
       // Dark: plumbing exists but is unconfigured — refuse loudly, never 200.

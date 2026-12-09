@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { logger } from "./logger.js";
+import { isSafeRegistryPath, readRegistryFile } from "./registry-path.js";
 
 // Walk up from apps/mcp-server-cloud/src/lib/ → repo root
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../");
@@ -17,6 +18,13 @@ const AGENTS_DIR = path.join(ROOT, "commander/cowork-plugin/agents");
 // Fallback for containerized deployment: bundled data/ dir
 const BUNDLED_DATA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../data");
 const BUNDLED_REGISTRY_PATH = path.join(BUNDLED_DATA_DIR, "registry.yaml");
+
+// The directory registry `path:` entries are relative to. In a checkout that is
+// the repo root. The container image has no repo and ROOT resolves to "/" there,
+// so the only directory it may serve registry files from is the bundled data dir.
+function registryContentRoot(): string {
+  return existsSync(REGISTRY_PATH) ? ROOT : BUNDLED_DATA_DIR;
+}
 
 export type SkillEntry = {
   id: string;
@@ -61,8 +69,10 @@ let state: RegistryState = {
   uptimeStart: Date.now(),
 };
 
-// Parse minimal YAML subset (key: value, list items with -)
-function parseYamlRegistry(raw: string): SkillEntry[] {
+// Parse minimal YAML subset (key: value, list items with -).
+// Entries whose `path:` could leave the registry root are dropped here, so an
+// unsafe path is never listed, echoed into an install hint, or read.
+export function parseYamlRegistry(raw: string): SkillEntry[] {
   const skills: SkillEntry[] = [];
   const lines = raw.split("\n");
   let current: Partial<SkillEntry> | null = null;
@@ -85,7 +95,20 @@ function parseYamlRegistry(raw: string): SkillEntry[] {
     }
   }
   if (current?.id) skills.push(current as SkillEntry);
-  return skills;
+
+  const rejected: string[] = [];
+  const safe = skills.filter((skill) => {
+    if (skill.path === "" || isSafeRegistryPath(skill.path)) return true;
+    rejected.push(skill.id);
+    return false;
+  });
+  if (rejected.length > 0) {
+    logger.warn(
+      { count: rejected.length, ids: rejected.slice(0, 20) },
+      "Registry entries dropped: path is absolute or contains '..'"
+    );
+  }
+  return safe;
 }
 
 async function loadSkillDescriptions(skills: SkillEntry[]): Promise<SkillEntry[]> {
@@ -94,22 +117,18 @@ async function loadSkillDescriptions(skills: SkillEntry[]): Promise<SkillEntry[]
   const enriched = await Promise.all(
     skills.map(async (skill) => {
       if (skill.description && !skill.description.startsWith("name:")) return skill;
-      const skillMdPath = path.join(ROOT, skill.path);
-      try {
-        const content = await readFile(skillMdPath, "utf8");
-        const lines = content.split("\n");
-        let description = "";
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed && !trimmed.startsWith("#") && !trimmed.startsWith("---") && !trimmed.startsWith("**")) {
-            description = trimmed.slice(0, 150);
-            break;
-          }
+      const content = await readRegistryFile(registryContentRoot(), skill.path);
+      if (content === null) return skill;
+      const lines = content.split("\n");
+      let description = "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed && !trimmed.startsWith("#") && !trimmed.startsWith("---") && !trimmed.startsWith("**")) {
+          description = trimmed.slice(0, 150);
+          break;
         }
-        return { ...skill, description: description || skill.name };
-      } catch {
-        return skill;
       }
+      return { ...skill, description: description || skill.name };
     })
   );
   return enriched;
@@ -239,12 +258,7 @@ export function getRegistryState() {
 export async function getSkillContent(skillId: string): Promise<string | null> {
   const skill = state.skills.find((s) => s.id === skillId || s.name === skillId);
   if (!skill?.path) return null;
-  const fullPath = path.join(ROOT, skill.path);
-  try {
-    return await readFile(fullPath, "utf8");
-  } catch {
-    return null;
-  }
+  return readRegistryFile(registryContentRoot(), skill.path);
 }
 
 export async function getAgentContent(agentName: string): Promise<string | null> {
