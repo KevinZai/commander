@@ -902,9 +902,10 @@ function retryPlan(err, options, retries) {
     throw err;
   }
   var next = Object.assign({}, options);
-  // The cap the failed attempt ran under: the caller's budget, or else the one dispatch() applied (a
-  // resumed run's ceiling). Each attempt's spend comes off it, so retries cannot reset it.
-  var cap = options.maxBudgetUsd != null ? Number(options.maxBudgetUsd) : err.budgetCap;
+  // The cap the failed attempt actually ran under, as dispatch() recorded it (for a resumed run, the lower
+  // of its budget and the caller's ceiling); the requested budget only when no cap was recorded. Each
+  // attempt's spend comes off that, so retries cannot reset it (Codex #341 rounds 3 and 4, F1).
+  var cap = typeof err.budgetCap === 'number' ? err.budgetCap : (options.maxBudgetUsd != null ? Number(options.maxBudgetUsd) : null);
   if (typeof cap === 'number') {
     // Whole cents, rounded down; the epsilon keeps 7.5 - 7.49 at one cent instead of 0.99 of one.
     var remaining = Math.floor((cap - spent) * 100 + 1e-6) / 100;

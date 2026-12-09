@@ -311,4 +311,27 @@ describe('daemon stop verifies process identity', () => {
     assert.ok(!fs.existsSync(pidFile));
     fs.rmdirSync(pidFile + '.lock');
   });
+
+  it('a start lock left by a starter that died is reclaimed; a live owner\'s is not (Codex #341 round 4, F3)', () => {
+    const me = liveIdentity(process.pid);
+    const lock = pidFile + '.lock';
+    // Killed right after taking the lock: no PID file, a lock naming a process that is gone.
+    fs.writeFileSync(lock, JSON.stringify({ pid: 999999, startTime: '1', nonce: 'dead' }));
+    const rec = daemon.writePidFile(pidFile, { identity: (pid) => (pid === 999999 ? null : me) });
+    assert.equal(rec.pid, process.pid);
+    assert.equal(daemon.readPidFile(pidFile).pid, process.pid);
+    assert.ok(!fs.existsSync(lock), 'released after use');
+    assert.deepEqual(fs.readdirSync(path.dirname(pidFile)).filter((f) => f.startsWith(path.basename(lock) + '.')), [], 'no temp or stale files left');
+    // A lock whose owner is alive blocks, and is left as it is.
+    fs.rmSync(pidFile);
+    const live = JSON.stringify({ pid: process.pid, startTime: me.startTime, nonce: 'other-starter' });
+    fs.writeFileSync(lock, live);
+    assert.throws(() => daemon.writePidFile(pidFile), /Another daemon is starting/);
+    assert.equal(fs.readFileSync(lock, 'utf8'), live);
+    assert.ok(!fs.existsSync(pidFile));
+    // A recycled pid (same number, another start time) is a dead owner.
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, startTime: 'earlier', nonce: 'recycled' }));
+    assert.equal(daemon.writePidFile(pidFile).pid, process.pid);
+    assert.ok(!fs.existsSync(lock));
+  });
 });

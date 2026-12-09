@@ -220,18 +220,30 @@ function claim(item) {
   }
 }
 
+/** A queue file's text, read without following a link at its name. */
+function readEntry(fp) {
+  var fd = fs.openSync(fp, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+  try { return fs.readFileSync(fd, "utf8"); } finally { fs.closeSync(fd); }
+}
+
 /**
  * The next pending item. It carries `entry` (not enumerable): the name of the queue file it was read
  * from. Status writes go to that entry, never to a path built from the id inside the file, which nothing
  * has verified for an item that is refused (Codex #341 F2).
  */
-function getNext() {
+function getNext(onSkip) {
   ensureDir();
   var files = fs.readdirSync(QUEUE_DIR).filter(function (f) { return f.endsWith(".json"); });
   var pending = [];
   files.forEach(function (f) {
     try {
-      var item = JSON.parse(fs.readFileSync(path.join(QUEUE_DIR, f), "utf8"));
+      // Only a regular file is an entry: a link or anything else is never selected, since no status could
+      // be written to it and it would come back every tick (Codex #341 round 4, F2).
+      if (!fs.lstatSync(path.join(QUEUE_DIR, f)).isFile()) {
+        if (onSkip) onSkip(f, "not a regular file");
+        return;
+      }
+      var item = JSON.parse(readEntry(path.join(QUEUE_DIR, f)));
       if (!item || item.status !== "pending") return;
       Object.defineProperty(item, "entry", { value: f.slice(0, -".json".length), enumerable: false });
       pending.push(item);
@@ -256,10 +268,12 @@ function updateStatus(id, status, extra) {
   // through (Codex #341 round 3, F3).
   var stat;
   try { stat = fs.lstatSync(fp); } catch (e) { if (e.code === "ENOENT") return null; throw e; }
-  if (!stat.isFile()) throw new Error("Queue entry " + id + " is not a regular file; its status was not written.");
-  var fd = fs.openSync(fp, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
-  var item;
-  try { item = JSON.parse(fs.readFileSync(fd, "utf8")); } finally { fs.closeSync(fd); }
+  if (!stat.isFile()) {
+    var notEntry = new Error("Queue entry " + id + " is not a regular file; its status was not written.");
+    notEntry.code = "ENOTQUEUEENTRY";
+    throw notEntry;
+  }
+  var item = JSON.parse(readEntry(fp));
   item.status = status;
   if (status === "running") item.started = new Date().toISOString();
   if (status === "done" || status === "failed") item.completed = new Date().toISOString();

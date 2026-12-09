@@ -631,6 +631,15 @@ describe('Codex #341 review findings', () => {
     assert.deepEqual(budgetsPassed(), ['3', '0.5']);
   });
 
+  it('round 4 F1: a larger budget under a lower resume ceiling: retries come off the cap that ran', fakeCli, async () => {
+    process.env.FAKE_CLAUDE_MODE = 'rate-limit-always';
+    await quiet(() => assert.rejects(
+      dispatcher.dispatchAsync(null, { resume: 'sess-1', costCeiling: 3, maxBudgetUsd: 10, stream: false, cwd: TMP }, { sleep: async () => {} }),
+      (e) => e.kind === 'rate-limit' && e.notRetried === 'budget-spent'
+    ));
+    assert.deepEqual(budgetsPassed(), ['3', '0.5'], '$2.50 of the $3 cap that ran leaves $0.50, not $7.50 of the $10 asked for');
+  });
+
   it('F5: a numeric-string threshold is read as that amount, not replaced by $2', () => {
     setConfig({ costWarnThresholdUsd: 0.1, costBlockThresholdUsd: '0.25', costGateEnabled: true });
     const check = dispatcher.evaluateCostGate(task, { model: power.model, maxTurns: power.maxTurns });

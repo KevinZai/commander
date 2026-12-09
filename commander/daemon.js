@@ -17,6 +17,8 @@ var inFlight = null;
 // A finished job whose terminal status could not be written to the queue. No new job is claimed until it is
 // recorded, and the job itself is never rerun (audit #12).
 var unrecorded = null;
+// Queue files skipped as invalid, logged once each.
+var skippedEntries = {};
 
 function log(msg) {
   var line = new Date().toISOString() + " " + msg + "\n";
@@ -45,6 +47,11 @@ function recordTerminal(entry, status, extra) {
       log("Queue: could not record " + entry + " as " + status + " — the queue entry is gone");
       return "missing";
     } catch (e) {
+      // An entry that is not a regular file never will be: retrying it would stall the queue.
+      if (e && e.code === "ENOTQUEUEENTRY") {
+        log("Queue: could not record " + entry + " as " + status + " — " + e.message);
+        return "missing";
+      }
       log("Queue: could not record " + entry + " as " + status + " (attempt " + attempt + ") — " + e.message);
     }
   }
@@ -166,7 +173,11 @@ function tick(config) {
   }
 
   // 3. Claim and run the next queued task
-  var next = queue.getNext();
+  var next = queue.getNext(function (name, why) {
+    if (skippedEntries[name]) return;
+    skippedEntries[name] = true;
+    log("Queue: skipping " + name + " — " + why + "; it is not run and its status is not written");
+  });
   if (!next) {
     if (actions.length === 0) log("Tick: nothing to do");
     return Promise.resolve({ actions: actions, job: null, status: null });
@@ -233,10 +244,71 @@ function runDream() {
 // { startTime, command } for a live pid, or null (commander/lib/process-identity.js, shared with the MCP store locks).
 var processIdentity = require('./lib/process-identity').processIdentity;
 
+
+// ─── Start lock ────────────────────────────────────────────────
+// <pidfile>.lock is a file naming its owner ({ pid, startTime, nonce }). It is created whole, by linking a
+// finished temp file to the lock name (which fails if a lock exists), so nobody ever reads a half-written
+// lock. A lock whose owner is gone (a starter killed mid-start) is reclaimed: it is renamed aside, and only
+// if what was renamed is still that dead owner's lock is it dropped; a lock another starter took in the
+// meantime is put back (Codex #341 round 4, F3).
+
+function readText(file) {
+  try { return fs.readFileSync(file, "utf8"); } catch (_) { return null; }
+}
+
+/** True unless the lock text names a process that is provably gone. */
+function lockOwnerAlive(text, identityOf) {
+  var owner;
+  try { owner = JSON.parse(text); } catch (_) { return true; }
+  if (!owner || !Number.isInteger(owner.pid)) return true;
+  var live = identityOf(owner.pid);
+  if (!live) return false;
+  return !owner.startTime || live.startTime === owner.startTime;
+}
+
+function lockBusy(lock) {
+  return new Error("Another daemon is starting (" + lock + " is held by a live process). If none is, remove that file and start again.");
+}
+
+function acquireStartLock(lock, options) {
+  var identityOf = (options && options.identity) || processIdentity;
+  var self = processIdentity(process.pid) || {};
+  var mine = JSON.stringify({ pid: process.pid, startTime: self.startTime || null, nonce: require("crypto").randomBytes(8).toString("hex") });
+  var tmp = lock + "." + process.pid + "." + require("crypto").randomBytes(4).toString("hex") + ".tmp";
+  fs.writeFileSync(tmp, mine, { flag: "wx", mode: 0o600 });
+  try {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try { fs.linkSync(tmp, lock); return mine; } catch (e) { if (e.code !== "EEXIST") throw e; }
+      var held = readText(lock);
+      if (held === null) {
+        if (fs.existsSync(lock)) throw lockBusy(lock); // not a readable file (an old lock directory, say)
+        continue; // released meanwhile
+      }
+      if (lockOwnerAlive(held, identityOf)) throw lockBusy(lock);
+      var aside = lock + ".stale-" + process.pid + "-" + require("crypto").randomBytes(4).toString("hex");
+      try { fs.renameSync(lock, aside); } catch (e) { if (e.code === "ENOENT") continue; throw e; }
+      if (readText(aside) !== held) {
+        // Another starter's fresh lock was taken: give it back and step aside.
+        try { fs.linkSync(aside, lock); } catch (_) {}
+        try { fs.unlinkSync(aside); } catch (_) {}
+        throw lockBusy(lock);
+      }
+      fs.unlinkSync(aside);
+    }
+    throw lockBusy(lock);
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) {}
+  }
+}
+
+function releaseStartLock(lock, mine) {
+  if (readText(lock) === mine) { try { fs.unlinkSync(lock); } catch (_) {} }
+}
+
 /**
  * Create the PID file for this process, exclusively (O_EXCL), so the check that no daemon is running and
  * the claim of the PID file are one step (Codex #341 round 3, F2). An existing file is replaced only when
- * startBlocker() finds it stale; the replacement runs under a lock directory, so two starters cannot both
+ * startBlocker() finds it stale; the replacement runs under a start lock, so two starters cannot both
  * clear the same stale file and both start. Throws (with `blocker` when a daemon holds it) otherwise.
  * `options` are startBlocker's test seams.
  */
@@ -247,10 +319,7 @@ function writePidFile(pidFile, options) {
   var data = JSON.stringify(record);
   fs.mkdirSync(path.dirname(pidFile), { recursive: true });
   var lock = pidFile + ".lock";
-  try { fs.mkdirSync(lock, { mode: 0o700 }); } catch (e) {
-    if (e.code !== "EEXIST") throw e;
-    throw new Error("Another daemon is starting (" + lock + " exists). If none is, remove that directory and start again.");
-  }
+  var held = acquireStartLock(lock, options);
   try {
     try {
       fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
@@ -268,7 +337,7 @@ function writePidFile(pidFile, options) {
     fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
     return record;
   } finally {
-    try { fs.rmdirSync(lock); } catch (_) {}
+    releaseStartLock(lock, held);
   }
 }
 
@@ -392,7 +461,7 @@ function stop(options) {
   try { kill(v.pid, "SIGTERM"); return true; } catch (_) { return false; }
 }
 
-function _resetForTests() { inFlight = null; unrecorded = null; }
+function _resetForTests() { inFlight = null; unrecorded = null; skippedEntries = {}; }
 
 module.exports = {
   start: start,

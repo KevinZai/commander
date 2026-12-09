@@ -516,6 +516,51 @@ describe('Codex #341 review findings: the daemon queue', () => {
     assert.deepEqual(fs.readdirSync(QUEUE_DIR).filter((f) => f.endsWith('.tmp')), []);
   });
 
+  it('round 4 F2: a linked entry is skipped, logged once, and does not stall the jobs behind it', posix, async () => {
+    const LOG_FILE = path.join(TMP, '.claude', 'commander', 'daemon-log.txt');
+    fs.rmSync(LOG_FILE, { force: true });
+    fs.mkdirSync(QUEUE_DIR, { recursive: true });
+    const target = path.join(TMP, 'linked-entry-' + Date.now() + '.json');
+    fs.writeFileSync(target, JSON.stringify({ id: 'task-0-link', task: 'x', priority: 0, status: 'pending', created: new Date(0).toISOString() }));
+    fs.symlinkSync(target, path.join(QUEUE_DIR, 'task-0-link.json'));
+    const first = queue.addTask('first real job', 5, { cwd: PROJECT, permissionMode: 'plan' });
+    const second = queue.addTask('second real job', 6, { cwd: PROJECT, permissionMode: 'plan' });
+    let runs = 0;
+    dispatcher.dispatchAsync = () => { runs++; return { result: 'ok', cost_usd: 0 }; };
+    const a = await quiet(() => daemon.tick({ budget: 15000 }));
+    const b = await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.equal(a.status, 'done');
+    assert.equal(b.status, 'done');
+    assert.equal(readItem(first.id).status, 'done');
+    assert.equal(readItem(second.id).status, 'done');
+    assert.equal(runs, 2);
+    const skips = fs.readFileSync(LOG_FILE, 'utf8').split('\n').filter((l) => l.includes('skipping task-0-link.json'));
+    assert.equal(skips.length, 1, 'logged once');
+    // A link that appears after discovery is a permanent failure, not a status to retry every tick.
+    fs.unlinkSync(path.join(QUEUE_DIR, 'task-0-link.json'));
+    // An unsigned (refused) entry, so the refusal goes through the terminal-status write.
+    fs.writeFileSync(path.join(QUEUE_DIR, 'task-3-old.json'), JSON.stringify({ id: 'task-3-old', task: 'legacy', priority: 7, status: 'pending', created: new Date().toISOString() }));
+    const third = { id: 'task-3-old' };
+    const realGetNext = queue.getNext;
+    queue.getNext = function () {
+      const item = realGetNext.apply(queue, arguments);
+      fs.renameSync(path.join(QUEUE_DIR, item.entry + '.json'), target + '.moved');
+      fs.symlinkSync(target, path.join(QUEUE_DIR, item.entry + '.json'));
+      return item;
+    };
+    try {
+      const c = await quiet(() => daemon.tick({ budget: 15000 }));
+      assert.equal(c.status, 'unrecorded');
+    } finally {
+      queue.getNext = realGetNext;
+    }
+    fs.unlinkSync(path.join(QUEUE_DIR, third.id + '.json'));
+    const fourth = queue.addTask('fourth real job', 8, { cwd: PROJECT, permissionMode: 'plan' });
+    const d = await quiet(() => daemon.tick({ budget: 15000 }));
+    assert.notEqual(d.skipped, 'unrecorded', 'the queue is not stalled');
+    assert.equal(readItem(fourth.id).status, 'done');
+  });
+
   it('round 3 F4: a job whose running status cannot be written is not launched', async () => {
     for (const fail of [() => null, () => { throw new Error('EACCES'); }]) {
       fs.rmSync(QUEUE_DIR, { recursive: true, force: true });
