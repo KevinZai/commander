@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **Contributor and VS Code docs** now describe skills, agents, and hooks without hard-coded totals. The contributor guide shows how to isolate a test run, and the parity check catches stale counts in agent persona descriptions, the VS Code README, and the extension listing.
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
 
 ## [8.2.0] - 2026-12-09

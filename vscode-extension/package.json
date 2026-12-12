@@ -1,7 +1,7 @@
 {
   "name": "cc-commander",
   "displayName": "CC Commander",
-  "description": "Guided AI PM for Claude Code — 60 plugin skills, 22 specialist agents, 9 lifecycle hooks. Free.",
+  "description": "Browse Commander plugin skills and specialist agents in VS Code. Send commands to Claude Code Desktop or insert prompts into your editor.",
   "version": "0.1.0",
   "publisher": "kevinzicherman",
   "license": "MIT",
