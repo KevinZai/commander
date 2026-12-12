@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Deep review covers uncommitted changes.** Reviewers, verifiers and the report now use the same tracked diff from the merge base through staged and unstaged edits. Untracked files are counted without opening them. Excluded files or a failed scope command prevent approval.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
