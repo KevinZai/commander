@@ -2,7 +2,6 @@
 
 var fs = require('fs');
 var path = require('path');
-var os = require('os');
 var telemetry = (function() { try { return require('./lib/telemetry-cjs'); } catch (_e) { return { track: function() {} }; } })();
 
 /**
@@ -97,12 +96,9 @@ var BUILD_PHASES = [
  */
 function detectPlugins() {
   try { telemetry.track('cli_command_executed', { cmd: 'detect_plugins' }); } catch (_e) {}
-  var skillDirs = [
-    path.join(os.homedir(), '.claude', 'skills'),
-    path.join(os.homedir(), '.claude', 'commands'),
-    path.join(process.cwd(), '.claude', 'skills'),
-    path.join(process.cwd(), '.claude', 'commands'),
-  ];
+  var skillDirs = require('./skill-browser').skillConfigDirs().flatMap(function(dir) {
+    return [path.join(dir, 'skills'), path.join(dir, 'commands')];
+  });
 
   var foundSkills = new Set();
   skillDirs.forEach(function(dir) {
