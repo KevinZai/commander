@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The intent classifier test now checks the full path to the standup skill and passes when the checkout path contains spaces.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
