@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Sprint contract verification stays tied to the code checked.** A PASS on staged, unstaged or untracked changes stays local even after those changes are removed. `/ccc-ship` requires a clean checkout and fresh verification for older records that lack clean-tree evidence.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
