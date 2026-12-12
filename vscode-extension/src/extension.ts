@@ -141,10 +141,15 @@ async function openInDesktopOrPrompt(prompt: string) {
     opened = false;
   }
   if (!opened) {
-    // openExternal resolves false when nothing handled the link: say so and keep the command usable.
-    try { await vscode.env.clipboard.writeText(prompt); } catch { /* clipboard unavailable */ }
+    let clipboardStatus: string;
+    try {
+      await vscode.env.clipboard.writeText(prompt);
+      clipboardStatus = 'Copied to clipboard';
+    } catch {
+      clipboardStatus = 'Could not copy to clipboard';
+    }
     vscode.window.showWarningMessage(
-      `CC Commander: Claude Code Desktop did not open. Copied to clipboard: ${prompt}`
+      `CC Commander: Claude Code Desktop did not open. ${clipboardStatus}: ${prompt}`
     );
     insertIntoEditor(prompt);
   }
