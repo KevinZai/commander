@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- `/ccc-release-audit` now compares the Codex mirror with a temporary build. Drift blocks release without overwriting local edits or removing untracked files.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added

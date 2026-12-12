@@ -7,7 +7,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
@@ -180,26 +182,89 @@ test('ccc-fleet-run and ccc-migrate reject missing args', async () => {
   }
 });
 
-test('ccc-release-audit returns no-go when a gate fails', async () => {
+async function runReleaseAudit(overrides) {
   const src = fs.readFileSync(path.join(WF_DIR, 'ccc-release-audit.workflow.js'), 'utf8');
   const fn = new AsyncFunction(...HOOKS, bodyOf(src));
   const agent = async (prompt, opts = {}) => {
-    if (opts.label && opts.label.endsWith(':audit-counts')) return { id: 'audit-counts', command: 'c', exitCode: 1, outputTail: 'drift' };
     if (opts.schema && opts.schema.properties && opts.schema.properties.mismatches) return { mismatches: [] };
     if (opts.schema && opts.schema.properties && opts.schema.properties.exitCode) {
-      return { id: 'g', command: 'c', exitCode: /stale-models|codex-mirror/.test(opts.label) ? 1 : 0, outputTail: /plugin-validate/.test(opts.label) ? 'Validation passed' : '' };
+      const id = opts.label.split(':')[1];
+      const command = prompt.split('\n\n')[1];
+      assert.doesNotMatch(command, /npm run build:codex/);
+      if (overrides[id]) return { id, command, ...overrides[id](command, opts.label) };
+      return { id, command, exitCode: id === 'stale-models' ? 1 : 0, outputTail: id === 'plugin-validate' ? 'Validation passed' : '' };
     }
     return fill(opts.schema);
   };
-  const parallel = (thunks) => Promise.all(thunks.map(t => Promise.resolve().then(t).catch(() => null)));
+  const parallel = (thunks) => Promise.all(thunks.map(t => t()));
   const pipeline = (items, ...stages) => Promise.all(items.map(async (item, index) => {
     let prev = item;
     for (const stage of stages) prev = await stage(prev, item, index);
     return prev;
   }));
-  const res = await fn(agent, parallel, pipeline, () => {}, () => {}, { skipTests: true }, {}, async () => null);
+  return fn(agent, parallel, pipeline, () => {}, () => {}, { skipTests: true }, {}, async () => null);
+}
+
+test('ccc-release-audit returns no-go when a gate fails', async () => {
+  const res = await runReleaseAudit({ 'audit-counts': () => ({ exitCode: 1, outputTail: 'drift' }) });
   assert.strictEqual(res.verdict, 'no-go');
   assert.deepStrictEqual(res.blockers.map(b => b.id), ['audit-counts']);
+});
+
+test('AC-1: ccc-release-audit rejects a silent Codex mirror failure even with skipTests', async () => {
+  const calls = [];
+  const res = await runReleaseAudit({
+    'codex-mirror': (_command, label) => {
+      calls.push(label);
+      return { exitCode: 1, outputTail: '' };
+    },
+  });
+  assert.strictEqual(res.verdict, 'no-go');
+  assert.deepStrictEqual(res.blockers.map(b => b.id), ['codex-mirror']);
+  assert.deepStrictEqual(calls, ['gate:codex-mirror', 'rerun:codex-mirror']);
+});
+
+test('AC-2: ccc-release-audit passes a fresh mirror and blocks drift without overwriting tracked or untracked files', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-release-audit-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const driftTest = 'commander/tests/codex-mirror-drift.test.js';
+  for (const file of [driftTest, 'scripts/build-codex.js', 'commander/adapters/codex', 'commander/contract.json', 'commander/cowork-plugin']) {
+    fs.cpSync(path.join(ROOT, file), path.join(cwd, file), { recursive: true });
+  }
+  // Keep the nested test runner and Git index independent of the caller.
+  const opts = { cwd, encoding: 'utf8', stdio: 'pipe', env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd } };
+  const mirror = 'commander/cowork-plugin-codex';
+  execFileSync(process.execPath, ['scripts/build-codex.js', '--out', mirror], opts);
+  execFileSync('git', ['init', '-q'], opts);
+  execFileSync('git', ['add', '--', mirror], opts);
+
+  const audit = () => runReleaseAudit({
+    'codex-mirror': command => {
+      assert.strictEqual(command, `node --test ${driftTest}`);
+      const { status, stdout, stderr, error, signal } = spawnSync(process.execPath, ['--test', driftTest], opts);
+      assert.ifError(error);
+      assert.strictEqual(signal, null);
+      return { exitCode: status, outputTail: stdout + stderr };
+    },
+  });
+  const clean = await audit();
+  assert.strictEqual(clean.verdict, 'go', JSON.stringify(clean.blockers));
+
+  const tracked = path.join(cwd, mirror, 'AGENTS.md');
+  const untracked = path.join(cwd, mirror, 'local.txt');
+  fs.writeFileSync(tracked, 'local edit');
+  const edited = await audit();
+  assert.strictEqual(edited.verdict, 'no-go');
+  assert.match(edited.blockers[0].outputTail, /out of date in the committed mirror/);
+  assert.strictEqual(fs.readFileSync(tracked, 'utf8'), 'local edit');
+
+  fs.writeFileSync(untracked, 'local addition');
+  const dirty = await audit();
+  assert.strictEqual(dirty.verdict, 'no-go');
+  assert.deepStrictEqual(dirty.blockers.map(b => b.id), ['codex-mirror']);
+  assert.match(dirty.blockers[0].outputTail, /stale files in the committed mirror/);
+  assert.strictEqual(fs.readFileSync(tracked, 'utf8'), 'local edit');
+  assert.strictEqual(fs.readFileSync(untracked, 'utf8'), 'local addition');
 });
 
 test('ccc-fleet-run gives every slice and stage a CCC pre-run skill step', async () => {
