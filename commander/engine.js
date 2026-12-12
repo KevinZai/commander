@@ -500,10 +500,6 @@ class KitCommander {
     // System prompt: fixed PM instructions + Linear MCP context. Project context, the relevant-skills hint and past
     // lessons are data, so they travel with the task as labelled blocks (lib/reference-data.js), never in the system prompt.
     var sysPrompt = (function() {
-      var pluginsMod = require("./plugins");
-      var det = pluginsMod.detectPlugins();
-      var dispPlan = pluginsMod.buildDispatchPlan(det);
-      var pluginInstructions = dispPlan.filter(function(s){return s.hasPlugin;}).map(function(s){return s.name + ": use " + s.tool;}).join(". ");
       var prompt = "## CCC Project Manager (Opus)\n" +
         "You are a senior PM. ALWAYS plan first, then delegate implementation to Sonnet workers when the work is large, genuinely independent and parallelizable — not when you could finish it in a handful of tool calls. Keep spawn counts low. Verify load-bearing results yourself, preferring deterministic checks (tests, gates, diffs) over spawning a verifier.\n\n" +
         "## Workflow\n" +
