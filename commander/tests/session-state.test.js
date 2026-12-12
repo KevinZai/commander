@@ -101,6 +101,97 @@ for (const file of [historyPath, state.STATE_PATH]) {
   });
 }
 
+function historyBackups() {
+  return fs.readdirSync(state.COMMANDER_DIR)
+    .filter(name => name.startsWith('history.json.corrupt-'))
+    .map(name => path.join(state.COMMANDER_DIR, name));
+}
+
+for (const [kind, contents] of [
+  ['truncated', '[{"id":"x","task":"t"'],
+  ['object', '{"rows":[]}'],
+  ['null', 'null'],
+]) {
+  test(`${kind} history is backed up once and consecutive completions keep their first outcomes`, () => {
+    state.saveState({ onboardingCompleted: true });
+    fs.writeFileSync(historyPath, contents);
+    const before = new Set(historyBackups());
+    const first = state.createSession({ task: 'first' });
+    const finished = state.completeSession(first.id, 'success');
+    assert.deepEqual(state.completeSession(first.id, 'error'), finished);
+    assert.equal(state.loadState().user.sessionsCompleted, 1);
+    assert.equal(state.loadState().activeSession, null);
+
+    const second = state.createSession({ task: 'second' });
+    state.completeSession(second.id, 'dispatched');
+    assert.deepEqual(history().map(row => [row.id, row.outcome]), [
+      [first.id, 'success'], [second.id, 'dispatched'],
+    ]);
+    assert.equal(state.loadState().user.sessionsCompleted, 2);
+    assert.equal(state.loadState().activeSession, null);
+    const backups = historyBackups().filter(file => !before.has(file));
+    assert.equal(backups.length, 1);
+    assert.deepEqual(fs.readFileSync(backups[0]), Buffer.from(contents));
+  });
+}
+
+test('corrupt fallback history stays untouched while the lane starts its own history', () => {
+  const legacy = path.join(home, '.claude', 'commander');
+  const file = path.join(legacy, 'history.json');
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(file, '[{"id":');
+  const original = fs.statSync(file);
+  fs.rmSync(historyPath, { force: true });
+  state.saveState({ onboardingCompleted: true });
+  const { id } = state.createSession({ task: 'new lane' });
+  state.completeSession(id);
+  state.completeSession(id, 'error');
+  assert.deepEqual(history().map(row => row.id), [id]);
+  assert.equal(state.loadState().user.sessionsCompleted, 1);
+  assert.deepEqual(fs.readdirSync(legacy), ['history.json']);
+  assert.equal(fs.readFileSync(file, 'utf8'), '[{"id":');
+  assert.equal(fs.statSync(file).mtimeMs, original.mtimeMs);
+});
+
+// Use real permissions alongside the portable write-fault tests above.
+for (const [stage, target, mode] of [
+  ['history read', historyPath, 0o200],
+  ['backup', state.COMMANDER_DIR, 0o500],
+  ['history write', historyPath, 0o400],
+  ['state write', state.STATE_PATH, 0o400],
+]) {
+  test(`denied ${stage} during history recovery surfaces and can be retried`, {
+    skip: process.platform === 'win32' || process.geteuid?.() === 0,
+  }, () => {
+    state.saveState({ onboardingCompleted: true, user: { sessionsCompleted: 7 } });
+    const { id } = state.createSession({ task: stage });
+    // Truncated mid-character. A UTF-8 round trip would change the backup.
+    const bytes = Buffer.concat([Buffer.from(`[{"task":"${stage}`), Buffer.from([0xe2, 0x82])]);
+    fs.writeFileSync(historyPath, bytes);
+    const before = new Set(historyBackups());
+    const originalMode = fs.statSync(target).mode & 0o777;
+    fs.chmodSync(target, mode);
+    try {
+      assert.throws(() => state.completeSession(id, 'success'), { code: 'EACCES' });
+    } finally {
+      fs.chmodSync(target, originalMode);
+    }
+    if (target !== state.STATE_PATH) assert.deepEqual(fs.readFileSync(historyPath), bytes);
+    assert.equal(state.loadState().user.sessionsCompleted, 7);
+    assert.equal(state.loadState().activeSession, id);
+    const original = state.getSession(id);
+    assert.equal(original.outcome, 'success');
+    assert.deepEqual(state.completeSession(id, 'error'), original);
+    assert.deepEqual(state.completeSession(id, 'cancelled'), original);
+    assert.deepEqual(history().map(row => [row.id, row.outcome]), [[id, 'success']]);
+    assert.equal(state.loadState().user.sessionsCompleted, 8);
+    assert.equal(state.loadState().activeSession, null);
+    const backups = historyBackups().filter(file => !before.has(file));
+    assert.equal(backups.length, 1);
+    assert.deepEqual(fs.readFileSync(backups[0]), bytes);
+  });
+}
+
 test('completions saved before retry tracking keep their original count and history', () => {
   state.saveState({ user: { sessionsCompleted: 12 } });
   const { id } = state.createSession({ task: 'legacy' });

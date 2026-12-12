@@ -236,10 +236,35 @@ function getActiveSession() {
 
 // --- History (append-only log) ---
 
+function backupCorruptHistory(bytes) {
+  // A retry after a failed history write can reuse a complete, independent copy.
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const backup = `${HISTORY_PATH}.corrupt-${hash}`;
+  const prior = fs.lstatSync(backup, { throwIfNoEntry: false });
+  if (prior?.isFile() && prior.nlink === 1 && fs.readFileSync(backup).equals(bytes)) return;
+  const target = prior ? `${backup}-${crypto.randomUUID()}` : backup;
+  fs.writeFileSync(target, bytes, { flag: 'wx', mode: 0o600, flush: true });
+}
+
+function readHistoryForAppend() {
+  const file = lane.readable('history.json');
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })) return [];
+  const bytes = fs.readFileSync(file);
+  try {
+    const rows = JSON.parse(bytes.toString('utf8'));
+    if (Array.isArray(rows)) return rows;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+
+  // Only the local file will be replaced. Legacy history stays where it is.
+  if (file === HISTORY_PATH) backupCorruptHistory(bytes);
+  return [];
+}
+
 function appendHistory(session) {
   ensureDirs();
-  const historyFile = lane.readable('history.json');
-  const history = fs.existsSync(historyFile) ? JSON.parse(fs.readFileSync(historyFile, 'utf8')) : [];
+  const history = readHistoryForAppend();
   // A state write can fail after the history row is already on disk.
   if (history.some(row => row?.id === session.id)) return;
   history.push({
