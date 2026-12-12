@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Build cancellation (#347).** Ctrl+C, q and Escape stop a running build or pending retry, record cancellation and leave the next menu prompt ready for input.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added

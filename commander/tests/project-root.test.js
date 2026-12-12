@@ -9,6 +9,8 @@
 var test = require('node:test');
 var assert = require('node:assert');
 var EventEmitter = require('node:events');
+var readline = require('node:readline');
+var { PassThrough } = require('node:stream');
 var fs = require('fs');
 var os = require('os');
 var path = require('path');
@@ -236,6 +238,58 @@ test('cancelling either interactive build stops dispatch and never reports succe
   assert.deepStrictEqual(sessions.map(function(s) { return s.outcome; }), ['cancelled', 'cancelled']);
   assert.match(fs.readFileSync(path.join(state.COMMANDER_DIR, 'yolo-status.txt'), 'utf8'), /^CANCELLED:/);
 });
+
+for (const [name, key] of [['Ctrl+C', '\x03'], ['q', 'q'], ['Escape', '\x1b']]) {
+  test(name + ' cancels both builds without closing readline or consuming the next answer', { timeout: 5000 }, async function(t) {
+    state.updateState({ activeProject: { dir: dirA }, user: { level: 'power' } });
+    var original = Object.getOwnPropertyDescriptor(process, 'stdin');
+    var input = Object.assign(new PassThrough(), {
+      isTTY: true,
+      setRawMode(raw) { this.isRaw = raw; },
+    });
+    var output = new PassThrough();
+    var engine = new Engine();
+    engine.rl = readline.createInterface({ input, output, terminal: true });
+    Object.defineProperty(process, 'stdin', { configurable: true, value: input });
+    t.after(function() {
+      Object.defineProperty(process, 'stdin', original);
+      engine.rl.close();
+    });
+    var keypressListeners = input.listeners('keypress');
+    var dataListeners = input.listeners('data');
+    var enterLines = [];
+    output.on('data', function(chunk) {
+      if (chunk.includes('Press Enter...')) {
+        enterLines.push(engine.rl.line);
+        setImmediate(function() { input.write('\r'); });
+      }
+    });
+    var signals = [];
+    t.mock.method(dispatcher, 'dispatchWithRetry', async function(_task, opts) {
+      signals.push(opts.signal);
+      input.write(key);
+      opts.signal.throwIfAborted();
+      return { result: 'unexpected success' };
+    });
+    await quietly(async function() {
+      await engine.executeBuild('interrupt a build');
+      // The issue picker and cost confirmation both release raw mode and pause stdin.
+      input.setRawMode(false);
+      input.pause();
+      await engine.executeBuildFromIssue({ title: 'interrupt an issue', id: 'fixture', identifier: 'TEST-2' });
+    });
+    assert.strictEqual(signals.length, 2);
+    assert.ok(signals.every(function(signal) { return signal.aborted; }));
+    assert.deepStrictEqual(enterLines, ['', '']);
+    assert.deepStrictEqual(input.listeners('keypress'), keypressListeners);
+    assert.deepStrictEqual(input.listeners('data'), dataListeners);
+    assert.strictEqual(input.isRaw, true);
+    assert.strictEqual(input.readableFlowing, true);
+    var answer = engine.ask('Next task? ');
+    input.write('new task\r');
+    assert.strictEqual(await answer, 'new task');
+  });
+}
 
 test('headless build with a missing imported project dispatches nothing', async function() {
   state.updateState({ activeProject: { dir: path.join(tmp, 'gone'), name: 'gone' }, user: { level: 'power' } });

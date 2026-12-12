@@ -84,6 +84,9 @@ async function cancellableDispatch(start, label) {
   var controller = new AbortController();
   var wasRaw = !!input.isRaw;
   var wasFlowing = input.readableFlowing;
+  // Resuming stdin also feeds readline. Keep Ctrl+C from closing it and q/Escape
+  // out of the next prompt. rawListeners preserves any once wrappers.
+  var keypressListeners = input.rawListeners('keypress');
   function onKey(key) {
     var code = typeof key === 'string' ? key.charCodeAt(0) : key[0];
     if (code === 0x1b || code === 0x71 || code === 0x03) controller.abort();
@@ -91,6 +94,7 @@ async function cancellableDispatch(start, label) {
   process.stdout.write('  \x1b[38;5;240mPress Escape or q to cancel\x1b[0m\n\n');
   input.setRawMode(true);
   try {
+    for (const listener of keypressListeners) input.removeListener('keypress', listener);
     input.on('data', onKey);
     input.resume();
     var result = await start(controller.signal);
@@ -99,6 +103,7 @@ async function cancellableDispatch(start, label) {
     if (!controller.signal.aborted) throw err;
   } finally {
     input.removeListener('data', onKey);
+    for (const listener of keypressListeners) input.on('keypress', listener);
     input.setRawMode(wasRaw);
     if (!wasFlowing) input.pause();
   }
@@ -965,7 +970,16 @@ class KitCommander {
     if (this.rl) this.rl.close();
   }
 
-  ask(prompt) { var self = this; if (!self.rl) { var rl2 = require('readline'); self.rl = rl2.createInterface({ input: process.stdin, output: process.stdout }); } return new Promise(function(resolve) { self.rl.question(prompt, function(answer) { resolve(answer); }); }); }
+  ask(prompt) {
+    if (!this.rl) this.rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    // The issue and cost pickers pause stdin directly, so readline doesn't know to resume it.
+    var input = this.rl.input;
+    if (this.rl.terminal && input.isTTY && input.isPaused()) {
+      input.setRawMode(true);
+      input.resume();
+    }
+    return new Promise(resolve => this.rl.question(prompt, resolve));
+  }
   pause(ms) { return new Promise(function(resolve) { setTimeout(resolve, ms); }); }
 }
 
