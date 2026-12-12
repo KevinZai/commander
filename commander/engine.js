@@ -2,9 +2,12 @@
 
 var readline = require('readline');
 var path = require('path');
+var fs = require('fs');
 var adventure = require('./adventure');
 var tui = require('./tui');
 var state = require('./state');
+var lane = require('./lib/lane');
+var knowledge = require('./knowledge');
 var projectRoot = require('./lib/project-root');
 var BRAND = require('./branding');
 var telemetry = (function() { try { return require('./lib/telemetry-cjs'); } catch (_e) { return { track: function() {}, flushBatch: function() {} }; } })();
@@ -74,58 +77,62 @@ function safeId(value) {
 var cockpit = require('./cockpit');
 var S = tui.S;
 
-// Wrap a dispatch promise with cancel-on-keypress (Escape or 'q')
-function cancellableDispatch(dispatchPromise, label) {
-  return new Promise(function(resolve, reject) {
-    var cancelled = false;
-    var proc = dispatchPromise.childProcess;
+async function cancellableDispatch(start, label) {
+  var input = process.stdin;
+  if (!input.isTTY) return start();
 
-    // Show cancel hint
-    process.stdout.write('  \x1b[38;5;240mPress Escape or q to cancel\x1b[0m\n\n');
-
-    // Listen for cancel keys (raw mode)
-    var wasRaw = process.stdin.isRaw;
-    if (process.stdin.isTTY) {
-      process.stdin.setRawMode(true);
-      process.stdin.resume();
-      var onKey = function(key) {
-        // Escape = \x1b, q = 0x71, Ctrl+C = \x03
-        if (key[0] === 0x1b || key[0] === 0x71 || key[0] === 0x03) {
-          cancelled = true;
-          process.stdin.removeListener('data', onKey);
-          if (process.stdin.isTTY) process.stdin.setRawMode(wasRaw || false);
-          process.stdin.pause();
-          if (proc) {
-            try { proc.kill('SIGTERM'); } catch(_) {}
-          }
-          process.stdout.write('\n\n  \x1b[38;5;208mCancelled: ' + (label || 'task') + '\x1b[0m\n');
-          resolve({ result: 'Cancelled by user', session_id: null, cost_usd: 0, cancelled: true });
-        }
-      };
-      process.stdin.on('data', onKey);
-
-      dispatchPromise.then(function(result) {
-        if (!cancelled) {
-          process.stdin.removeListener('data', onKey);
-          if (process.stdin.isTTY) process.stdin.setRawMode(wasRaw || false);
-          process.stdin.pause();
-          resolve(result);
-        }
-      }).catch(function(err) {
-        if (!cancelled) {
-          process.stdin.removeListener('data', onKey);
-          if (process.stdin.isTTY) process.stdin.setRawMode(wasRaw || false);
-          process.stdin.pause();
-          reject(err);
-        }
-      });
-    } else {
-      // Not a TTY, just pass through
-      dispatchPromise.then(resolve).catch(reject);
-    }
-  });
+  var controller = new AbortController();
+  var wasRaw = !!input.isRaw;
+  var wasFlowing = input.readableFlowing;
+  function onKey(key) {
+    var code = typeof key === 'string' ? key.charCodeAt(0) : key[0];
+    if (code === 0x1b || code === 0x71 || code === 0x03) controller.abort();
+  }
+  process.stdout.write('  \x1b[38;5;240mPress Escape or q to cancel\x1b[0m\n\n');
+  input.setRawMode(true);
+  try {
+    input.on('data', onKey);
+    input.resume();
+    var result = await start(controller.signal);
+    if (!controller.signal.aborted) return result;
+  } catch (err) {
+    if (!controller.signal.aborted) throw err;
+  } finally {
+    input.removeListener('data', onKey);
+    input.setRawMode(wasRaw);
+    if (!wasFlowing) input.pause();
+  }
+  process.stdout.write('\n\n  \x1b[38;5;208mCancelled: ' + (label || 'task') + '\x1b[0m\n');
+  return { cancelled: true };
 }
 
+function writeBuildStatus(status, task) {
+  try {
+    fs.mkdirSync(lane.resolveLane().stateDir, { recursive: true });
+    fs.writeFileSync(lane.statePath('yolo-status.txt'), status + ': ' + task.slice(0, 200) + ' | ' + new Date().toISOString());
+  } catch (_e) { /* the session record is authoritative */ }
+}
+
+// A declined estimate and an interrupted run both end here, before any success-only actions.
+async function runSimpleBuild(session, task, options, dispatch) {
+  var result;
+  if (options) {
+    process.stdout.write('\n  ' + tui.dimText('Claude is working — live output below. Ctrl+C to cancel.') + '\n');
+    process.stdout.write(tui.divider('Claude Output') + '\n\n');
+    result = await cancellableDispatch(function(signal) {
+      return dispatch({ ...options, signal });
+    }, task.slice(0, 60));
+  }
+  if (!options || result.cancelled) {
+    state.completeSession(session.id, 'cancelled');
+    writeBuildStatus('CANCELLED', task);
+    return null;
+  }
+  state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
+  var completed = state.completeSession(session.id, 'success');
+  try { knowledge.extractAndStore(completed, result.result || ''); } catch (_e) { /* optional */ }
+  return result;
+}
 
 var dispatcher = null;
 function getDispatcher() { if (!dispatcher) dispatcher = require('./dispatcher'); return dispatcher; }
@@ -545,7 +552,7 @@ class KitCommander {
     try {
       sp.stop(true);
       tmuxStatus('Building: ' + fullTask.slice(0, 60));
-      try { var fs = require('fs'); fs.mkdirSync(require('./lib/lane').resolveLane().stateDir, { recursive: true }); fs.writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'BUILD: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+      writeBuildStatus('BUILD', fullTask);
 
       if (inSplitMode()) {
         // Split mode: launch interactive Claude Code session the user can take over
@@ -575,20 +582,11 @@ class KitCommander {
           name: d.generateSessionName(fullTask), systemPrompt: sysPrompt,
           cwd: root.dir
         });
-        var notStarted = !buildOptions;
-        if (notStarted) { state.completeSession(session.id, 'cancelled'); } else {
-        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
-        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
-        var dispatchP = d.dispatchWithRetry(dispatchTask, buildOptions);
-        var result = await cancellableDispatch(dispatchP, fullTask.slice(0, 60));
-        if (result.cancelled) { state.completeSession(session.id, 'cancelled'); } else {
-        state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
-        state.completeSession(session.id, 'success');
-        }
-        try { var knowledge2 = require("./knowledge"); knowledge2.extractAndStore(state.getSession(session.id) || {task:fullTask,cost:0}, result.result || ""); } catch(_e) {}
-        }
+        var result = await runSimpleBuild(session, fullTask, buildOptions, function(approved) {
+          return d.dispatchWithRetry(dispatchTask, approved);
+        });
       }
-      if (!inSplitMode() && !notStarted) {
+      if (!inSplitMode() && result) {
         // Only show completion UI in simple mode (split mode: Claude handles it in right pane)
         try {
           var linearDone = require("./integrations/linear");
@@ -601,7 +599,7 @@ class KitCommander {
         } catch(_e) { try { require('./error-logger').log(_e, 'linear-sync-done'); } catch(_) {} }
         try { var replay = require("./session-replay"); var r = replay.generateReplay(state.getSession(session.id)); if (r) { replay.saveReplay(r); replay.postToLinear(r).catch(function(){}); process.stdout.write('\n  ' + tui.dimText('Session replay saved. Score: ' + r.score.total + '/100') + '\n'); } } catch(_e) {}
         tmuxStatus('BUILD COMPLETE');
-        try { require('fs').writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'COMPLETE: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+        writeBuildStatus('COMPLETE', fullTask);
         process.stdout.write(tui.celebrate('BUILD COMPLETE'));
         if (result && result.result) { var summary = typeof result.result === 'string' ? result.result.slice(0, 500) : JSON.stringify(result.result).slice(0, 500); process.stdout.write('\n  ' + summary + '\n'); }
       }
@@ -641,7 +639,7 @@ class KitCommander {
     try {
       sp.stop(true);
       tmuxStatus('Building: ' + fullTask.slice(0, 60));
-      try { var fs = require('fs'); fs.mkdirSync(require('./lib/lane').resolveLane().stateDir, { recursive: true }); fs.writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'BUILD: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+      writeBuildStatus('BUILD', fullTask);
 
       if (inSplitMode()) {
         // Split mode: launch interactive Claude Code session the user can take over
@@ -671,23 +669,14 @@ class KitCommander {
           name: d.generateSessionName(fullTask), systemPrompt: sysPrompt,
           cwd: root.dir
         });
-        var notStarted = !buildOptions;
-        if (notStarted) { state.completeSession(session.id, 'cancelled'); } else {
-        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
-        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
-        var dispatchP = d.dispatchWithRetry(dispatchTask, buildOptions);
-        var result = await cancellableDispatch(dispatchP, fullTask.slice(0, 60));
-        if (result.cancelled) { state.completeSession(session.id, 'cancelled'); } else {
-        state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
-        state.completeSession(session.id, 'success');
-        }
-        try { var knowledge2 = require("./knowledge"); knowledge2.extractAndStore(state.getSession(session.id) || {task:fullTask,cost:0}, result.result || ""); } catch(_e) {}
-        }
+        var result = await runSimpleBuild(session, fullTask, buildOptions, function(approved) {
+          return d.dispatchWithRetry(dispatchTask, approved);
+        });
       }
-      if (!inSplitMode() && !notStarted) {
+      if (!inSplitMode() && result) {
         try { var linearDone = require("./integrations/linear"); var doneSession = state.getSession(session.id); if (doneSession) linearDone.syncSession(doneSession, "success").catch(function(){}); } catch(_e) { try { require('./error-logger').log(_e, 'linear-issue-done'); } catch(_) {} }
         tmuxStatus('BUILD COMPLETE');
-        try { require('fs').writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'COMPLETE: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+        writeBuildStatus('COMPLETE', fullTask);
         process.stdout.write(tui.celebrate('BUILD COMPLETE'));
       }
     } catch (err) {

@@ -8,6 +8,7 @@
 
 var test = require('node:test');
 var assert = require('node:assert');
+var EventEmitter = require('node:events');
 var fs = require('fs');
 var os = require('os');
 var path = require('path');
@@ -43,13 +44,18 @@ require('tls').connect = refuse('tls.connect');
 globalThis.fetch = function() { outbound.push('fetch'); return Promise.reject(new Error('outbound network refused (fetch)')); };
 // The Linear integration itself is replaced by a recorder before the engine loads it.
 var linearCalls = [];
+var syncStatuses = [];
 (function stubLinear() {
   var Module = require('module');
   var file = require.resolve('../integrations/linear');
   var stub = new Proxy({}, {
     get: function(_t, name) {
       if (typeof name !== 'string' || name === 'then') return undefined;
-      return function() { linearCalls.push(name); return Promise.resolve(null); };
+      return function() {
+        linearCalls.push(name);
+        if (name === 'syncSession') syncStatuses.push(arguments[1]);
+        return Promise.resolve(null);
+      };
     }
   });
   var m = new Module(file, module);
@@ -63,6 +69,8 @@ var projectRoot = require('../lib/project-root');
 var state = require('../state');
 var dispatcher = require('../dispatcher');
 var Engine = require('../engine');
+var knowledge = require('../knowledge');
+var replay = require('../session-replay');
 
 function mkProject(name) {
   var dir = path.join(tmp, name);
@@ -97,7 +105,12 @@ function quietEngine() {
 async function quietly(fn) {
   var write = process.stdout.write;
   var out = '';
-  process.stdout.write = function(chunk) { out += String(chunk); return true; };
+  process.stdout.write = function(chunk) {
+    // node --test also sends binary test events over stdout while the build is awaiting input.
+    if (typeof chunk !== 'string') return write.apply(this, arguments);
+    out += chunk;
+    return true;
+  };
   try { await fn(); } finally { process.stdout.write = write; }
   return out;
 }
@@ -183,6 +196,45 @@ test('headless build over the cost ceiling dispatches nothing and says why', asy
   assert.doesNotMatch(out, /BUILD COMPLETE|Claude is working/);
   var session = state.listSessions().find(function(s) { return /metrics endpoint/.test(s.task); });
   assert.strictEqual(session.outcome, 'cancelled', 'recorded as not run, not as a success or an error');
+});
+
+test('cancelling either interactive build stops dispatch and never reports success', async function(t) {
+  state.updateState({ activeProject: { dir: dirA }, user: { level: 'power' } });
+  var original = Object.getOwnPropertyDescriptor(process, 'stdin');
+  var input = Object.assign(new EventEmitter(), {
+    isTTY: true, isRaw: false, resume() {}, pause() {},
+    setRawMode(raw) { this.isRaw = raw; },
+  });
+  Object.defineProperty(process, 'stdin', { configurable: true, value: input });
+  t.after(function() { Object.defineProperty(process, 'stdin', original); });
+  var lessons = t.mock.method(knowledge, 'extractAndStore', function() {});
+  var replays = t.mock.method(replay, 'saveReplay', function() {});
+  var keys = [Buffer.from('q'), '\x1b'];
+  var signals = [];
+  t.mock.method(dispatcher, 'dispatchWithRetry', async function(_task, opts) {
+    signals.push(opts.signal);
+    await new Promise(function(resolve) { setImmediate(resolve); });
+    input.emit('data', keys.shift());
+    if (opts.signal && opts.signal.aborted) throw opts.signal.reason;
+    return { result: 'unexpected success' };
+  });
+  var before = syncStatuses.length;
+  var engine = quietEngine();
+  var out = await quietly(async function() {
+    await engine.executeBuild('cancel a build');
+    await engine.executeBuildFromIssue({ title: 'cancel an issue', id: 'fixture', identifier: 'TEST-1' });
+  });
+  assert.strictEqual(signals.length, 2);
+  assert.ok(signals.every(function(signal) { return signal && signal.aborted; }));
+  assert.strictEqual(input.isRaw, false);
+  assert.strictEqual(input.listenerCount('data'), 0);
+  assert.doesNotMatch(out, /BUILD COMPLETE|Session replay saved/);
+  assert.deepStrictEqual(syncStatuses.slice(before), ['started']);
+  assert.strictEqual(lessons.mock.callCount(), 0);
+  assert.strictEqual(replays.mock.callCount(), 0);
+  var sessions = state.listSessions().filter(function(s) { return /^cancel a/.test(s.task); });
+  assert.deepStrictEqual(sessions.map(function(s) { return s.outcome; }), ['cancelled', 'cancelled']);
+  assert.match(fs.readFileSync(path.join(state.COMMANDER_DIR, 'yolo-status.txt'), 'utf8'), /^CANCELLED:/);
 });
 
 test('headless build with a missing imported project dispatches nothing', async function() {
