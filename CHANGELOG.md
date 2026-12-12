@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **The SessionStart benchmark now reads hook timeouts in seconds.** If a hook fails or times out, the benchmark excludes failed timings from percentiles, writes the JSON report and exits with status 1.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
