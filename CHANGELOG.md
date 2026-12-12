@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.
 
 ## [8.2.0] - 2026-12-09
 
