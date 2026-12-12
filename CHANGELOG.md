@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **VS Code Dispatch Task** now prompts for a task and passes it to `ccc` as one literal argument, even when it starts with `-`. Cancelling or leaving the task blank opens no terminal.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
