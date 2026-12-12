@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Mission Control keeps showing activity after the first refresh.** The dashboard reads legacy logs until the active profile has its own activity logs. Saving metrics no longer hides the feed, and each profile keeps its own metrics.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
