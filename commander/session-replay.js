@@ -8,11 +8,11 @@
 
 var fs = require('fs');
 var path = require('path');
-var os = require('os');
-var state = require('./state');
+var lane = require('./lib/lane');
 var B = require('./branding');
 
-var REPLAY_DIR = path.join(os.homedir(), '.claude', 'commander', 'replays');
+var REPLAY_DIR = lane.statePath('replays');
+var LEGACY_REPLAY_DIR = path.join(lane.legacyStateDir(), 'replays');
 
 /**
  * Generate a session replay report
@@ -123,14 +123,16 @@ function saveReplay(replay) {
  * List recent replays
  */
 function listReplays(limit) {
-  if (!fs.existsSync(REPLAY_DIR)) return [];
-  var files = fs.readdirSync(REPLAY_DIR)
-    .filter(function(f) { return f.endsWith('.md'); })
-    .sort()
-    .reverse()
-    .slice(0, limit || 10);
-  return files.map(function(f) {
-    return { filename: f, path: path.join(REPLAY_DIR, f) };
+  // As for session records, a lane copy shadows the shared file of the same name.
+  var files = new Map();
+  for (var dir of new Set([LEGACY_REPLAY_DIR, REPLAY_DIR])) {
+    if (!fs.existsSync(dir)) continue;
+    for (var name of fs.readdirSync(dir)) {
+      if (name.endsWith('.md')) files.set(name, path.join(dir, name));
+    }
+  }
+  return Array.from(files.keys()).sort().reverse().slice(0, limit || 10).map(function(f) {
+    return { filename: f, path: files.get(f) };
   });
 }
 

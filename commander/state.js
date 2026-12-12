@@ -43,7 +43,13 @@ function loadState() {
   const file = lane.readable('state.json');
   if (!fs.existsSync(file)) return defaultState();
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return defaultState();
+    // Desktop can create this file with only onboarding flags. Fill in CLI
+    // records in memory without resetting those flags or starting onboarding.
+    if (!state.user || typeof state.user !== 'object' || Array.isArray(state.user)) state.user = defaultState().user;
+    if (!state.profiles || typeof state.profiles !== 'object' || Array.isArray(state.profiles)) state.profiles = {};
+    return state;
   } catch {
     return defaultState();
   }
@@ -77,7 +83,7 @@ function getUserLevel(state) {
   const explicit = user.level;
   if (explicit === 'power') return 'power';
   if (sessions >= 20) return 'power';
-  if (sessions >= 5) return 'assisted';
+  if (explicit === 'assisted' || sessions >= 5) return 'assisted';
   return 'guided';
 }
 
@@ -153,6 +159,13 @@ function updateSession(id, patch) {
 function completeSession(id, outcome) {
   const session = getSession(id);
   if (!session) return null;
+  if (session.status === 'completed') {
+    // A second completion (e.g. an error during post-build work) must not
+    // replace the original outcome or append another history entry.
+    const state = loadState();
+    if (state.activeSession === id) saveState({ ...state, activeSession: null });
+    return session;
+  }
   ensureDirs();
   const endTime = new Date().toISOString();
   const duration = Math.round(
@@ -174,14 +187,15 @@ function completeSession(id, outcome) {
   // Append to history
   appendHistory(completed);
 
-  // Clear active session, increment counter
+  // A newer session may have taken over the active slot.
   const state = loadState();
+  const count = state.user.sessionsCompleted;
   saveState({
     ...state,
-    activeSession: null,
+    activeSession: state.activeSession === id ? null : state.activeSession,
     user: {
       ...state.user,
-      sessionsCompleted: (state.user.sessionsCompleted || 0) + 1,
+      sessionsCompleted: Number.isSafeInteger(count) && count >= 0 ? count + 1 : 1,
     },
   });
 
