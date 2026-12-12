@@ -157,41 +157,33 @@ function updateSession(id, patch) {
 }
 
 function completeSession(id, outcome) {
-  const session = getSession(id);
+  let session = getSession(id);
   if (!session) return null;
-  if (session.status === 'completed') {
-    // A second completion (e.g. an error during post-build work) must not
-    // replace the original outcome or append another history entry.
-    const state = loadState();
+  if (session.status !== 'completed') {
+    const endTime = new Date().toISOString();
+    session = updateSession(id, {
+      endTime,
+      duration: Math.round((new Date(endTime) - new Date(session.startTime)) / 1000),
+      status: 'completed',
+      outcome: outcome || 'success',
+      countById: true,
+    });
+  }
+
+  // Older completed sessions have no receipts. Leave their totals and history alone.
+  if (session.countById) appendHistory(session);
+  const state = loadState();
+  const counted = Array.isArray(state.countedSessionIds) ? state.countedSessionIds : [];
+  if (!session.countById || counted.includes(id)) {
     if (state.activeSession === id) saveState({ ...state, activeSession: null });
     return session;
   }
-  ensureDirs();
-  const endTime = new Date().toISOString();
-  const duration = Math.round(
-    (new Date(endTime) - new Date(session.startTime)) / 1000
-  );
-  const completed = {
-    ...session,
-    endTime,
-    duration,
-    status: 'completed',
-    outcome: outcome || 'success',
-  };
-  fs.writeFileSync(
-    path.join(SESSIONS_DIR, `${id}.json`),
-    JSON.stringify(completed, null, 2),
-    { mode: 0o600 }
-  );
 
-  // Append to history
-  appendHistory(completed);
-
-  // A newer session may have taken over the active slot.
-  const state = loadState();
+  // Persist the ID with the increment, even when a newer session is active.
   const count = state.user.sessionsCompleted;
   saveState({
     ...state,
+    countedSessionIds: [...counted, id],
     activeSession: state.activeSession === id ? null : state.activeSession,
     user: {
       ...state.user,
@@ -199,7 +191,7 @@ function completeSession(id, outcome) {
     },
   });
 
-  return completed;
+  return session;
 }
 
 // Session files visible to this lane: its own plus legacy ones it has not
@@ -246,15 +238,10 @@ function getActiveSession() {
 
 function appendHistory(session) {
   ensureDirs();
-  let history = [];
   const historyFile = lane.readable('history.json');
-  if (fs.existsSync(historyFile)) {
-    try {
-      history = JSON.parse(fs.readFileSync(historyFile, 'utf8'));
-    } catch {
-      history = [];
-    }
-  }
+  const history = fs.existsSync(historyFile) ? JSON.parse(fs.readFileSync(historyFile, 'utf8')) : [];
+  // A state write can fail after the history row is already on disk.
+  if (history.some(row => row?.id === session.id)) return;
   history.push({
     id: session.id,
     task: session.task,

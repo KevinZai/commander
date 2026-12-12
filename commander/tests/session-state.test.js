@@ -13,7 +13,8 @@ process.env.CLAUDE_CONFIG_DIR = path.join(home, 'other');
 process.env.CCC_CONFIG_DIR = path.join(home, 'active');
 const state = require('../state');
 const replay = require('../session-replay');
-const history = () => JSON.parse(fs.readFileSync(path.join(state.COMMANDER_DIR, 'history.json'), 'utf8'));
+const historyPath = path.join(state.COMMANDER_DIR, 'history.json');
+const history = () => JSON.parse(fs.readFileSync(historyPath, 'utf8'));
 after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 test('CLI can finish a session from Desktop onboarding state without losing plugin fields', () => {
@@ -58,6 +59,58 @@ test('a previously completed session can clear its own stale pointer without cou
   assert.equal(state.getActiveSession(), null);
   assert.equal(state.loadState().user.sessionsCompleted, 1);
   assert.equal(history().filter((row) => row.id === session.id).length, 1);
+});
+
+for (const file of [historyPath, state.STATE_PATH]) {
+  test(`retry after a failed ${path.basename(file)} write finishes the original completion exactly once`, (t) => {
+    state.saveState({ onboardingCompleted: true, user: { sessionsCompleted: 7, name: 'Ada' } });
+    const legacy = { id: 'legacy', outcome: 'success' };
+    fs.writeFileSync(historyPath, JSON.stringify([legacy]));
+    const { id } = state.createSession({ task: 'interrupted' });
+    const write = fs.writeFileSync;
+    const fault = t.mock.method(fs, 'writeFileSync', (target, ...args) => {
+      if (target === file) throw Object.assign(new Error('write denied'), { code: 'EACCES' });
+      return write(target, ...args);
+    });
+    assert.throws(() => state.completeSession(id, 'success'), { code: 'EACCES' });
+    fault.mock.restore();
+    const original = state.getSession(id);
+    assert.equal(original.outcome, 'success');
+    assert.equal(history().filter(row => row.id === id).length, file === historyPath ? 0 : 1);
+    assert.equal(state.loadState().user.sessionsCompleted, 7);
+
+    // A different completion can land before the original callback is retried.
+    const other = state.createSession({ task: 'other' });
+    const otherResult = state.completeSession(other.id);
+    const active = state.createSession({ task: 'still running' });
+    const retried = state.completeSession(id, 'error');
+    assert.deepEqual(state.completeSession(other.id, 'error'), otherResult);
+    assert.deepEqual(state.completeSession(id, 'cancelled'), retried);
+    assert.equal(retried.outcome, 'success');
+    assert.equal(retried.endTime, original.endTime);
+    assert.equal(retried.duration, original.duration);
+    const rows = history();
+    assert.equal(rows.length, 3);
+    assert.deepEqual(rows[0], legacy);
+    assert.deepEqual(rows.filter(row => row.id === id).map(row => row.outcome), ['success']);
+    const saved = state.loadState();
+    assert.equal(saved.user.sessionsCompleted, 9);
+    assert.equal(saved.activeSession, active.id);
+    assert.equal(saved.user.name, 'Ada');
+    assert.equal(saved.onboardingCompleted, true);
+  });
+}
+
+test('completions saved before retry tracking keep their original count and history', () => {
+  state.saveState({ user: { sessionsCompleted: 12 } });
+  const { id } = state.createSession({ task: 'legacy' });
+  const finished = state.updateSession(id, { status: 'completed', outcome: 'dispatched' });
+  const rows = [{ id, outcome: 'dispatched' }];
+  fs.writeFileSync(historyPath, JSON.stringify(rows));
+  assert.deepEqual(state.completeSession(id, 'error'), finished);
+  assert.deepEqual(history(), rows);
+  assert.equal(state.loadState().user.sessionsCompleted, 12);
+  assert.equal(state.getActiveSession(), null);
 });
 
 test('replays write only to this lane and still list older shared files, with the lane copy winning', () => {
