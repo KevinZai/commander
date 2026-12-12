@@ -2,7 +2,7 @@
 
 // Extension smoke test. Runs under plain `node --test` against the compiled
 // output (npm test compiles first): the `vscode` module is stubbed, so no editor
-// download is needed. Covers the skill catalog and the openExternal fallback.
+// download is needed. Covers the catalogs, agent prompts and openExternal fallback.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,7 +30,7 @@ function loadExtension(vscodeStub) {
 }
 
 function makeVscode({ openExternalResult, openInDesktop = true }) {
-  const calls = { commands: {}, warnings: [], infos: [], clipboard: [], external: [], inserted: [] };
+  const calls = { commands: {}, trees: {}, warnings: [], infos: [], clipboard: [], external: [], inserted: [] };
   const stub = {
     Uri: { parse: (value) => ({ toString: () => value }) },
     EventEmitter: class { constructor() { this.event = () => ({ dispose() {} }); } fire() {} },
@@ -38,7 +38,7 @@ function makeVscode({ openExternalResult, openInDesktop = true }) {
     TreeItemCollapsibleState: { None: 0 },
     ThemeIcon: class { constructor(id) { this.id = id; } },
     window: {
-      registerTreeDataProvider: () => ({ dispose() {} }),
+      registerTreeDataProvider: (id, provider) => { calls.trees[id] = provider; return { dispose() {} }; },
       showQuickPick: async (items) => items[0],
       showWarningMessage: (message) => { calls.warnings.push(message); },
       showInformationMessage: (message) => { calls.infos.push(message); },
@@ -84,6 +84,45 @@ test('skill catalog is unique and matches the plugin catalog', () => {
   const onDisk = fs.readdirSync(skillsDir).filter((d) => fs.existsSync(path.join(skillsDir, d, 'SKILL.md'))).sort();
   assert.deepEqual([...names].sort(), onDisk, 'run `npm run gen:skills` in vscode-extension/');
 });
+
+test('AC-1: picker and tree each list every shipped agent ID exactly once', async () => {
+  const dir = path.resolve(EXT_ROOT, '..', 'commander', 'cowork-plugin', 'agents');
+  const ids = fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)).sort();
+  assert.ok(ids.includes('verifier'));
+  const { stub, calls } = makeVscode({ openExternalResult: true });
+  loadExtension(stub).activate({ subscriptions: [] });
+  let picks;
+  stub.window.showQuickPick = async items => { picks = items; };
+  await calls.commands['ccc.openAgentPicker']();
+  const tree = await calls.trees['ccc.agents'].getChildren();
+  assert.deepEqual(picks.map(item => item.agentId).sort(), ids);
+  assert.deepEqual(tree.map(item => item.agentId).sort(), ids);
+  assert.deepEqual(calls.external, [], 'cancelling the picker should not open a prompt');
+});
+
+for (const [label, id] of [['C# Reviewer', 'csharp-reviewer'], ['Verifier', 'verifier']]) {
+  test(`AC-2: picker launches ${label} by its canonical ID`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult: true });
+    stub.window.showQuickPick = async items => items.find(item => item.label === label);
+    loadExtension(stub).activate({ subscriptions: [] });
+    await calls.commands['ccc.openAgentPicker']();
+    assert.equal(calls.external.length, 1);
+    const prompt = new URL(calls.external[0]).searchParams.get('prompt');
+    assert.match(prompt, new RegExp(`^Use the @${id} agent\\b`));
+  });
+
+  test(`AC-3: tree launches ${label} by its canonical ID`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult: true });
+    loadExtension(stub).activate({ subscriptions: [] });
+    const tree = await calls.trees['ccc.agents'].getChildren();
+    const item = tree.find(item => item.label === label);
+    assert.ok(item, `missing tree item for ${label}`);
+    await calls.commands[item.command.command](...item.command.arguments);
+    assert.equal(calls.external.length, 1);
+    const prompt = new URL(calls.external[0]).searchParams.get('prompt');
+    assert.match(prompt, new RegExp(`^Use the @${id} agent\\b`));
+  });
+}
 
 test('every contributed command is registered by activate()', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(EXT_ROOT, 'package.json'), 'utf8'));

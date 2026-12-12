@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- The VS Code agent picker and sidebar now include Verifier and use the shipped agent ID in prompts. Selecting C# Reviewer sends `@csharp-reviewer`. Both views use a catalog generated from the plugin's agent definitions.
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
 
 ## [8.2.0] - 2026-12-09

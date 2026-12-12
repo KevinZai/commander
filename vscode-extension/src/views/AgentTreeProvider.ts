@@ -43,7 +43,7 @@ export class AgentTreeItem extends vscode.TreeItem {
     this.command = {
       command: 'ccc.openAgent',
       title: 'Open Agent',
-      arguments: [this.agentId, this.label]
+      arguments: [this.agentId]
     };
     this.iconPath = new vscode.ThemeIcon('robot');
   }
