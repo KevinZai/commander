@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **CLI dispatch preserves streamed text, session IDs and costs across split writes (#348).** Empty answers stay empty. Missing or failed results now fail the run even when the CLI exits with code 0.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
