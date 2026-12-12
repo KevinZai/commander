@@ -4,6 +4,7 @@
 
 ### Fixed
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
+- **Browse every skill in the CLI.** The picker now shows ten skills per page with Next page and Previous page controls. Back from a preview returns to the same page.
 
 ## [8.2.0] - 2026-12-09
 
