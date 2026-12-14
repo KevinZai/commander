@@ -14,7 +14,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   CONTRACT_PATH, criteriaFromPlan, titleFromPlan, renderContract, parseContract,
   validateContract, normalizeVerdict, applyVerdict, archiveName, contractFingerprint,
@@ -44,13 +44,18 @@ function gitHead() {
   }
 }
 
-function gitDirty() {
-  try {
-    return execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .split('\n').filter((l) => l.trim() && !/\stasks\//.test(l)).length > 0;
-  } catch {
-    return false;
-  }
+function gitClean(target) {
+  // Exclude Commander bookkeeping, not arbitrary source under tasks/. Let Git
+  // match literal paths so quoting, spaces and renames cannot hide changes.
+  const contract = path.relative(process.cwd(), target).split(path.sep).join('/');
+  const args = [
+    'status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none', '--no-renames', '--', ':/',
+    ':(top,exclude,glob)tasks/contracts/*.md',
+    ':(top,exclude,glob)tasks/ship/preflight-*.md',
+  ];
+  if (contract.startsWith('tasks/')) args.push(`:(exclude,literal)${contract}`);
+  const git = spawnSync('git', args);
+  return git.status === 0 && !git.stderr.length && !git.stdout.length;
 }
 
 function writeContract(target, text) {
@@ -72,6 +77,22 @@ function report(target, extra = {}) {
   const parsed = parseContract(fs.readFileSync(target, 'utf8'));
   const v = validateContract(parsed);
   return { path: target, title: parsed.title, status: parsed.status, fingerprint: contractFingerprint(parsed), criteria: parsed.criteria, ...v, ...extra };
+}
+
+function contractStatus(target) {
+  if (!fs.existsSync(target)) return { exists: false, path: target };
+  const parsed = parseContract(fs.readFileSync(target, 'utf8'));
+  const v = validateContract(parsed);
+  const head = gitHead();
+  const fingerprint = contractFingerprint(parsed);
+  const clean = /^[0-9a-f]{40}$/.test(head) && gitClean(target);
+  // Older verification lines say nothing about the tree the verifier saw.
+  const current = clean && v.ok && parsed.status === 'verified'
+    && (parsed.verified || '').endsWith(` at ${head} (PASS) · contract ${fingerprint} · clean tree`);
+  return {
+    exists: true, path: target, title: parsed.title, status: parsed.status, verified: parsed.verified,
+    head, fingerprint, clean, current, valid: v.ok, ...(v.ok ? {} : { errors: v.errors }), criteria: parsed.criteria.length,
+  };
 }
 
 function main(argv) {
@@ -108,21 +129,7 @@ function main(argv) {
     const r = report(target);
     return out(r, r.ok ? 0 : 1);
   }
-  if (cmd === 'status') {
-    const target = args[0] || CONTRACT_PATH;
-    if (!fs.existsSync(target)) return out({ exists: false, path: target });
-    const parsed = parseContract(fs.readFileSync(target, 'utf8'));
-    const v = validateContract(parsed);
-    const head = gitHead();
-    const fingerprint = contractFingerprint(parsed);
-    const verifiedHead = (parsed.verified || '').match(/ at (\S+) \(/);
-    const verifiedFp = (parsed.verified || '').match(/ · contract ([0-9a-f]+)/);
-    // Current only when verified at this commit, for this exact contract, with a clean tree.
-    // An invalid contract is never current, whatever its recorded verification says.
-    const current = v.ok && parsed.status === 'verified' && verifiedHead && verifiedHead[1] === head
-      && verifiedFp && verifiedFp[1] === fingerprint && !gitDirty();
-    return out({ exists: true, path: target, title: parsed.title, status: parsed.status, verified: parsed.verified, head, fingerprint, current: !!current, valid: v.ok, ...(v.ok ? {} : { errors: v.errors }), criteria: parsed.criteria.length });
-  }
+  if (cmd === 'status') return out(contractStatus(args[0] || CONTRACT_PATH));
   if (cmd === 'record') {
     const src = args[0];
     const target = args[1] || CONTRACT_PATH;
@@ -154,8 +161,13 @@ function main(argv) {
     }
     if (errors.length) return out({ ok: false, path: target, head, fingerprint, errors }, 1);
     const normalized = normalizeVerdict(parsed, verdict);
-    fs.writeFileSync(target, applyVerdict(md, normalized, { head, fingerprint }));
-    return out({ ok: true, path: target, head, ...normalized }, normalized.verdict === 'PASS' ? 0 : 2);
+    // A local build may pass, but neither a delayed report nor a clean claim
+    // from the verifier alone proves the checks ran on the committed source.
+    const clean = verdict.clean === true && gitClean(target);
+    fs.writeFileSync(target, applyVerdict(md, normalized, { head, fingerprint, clean }));
+    // Recording can itself dirty a tracked contract outside tasks/.
+    const current = clean && normalized.verdict === 'PASS' && contractStatus(target).current === true;
+    return out({ ok: true, path: target, head, current, ...normalized }, normalized.verdict === 'PASS' ? 0 : 2);
   }
   return out({ ok: false, errors: ['usage: sprint-contract.mjs from-plan|new|validate|status|record'] }, 1);
 }
