@@ -17,7 +17,7 @@ argument-hint: "[new | existing | tour | skip]"
 
 First run is the fast path (steps 2–3): one question, no menus of menus, a useful result in a few minutes. Returning users, and the `new` / `existing` / `tour` arguments, get the guided setup (steps 4–9). The user's selected model and permission mode are preserved. Nothing here needs Code Mode; when the `REPL` tool is present the x-ray checks run as one program, otherwise as one Bash call.
 
-On Codex, AskUserQuestion becomes a plain-text question with the same options, skills are invoked as `$ccc-<name>`, and ExitPlanMode is skipped. Scripts use `${CLAUDE_PLUGIN_ROOT}`; in a repo checkout use `commander/cowork-plugin/scripts/…`.
+On Codex, AskUserQuestion becomes a plain-text question with the same options, skills are invoked as `$ccc-<name>`, and ExitPlanMode is skipped. In a checkout without plugin variables, set `CLAUDE_PLUGIN_ROOT` to `commander/cowork-plugin` for Claude or `commander/cowork-plugin-codex` for Codex in each Bash call.
 
 ## When to use / when not to
 
@@ -89,7 +89,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/lib/banner.txt` and `${CLAUDE_PLUGIN_ROOT}/.codex-pl
 
 ### 5. Context strip
 
-Run every check in one Bash call. Each one is silent on failure, and every count is computed here, never typed:
+Run the checks in one Bash call. Use the catalog's `agents` and `skills` lines. If the catalog fails, report the error and mark those counts unknown.
 
 ```bash
 echo "plugins=$(ls ~/.claude/plugins/*/plugin.json 2>/dev/null | wc -l | tr -d ' ')"
@@ -97,9 +97,9 @@ echo "plans=$(ls ~/.claude/plans/ 2>/dev/null | wc -l | tr -d ' ')"
 echo "repo=$(basename "$(git rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null)"
 echo "claude_md=$(test -f CLAUDE.md && echo yes || echo no)"
 echo "code=$(ls package.json pyproject.toml requirements.txt Cargo.toml go.mod Gemfile composer.json pom.xml build.gradle 2>/dev/null | tr '\n' ' ')"
-echo "agents=$(ls "${CLAUDE_PLUGIN_ROOT}"/agents/*.md 2>/dev/null | wc -l | tr -d ' ')"
-echo "skills=$(ls -d "${CLAUDE_PLUGIN_ROOT}"/skills/*/ 2>/dev/null | wc -l | tr -d ' ')"
-echo "mcps=$(node -e "console.log(Object.keys(require(process.argv[1]).mcpServers||{}).length)" "${CLAUDE_PLUGIN_ROOT}/.mcp.json" 2>/dev/null || echo 0)"
+R="${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-commander/cowork-plugin}}"
+node "$R/lib/plugin-catalog.js"
+echo "mcps=$(node -e "console.log(Object.keys(require(require('path').resolve(process.argv[1])).mcpServers||{}).length)" "$R/.mcp.json" 2>/dev/null || echo 0)"
 ```
 
 Render one line from the output:

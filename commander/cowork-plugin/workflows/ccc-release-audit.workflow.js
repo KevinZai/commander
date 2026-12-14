@@ -10,7 +10,7 @@ export const meta = {
 }
 
 // args (optional):
-//   version?: string       expected release version, e.g. '8.0.0'; checked against package.json and every manifest
+//   version?: string       expected release version checked against package.json and every manifest
 //   skipTests?: boolean    skip `npm run test:ci` (default false); logged as a coverage gap
 //   postRelease?: boolean  also check the GitHub latest release and the live site (default false)
 //   repo?: string          GitHub owner/name for the post-release check (default 'KevinZai/commander')
@@ -50,6 +50,7 @@ const READ_ONLY_GATES = [
   { id: 'fable-contract', command: 'node scripts/add-fable-contract.js --check', expect: 'exit0' },
   { id: 'lint', command: 'npm run lint', expect: 'exit0' },
   { id: 'changelog-version', command: 'node scripts/generate-changelog.js --check-version', expect: 'exit0' },
+  { id: 'codex-mirror', command: 'node --test commander/tests/codex-mirror-drift.test.js', expect: 'exit0' },
   { id: 'plugin-validate', command: 'claude plugin validate ./commander/cowork-plugin --strict', expect: 'contains:Validation passed' },
 ]
 if (!SKIP_TESTS) READ_ONLY_GATES.push({ id: 'test-ci', command: 'npm run test:ci', expect: 'exit0' })
@@ -58,8 +59,6 @@ if (POST_RELEASE && VERSION) {
   READ_ONLY_GATES.push({ id: 'github-release', command: `gh api repos/${REPO}/releases/latest --jq .tag_name`, expect: `contains:v${VERSION}` })
   READ_ONLY_GATES.push({ id: 'live-site', command: `curl -s ${SITE} | grep -c ${VERSION}`, expect: 'nonzero-count' })
 }
-// build:codex rewrites the Codex mirror, so it runs alone after every other gate.
-const MUTATING_GATE = { id: 'codex-mirror', command: 'npm run build:codex > /dev/null && git status --porcelain commander/cowork-plugin-codex', expect: 'empty' }
 
 if (SKIP_TESTS) log('test:ci skipped by args.skipTests; the verdict does not cover the test suite')
 if (POST_RELEASE && !VERSION) log('postRelease needs args.version; GitHub release and live-site checks not run')
@@ -132,9 +131,7 @@ const recheck = (g, first) => {
   }))
 }
 
-log(`Running ${READ_ONLY_GATES.length} read-only gates, then the Codex mirror gate`)
-
-// Barrier: the mirror gate writes files, so it waits until every read-only gate and checker is done.
+log(`Running ${READ_ONLY_GATES.length} read-only gates`)
 
 const [gateRows, consistency] = await parallel([
   () => pipeline(READ_ONLY_GATES, (g) => runGate(g, `gate:${g.id}`), (first, g) => recheck(g, first)),
@@ -159,10 +156,7 @@ const [gateRows, consistency] = await parallel([
   ),
 ])
 
-const mirrorFirst = await runGate(MUTATING_GATE, `gate:${MUTATING_GATE.id}`)
-const mirror = await recheck(MUTATING_GATE, mirrorFirst)
-
-const gates = (gateRows || []).map((r, i) => r || { id: READ_ONLY_GATES[i].id, command: READ_ONLY_GATES[i].command, passed: false, outputTail: 'stage threw' }).concat([mirror])
+const gates = (gateRows || []).map((r, i) => r || { id: READ_ONLY_GATES[i].id, command: READ_ONLY_GATES[i].command, passed: false, outputTail: 'stage threw' })
 const mismatches = (consistency || []).filter(Boolean).flat()
 const confirmedMismatches = mismatches.filter(m => m.confirmed)
 const uncheckedAreas = mismatches.filter(m => m.unchecked).map(m => m.area)
