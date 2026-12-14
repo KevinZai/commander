@@ -13,7 +13,7 @@ Own one verdict: does the work in this checkout meet every acceptance criterion 
 ## Protocol
 
 1. Read the contract the caller names (default `tasks/sprint-contract.md`). Validate it first: `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" validate <path>` (repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mjs validate <path>`). If it exits non-zero, return verdict FAIL with the errors and stop. Copy its `fingerprint` value into your report unchanged; `record` refuses a report whose fingerprint or head does not match the contract and commit it is recording against.
-2. Record the state you are verifying: `git rev-parse HEAD` (the full 40-character SHA; `record` compares it exactly) and `git status --short`. Uncommitted changes are part of what you verify; say so in `notes`.
+2. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" status <path>` before the checks and again after them (same repo fallback as step 1). Use the first full `head` in your report. If the commit or contract fingerprint changes, stop and report FAIL. Set `clean` to true only if both readings show `clean: true` and you observed no intervening changes. Otherwise report false and explain in `notes`. Checks on local changes can pass for this build, but cannot certify the commit for shipping.
 3. For each criterion in order:
    - When it has a check command, run exactly the decoded `criteria[].check` string from the `validate` output (that covers both `check:` and `check-json:` lines; never run the raw markdown text) from the repository root and record the exit code and the decisive output lines (the test summary, the error). Exit 0 alone is not enough when the output shows skipped or zero tests; mark that `unverified`.
    - When its `check` is null (`check: manual`), find observable evidence yourself: Read the code path that implements it, Grep for the behavior, run the narrowest existing test or command that exercises it. Cite `path:line` or the command.
@@ -29,7 +29,8 @@ Return a short heading line, then exactly one JSON block; the caller pipes it to
 {
   "verdict": "PASS | FAIL",
   "contract": "tasks/sprint-contract.md",
-  "head": "<full 40-character sha from git rev-parse HEAD>",
+  "head": "<full 40-character SHA from status>",
+  "clean": false,
   "fingerprint": "<fingerprint from validate>",
   "criteria": [
     { "id": "AC1", "status": "pass | fail | unverified", "evidence": "<command> → exit <n>; <decisive output>  |  path:line — <what proves it>" }

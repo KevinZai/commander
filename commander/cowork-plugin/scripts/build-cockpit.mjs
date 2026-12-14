@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { readAgents, readPluginVersion, readSkill } from '../lib/plugin-catalog.js';
 import { readTopSkills } from '../lib/top-skills.js';
 import { readablePath, readableStateDir } from '../lib/lane-state.js';
 import { withoutInternalRuns } from '../lib/agent-runs.js';
@@ -39,7 +40,6 @@ const CONTRACT_PATH = path.join(PLUGIN_ROOT, '..', 'contract.json'); // commande
 const PLUGIN_SKILLS_DIR = path.join(PLUGIN_ROOT, 'skills');
 const PROMPTS_DATA_DIR = path.join(PLUGIN_ROOT, 'lib', 'prompts-data'); // v7.3.0, W5 — ships inside the plugin
 const ECOSYSTEM_SKILLS_DIR_CANDIDATE = path.join(PLUGIN_ROOT, '..', '..', 'skills'); // repo-root/skills — dev checkout only
-const AGENTS_DIR = path.join(PLUGIN_ROOT, 'agents');
 const DATA_MARKER = '/*__COCKPIT_DATA__*/';
 const BRAND_MARKER = '/*__BRAND_CSS__*/';
 const DECK_MARKER = '<!--__DECK_STRIP__-->';
@@ -249,62 +249,6 @@ function walkFilesNamed(rootDir, filename) {
   return matches.sort((left, right) => left.localeCompare(right));
 }
 
-function parseScalar(rawValue) {
-  const value = rawValue.trim();
-  if (value.startsWith('"') && value.endsWith('"')) {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value.slice(1, -1);
-    }
-  }
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1).replace(/''/g, "'");
-  }
-  return value;
-}
-
-function parseFrontmatter(markdown) {
-  const normalized = markdown.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  if (!normalized.startsWith('---\n')) return {};
-  const end = normalized.indexOf('\n---', 4);
-  if (end === -1) return {};
-  const lines = normalized.slice(4, end).split('\n');
-  const values = {};
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = /^([A-Za-z0-9_-]+):(?:\s*(.*))?$/.exec(lines[index]);
-    if (!match) continue;
-    const [, key, rawValue = ''] = match;
-    if (rawValue !== '|' && rawValue !== '>') {
-      values[key] = parseScalar(rawValue);
-      continue;
-    }
-
-    const block = [];
-    while (index + 1 < lines.length && /^\s+/.test(lines[index + 1])) {
-      index += 1;
-      block.push(lines[index].trim());
-    }
-    values[key] = block.filter(Boolean).join(rawValue === '>' ? ' ' : '\n');
-  }
-
-  return values;
-}
-
-function firstHeading(markdown) {
-  const match = /^#{1,6}\s+(.+)$/m.exec(markdown);
-  return match ? match[1].trim() : '';
-}
-
-function readSkill(filePath, fallbackId) {
-  const markdown = fs.readFileSync(filePath, 'utf8');
-  const frontmatter = parseFrontmatter(markdown);
-  const name = String(frontmatter.name || fallbackId).trim();
-  const desc = String(frontmatter.description || firstHeading(markdown) || name).trim();
-  return { name, desc };
-}
-
 function buildTierMap(ecosystemSkillsDir) {
   const tiersPath = path.join(ecosystemSkillsDir, '_tiers.json');
   const config = JSON.parse(fs.readFileSync(tiersPath, 'utf8'));
@@ -395,24 +339,10 @@ function mergeSkills(pluginSkills, ecosystemSkills) {
 }
 
 function buildAgents() {
-  return fs
-    .readdirSync(AGENTS_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => {
-      const id = entry.name.slice(0, -3);
-      const markdown = fs.readFileSync(path.join(AGENTS_DIR, entry.name), 'utf8');
-      const frontmatter = parseFrontmatter(markdown);
-      const persona = PERSONA_MAP[id] || DEFAULT_PERSONA;
-      return {
-        id,
-        name: String(frontmatter.name || id).trim(),
-        emoji: persona.emoji,
-        role: persona.role,
-        desc: String(frontmatter.description || firstHeading(markdown) || id).trim().slice(0, 200),
-        model: String(frontmatter.model || '').trim(),
-      };
-    })
-    .sort((left, right) => left.id.localeCompare(right.id));
+  return readAgents().map(({ id, name, desc, model }) => {
+    const { emoji, role } = PERSONA_MAP[id] || DEFAULT_PERSONA;
+    return { id, name, emoji, role, desc, model };
+  });
 }
 
 function findCatalogSkill(skills, candidates) {
@@ -545,19 +475,6 @@ function resolveEcosystemSkillsDir() {
     return fs.statSync(ECOSYSTEM_SKILLS_DIR_CANDIDATE).isDirectory() ? ECOSYSTEM_SKILLS_DIR_CANDIDATE : null;
   } catch {
     return null;
-  }
-}
-
-// Falls back to the plugin's own manifest version when contract.json is
-// unavailable (plugin-only install) — still never fabricated: it's the
-// same version string ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json
-// carries, which every other skill in this plugin already reads live.
-function readPluginVersion() {
-  try {
-    const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
-    return typeof manifest.version === 'string' && manifest.version ? manifest.version : 'unknown';
-  } catch {
-    return 'unknown';
   }
 }
 
@@ -1037,13 +954,11 @@ async function buildDocument() {
 
   const pluginFiles = walkFilesNamed(PLUGIN_SKILLS_DIR, 'SKILL.md');
   const ecosystemFiles = ecosystemSkillsDir ? walkFilesNamed(ecosystemSkillsDir, 'SKILL.md') : [];
-  const agentCount = fs
-    .readdirSync(AGENTS_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md')).length;
+  const agents = buildAgents();
   const counts = {
     pluginSkills: pluginFiles.length,
     ecosystemSkills: ecosystemFiles.length,
-    agents: agentCount,
+    agents: agents.length,
   };
   // Only assert against contract.json when we actually have one to check
   // against — a plugin-only install has no local ground truth to compare to.
@@ -1054,7 +969,6 @@ async function buildDocument() {
     ? buildEcosystemSkills(ecosystemFiles, buildTierMap(ecosystemSkillsDir), ecosystemSkillsDir)
     : [];
   const skills = mergeSkills(pluginSkills, ecosystemSkills);
-  const agents = buildAgents();
 
   const baseDir = readableStateDir();
   const nowMs = Date.now();
@@ -1094,7 +1008,7 @@ async function buildDocument() {
   const output = template
     .replace(BRAND_MARKER, brandArtifactCss() + deckStripCss())
     .replace(DECK_MARKER, deckStripHtml('cockpit', { interactive: true }))
-    .replace(DATA_MARKER, `window.__COCKPIT__ = ${json};`);
+    .replace(DATA_MARKER, () => `window.__COCKPIT__ = ${json};`);
   assertSelfContained(output);
   return output;
 }
