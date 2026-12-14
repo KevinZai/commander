@@ -202,30 +202,34 @@ function sessionFiles() {
   for (const dir of legacy === SESSIONS_DIR ? [SESSIONS_DIR] : [legacy, SESSIONS_DIR]) {
     let names = [];
     try { names = fs.readdirSync(dir).filter(f => f.endsWith('.json')); } catch { continue; }
-    for (const f of names) {
-      const file = path.join(dir, f);
-      let mtime = 0;
-      try { mtime = fs.statSync(file).mtimeMs; } catch { continue; }
-      byName.set(f, { f, file, mtime });
-    }
+    for (const f of names) byName.set(f, path.join(dir, f));
   }
-  return [...byName.values()].sort((a, b) => (b.mtime - a.mtime) || b.f.localeCompare(a.f));
+  const files = [];
+  for (const [f, file] of byName) {
+    let stat;
+    try { stat = fs.statSync(file); } catch { continue; }
+    if (stat.isFile()) files.push({ f, file, mtime: stat.mtimeMs });
+  }
+  return files.sort((a, b) => (b.mtime - a.mtime) || b.f.localeCompare(a.f));
 }
 
 function listSessions(limit = 10) {
   ensureDirs();
-  try {
-    return sessionFiles().slice(0, limit).map(({ file }) => {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-        return (parsed && typeof parsed === 'object') ? parsed : null;
-      } catch {
-        return null;
-      }
-    }).filter(Boolean);
-  } catch {
-    return [];
+  const count = Math.trunc(limit);
+  if (!(count > 0)) return [];
+  const sessions = [];
+  for (const { f, file } of sessionFiles()) {
+    let session;
+    try { session = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    // Plugin counters and summaries share this directory. CLI sessions must be
+    // readable by getSession(id), including legacy IDs without the kc- prefix.
+    if (typeof session?.id !== 'string' || !session.id.trim() || f !== `${session.id}.json`) continue;
+    if (session.task != null && typeof session.task !== 'string') continue;
+    if (session.status != null && typeof session.status !== 'string') continue;
+    sessions.push(session);
+    if (sessions.length === count) break;
   }
+  return sessions;
 }
 
 function getActiveSession() {
