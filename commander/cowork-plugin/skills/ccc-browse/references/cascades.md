@@ -1,11 +1,11 @@
 # /ccc-browse cascades
 
-All names, descriptions and counts come from disk at run time. `R` is `${CLAUDE_PLUGIN_ROOT}` (repo fallback `commander/cowork-plugin`).
+All names, descriptions and counts come from disk at run time. Use the same plugin root `R` as in step 1 of the skill.
 
 ## Shared picker shape
 
 - At most four options per AskUserQuestion. Reserve one slot for "Next" while more remain, and add "Back" from the second page on.
-- `label`: emoji plus name. `description`: the first sentence of the frontmatter `description`. Put detail in `preview` where the picker supports it.
+- `label`: emoji plus name. `description`: the first sentence of the skill's `description` or the agent's `desc`. Put detail in `preview` where the picker supports it.
 - Keep a short page marker in your reply, for example "Page 2 of 3".
 
 ## Domains
@@ -29,17 +29,13 @@ The click-first flows: `ccc-start`, `ccc-plan`, `ccc-build`, `ccc-review`, `ccc-
 ## Agents
 
 ```bash
-for f in "$R"/agents/*.md; do
-  n=$(basename "$f" .md)
-  d=$(sed -n 's/^description: *"\{0,1\}\(.*\)/\1/p' "$f" | head -1 | cut -c1-90)
-  m=$(sed -n 's/^model: *//p' "$f" | head -1)
-  echo "$n|$m|$d"
-done
+R="${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-commander/cowork-plugin}}"
+node "$R/lib/plugin-catalog.js" --agents
 ```
 
-Option `preview`: "Best for: <use>. Model tier: <model alias>." On a pick, ask with AskUserQuestion:
+Use the JSON rows for each agent's name, description (`desc`), model and definition filename (`file`). On failure, report the error and skip the picker. Include the model in the preview when available. On a pick, offer:
 
-- 🟢 Delegate a task to it now — ask for the task, then call the Agent tool with that agent
-- Show the full definition — Read the file and render it
+- 🟢 Delegate a task to it now — follow step 6 of the skill
+- Show the full definition — read `$R/agents/<file>` (Claude Markdown or Codex TOML) and render it
 - Which flows use it — `grep -rl "<agent-name>" "$R/skills"`
 - Back

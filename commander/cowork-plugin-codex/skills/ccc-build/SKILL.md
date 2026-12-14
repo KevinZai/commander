@@ -169,7 +169,7 @@ Any failure: do not mark ready. Report the exact command and its output, then as
    VERDICT
    ```
 
-   The script recomputes the verdict from the per-criterion results (a missing or evidence-free criterion fails), updates `Status:`, ticks passed criteria and appends the evidence to the contract's verification log. Exit 0 = PASS, exit 2 = FAIL.
+   The script recomputes the verdict from the per-criterion results (a missing or evidence-free criterion fails), updates `Status:`, ticks passed criteria and appends the evidence to the contract's verification log. Exit 0 = PASS, exit 2 = FAIL. For a PASS with `current: false`, label the result local only. Shipping requires fresh verification on a clean commit.
 4. **Gate.** PASS: reply `✅ Sprint contract verified — <n>/<n> criteria pass (verifier, <head>)` with one line per criterion and its evidence, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/activation.mjs" first-result ccc-build` (records the first finished result once; sends `first_result` only when telemetry is opted in; do not mention its output). FAIL: show each failing or unverified criterion with the verifier's evidence and ask with AskUserQuestion: 🟢 Fix and re-verify (send the failures back to the builder, then step 3 again) · Show the full verification log · Stop here. Allow at most two fix rounds; after that, stop and report what still fails.
 5. **Hand-off.** On PASS, suggest `$ccc-review` for the diff and `$ccc-ship` (the user types it) for pre-flight.
 

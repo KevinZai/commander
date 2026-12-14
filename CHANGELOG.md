@@ -1,10 +1,22 @@
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.
+
+### Changed
+- **Sprint contract verification stays tied to the code checked.** A PASS on staged, unstaged or untracked changes stays local even after those changes are removed. `/ccc-ship` requires a clean checkout and fresh verification for older records that lack clean-tree evidence.
 
 ### Fixed
-- **Contributor and VS Code docs** now describe skills, agents, and hooks without hard-coded totals. The contributor guide shows how to isolate a test run, and the parity check catches stale counts in agent persona descriptions, the VS Code README, and the extension listing.
+- **Codex plugin catalog** now shows the installed version and TOML agents in Cockpit, Browse and guided setup. Claude continues to use Markdown agents.
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
+- `/ccc-release-audit` now compares the Codex mirror with a temporary build. Drift blocks release without overwriting local edits or removing untracked files.
+
+### Added
+- **Deep review covers uncommitted changes.** Reviewers, verifiers and the report now use the same tracked diff from the merge base through staged and unstaged edits. Untracked files are counted without opening them. Excluded files or a failed scope command prevent approval.
+
+### Documentation
+- **Contributor and VS Code docs** now describe skills, agents, and hooks without hard-coded totals. The contributor guide shows how to isolate a test run, and the parity check catches stale counts in agent persona descriptions, the VS Code README, and the extension listing.
 
 ## [8.2.0] - 2026-12-09
 
