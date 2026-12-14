@@ -301,12 +301,14 @@ export function normalizeVerdict(parsed, report) {
 }
 
 /** Apply a normalized verdict to the contract text: status line, ticks, log entry. */
-export function applyVerdict(markdown, normalized, { head = 'unknown', at = new Date().toISOString(), by = 'verifier', fingerprint = null } = {}) {
+export function applyVerdict(markdown, normalized, { head = 'unknown', at = new Date().toISOString(), by = 'verifier', fingerprint = null, clean = false } = {}) {
   const passed = new Set(normalized.results.filter((r) => r.status === 'pass').map((r) => r.id));
   const status = normalized.verdict === 'PASS' ? 'verified' : 'failed';
+  // Keep local evidence out of the " · contract <hash>" format older readers trust.
+  const binding = clean ? ` · contract ${fingerprint} · clean tree` : ` · local only (contract ${fingerprint})`;
   let text = String(markdown)
     .replace(/^Status:\s*.*$/m, `Status: ${status}`)
-    .replace(/^Verified:\s*.*$/m, `Verified: ${at} at ${head} (${normalized.verdict})${fingerprint ? ` · contract ${fingerprint}` : ''}`);
+    .replace(/^Verified:\s*.*$/m, `Verified: ${at} at ${head} (${normalized.verdict})${fingerprint ? binding : ''}`);
   const lines = text.split('\n');
   let inAc = false;
   for (let i = 0; i < lines.length; i++) {
