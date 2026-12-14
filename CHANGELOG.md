@@ -12,6 +12,9 @@
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
 - `/ccc-release-audit` now compares the Codex mirror with a temporary build. Drift blocks release without overwriting local edits or removing untracked files.
 
+### Added
+- **Deep review covers uncommitted changes.** Reviewers, verifiers and the report now use the same tracked diff from the merge base through staged and unstaged edits. Untracked files are counted without opening them. Excluded files or a failed scope command prevent approval.
+
 ## [8.2.0] - 2026-12-09
 
 ### Added
