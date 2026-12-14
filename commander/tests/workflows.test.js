@@ -7,7 +7,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
@@ -82,12 +84,12 @@ function fill(schema) {
   }
 }
 
-async function runStubbed(src, args) {
+async function runStubbed(src, args, respond) {
   const calls = [];
   const agent = async (prompt, opts = {}) => {
     assert.strictEqual(typeof prompt, 'string');
     calls.push({ ...opts, prompt });
-    return fill(opts.schema);
+    return respond ? respond(prompt, opts) : fill(opts.schema);
   };
   const parallel = (thunks) => Promise.all(thunks.map(t => Promise.resolve().then(t).catch(() => null)));
   const pipeline = (items, ...stages) => Promise.all(items.map(async (item, index) => {
@@ -180,26 +182,89 @@ test('ccc-fleet-run and ccc-migrate reject missing args', async () => {
   }
 });
 
-test('ccc-release-audit returns no-go when a gate fails', async () => {
+async function runReleaseAudit(overrides) {
   const src = fs.readFileSync(path.join(WF_DIR, 'ccc-release-audit.workflow.js'), 'utf8');
   const fn = new AsyncFunction(...HOOKS, bodyOf(src));
   const agent = async (prompt, opts = {}) => {
-    if (opts.label && opts.label.endsWith(':audit-counts')) return { id: 'audit-counts', command: 'c', exitCode: 1, outputTail: 'drift' };
     if (opts.schema && opts.schema.properties && opts.schema.properties.mismatches) return { mismatches: [] };
     if (opts.schema && opts.schema.properties && opts.schema.properties.exitCode) {
-      return { id: 'g', command: 'c', exitCode: /stale-models|codex-mirror/.test(opts.label) ? 1 : 0, outputTail: /plugin-validate/.test(opts.label) ? 'Validation passed' : '' };
+      const id = opts.label.split(':')[1];
+      const command = prompt.split('\n\n')[1];
+      assert.doesNotMatch(command, /npm run build:codex/);
+      if (overrides[id]) return { id, command, ...overrides[id](command, opts.label) };
+      return { id, command, exitCode: id === 'stale-models' ? 1 : 0, outputTail: id === 'plugin-validate' ? 'Validation passed' : '' };
     }
     return fill(opts.schema);
   };
-  const parallel = (thunks) => Promise.all(thunks.map(t => Promise.resolve().then(t).catch(() => null)));
+  const parallel = (thunks) => Promise.all(thunks.map(t => t()));
   const pipeline = (items, ...stages) => Promise.all(items.map(async (item, index) => {
     let prev = item;
     for (const stage of stages) prev = await stage(prev, item, index);
     return prev;
   }));
-  const res = await fn(agent, parallel, pipeline, () => {}, () => {}, { skipTests: true }, {}, async () => null);
+  return fn(agent, parallel, pipeline, () => {}, () => {}, { skipTests: true }, {}, async () => null);
+}
+
+test('ccc-release-audit returns no-go when a gate fails', async () => {
+  const res = await runReleaseAudit({ 'audit-counts': () => ({ exitCode: 1, outputTail: 'drift' }) });
   assert.strictEqual(res.verdict, 'no-go');
   assert.deepStrictEqual(res.blockers.map(b => b.id), ['audit-counts']);
+});
+
+test('AC-1: ccc-release-audit rejects a silent Codex mirror failure even with skipTests', async () => {
+  const calls = [];
+  const res = await runReleaseAudit({
+    'codex-mirror': (_command, label) => {
+      calls.push(label);
+      return { exitCode: 1, outputTail: '' };
+    },
+  });
+  assert.strictEqual(res.verdict, 'no-go');
+  assert.deepStrictEqual(res.blockers.map(b => b.id), ['codex-mirror']);
+  assert.deepStrictEqual(calls, ['gate:codex-mirror', 'rerun:codex-mirror']);
+});
+
+test('AC-2: ccc-release-audit passes a fresh mirror and blocks drift without overwriting tracked or untracked files', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-release-audit-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const driftTest = 'commander/tests/codex-mirror-drift.test.js';
+  for (const file of [driftTest, 'scripts/build-codex.js', 'commander/adapters/codex', 'commander/contract.json', 'commander/cowork-plugin']) {
+    fs.cpSync(path.join(ROOT, file), path.join(cwd, file), { recursive: true });
+  }
+  // Keep the nested test runner and Git index independent of the caller.
+  const opts = { cwd, encoding: 'utf8', stdio: 'pipe', env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd } };
+  const mirror = 'commander/cowork-plugin-codex';
+  execFileSync(process.execPath, ['scripts/build-codex.js', '--out', mirror], opts);
+  execFileSync('git', ['init', '-q'], opts);
+  execFileSync('git', ['add', '--', mirror], opts);
+
+  const audit = () => runReleaseAudit({
+    'codex-mirror': command => {
+      assert.strictEqual(command, `node --test ${driftTest}`);
+      const { status, stdout, stderr, error, signal } = spawnSync(process.execPath, ['--test', driftTest], opts);
+      assert.ifError(error);
+      assert.strictEqual(signal, null);
+      return { exitCode: status, outputTail: stdout + stderr };
+    },
+  });
+  const clean = await audit();
+  assert.strictEqual(clean.verdict, 'go', JSON.stringify(clean.blockers));
+
+  const tracked = path.join(cwd, mirror, 'AGENTS.md');
+  const untracked = path.join(cwd, mirror, 'local.txt');
+  fs.writeFileSync(tracked, 'local edit');
+  const edited = await audit();
+  assert.strictEqual(edited.verdict, 'no-go');
+  assert.match(edited.blockers[0].outputTail, /out of date in the committed mirror/);
+  assert.strictEqual(fs.readFileSync(tracked, 'utf8'), 'local edit');
+
+  fs.writeFileSync(untracked, 'local addition');
+  const dirty = await audit();
+  assert.strictEqual(dirty.verdict, 'no-go');
+  assert.deepStrictEqual(dirty.blockers.map(b => b.id), ['codex-mirror']);
+  assert.match(dirty.blockers[0].outputTail, /stale files in the committed mirror/);
+  assert.strictEqual(fs.readFileSync(tracked, 'utf8'), 'local edit');
+  assert.strictEqual(fs.readFileSync(untracked, 'utf8'), 'local addition');
 });
 
 test('ccc-fleet-run gives every slice and stage a CCC pre-run skill step', async () => {
@@ -340,6 +405,123 @@ test('a failed verifier keeps ccc-deep-review from approving', async () => {
   assert.notStrictEqual(res.verdict, 'approve');
   assert.ok(res.unverified.length > 0);
   assert.ok(res.unverified.every(f => /verifier failed/.test(f.verifierReason || '')));
+});
+
+// Run the actual commands from the prompts and the report against disposable
+// Git history. Only the finding and the verifier's judgement are synthetic.
+function reviewFixture(t) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-review-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const env = { PATH: process.env.PATH, HOME: cwd, CLAUDE_PLUGIN_ROOT: path.dirname(WF_DIR) };
+  const options = { cwd, env, encoding: 'utf8' };
+  const git = (...args) => execFileSync('git', args, options);
+  const write = (name, line) => fs.writeFileSync(path.join(cwd, name), line + '\n');
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  write('tracked', 'original');
+  write('.gitignore', 'ignored');
+  git('add', 'tracked', '.gitignore');
+  git('commit', '-qm', 'base');
+  git('switch', '-qc', 'topic');
+
+  const src = fs.readFileSync(path.join(WF_DIR, 'ccc-deep-review.workflow.js'), 'utf8');
+  const skill = fs.readFileSync(path.join(env.CLAUDE_PLUGIN_ROOT, 'skills/ccc-review/SKILL.md'), 'utf8');
+  const run = command => spawnSync('bash', ['-c', command], options);
+  async function review(base = 'main', failVerification = false) {
+    const diffs = [];
+    const { result } = await runStubbed(src, { base }, (prompt, opts) => {
+      const command = prompt.match(/`(git diff [^`]+)`/)[1];
+      const diff = run(command);
+      diffs.push(diff.stdout);
+      if (opts.phase === 'Verify') {
+        return { exitCode: failVerification ? 1 : diff.status, refuted: false, reason: 'fixture' };
+      }
+      const count = run(prompt.match(/`([^`]*git ls-files [^`]+)`/)[1]);
+      const findings = diff.stdout && opts.label === 'review:correctness'
+        ? [{ file: 'tracked:1', title: 'fixture', severity: 'high', evidence: diff.stdout }] : [];
+      return { exitCode: diff.status || count.status, excludedUntracked: Number(count.stdout), findings };
+    });
+    const report = run(skill.match(/`([^`]*git diff [^`]+\| node [^`]+render-diff\.mjs[^`]+)`/)[1].replace('<base>', base));
+    return { result, diffs, report };
+  }
+  return { git, write, review };
+}
+
+test('AC-1: deep review, verification and report include staged-only and unstaged-only changes', async t => {
+  const { git, write, review } = reviewFixture(t);
+  write('tracked', 'dirty-only');
+  for (const staged of [false, true]) {
+    if (staged) git('add', 'tracked');
+    const { result, diffs, report } = await review();
+    assert.equal(result.verdict, 'request-changes');
+    assert.equal(diffs.length, 5);
+    for (const diff of diffs) assert.match(diff, /^\+dirty-only$/m);
+    assert.equal(report.status, 0, report.stderr);
+    assert.match(report.stdout, /dirty-only/);
+  }
+});
+
+test('AC-1: mixed changes use the merge base and final working tree across all three stages', async t => {
+  const { git, write, review } = reviewFixture(t);
+  git('switch', '-q', 'main');
+  write('upstream', 'base-only');
+  git('add', 'upstream');
+  git('commit', '-qm', 'advance base');
+  git('switch', '-q', 'topic');
+  write('tracked', 'committed');
+  git('commit', '-qam', 'branch change');
+  write('new', 'staged');
+  write('partial', 'intermediate');
+  git('add', 'new', 'partial');
+  write('partial', 'worktree');
+  const { result, diffs, report } = await review();
+  assert.equal(result.blockers, 1);
+  assert.equal(diffs.length, 5);
+  assert.equal(report.status, 0, report.stderr);
+  for (const text of [...diffs, report.stdout]) {
+    for (const line of ['committed', 'staged', 'worktree']) assert.ok(text.includes(line), text);
+    assert.doesNotMatch(text, /base-only|intermediate/);
+  }
+});
+
+test('AC-2: clean trees can pass, untracked files are counted without exposing paths or contents', async t => {
+  const { write, review } = reviewFixture(t);
+  write('ignored', 'ignored-content');
+  assert.equal((await review()).result.verdict, 'approve');
+  write('private\nnotes', 'private-content');
+  const { result, report, diffs } = await review();
+  assert.equal(result.excludedUntracked, 1);
+  assert.equal(result.verdict, 'comment');
+  assert.deepStrictEqual(diffs, ['', '', '', '']);
+  assert.doesNotMatch(JSON.stringify([result, report.stdout]), /private|ignored-content/);
+});
+
+test('AC-3: missing base and failed verification cannot turn into clean approvals', async t => {
+  const { write, review } = reviewFixture(t);
+  const { result, report } = await review('missing');
+  assert.equal(result.verdict, 'comment');
+  assert.equal(result.uncovered.length, 4);
+  assert.notEqual(report.status, 0);
+  write('tracked', 'changed');
+  const failed = await review('main', true);
+  assert.equal(failed.result.verdict, 'comment');
+  assert.equal(failed.result.unverified.length, 1);
+  assert.equal(failed.result.blockers, 0);
+});
+
+test('AC-3: reject unsafe base arguments and keep missing scope results uncovered', async () => {
+  const src = fs.readFileSync(path.join(WF_DIR, 'ccc-deep-review.workflow.js'), 'utf8');
+  for (const base of ['--stat', "a'b", 'main...HEAD']) {
+    await assert.rejects(runStubbed(src, { base }), /single base ref/);
+  }
+  const { result } = await runStubbed(src, {}, (_, opts) => {
+    if (opts.label === 'review:security') throw new Error('interrupted');
+    return { exitCode: 0, excludedUntracked: -1, findings: [] };
+  });
+  assert.equal(result.verdict, 'comment');
+  assert.equal(result.excludedUntracked, null);
+  assert.equal(result.uncovered.length, 4);
 });
 
 test('a failed verifier marks a ccc-migrate site unverified, not failed', async () => {

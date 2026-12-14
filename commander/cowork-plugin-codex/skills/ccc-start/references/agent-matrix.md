@@ -1,6 +1,6 @@
 # Agent matrix for start-plan recommendations
 
-Used by `/ccc-start` step 6. The live roster is the set of files in `${CLAUDE_PLUGIN_ROOT}/agents/`; read an agent's frontmatter when the one-liner below is not enough, and skip any row whose file is missing.
+For step 8 of `/ccc-start`, run `node "$R/lib/plugin-catalog.js" --agents` with the plugin root from step 5. Recommend only agents in the JSON output. Use `desc` for detail and `file` for the Markdown or TOML definition. If the command fails, report the error and omit recommendations.
 
 | Agent | Best for |
 |---|---|

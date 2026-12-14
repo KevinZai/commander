@@ -25,17 +25,14 @@ argument-hint: "[cockpit | domains | workflows | agents | all]"
 
 ### 1. Header and live counts
 
-Run one Bash call and read every number from it; never type a count from memory:
+Read the installed version and live counts in one Bash call. In a Codex checkout without plugin variables, set `PLUGIN_ROOT=commander/cowork-plugin-codex` in each Bash call.
 
 ```bash
-R="${CLAUDE_PLUGIN_ROOT:-commander/cowork-plugin}"
-node -p "JSON.parse(require('fs').readFileSync('$R/.claude-plugin/plugin.json','utf8')).version"
-ls -d "$R"/skills/*/ | wc -l
-ls "$R"/agents/*.md | wc -l
-ls -d "$R"/skills/ccc-*/ | wc -l
+R="${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-commander/cowork-plugin}}"
+node "$R/lib/plugin-catalog.js"
 ```
 
-Print one line: `**CC Commander** · v<version> · Browser · <skills> skills · <agents> agents`, then one sentence inviting a pick.
+Use the `version`, `skills` and `agents` lines. If the command fails, report the error and omit the header. Otherwise print `**CC Commander** · v<version> · Browser · <skills> skills · <agents> agents`, then one sentence inviting a pick.
 
 ### 2. Root picker
 
@@ -59,13 +56,10 @@ Recommend the Cockpit when the user asked for the full, visual or searchable cat
 2. Build onto the shared Commander path (`/ccc-console publish` writes this same path, so both keep one URL):
    ```bash
    mkdir -p "<scratchpad>"
-   if [ -f "${CLAUDE_PLUGIN_ROOT}/scripts/build-cockpit.mjs" ]; then
-     node "${CLAUDE_PLUGIN_ROOT}/scripts/build-cockpit.mjs" --out <scratchpad>/commander-cockpit.html
-   else
-     node scripts/build-cockpit.mjs --out <scratchpad>/commander-cockpit.html
-   fi
+   R="${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-commander/cowork-plugin}}"
+   node "$R/scripts/build-cockpit.mjs" --out "<scratchpad>/commander-cockpit.html"
    ```
-   A marketplace-only install builds the plugin catalog without the repo's ecosystem catalog; that is expected. If neither builder exists, say so and continue with step 4.
+   A marketplace-only install builds the plugin catalog without the repo's ecosystem catalog; that is expected. If the build fails, report the error and continue with step 4 without publishing.
 3. Publish with the Artifact tool and `capabilities: {"downloads": true}` (the agent manager's "save as file" button; the page hides it where the viewer cannot save files):
    - Already published from this path in this session: publish the same `file_path`; omit `icon` and `capabilities`.
    - Otherwise: `action: "list"`, find "Commander Cockpit", `action: "read"` its `url`, then publish `file_path` with that `url` and the `capabilities`. If none exists, publish `file_path`, the `capabilities`, `icon: "dashboard"` and `description: "Every Commander skill, agent, idea and prompt pattern, searchable and offline."`.
@@ -78,7 +72,7 @@ Follow [references/cascades.md](references/cascades.md). In short: read names an
 
 ### 5. Everything as a table
 
-One markdown table sorted by name: `| Type | Name | One-liner |`, built from the same frontmatter reads as step 4. Then ask with AskUserQuestion:
+One markdown table sorted by name: `| Type | Name | One-liner |`, built from the same skill and agent metadata as step 4. Then ask with AskUserQuestion:
 
 - 🟢 Launch one — name it and it runs now
 - Filter by keyword
@@ -87,11 +81,12 @@ One markdown table sorted by name: `| Type | Name | One-liner |`, built from the
 
 ### 6. Dispatch a pick
 
-Read the picked skill's `SKILL.md` frontmatter (or the agent's `.md`), say in one sentence what will happen, then run it in place: invoke the skill, or delegate with the Agent tool for an agent after asking for the task. A skill with `disable-model-invocation: true` can't be invoked by Claude: tell the user to type its `/` command instead. Otherwise the user never has to retype a command.
+- Skill — read its `SKILL.md` frontmatter, say what will happen and invoke it. If `disable-model-invocation: true`, ask the user to type its command.
+- Agent — read `$R/agents/<file>` from the catalog, ask for the task and delegate with the Agent tool. On Codex, use the selected TOML definition with a supported subagent or explain if delegation is unavailable.
 
 ## Done when
 
-- Cockpit: the builder exited 0 and the Artifact tool returned a URL, which you reported.
+- Cockpit: the builder exited 0 and you reported the published URL or, on Codex or without Artifact, the local HTML path.
 - Cascade: the user's pick was dispatched, or they chose Done.
 - Every count you showed came from the step 1 command output.
 
