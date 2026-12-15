@@ -5,6 +5,7 @@
 var childProcess = require('child_process');
 var path = require('path');
 var fs = require('fs');
+var timers = require('node:timers/promises');
 
 function validateCwd(cwd) {
   if (cwd == null) return;
@@ -591,6 +592,7 @@ function dispatch(task, options) {
   var env = childEnv(process.env);
 
   if (stream) {
+    if (options.signal?.aborted) return Promise.reject(options.signal.reason);
     validateCwd(cwd);
     recordDispatchAccounting(task, options);
     var childProc = null;
@@ -598,6 +600,7 @@ function dispatch(task, options) {
       childProc = childProcess.spawn(command, args, {
         cwd: cwd || process.cwd(),
         env: env,
+        signal: options.signal,
         stdio: ['inherit', 'pipe', 'pipe'],
       });
       var proc = childProc;
@@ -687,7 +690,9 @@ function dispatch(task, options) {
       });
 
       proc.on('error', function(err) {
-        if (err.code === 'ENOENT') {
+        if (err.code === 'ABORT_ERR') {
+          reject(err);
+        } else if (err.code === 'ENOENT') {
           reject(dispatchError('Claude Code CLI not found. Install it with: npm install -g @anthropic-ai/claude-code', 'cli-not-found'));
         } else {
           reject(dispatchError('Claude Code dispatch failed: ' + err.message, 'fatal'));
@@ -932,9 +937,12 @@ function dispatchWithRetry(task, options, retries) {
   var p = dispatch(task, options);
   if (!p || typeof p.then !== 'function') return p;
   return p.catch(function(err) {
+    // The same signal follows the task through every process and retry delay.
+    var signal = options?.signal;
+    if (signal?.aborted) throw signal.reason;
     var plan = retryPlan(err, options, retries);
     var next = function() { return dispatchWithRetry(task, plan.options, retries + 1); };
-    if (plan.delayMs) return new Promise(function(r) { setTimeout(r, plan.delayMs); }).then(next);
+    if (plan.delayMs) return timers.setTimeout(plan.delayMs, undefined, { signal }).then(next);
     return next();
   });
 }
