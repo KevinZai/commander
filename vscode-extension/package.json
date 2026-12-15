@@ -1,7 +1,7 @@
 {
   "name": "cc-commander",
   "displayName": "CC Commander",
-  "description": "Guided AI PM for Claude Code — 60 plugin skills, 22 specialist agents, 9 lifecycle hooks. Free.",
+  "description": "Browse Commander plugin skills and specialist agents in VS Code. Send commands to Claude Code Desktop or insert prompts into your editor.",
   "version": "0.1.0",
   "publisher": "kevinzicherman",
   "license": "MIT",
@@ -107,6 +107,8 @@
     "watch": "tsc -watch -p ./",
     "gen:skills": "node scripts/generate-skills.js",
     "check:skills": "node scripts/generate-skills.js --check",
+    "gen:agents": "node scripts/generate-agents.js",
+    "check:agents": "node scripts/generate-agents.js --check",
     "pretest": "npm run compile",
     "test": "node --test test/smoke.test.js",
     "lint": "tsc --noEmit"

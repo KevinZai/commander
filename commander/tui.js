@@ -941,9 +941,9 @@ function renderBanner(subtitle) {
   var BRAND = require('./branding');
   var cols = Math.min(process.stdout.columns || 80, 72);
   var lines = [];
-  var border = colorText('  ╔' + '═'.repeat(cols - 6) + '╗', t.dim);
-  var mid = colorText('  ╠' + '═'.repeat(cols - 6) + '╣', t.dim);
-  var bot = colorText('  ╚' + '═'.repeat(cols - 6) + '╝', t.dim);
+  var rule = '═'.repeat(Math.max(0, cols - 6));
+  var border = colorText('  ╔' + rule + '╗', t.dim);
+  var mid = colorText('  ╠' + rule + '╣', t.dim);
   var side = colorText('║', t.dim);
   function padLine(content, rawLen) {
     var pad = cols - 6 - rawLen;
@@ -958,28 +958,13 @@ function renderBanner(subtitle) {
 }
 
 function renderCompactHeader(subtitle) {
-  var t = getTheme();
-  var BRAND = require('./branding');
-  var cols = Math.min(process.stdout.columns || 80, 72);
-  var border = colorText('  ╔' + '═'.repeat(cols - 6) + '╗', t.dim);
-  var mid = colorText('  ╠' + '═'.repeat(cols - 6) + '╣', t.dim);
-  var side = colorText('║', t.dim);
-  function padLine(content, rawLen) {
-    var pad = cols - 6 - rawLen;
-    return '  ' + side + ' ' + content + ' '.repeat(Math.max(0, pad)) + ' ' + side;
-  }
-  var out = '';
-  out += border + '\n';
-  out += padLine(gradient('CC COMMANDER', t.logo.gradient) + '  ' + dimText('v' + BRAND.version), 16 + BRAND.version.length) + '\n';
-  out += padLine(dimText(subtitle || BRAND.tagline), (subtitle || BRAND.tagline).length) + '\n';
-  out += mid + '\n';
-  return out;
+  return renderBanner(subtitle);
 }
 
 function renderSeparator() {
   var t = getTheme();
   var cols = Math.min(process.stdout.columns || 80, 60);
-  return '  ' + colorText('─'.repeat(cols - 4), t.dim) + '\n';
+  return '  ' + colorText('─'.repeat(Math.max(0, cols - 4)), t.dim) + '\n';
 }
 
 function renderMenuItem(label, desc, isActive, index) {

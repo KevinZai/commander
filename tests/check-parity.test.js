@@ -68,6 +68,53 @@ test('fails with file:line on injected count drift', (t) => {
   assert.match(r.stderr, /README\.md:6 {2}handlers "49 handlers" expected 3/);
 });
 
+test('AC-1: checks specialist agent personas in the contributor guide', (t) => {
+  const root = fixture(t);
+  write(root, 'CONTRIBUTING.md', 'Project layout\nagents/ ← 22 specialist agent personas\n');
+  const r = runCheck(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /CONTRIBUTING\.md:2 {2}agents "22 specialist agent personas" expected 1/);
+});
+
+test('AC-2: checks both skill count formats in the VS Code README', (t) => {
+  const root = fixture(t);
+  write(root, 'vscode-extension/README.md', '**60 Plugin Skills**\n- All 60 /ccc-* plugin skills\n');
+  const r = runCheck(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /2 mismatch\(es\)/);
+  assert.match(r.stderr, /vscode-extension\/README\.md:1 {2}plugin skills "60 Plugin Skills" expected 2/);
+  assert.match(r.stderr, /vscode-extension\/README\.md:2 {2}plugin skills "60 \/ccc-\* plugin skills" expected 2/);
+});
+
+test('AC-2: reports catalog drift in the VS Code package description', (t) => {
+  const root = fixture(t);
+  write(root, 'vscode-extension/package.json', JSON.stringify({
+    version: '0.1.0',
+    description: '60 plugin skills, 22 specialist agents, 9 lifecycle hooks.',
+  }, null, 2));
+  const r = runCheck(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /3 mismatch\(es\)/);
+  assert.match(r.stderr, /vscode-extension\/package\.json:3 {2}plugin skills "60 plugin skills" expected 2/);
+  assert.match(r.stderr, /agents "22 specialist agents" expected 1/);
+  assert.match(r.stderr, /hooks "9 lifecycle hooks" expected 2/);
+});
+
+test('AC-3: accepts matching counts and ignores unrelated personas and extension metadata', (t) => {
+  const root = fixture(t);
+  write(root, 'commander/cowork-plugin/agents/reviewer.md', '# reviewer\n');
+  write(root, 'CONTRIBUTING.md', '2 specialist agent personas\n22 user personas and 22 agent profiles\n');
+  write(root, 'vscode-extension/README.md', '2 /ccc-* plugin skills\nA selection of 3 skills\n');
+  write(root, 'vscode-extension/package.json', JSON.stringify({
+    version: '0.1.0',
+    description: '2 plugin skills, 2 specialist agents, 2 lifecycle hooks.',
+    dependencies: { example: '8.0.0' },
+    contributes: { configuration: { description: 'Limit search to 60 plugin skills.' } },
+  }));
+  const r = runCheck(root);
+  assert.equal(r.status, 0, r.stderr);
+});
+
 test('fails on a stale version in a globbed docs file', (t) => {
   const root = fixture(t);
   write(root, 'docs/guide/intro.md', 'Install v8.0.0 to get 2 hooks.\n');

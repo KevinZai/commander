@@ -43,7 +43,13 @@ function loadState() {
   const file = lane.readable('state.json');
   if (!fs.existsSync(file)) return defaultState();
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return defaultState();
+    // Desktop can create this file with only onboarding flags. Fill in CLI
+    // records in memory without resetting those flags or starting onboarding.
+    if (!state.user || typeof state.user !== 'object' || Array.isArray(state.user)) state.user = defaultState().user;
+    if (!state.profiles || typeof state.profiles !== 'object' || Array.isArray(state.profiles)) state.profiles = {};
+    return state;
   } catch {
     return defaultState();
   }
@@ -77,7 +83,7 @@ function getUserLevel(state) {
   const explicit = user.level;
   if (explicit === 'power') return 'power';
   if (sessions >= 20) return 'power';
-  if (sessions >= 5) return 'assisted';
+  if (explicit === 'assisted' || sessions >= 5) return 'assisted';
   return 'guided';
 }
 
@@ -151,41 +157,41 @@ function updateSession(id, patch) {
 }
 
 function completeSession(id, outcome) {
-  const session = getSession(id);
+  let session = getSession(id);
   if (!session) return null;
-  ensureDirs();
-  const endTime = new Date().toISOString();
-  const duration = Math.round(
-    (new Date(endTime) - new Date(session.startTime)) / 1000
-  );
-  const completed = {
-    ...session,
-    endTime,
-    duration,
-    status: 'completed',
-    outcome: outcome || 'success',
-  };
-  fs.writeFileSync(
-    path.join(SESSIONS_DIR, `${id}.json`),
-    JSON.stringify(completed, null, 2),
-    { mode: 0o600 }
-  );
+  if (session.status !== 'completed') {
+    const endTime = new Date().toISOString();
+    session = updateSession(id, {
+      endTime,
+      duration: Math.round((new Date(endTime) - new Date(session.startTime)) / 1000),
+      status: 'completed',
+      outcome: outcome || 'success',
+      countById: true,
+    });
+  }
 
-  // Append to history
-  appendHistory(completed);
-
-  // Clear active session, increment counter
+  // Older completed sessions have no receipts. Leave their totals and history alone.
+  if (session.countById) appendHistory(session);
   const state = loadState();
+  const counted = Array.isArray(state.countedSessionIds) ? state.countedSessionIds : [];
+  if (!session.countById || counted.includes(id)) {
+    if (state.activeSession === id) saveState({ ...state, activeSession: null });
+    return session;
+  }
+
+  // Persist the ID with the increment, even when a newer session is active.
+  const count = state.user.sessionsCompleted;
   saveState({
     ...state,
-    activeSession: null,
+    countedSessionIds: [...counted, id],
+    activeSession: state.activeSession === id ? null : state.activeSession,
     user: {
       ...state.user,
-      sessionsCompleted: (state.user.sessionsCompleted || 0) + 1,
+      sessionsCompleted: Number.isSafeInteger(count) && count >= 0 ? count + 1 : 1,
     },
   });
 
-  return completed;
+  return session;
 }
 
 // Session files visible to this lane: its own plus legacy ones it has not
@@ -196,30 +202,34 @@ function sessionFiles() {
   for (const dir of legacy === SESSIONS_DIR ? [SESSIONS_DIR] : [legacy, SESSIONS_DIR]) {
     let names = [];
     try { names = fs.readdirSync(dir).filter(f => f.endsWith('.json')); } catch { continue; }
-    for (const f of names) {
-      const file = path.join(dir, f);
-      let mtime = 0;
-      try { mtime = fs.statSync(file).mtimeMs; } catch { continue; }
-      byName.set(f, { f, file, mtime });
-    }
+    for (const f of names) byName.set(f, path.join(dir, f));
   }
-  return [...byName.values()].sort((a, b) => (b.mtime - a.mtime) || b.f.localeCompare(a.f));
+  const files = [];
+  for (const [f, file] of byName) {
+    let stat;
+    try { stat = fs.statSync(file); } catch { continue; }
+    if (stat.isFile()) files.push({ f, file, mtime: stat.mtimeMs });
+  }
+  return files.sort((a, b) => (b.mtime - a.mtime) || b.f.localeCompare(a.f));
 }
 
 function listSessions(limit = 10) {
   ensureDirs();
-  try {
-    return sessionFiles().slice(0, limit).map(({ file }) => {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-        return (parsed && typeof parsed === 'object') ? parsed : null;
-      } catch {
-        return null;
-      }
-    }).filter(Boolean);
-  } catch {
-    return [];
+  const count = Math.trunc(limit);
+  if (!(count > 0)) return [];
+  const sessions = [];
+  for (const { f, file } of sessionFiles()) {
+    let session;
+    try { session = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    // Plugin counters and summaries share this directory. CLI sessions must be
+    // readable by getSession(id), including legacy IDs without the kc- prefix.
+    if (typeof session?.id !== 'string' || !session.id.trim() || f !== `${session.id}.json`) continue;
+    if (session.task != null && typeof session.task !== 'string') continue;
+    if (session.status != null && typeof session.status !== 'string') continue;
+    sessions.push(session);
+    if (sessions.length === count) break;
   }
+  return sessions;
 }
 
 function getActiveSession() {
@@ -230,17 +240,37 @@ function getActiveSession() {
 
 // --- History (append-only log) ---
 
+function backupCorruptHistory(bytes) {
+  // A retry after a failed history write can reuse a complete, independent copy.
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const backup = `${HISTORY_PATH}.corrupt-${hash}`;
+  const prior = fs.lstatSync(backup, { throwIfNoEntry: false });
+  if (prior?.isFile() && prior.nlink === 1 && fs.readFileSync(backup).equals(bytes)) return;
+  const target = prior ? `${backup}-${crypto.randomUUID()}` : backup;
+  fs.writeFileSync(target, bytes, { flag: 'wx', mode: 0o600, flush: true });
+}
+
+function readHistoryForAppend() {
+  const file = lane.readable('history.json');
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })) return [];
+  const bytes = fs.readFileSync(file);
+  try {
+    const rows = JSON.parse(bytes.toString('utf8'));
+    if (Array.isArray(rows)) return rows;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+
+  // Only the local file will be replaced. Legacy history stays where it is.
+  if (file === HISTORY_PATH) backupCorruptHistory(bytes);
+  return [];
+}
+
 function appendHistory(session) {
   ensureDirs();
-  let history = [];
-  const historyFile = lane.readable('history.json');
-  if (fs.existsSync(historyFile)) {
-    try {
-      history = JSON.parse(fs.readFileSync(historyFile, 'utf8'));
-    } catch {
-      history = [];
-    }
-  }
+  const history = readHistoryForAppend();
+  // A state write can fail after the history row is already on disk.
+  if (history.some(row => row?.id === session.id)) return;
   history.push({
     id: session.id,
     task: session.task,
