@@ -2,9 +2,12 @@
 
 var readline = require('readline');
 var path = require('path');
+var fs = require('fs');
 var adventure = require('./adventure');
 var tui = require('./tui');
 var state = require('./state');
+var lane = require('./lib/lane');
+var knowledge = require('./knowledge');
 var projectRoot = require('./lib/project-root');
 var BRAND = require('./branding');
 var telemetry = (function() { try { return require('./lib/telemetry-cjs'); } catch (_e) { return { track: function() {}, flushBatch: function() {} }; } })();
@@ -74,58 +77,67 @@ function safeId(value) {
 var cockpit = require('./cockpit');
 var S = tui.S;
 
-// Wrap a dispatch promise with cancel-on-keypress (Escape or 'q')
-function cancellableDispatch(dispatchPromise, label) {
-  return new Promise(function(resolve, reject) {
-    var cancelled = false;
-    var proc = dispatchPromise.childProcess;
+async function cancellableDispatch(start, label) {
+  var input = process.stdin;
+  if (!input.isTTY) return start();
 
-    // Show cancel hint
-    process.stdout.write('  \x1b[38;5;240mPress Escape or q to cancel\x1b[0m\n\n');
-
-    // Listen for cancel keys (raw mode)
-    var wasRaw = process.stdin.isRaw;
-    if (process.stdin.isTTY) {
-      process.stdin.setRawMode(true);
-      process.stdin.resume();
-      var onKey = function(key) {
-        // Escape = \x1b, q = 0x71, Ctrl+C = \x03
-        if (key[0] === 0x1b || key[0] === 0x71 || key[0] === 0x03) {
-          cancelled = true;
-          process.stdin.removeListener('data', onKey);
-          if (process.stdin.isTTY) process.stdin.setRawMode(wasRaw || false);
-          process.stdin.pause();
-          if (proc) {
-            try { proc.kill('SIGTERM'); } catch(_) {}
-          }
-          process.stdout.write('\n\n  \x1b[38;5;208mCancelled: ' + (label || 'task') + '\x1b[0m\n');
-          resolve({ result: 'Cancelled by user', session_id: null, cost_usd: 0, cancelled: true });
-        }
-      };
-      process.stdin.on('data', onKey);
-
-      dispatchPromise.then(function(result) {
-        if (!cancelled) {
-          process.stdin.removeListener('data', onKey);
-          if (process.stdin.isTTY) process.stdin.setRawMode(wasRaw || false);
-          process.stdin.pause();
-          resolve(result);
-        }
-      }).catch(function(err) {
-        if (!cancelled) {
-          process.stdin.removeListener('data', onKey);
-          if (process.stdin.isTTY) process.stdin.setRawMode(wasRaw || false);
-          process.stdin.pause();
-          reject(err);
-        }
-      });
-    } else {
-      // Not a TTY, just pass through
-      dispatchPromise.then(resolve).catch(reject);
-    }
-  });
+  var controller = new AbortController();
+  var wasRaw = !!input.isRaw;
+  var wasFlowing = input.readableFlowing;
+  // Resuming stdin also feeds readline. Keep Ctrl+C from closing it and q/Escape
+  // out of the next prompt. rawListeners preserves any once wrappers.
+  var keypressListeners = input.rawListeners('keypress');
+  function onKey(key) {
+    var code = typeof key === 'string' ? key.charCodeAt(0) : key[0];
+    if (code === 0x1b || code === 0x71 || code === 0x03) controller.abort();
+  }
+  process.stdout.write('  \x1b[38;5;240mPress Escape or q to cancel\x1b[0m\n\n');
+  input.setRawMode(true);
+  try {
+    for (const listener of keypressListeners) input.removeListener('keypress', listener);
+    input.on('data', onKey);
+    input.resume();
+    var result = await start(controller.signal);
+    if (!controller.signal.aborted) return result;
+  } catch (err) {
+    if (!controller.signal.aborted) throw err;
+  } finally {
+    input.removeListener('data', onKey);
+    for (const listener of keypressListeners) input.on('keypress', listener);
+    input.setRawMode(wasRaw);
+    if (!wasFlowing) input.pause();
+  }
+  process.stdout.write('\n\n  \x1b[38;5;208mCancelled: ' + (label || 'task') + '\x1b[0m\n');
+  return { cancelled: true };
 }
 
+function writeBuildStatus(status, task) {
+  try {
+    fs.mkdirSync(lane.resolveLane().stateDir, { recursive: true });
+    fs.writeFileSync(lane.statePath('yolo-status.txt'), status + ': ' + task.slice(0, 200) + ' | ' + new Date().toISOString());
+  } catch (_e) { /* the session record is authoritative */ }
+}
+
+// A declined estimate and an interrupted run both end here, before any success-only actions.
+async function runSimpleBuild(session, task, options, dispatch) {
+  var result;
+  if (options) {
+    process.stdout.write('\n  ' + tui.dimText('Claude is working — live output below. Ctrl+C to cancel.') + '\n');
+    process.stdout.write(tui.divider('Claude Output') + '\n\n');
+    result = await cancellableDispatch(function(signal) {
+      return dispatch({ ...options, signal });
+    }, task.slice(0, 60));
+  }
+  if (!options || result.cancelled) {
+    state.completeSession(session.id, 'cancelled');
+    writeBuildStatus('CANCELLED', task);
+    return null;
+  }
+  state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
+  var completed = state.completeSession(session.id, 'success');
+  try { knowledge.extractAndStore(completed, result.result || ''); } catch (_e) { /* optional */ }
+  return result;
+}
 
 var dispatcher = null;
 function getDispatcher() { if (!dispatcher) dispatcher = require('./dispatcher'); return dispatcher; }
@@ -541,7 +553,7 @@ class KitCommander {
     try {
       sp.stop(true);
       tmuxStatus('Building: ' + fullTask.slice(0, 60));
-      try { var fs = require('fs'); fs.mkdirSync(require('./lib/lane').resolveLane().stateDir, { recursive: true }); fs.writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'BUILD: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+      writeBuildStatus('BUILD', fullTask);
 
       if (inSplitMode()) {
         // Split mode: launch interactive Claude Code session the user can take over
@@ -571,20 +583,11 @@ class KitCommander {
           name: d.generateSessionName(fullTask), systemPrompt: sysPrompt,
           cwd: root.dir
         });
-        var notStarted = !buildOptions;
-        if (notStarted) { state.completeSession(session.id, 'cancelled'); } else {
-        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
-        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
-        var dispatchP = d.dispatchWithRetry(dispatchTask, buildOptions);
-        var result = await cancellableDispatch(dispatchP, fullTask.slice(0, 60));
-        if (result.cancelled) { state.completeSession(session.id, 'cancelled'); } else {
-        state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
-        state.completeSession(session.id, 'success');
-        }
-        try { var knowledge2 = require("./knowledge"); knowledge2.extractAndStore(state.getSession(session.id) || {task:fullTask,cost:0}, result.result || ""); } catch(_e) {}
-        }
+        var result = await runSimpleBuild(session, fullTask, buildOptions, function(approved) {
+          return d.dispatchWithRetry(dispatchTask, approved);
+        });
       }
-      if (!inSplitMode() && !notStarted) {
+      if (!inSplitMode() && result) {
         // Only show completion UI in simple mode (split mode: Claude handles it in right pane)
         try {
           var linearDone = require("./integrations/linear");
@@ -597,7 +600,7 @@ class KitCommander {
         } catch(_e) { try { require('./error-logger').log(_e, 'linear-sync-done'); } catch(_) {} }
         try { var replay = require("./session-replay"); var r = replay.generateReplay(state.getSession(session.id)); if (r) { replay.saveReplay(r); replay.postToLinear(r).catch(function(){}); process.stdout.write('\n  ' + tui.dimText('Session replay saved. Score: ' + r.score.total + '/100') + '\n'); } } catch(_e) {}
         tmuxStatus('BUILD COMPLETE');
-        try { require('fs').writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'COMPLETE: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+        writeBuildStatus('COMPLETE', fullTask);
         process.stdout.write(tui.celebrate('BUILD COMPLETE'));
         if (result && result.result) { var summary = typeof result.result === 'string' ? result.result.slice(0, 500) : JSON.stringify(result.result).slice(0, 500); process.stdout.write('\n  ' + summary + '\n'); }
       }
@@ -637,7 +640,7 @@ class KitCommander {
     try {
       sp.stop(true);
       tmuxStatus('Building: ' + fullTask.slice(0, 60));
-      try { var fs = require('fs'); fs.mkdirSync(require('./lib/lane').resolveLane().stateDir, { recursive: true }); fs.writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'BUILD: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+      writeBuildStatus('BUILD', fullTask);
 
       if (inSplitMode()) {
         // Split mode: launch interactive Claude Code session the user can take over
@@ -667,23 +670,14 @@ class KitCommander {
           name: d.generateSessionName(fullTask), systemPrompt: sysPrompt,
           cwd: root.dir
         });
-        var notStarted = !buildOptions;
-        if (notStarted) { state.completeSession(session.id, 'cancelled'); } else {
-        process.stdout.write('\x0a  ' + tui.dimText('Claude is working \u2014 live output below. Ctrl+C to cancel.') + '\x0a');
-        process.stdout.write(tui.divider('Claude Output') + '\x0a\x0a');
-        var dispatchP = d.dispatchWithRetry(dispatchTask, buildOptions);
-        var result = await cancellableDispatch(dispatchP, fullTask.slice(0, 60));
-        if (result.cancelled) { state.completeSession(session.id, 'cancelled'); } else {
-        state.updateSession(session.id, { claudeSessionId: result.session_id || null, cost: result.cost_usd || 0 });
-        state.completeSession(session.id, 'success');
-        }
-        try { var knowledge2 = require("./knowledge"); knowledge2.extractAndStore(state.getSession(session.id) || {task:fullTask,cost:0}, result.result || ""); } catch(_e) {}
-        }
+        var result = await runSimpleBuild(session, fullTask, buildOptions, function(approved) {
+          return d.dispatchWithRetry(dispatchTask, approved);
+        });
       }
-      if (!inSplitMode() && !notStarted) {
+      if (!inSplitMode() && result) {
         try { var linearDone = require("./integrations/linear"); var doneSession = state.getSession(session.id); if (doneSession) linearDone.syncSession(doneSession, "success").catch(function(){}); } catch(_e) { try { require('./error-logger').log(_e, 'linear-issue-done'); } catch(_) {} }
         tmuxStatus('BUILD COMPLETE');
-        try { require('fs').writeFileSync(require('./lib/lane').statePath('yolo-status.txt'), 'COMPLETE: ' + fullTask.slice(0, 200) + ' | ' + new Date().toISOString()); } catch(_e) {}
+        writeBuildStatus('COMPLETE', fullTask);
         process.stdout.write(tui.celebrate('BUILD COMPLETE'));
       }
     } catch (err) {
@@ -757,18 +751,36 @@ class KitCommander {
     var all = sb.listSkills();
     var skills = megaOnly ? all.filter(function(s) { return s.isMega; }) : all;
     if (skills.length === 0) { process.stdout.write('\n  No skills found.\n'); await this.pause(2000); return { next: 'learn-skill' }; }
-    var page = skills.slice(0, 10);
-    var items = page.map(function(s) { return { label: s.name, description: s.description ? s.description.slice(0, 50) : '' }; });
-    items.push({ label: 'Back' });
-    process.stdout.write('\n' + tui.divider((megaOnly ? 'Mega-' : '') + 'Skills (' + skills.length + ' total)') + '\n\n');
-    var idx = await tui.select(items, 'Pick a skill to preview:');
-    if (idx < 0 || idx >= page.length) return { next: 'learn-skill' };
-    var skill = page[idx];
-    var preview = sb.getSkillPreview(skill.path);
-    process.stdout.write('\n' + tui.divider(skill.name) + '\n');
-    process.stdout.write('  ' + tui.dimText(preview) + '\n\n');
-    var actionIdx = await tui.select([{ label: 'Try it now' }, { label: 'Back' }], 'What next?');
-    if (actionIdx === 0) { await this.executeBuild('Use the /' + skill.dirName + ' skill'); return { next: 'main-menu' }; }
+    var pageSize = 10;
+    var pageCount = Math.ceil(skills.length / pageSize);
+    var pageNumber = 1;
+    for (;;) {
+      var start = (pageNumber - 1) * pageSize;
+      var page = skills.slice(start, start + pageSize);
+      var items = page.map(function(s) { return { label: s.name, description: s.description ? s.description.slice(0, 50) : '' }; });
+      if (pageNumber < pageCount) items.push({ label: 'Next page', page: pageNumber + 1 });
+      if (pageNumber > 1) items.push({ label: 'Previous page', page: pageNumber - 1 });
+      items.push({ label: 'Back' });
+
+      var position = pageCount > 1 ? ', page ' + pageNumber + ' of ' + pageCount : '';
+      process.stdout.write('\n' + tui.divider((megaOnly ? 'Mega-' : '') + 'Skills (' + skills.length + ' total' + position + ')') + '\n\n');
+      var idx = await tui.select(items, 'Pick a skill to preview:');
+      if (items[idx] && items[idx].page) {
+        pageNumber = items[idx].page;
+        continue;
+      }
+      var skill = page[idx];
+      if (!skill) break;
+
+      var preview = sb.getSkillPreview(skill.path);
+      process.stdout.write('\n' + tui.divider(skill.name) + '\n');
+      process.stdout.write('  ' + tui.dimText(preview) + '\n\n');
+      var actionIdx = await tui.select([{ label: 'Try it now' }, { label: 'Back' }], 'What next?');
+      if (actionIdx === 1) continue;
+      if (actionIdx !== 0) break;
+      await this.executeBuild('Use the /' + skill.dirName + ' skill');
+      return { next: 'main-menu' };
+    }
     return { next: 'learn-skill' };
   }
 
@@ -972,7 +984,16 @@ class KitCommander {
     if (this.rl) this.rl.close();
   }
 
-  ask(prompt) { var self = this; if (!self.rl) { var rl2 = require('readline'); self.rl = rl2.createInterface({ input: process.stdin, output: process.stdout }); } return new Promise(function(resolve) { self.rl.question(prompt, function(answer) { resolve(answer); }); }); }
+  ask(prompt) {
+    if (!this.rl) this.rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    // The issue and cost pickers pause stdin directly, so readline doesn't know to resume it.
+    var input = this.rl.input;
+    if (this.rl.terminal && input.isTTY && input.isPaused()) {
+      input.setRawMode(true);
+      input.resume();
+    }
+    return new Promise(resolve => this.rl.question(prompt, resolve));
+  }
   pause(ms) { return new Promise(function(resolve) { setTimeout(resolve, ms); }); }
 }
 

@@ -116,7 +116,9 @@ grep -rnE "fetch\(|axios\.|http\.(get|post)" src/ | grep -vE "localhost|127\.0\.
 
 When the session exposes the `REPL` tool (Code Mode), run the probes as one program instead: start them together, keep only each probe's exit code, pass/fail counts and the first failing `file:line`, and return one JSON object per probe. Without `REPL`, use the background-and-`wait` Bash call. See [rules/workflow-first.md §6](../../rules/workflow-first.md#6-code-mode-fan-out).
 
-**Acceptance criteria gate.** In the same turn as the matrix, when step 1 found a contract: if its status is `verified` and `current` is true, the gate is ✅ with the recorded verification line. Otherwise dispatch the `verifier` agent (Agent tool; if the plugin agent is not listed, `general-purpose` told to read `${CLAUDE_PLUGIN_ROOT}/agents/verifier.md` and follow it): "Verify `tasks/sprint-contract.md` in this checkout and return your JSON verdict." Pipe its JSON block to `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" record -`: exit 0 is ✅ `<n>/<n> criteria`, exit 2 is ❌ with the failing criterion ids. The lead never marks this gate from its own reading.
+**Acceptance criteria gate.** After the matrix, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" status` again because checks can change the checkout. Skip only when it reports `exists: false` and step 1 found no contract. A missing result, a disappeared contract or `clean: false` is ❌. Report the problem and require a clean checkout before retrying.
+
+For a clean checkout, accept `status: verified` with `current: true` and quote the verification line. Otherwise dispatch the `verifier` agent with "Verify `tasks/sprint-contract.md` in this checkout and return your JSON verdict." If the plugin agent is unavailable, have `general-purpose` follow `${CLAUDE_PLUGIN_ROOT}/agents/verifier.md`. Pipe the JSON block to `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" record -`. Mark ✅ only on exit 0 followed by `status` showing `current: true`. Otherwise mark ❌ and report the failing criterion ids or why verification is stale. A local PASS cannot certify HEAD.
 
 After the matrix, mark the chapter `Tests: <pass>/<total>` with summary `<pass>/<total> tests passing; <N> gates remaining`.
 
@@ -209,7 +211,7 @@ Verify by fetching the production URL with WebFetch, and report: version restore
 
 ## Done when
 
-- Pre-flight: the scorecard and verdict are shown and `test -s tasks/ship/preflight-<stamp>.md` succeeded; with a sprint contract, its gate came from a verifier verdict recorded in this turn or a recorded PASS at the current commit.
+- Pre-flight: show the scorecard and verdict, confirm `test -s tasks/ship/preflight-<stamp>.md` succeeds and mark a sprint contract passed only when `status` reports `current: true`.
 - Release: `git ls-remote --tags origin v<new>` returned the tag (or the user chose to keep it local, and that is reported).
 - Deploy and rollback: a `Health: PASS|FAIL` line from a real fetch was printed.
 

@@ -2,7 +2,7 @@
 
 // Extension smoke test. Runs under plain `node --test` against the compiled
 // output (npm test compiles first): the `vscode` module is stubbed, so no editor
-// download is needed. Covers the skill catalog and the openExternal fallback.
+// download is needed. Covers the catalogs, agent prompts and openExternal fallback.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,7 +30,7 @@ function loadExtension(vscodeStub) {
 }
 
 function makeVscode({ openExternalResult, openInDesktop = true }) {
-  const calls = { commands: {}, warnings: [], infos: [], clipboard: [], external: [], inserted: [] };
+  const calls = { commands: {}, trees: {}, warnings: [], infos: [], clipboard: [], external: [], inserted: [] };
   const stub = {
     Uri: { parse: (value) => ({ toString: () => value }) },
     EventEmitter: class { constructor() { this.event = () => ({ dispose() {} }); } fire() {} },
@@ -38,7 +38,7 @@ function makeVscode({ openExternalResult, openInDesktop = true }) {
     TreeItemCollapsibleState: { None: 0 },
     ThemeIcon: class { constructor(id) { this.id = id; } },
     window: {
-      registerTreeDataProvider: () => ({ dispose() {} }),
+      registerTreeDataProvider: (id, provider) => { calls.trees[id] = provider; return { dispose() {} }; },
       showQuickPick: async (items) => items[0],
       showWarningMessage: (message) => { calls.warnings.push(message); },
       showInformationMessage: (message) => { calls.infos.push(message); },
@@ -85,6 +85,45 @@ test('skill catalog is unique and matches the plugin catalog', () => {
   assert.deepEqual([...names].sort(), onDisk, 'run `npm run gen:skills` in vscode-extension/');
 });
 
+test('AC-1: picker and tree each list every shipped agent ID exactly once', async () => {
+  const dir = path.resolve(EXT_ROOT, '..', 'commander', 'cowork-plugin', 'agents');
+  const ids = fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)).sort();
+  assert.ok(ids.includes('verifier'));
+  const { stub, calls } = makeVscode({ openExternalResult: true });
+  loadExtension(stub).activate({ subscriptions: [] });
+  let picks;
+  stub.window.showQuickPick = async items => { picks = items; };
+  await calls.commands['ccc.openAgentPicker']();
+  const tree = await calls.trees['ccc.agents'].getChildren();
+  assert.deepEqual(picks.map(item => item.agentId).sort(), ids);
+  assert.deepEqual(tree.map(item => item.agentId).sort(), ids);
+  assert.deepEqual(calls.external, [], 'cancelling the picker should not open a prompt');
+});
+
+for (const [label, id] of [['C# Reviewer', 'csharp-reviewer'], ['Verifier', 'verifier']]) {
+  test(`AC-2: picker launches ${label} by its canonical ID`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult: true });
+    stub.window.showQuickPick = async items => items.find(item => item.label === label);
+    loadExtension(stub).activate({ subscriptions: [] });
+    await calls.commands['ccc.openAgentPicker']();
+    assert.equal(calls.external.length, 1);
+    const prompt = new URL(calls.external[0]).searchParams.get('prompt');
+    assert.match(prompt, new RegExp(`^Use the @${id} agent\\b`));
+  });
+
+  test(`AC-3: tree launches ${label} by its canonical ID`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult: true });
+    loadExtension(stub).activate({ subscriptions: [] });
+    const tree = await calls.trees['ccc.agents'].getChildren();
+    const item = tree.find(item => item.label === label);
+    assert.ok(item, `missing tree item for ${label}`);
+    await calls.commands[item.command.command](...item.command.arguments);
+    assert.equal(calls.external.length, 1);
+    const prompt = new URL(calls.external[0]).searchParams.get('prompt');
+    assert.match(prompt, new RegExp(`^Use the @${id} agent\\b`));
+  });
+}
+
 test('every contributed command is registered by activate()', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(EXT_ROOT, 'package.json'), 'utf8'));
   const { stub, calls } = makeVscode({ openExternalResult: true });
@@ -104,22 +143,43 @@ test('openExternal resolving true launches Desktop without a fallback message', 
   assert.deepEqual(calls.clipboard, []);
 });
 
-test('openExternal resolving false shows a fallback message and copies the command', async () => {
-  const { stub, calls } = makeVscode({ openExternalResult: false });
-  loadExtension(stub).activate({ subscriptions: [] });
-  await calls.commands['ccc.openCommandHub']();
-  assert.equal(calls.warnings.length, 1);
-  assert.match(calls.warnings[0], /did not open/);
-  assert.match(calls.warnings[0], /\/ccc/);
-  assert.deepEqual(calls.clipboard, ['/ccc']);
-});
+for (const [outcome, openExternalResult] of [['resolves false', false], ['rejects', new Error('no handler')]]) {
+  test(`AC-1: openExternal ${outcome} and copy fails without an editor, leaving the prompt visible`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult });
+    const attempts = [];
+    stub.env.clipboard.writeText = async (text) => {
+      attempts.push(text);
+      throw new Error('clipboard denied');
+    };
+    loadExtension(stub).activate({ subscriptions: [] });
+    await calls.commands['ccc.openCommandHub']();
+    assert.deepEqual(attempts, ['/ccc']);
+    assert.equal(calls.warnings.length, 1);
+    assert.doesNotMatch([...calls.warnings, ...calls.infos].join('\n'), /copied/i);
+    assert.match(calls.warnings[0], /did not open.*could not copy to clipboard.*\/ccc/i);
+  });
 
-test('openExternal rejecting takes the same fallback path', async () => {
-  const { stub, calls } = makeVscode({ openExternalResult: new Error('no handler') });
+  test(`AC-2: openExternal ${outcome} and a successful copy is reported`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult });
+    loadExtension(stub).activate({ subscriptions: [] });
+    await calls.commands['ccc.openCommandHub']();
+    assert.deepEqual(calls.clipboard, ['/ccc']);
+    assert.equal(calls.warnings.length, 1);
+    assert.match(calls.warnings[0], /did not open.*Copied to clipboard: \/ccc/);
+  });
+}
+
+test('AC-3: a failed copy still inserts the prompt into the active editor', async () => {
+  const { stub, calls } = makeVscode({ openExternalResult: false });
+  stub.env.clipboard.writeText = async () => { throw new Error('clipboard denied'); };
+  stub.window.activeTextEditor = {
+    selection: { active: 'cursor' },
+    edit: (build) => build({ insert: (pos, text) => calls.inserted.push([pos, text]) }),
+  };
   loadExtension(stub).activate({ subscriptions: [] });
   await calls.commands['ccc.openCommandHub']();
-  assert.equal(calls.warnings.length, 1);
-  assert.deepEqual(calls.clipboard, ['/ccc']);
+  assert.deepEqual(calls.inserted, [['cursor', '/ccc\n']]);
+  assert.match(calls.warnings[0], /could not copy to clipboard/i);
 });
 
 test('documentation links report a false openExternal result', async () => {
