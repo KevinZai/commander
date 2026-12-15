@@ -341,14 +341,32 @@ function writePidFile(pidFile, options) {
     } catch (e) {
       if (e.code !== "EEXIST") throw e;
     }
+    var judged = readText(pidFile);
     var blocker = startBlocker(Object.assign({}, options, { pidFile: pidFile }));
     if (blocker) {
-      var err = new Error("Daemon already running (PID " + blocker.pid + ", " + blocker.reason + "); " + pidFile + " was left as it is.");
+      var err = new Error(blockerMessage(blocker, pidFile).join(" ") + " " + pidFile + " was left as it is.");
       err.blocker = blocker;
       throw err;
     }
-    fs.unlinkSync(pidFile);
-    fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
+    // Replace only the file judged stale. If the start lock was lost (a third starter reclaimed it while a
+    // second gave it back), another starter may have written its own record since: move the file aside,
+    // and if it is not the one judged stale, put it back and step aside instead of deleting it.
+    var aside = pidFile + ".stale-" + process.pid + "-" + require("crypto").randomBytes(4).toString("hex");
+    var moved = true;
+    try { fs.renameSync(pidFile, aside); } catch (e) { if (e.code !== "ENOENT") throw e; moved = false; }
+    if (moved && readText(aside) !== judged) {
+      var restored = false;
+      try { fs.linkSync(aside, pidFile); restored = true; } catch (_) {}
+      if (restored) { try { fs.unlinkSync(aside); } catch (_) {} }
+      throw new Error("Another daemon started meanwhile; " + pidFile + " was left as it is.");
+    }
+    if (moved) fs.unlinkSync(aside);
+    try {
+      fs.writeFileSync(pidFile, data, { flag: "wx", mode: 0o600 });
+    } catch (e) {
+      if (e.code === "EEXIST") throw new Error("Another daemon started meanwhile; " + pidFile + " was left as it is.");
+      throw e;
+    }
     return record;
   } finally {
     releaseStartLock(lock, held);
@@ -456,6 +474,28 @@ function startBlocker(options) {
   return null;
 }
 
+/**
+ * Human-readable lines explaining a startBlocker() result, one entry per printed line.
+ * Each reason gets its own advice so `identity-unavailable` is not described as an older daemon.
+ */
+function blockerMessage(blocker, pidFile) {
+  pidFile = pidFile || PID_FILE;
+  if (!blocker) return [];
+  if (blocker.reason === "running") {
+    return ["Daemon already running (PID " + blocker.pid + "). Use --daemon-stop first."];
+  }
+  if (blocker.reason === "identity-unavailable") {
+    return [
+      "PID " + blocker.pid + " is recorded in " + pidFile + " and may still be running, but its start time and command could not be read (the `ps` check failed or timed out).",
+      "A second daemon is not started. Retry in a moment; if the PID belongs to no daemon, delete the PID file.",
+    ];
+  }
+  return [
+    "A process with PID " + blocker.pid + " is recorded in " + pidFile + " by an older CC Commander, and it is still alive.",
+    "It may be a daemon still consuming the queue, so a second one is not started. Stop it (kill " + blocker.pid + ") or, if it is not a daemon, delete the PID file.",
+  ];
+}
+
 /** The verified daemon pid, or false. */
 function isRunning(options) {
   var v = verifyDaemon(options);
@@ -486,6 +526,7 @@ module.exports = {
   start: start,
   isRunning: isRunning,
   startBlocker: startBlocker,
+  blockerMessage: blockerMessage,
   stop: stop,
   tick: tick,
   runJob: runJob,
