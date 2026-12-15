@@ -4,6 +4,7 @@
 
 ### Changed
 - **Sprint contract verification stays tied to the code checked.** A PASS on staged, unstaged or untracked changes stays local even after those changes are removed. `/ccc-ship` requires a clean checkout and fresh verification for older records that lack clean-tree evidence.
+- CLI skill discovery, plugin detection and status-line skill counts now follow the selected profile. Skill usage reads legacy history until the first write and saves only to the selected profile.
 
 ### Fixed
 - **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.
