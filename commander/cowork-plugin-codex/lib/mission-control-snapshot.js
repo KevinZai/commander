@@ -56,7 +56,7 @@
  */
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { readableStateDir, stateDir } from './lane-state.js';
+import { activityStateDir, stateDir } from './lane-state.js';
 import { withoutInternalRuns } from './agent-runs.js';
 
 // formatDuration/taskBucket live in ./console-render.js (they format and
@@ -114,8 +114,9 @@ function personaFor(sourceApp, name) {
   return DEFAULT_PERSONA;
 }
 
+// The metrics write below creates the lane dir; only activity logs end the legacy fallback.
 function defaultBaseDir() {
-  return readableStateDir();
+  return activityStateDir();
 }
 
 function toMs(value) {
