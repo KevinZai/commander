@@ -194,13 +194,34 @@ function checkVersion(opts) {
   process.exit(1);
 }
 
+// Read all of stdin. A non-blocking pipe whose writer has not written yet throws EAGAIN; that used
+// to be read as "no stdin" and the script fell back to the real git log, so a piped fixture was
+// sometimes ignored under load. Retry EAGAIN until data or EOF arrives: without --stdin for at most
+// STDIN_WAIT_MS before falling back, with --stdin until EOF.
+var STDIN_WAIT_MS = 2000;
 function readStdinIfAvailable(force) {
   if (!force && process.stdin.isTTY) return '';
-  try {
-    return fs.readFileSync(0, 'utf8');
-  } catch {
-    return '';
+  var chunks = [];
+  var buf = Buffer.alloc(65536);
+  var deadline = Date.now() + STDIN_WAIT_MS;
+  var pause = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    var n;
+    try {
+      n = fs.readSync(0, buf, 0, buf.length, null);
+    } catch (e) {
+      if (e && e.code === 'EAGAIN' && (force || chunks.length > 0 || Date.now() < deadline)) {
+        Atomics.wait(pause, 0, 0, 10);
+        continue;
+      }
+      if (e && e.code === 'EOF') break;
+      if (force) throw e;
+      return Buffer.concat(chunks).toString('utf8');
+    }
+    if (n === 0) break;
+    chunks.push(Buffer.from(buf.subarray(0, n)));
   }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function gitOk(args, cwd) {

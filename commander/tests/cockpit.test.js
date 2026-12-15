@@ -631,6 +631,54 @@ test('meta.telemetryStale is false when the newest row is within 24h', function(
   assert.strictEqual(meta.telemetryStale, false);
 });
 
+// A metrics poll or the auto-open marker can create <lane>/commander before the
+// lane has any activity. That must not blank the Cockpit while legacy logs exist.
+function runLaneGenerator(home) {
+  return cp.spawnSync(process.execPath, [GENERATOR_PATH], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 5 * 1024 * 1024,
+    env: Object.assign({}, process.env, { HOME: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude-work') }),
+  });
+}
+
+function agentRunsTile(payload) {
+  var tiles = (payload.analytics && payload.analytics.tiles) || [];
+  var tile = tiles.find(function(entry) { return entry.label === 'Agent runs (7d)'; });
+  return tile ? tile.value : null;
+}
+
+test('legacy telemetry stays visible when the lane holds only generated files', function(t) {
+  var home = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-lane-generated-'));
+  t.after(function() { fs.rmSync(home, { recursive: true, force: true }); });
+  writeJsonl(home, 'agent-runs.jsonl', [{ ts: ago(0, 5), agent: 'legacy', durationMs: 500 }]);
+  var lane = path.join(home, '.claude-work', 'commander');
+  fs.mkdirSync(path.join(lane, 'mission-control'), { recursive: true });
+  fs.writeFileSync(path.join(lane, 'mission-control', 'metrics.jsonl'), '');
+  fs.writeFileSync(path.join(lane, 'console-autopen.json'), '{}');
+
+  var result = runLaneGenerator(home);
+  assert.strictEqual(result.status, 0, result.stderr);
+  var payload = parsePayload(result.stdout);
+  assert.strictEqual(payload.meta.hasAnySourceRow, true);
+  assert.strictEqual(agentRunsTile(payload), 1);
+});
+
+test('a lane with its own activity log is read alone, not mixed with legacy', function(t) {
+  var home = fs.mkdtempSync(path.join(os.tmpdir(), 'cockpit-lane-own-'));
+  t.after(function() { fs.rmSync(home, { recursive: true, force: true }); });
+  writeJsonl(home, 'agent-runs.jsonl', [{ ts: ago(0, 5), agent: 'legacy', durationMs: 500 }]);
+  var lane = path.join(home, '.claude-work', 'commander');
+  fs.mkdirSync(lane, { recursive: true });
+  fs.writeFileSync(path.join(lane, 'tasks.jsonl'), '');
+
+  var result = runLaneGenerator(home);
+  assert.strictEqual(result.status, 0, result.stderr);
+  var payload = parsePayload(result.stdout);
+  assert.strictEqual(payload.meta.hasAnySourceRow, false);
+  assert.strictEqual(agentRunsTile(payload), null);
+});
+
 // ---------------------------------------------------------------------------
 // v7.3.0, W5/Item 15 — Prompts tab. 4 vendored JSON sources under
 // commander/cowork-plugin/lib/prompts-data/ are normalized by

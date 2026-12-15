@@ -28,7 +28,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { readAgents, readPluginVersion, readSkill } from '../lib/plugin-catalog.js';
 import { readTopSkills } from '../lib/top-skills.js';
-import { readablePath, readableStateDir } from '../lib/lane-state.js';
+import { activityStateDir, readablePath } from '../lib/lane-state.js';
 import { withoutInternalRuns } from '../lib/agent-runs.js';
 import { brandArtifactCss } from '../lib/brand-css.js';
 import { deckStripHtml, deckStripCss } from '../lib/deck-switcher.js';
@@ -888,7 +888,7 @@ function computeTelemetryFreshness(baseDir, nowMs) {
 }
 
 async function buildAnalytics() {
-  const baseDir = readableStateDir();
+  const baseDir = activityStateDir();
   const subagentRuns = readJsonl(path.join(baseDir, 'subagent-runs.jsonl'));
   const sources = {
     // Claude Code's internal agents are not dispatches (CC-2120).
@@ -970,7 +970,7 @@ async function buildDocument() {
     : [];
   const skills = mergeSkills(pluginSkills, ecosystemSkills);
 
-  const baseDir = readableStateDir();
+  const baseDir = activityStateDir();
   const nowMs = Date.now();
   const freshness = computeTelemetryFreshness(baseDir, nowMs);
 
