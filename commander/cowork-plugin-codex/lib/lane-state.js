@@ -137,6 +137,40 @@ function readableStateDir(env) {
   return preferLane(stateDir(env), legacyStateDir(env));
 }
 
+// The hook-written activity logs. Only these end the legacy fallback for
+// activityStateDir(): generated files (metrics.jsonl from a poll, the console's
+// dedupe marker) can create the lane dir before the lane has any activity.
+var ACTIVITY_LOGS = [
+  'subagent-runs.jsonl',
+  'agent-runs.jsonl',
+  'tasks.jsonl',
+  'mission-control/events.jsonl',
+  'mission-control/suggestions.jsonl',
+  'skill-runs.jsonl',
+  'tool-failures.jsonl',
+];
+
+/**
+ * One state dir to read activity logs from, never a mix: the lane's once it
+ * has any activity log of its own, else the legacy dir while that has one,
+ * else the lane's. Unlike readableStateDir(), a lane dir that holds only
+ * generated files does not end the fallback.
+ */
+function activityStateDir(env) {
+  var lane = stateDir(env);
+  var legacy = legacyStateDir(env);
+  if (lane === legacy) return lane;
+  try {
+    if (ACTIVITY_LOGS.some(function(log) { return fs.lstatSync(path.join(lane, log), { throwIfNoEntry: false }); })) {
+      return lane;
+    }
+  } catch (_e) {
+    return lane; // An inaccessible lane is not an absent one.
+  }
+  // readablePath() also refuses fallback through a dangling profile link.
+  return ACTIVITY_LOGS.some(function(log) { return readablePath(log, env) === path.join(legacy, log); }) ? legacy : lane;
+}
+
 /**
  * The per-plugin data dir the host exports to hook processes: Claude Code's
  * ${CLAUDE_PLUGIN_DATA} (~/.claude/plugins/data/<id>/, kept across plugin
@@ -181,6 +215,7 @@ exports.stateDir = stateDir;
 exports.legacyStateDir = legacyStateDir;
 exports.readablePath = readablePath;
 exports.readableStateDir = readableStateDir;
+exports.activityStateDir = activityStateDir;
 exports.pluginDataDir = pluginDataDir;
 exports.hookDataDir = hookDataDir;
 exports.readableHookDataPath = readableHookDataPath;

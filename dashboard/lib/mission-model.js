@@ -42,13 +42,12 @@
  * yields zero-state for that slice, never a 500.
  * Core free forever — no license check, no tier gating.
  */
-import { lstatSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 import { getMetrics } from '../../commander/cowork-plugin/lib/metrics.js';
 import { readTopSkills } from '../../commander/cowork-plugin/lib/top-skills.js';
-import { legacyStateDir, readablePath, stateDir } from '../../commander/cowork-plugin/lib/lane-state.js';
+import { activityStateDir, stateDir } from '../../commander/cowork-plugin/lib/lane-state.js';
 import { withoutInternalRuns } from '../../commander/cowork-plugin/lib/agent-runs.js';
 
 const AGENT_CAP = 200;
@@ -108,25 +107,6 @@ const MODEL_LOGS = [
   'mission-control/events.jsonl',
   'mission-control/suggestions.jsonl',
 ];
-const ACTIVITY_LOGS = [...MODEL_LOGS, 'skill-runs.jsonl', 'tool-failures.jsonl'];
-
-function defaultBaseDir() {
-  const lane = stateDir();
-  const legacy = legacyStateDir();
-  if (lane === legacy) return lane;
-
-  // Keep one profile per model. A poll creates metrics.jsonl in the lane, but
-  // only hook inputs should end the fallback, even on a cold cache.
-  try {
-    if (ACTIVITY_LOGS.some((log) => lstatSync(path.join(lane, log), { throwIfNoEntry: false }))) {
-      return lane;
-    }
-  } catch {
-    return lane; // An inaccessible lane is not an absent one.
-  }
-  // The shared resolver also refuses fallback through a dangling profile link.
-  return ACTIVITY_LOGS.some((log) => readablePath(log) === path.join(legacy, log)) ? legacy : lane;
-}
 
 function parseTs(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -940,7 +920,8 @@ async function buildMissionModel({
   metricsDays,
   writeDir,
 } = {}) {
-  const root = baseDir || defaultBaseDir();
+  // One profile per model: generated metrics.jsonl does not end the legacy fallback.
+  const root = baseDir || activityStateDir();
   // Metrics persist to the lane even when reads fall back to the legacy dir.
   const persistDir = writeDir || baseDir || stateDir();
 

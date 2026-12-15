@@ -209,3 +209,23 @@ test('is registered under SessionStart, async, with a second-scale timeout', asy
   assert.ok(entry.timeout >= 1 && entry.timeout <= 600, 'timeout is not second-scale (see #83)');
   assert.match(entry.command, /"\$\{CLAUDE_PLUGIN_ROOT\}/, 'unquoted plugin root — spaced install paths break');
 });
+
+// The dedupe marker lands in <lane>/commander. That write alone must not end
+// the legacy fallback, or the nudge fires once per lane and never again.
+test('keeps finding legacy telemetry after its own dedupe write creates the lane dir', async () => {
+  const HOME = await homeWithTelemetry();
+  const env = { HOME, CLAUDE_CONFIG_DIR: path.join(HOME, '.claude-work') };
+  assert.ok(isNudge(await run({ input: INPUT, env, now: NOW })));
+  assert.deepEqual(await fs.readdir(path.join(HOME, '.claude-work', 'commander')), ['console-autopen.json']);
+  const next = await run({ input: { ...INPUT, session_id: 'sess-2' }, env, now: NOW });
+  assert.ok(isNudge(next), 'legacy telemetry was dropped once the lane held only the dedupe marker');
+});
+
+test('a lane with its own activity log is read alone, not mixed with legacy', async () => {
+  const HOME = await homeWithTelemetry();
+  const env = { HOME, CLAUDE_CONFIG_DIR: path.join(HOME, '.claude-work') };
+  const lane = path.join(HOME, '.claude-work', 'commander');
+  await fs.mkdir(lane, { recursive: true });
+  await fs.writeFile(path.join(lane, 'tasks.jsonl'), '');
+  assert.ok(!isNudge(await run({ input: INPUT, env, now: NOW })), 'an empty lane borrowed legacy telemetry');
+});
