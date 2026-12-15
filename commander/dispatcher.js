@@ -478,6 +478,30 @@ function inlineAgentDefinition(name) {
   return def;
 }
 
+function showStreamMessage(evt) {
+  var content = evt.message?.content;
+  if (!Array.isArray(content)) return;
+  content.forEach(function(block) {
+    if (!block) return;
+    if (evt.type === 'assistant' && block.type === 'text' && typeof block.text === 'string') {
+      process.stdout.write(block.text);
+    } else if (evt.type === 'assistant' && block.type === 'tool_use') {
+      var toolLabel = typeof block.name === 'string' && block.name || 'unknown';
+      var input = block.input || {};
+      var toolInput = '';
+      if (typeof input.command === 'string') toolInput = input.command.slice(0, 120);
+      else if (typeof input.pattern === 'string') toolInput = input.pattern;
+      else if (typeof input.file_path === 'string') toolInput = input.file_path;
+      else if (typeof input.query === 'string') toolInput = input.query.slice(0, 80);
+      else if (typeof input.url === 'string') toolInput = input.url.slice(0, 80);
+      process.stdout.write('\n  \x1b[38;5;245m[\u2699 ' + toolLabel + (toolInput ? ': ' + toolInput : '') + ']\x1b[0m\n');
+    } else if (evt.type === 'user' && block.type === 'tool_result' && typeof block.content === 'string' && block.content) {
+      var preview = block.content.slice(0, 150).replace(/\n/g, ' ');
+      process.stdout.write('  \x1b[38;5;240m' + preview + '\x1b[0m\n');
+    }
+  });
+}
+
 function dispatch(task, options) {
   if (!options) options = {};
   var sync = options.sync !== undefined ? options.sync : true;
@@ -591,6 +615,25 @@ function dispatch(task, options) {
 
   var env = childEnv(process.env);
 
+  // A zero exit code alone does not mean the CLI completed the task.
+  function finishResult(result, code, stderr, sessionId) {
+    if (code !== 0 || result?.is_error || /^error_/.test(result?.subtype)) {
+      var reason = code !== 0 ? 'Claude Code exited with code ' + code : 'Claude Code reported a failed result';
+      var detail = failureDetail(result, options) || stderr.trim().slice(-300);
+      throw runFailure(reason + (detail ? ': ' + detail : ''), classifyCliFailure(result, stderr), result, ceilingInForce, maxBudgetUsd);
+    }
+    if (!result || (result.type !== 'result' && result.result === undefined)) {
+      throw runFailure('Claude Code exited without a complete result', 'fatal', null, ceilingInForce, maxBudgetUsd);
+    }
+    var cost = resultCost(result) ?? 0;
+    if (stream && !bare) {
+      return { result: result.result ?? '', session_id: result.session_id || sessionId || null, cost_usd: cost };
+    }
+    // Keep the full --output-format json payload for callers that use its other fields.
+    result.cost_usd = cost;
+    return result;
+  }
+
   if (stream) {
     if (options.signal?.aborted) return Promise.reject(options.signal.reason);
     validateCwd(cwd);
@@ -607,85 +650,38 @@ function dispatch(task, options) {
 
       var output = '';
       var lastResult = null;
+      var sessionId = null;
 
-      proc.stdout.on('data', function(chunk) {
-        var text = chunk.toString();
-        output += text;
-
-        if (!bare) {
-          // stream-json: each line is a JSON event. Parse and display live.
-          text.split('\n').forEach(function(line) {
-            if (!line.trim()) return;
-            try {
-              var evt = JSON.parse(line);
-              if (evt.type === 'assistant' && evt.message && evt.message.content) {
-                evt.message.content.forEach(function(block) {
-                  if (block.type === 'text' && block.text) {
-                    process.stdout.write(block.text);
-                  }
-                  if (block.type === 'tool_use') {
-                    var toolLabel = block.name || 'unknown';
-                    var toolInput = '';
-                    if (block.input) {
-                      if (block.input.command) toolInput = block.input.command.slice(0, 120);
-                      else if (block.input.pattern) toolInput = block.input.pattern;
-                      else if (block.input.file_path) toolInput = block.input.file_path;
-                      else if (block.input.query) toolInput = block.input.query.slice(0, 80);
-                      else if (block.input.url) toolInput = block.input.url.slice(0, 80);
-                    }
-                    process.stdout.write('\n  \x1b[38;5;245m[\u2699 ' + toolLabel + (toolInput ? ': ' + toolInput : '') + ']\x1b[0m\n');
-                  }
-                });
-              }
-              if (evt.type === 'user' && evt.message && evt.message.content) {
-                // Tool results — show abbreviated
-                evt.message.content.forEach(function(block) {
-                  if (block.type === 'tool_result' && block.content) {
-                    var preview = typeof block.content === 'string' ? block.content.slice(0, 150) : '';
-                    if (preview) process.stdout.write('  \x1b[38;5;240m' + preview.replace(/\n/g, ' ') + '\x1b[0m\n');
-                  }
-                });
-              }
-              if (evt.type === 'result') {
-                lastResult = evt;
-              }
-            } catch(_e) {
-              // partial JSON line — buffer could split mid-event, skip
-            }
-          });
-        } else {
+      if (bare) {
+        proc.stdout.setEncoding('utf8').on('data', function(text) {
+          output += text;
           process.stdout.write(text);
-        }
-      });
+        });
+      } else {
+        // readline decodes UTF-8 across writes and emits a final line even without a newline.
+        var lines = require('node:readline').createInterface({ input: proc.stdout, crlfDelay: Infinity });
+        lines.on('error', reject);
+        lines.on('line', function(line) {
+          var evt;
+          try { evt = JSON.parse(line); } catch (_e) { return; } // Ignore non-JSON startup messages.
+          if (!evt) return;
+          if (evt.type === 'system' && evt.subtype === 'init') sessionId = evt.session_id;
+          if (evt.type === 'result') lastResult = evt;
+          showStreamMessage(evt);
+        });
+      }
 
       var stderrTail = '';
-      proc.stderr.on('data', function(chunk) {
-        var errText = chunk.toString();
+      proc.stderr.setEncoding('utf8').on('data', function(errText) {
         stderrTail = (stderrTail + errText).slice(-STDERR_TAIL_CHARS);
         process.stderr.write(errText);
       });
 
       proc.on('close', function(code) {
-        if (code !== 0) {
-          var failed = lastResult || parseResultJson(output);
-          var detail = failureDetail(failed, options) || output.trim().split('\n').slice(-3).join(' ').slice(0, 300);
-          reject(runFailure('Claude Code exited with code ' + code + (detail ? ': ' + detail : ''), classifyCliFailure(failed, stderrTail), failed, ceilingInForce, maxBudgetUsd));
-          return;
-        }
-        if (lastResult) {
-          resolve({
-            result: lastResult.result || output.trim(),
-            session_id: lastResult.session_id || null,
-            cost_usd: lastResult.cost_usd || 0,
-          });
-        } else {
-          try {
-            var jsonMatch = output.match(/\{[\s\S]*\}\s*$/);
-            if (jsonMatch) resolve(JSON.parse(jsonMatch[0]));
-            else resolve({ result: output.trim(), session_id: null, cost_usd: 0 });
-          } catch (_e) {
-            resolve({ result: output.trim(), session_id: null, cost_usd: 0 });
-          }
+        try {
+          resolve(finishResult(bare ? parseResultJson(output) : lastResult, code, stderrTail, sessionId));
+        } catch (err) {
+          reject(err);
         }
       });
 
@@ -712,7 +708,6 @@ function dispatch(task, options) {
       encoding: 'utf8', maxBuffer: 50 * 1024 * 1024, timeout: 10 * 60 * 1000,
       cwd: cwd || process.cwd(), stdio: ['pipe', 'pipe', 'pipe'], env: env,
     });
-    try { return JSON.parse(stdout); } catch (_e) { return { result: stdout.trim(), session_id: null, cost_usd: 0 }; }
   } catch (err) {
     try { childProcess.execSync('which claude', { encoding: 'utf8' }); }
     catch (_e2) { throw dispatchError('Claude Code CLI not found. Install: npm i -g @anthropic-ai/claude-code', 'cli-not-found'); }
@@ -723,6 +718,7 @@ function dispatch(task, options) {
     var message = failureDetail(failedSync, options) || (stderrText ? stderrText.slice(0, 200) : err.message);
     throw runFailure('Claude Code dispatch failed: ' + message, err.code ? 'fatal' : classifyCliFailure(failedSync, stderrText), failedSync, ceilingInForce, maxBudgetUsd);
   }
+  return finishResult(parseResultJson(stdout), 0, '');
 }
 
 // ─── Failure classification ───────────────────────────────────

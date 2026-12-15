@@ -16,6 +16,7 @@
 - **The SessionStart benchmark now reads hook timeouts in seconds.** If a hook fails or times out, the benchmark excludes failed timings from percentiles, writes the JSON report and exits with status 1.
 - `/ccc-release-audit` now compares the Codex mirror with a temporary build. Drift blocks release without overwriting local edits or removing untracked files.
 - **Build cancellation (#347).** Ctrl+C, q and Escape stop a running build or pending retry, record cancellation and leave the next menu prompt ready for input.
+- **CLI dispatch preserves streamed text, session IDs and costs across split writes (#348).** Empty answers stay empty. Missing or failed results now fail the run even when the CLI exits with code 0.
 
 ### Added
 - **Browse every skill in the CLI.** The picker now shows ten skills per page with Next page and Previous page controls. Back from a preview returns to the same page.
