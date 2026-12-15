@@ -39,6 +39,17 @@ test('G2: a leftover [Unreleased] section or a stale CHANGELOG fails the tag che
   assert.strictEqual(gate.checkTag('v8.1.6', fixture('8.1.6', ['8.1.5'])).ok, false);
 });
 
+test('G2: an empty [Unreleased] heading above the release passes; one with changes fails', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-gate-'));
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: '8.2.0' }));
+  fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n## [8.2.0] - 2026-12-09\n\n- x\n');
+  assert.strictEqual(gate.checkTag('v8.2.0', dir).ok, true);
+  fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n## [8.2.0] - 2026-12-09\n\n- x\n');
+  assert.strictEqual(gate.checkTag('v8.2.0', dir).ok, false);
+  fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n');
+  assert.strictEqual(gate.checkTag('v8.2.0', dir).ok, false);
+});
+
 test('generate-changelog --check-version allows an [Unreleased] section above the release', () => {
   const dir = fixture('8.1.5', ['Unreleased', '8.1.5']);
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'generate-changelog.js'), '--check-version',

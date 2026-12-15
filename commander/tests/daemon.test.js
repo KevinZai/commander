@@ -353,8 +353,27 @@ describe('daemon stop verifies process identity', () => {
     const daemonRecord = JSON.stringify({ pid: process.ppid, startTime: 'proc:1', command: 'node daemon' });
     fs.writeFileSync(pidFile, daemonRecord);
     assert.deepEqual(daemon.startBlocker({ pidFile, identity: noIdentity }), { pid: process.ppid, reason: 'identity-unavailable' });
+    // The message names the unreadable identity, not an older CC Commander (#341 follow-up).
+    const msg = daemon.blockerMessage({ pid: 42, reason: 'identity-unavailable' }, pidFile).join(' ');
+    assert.match(msg, /could not be read/);
+    assert.doesNotMatch(msg, /older CC Commander/);
+    assert.match(daemon.blockerMessage({ pid: 42, reason: 'unverifiable-live' }, pidFile).join(' '), /older CC Commander/);
+    assert.match(daemon.blockerMessage({ pid: 42, reason: 'running' }, pidFile)[0], /already running \(PID 42\)/);
+    assert.deepEqual(daemon.blockerMessage(null, pidFile), []);
     assert.throws(() => daemon.writePidFile(pidFile, { identity: noIdentity }), (e) => e.blocker && e.blocker.reason === 'identity-unavailable');
     assert.equal(fs.readFileSync(pidFile, 'utf8'), daemonRecord);
+    // #341 follow-up (three-starter race): a record another starter writes after this one judged the file
+    // stale is put back, not deleted.
+    const winner = JSON.stringify({ pid: 999999, startTime: 'proc:w', command: 'node daemon' });
+    let swapped = false;
+    const racingIdentity = () => {
+      if (!swapped) { swapped = true; fs.writeFileSync(pidFile, winner); }
+      return { startTime: 'proc:2', command: 'node daemon' }; // judged stale
+    };
+    assert.throws(() => daemon.writePidFile(pidFile, { identity: racingIdentity }), /Another daemon started meanwhile/);
+    assert.equal(fs.readFileSync(pidFile, 'utf8'), winner, 'the winner keeps its PID file');
+    assert.deepEqual(fs.readdirSync(path.dirname(pidFile)).filter((f) => f.includes('.stale-')), [], 'nothing is left aside');
+    fs.writeFileSync(pidFile, daemonRecord);
     // Gone (ESRCH), or a start time that positively differs, is still replaced.
     assert.equal(daemon.startBlocker({ pidFile, identity: noIdentity, isAlive: () => false }), null);
     assert.equal(daemon.startBlocker({ pidFile, identity: () => ({ startTime: 'proc:2', command: 'node daemon' }) }), null);
