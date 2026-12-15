@@ -143,22 +143,43 @@ test('openExternal resolving true launches Desktop without a fallback message', 
   assert.deepEqual(calls.clipboard, []);
 });
 
-test('openExternal resolving false shows a fallback message and copies the command', async () => {
-  const { stub, calls } = makeVscode({ openExternalResult: false });
-  loadExtension(stub).activate({ subscriptions: [] });
-  await calls.commands['ccc.openCommandHub']();
-  assert.equal(calls.warnings.length, 1);
-  assert.match(calls.warnings[0], /did not open/);
-  assert.match(calls.warnings[0], /\/ccc/);
-  assert.deepEqual(calls.clipboard, ['/ccc']);
-});
+for (const [outcome, openExternalResult] of [['resolves false', false], ['rejects', new Error('no handler')]]) {
+  test(`AC-1: openExternal ${outcome} and copy fails without an editor, leaving the prompt visible`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult });
+    const attempts = [];
+    stub.env.clipboard.writeText = async (text) => {
+      attempts.push(text);
+      throw new Error('clipboard denied');
+    };
+    loadExtension(stub).activate({ subscriptions: [] });
+    await calls.commands['ccc.openCommandHub']();
+    assert.deepEqual(attempts, ['/ccc']);
+    assert.equal(calls.warnings.length, 1);
+    assert.doesNotMatch([...calls.warnings, ...calls.infos].join('\n'), /copied/i);
+    assert.match(calls.warnings[0], /did not open.*could not copy to clipboard.*\/ccc/i);
+  });
 
-test('openExternal rejecting takes the same fallback path', async () => {
-  const { stub, calls } = makeVscode({ openExternalResult: new Error('no handler') });
+  test(`AC-2: openExternal ${outcome} and a successful copy is reported`, async () => {
+    const { stub, calls } = makeVscode({ openExternalResult });
+    loadExtension(stub).activate({ subscriptions: [] });
+    await calls.commands['ccc.openCommandHub']();
+    assert.deepEqual(calls.clipboard, ['/ccc']);
+    assert.equal(calls.warnings.length, 1);
+    assert.match(calls.warnings[0], /did not open.*Copied to clipboard: \/ccc/);
+  });
+}
+
+test('AC-3: a failed copy still inserts the prompt into the active editor', async () => {
+  const { stub, calls } = makeVscode({ openExternalResult: false });
+  stub.env.clipboard.writeText = async () => { throw new Error('clipboard denied'); };
+  stub.window.activeTextEditor = {
+    selection: { active: 'cursor' },
+    edit: (build) => build({ insert: (pos, text) => calls.inserted.push([pos, text]) }),
+  };
   loadExtension(stub).activate({ subscriptions: [] });
   await calls.commands['ccc.openCommandHub']();
-  assert.equal(calls.warnings.length, 1);
-  assert.deepEqual(calls.clipboard, ['/ccc']);
+  assert.deepEqual(calls.inserted, [['cursor', '/ccc\n']]);
+  assert.match(calls.warnings[0], /could not copy to clipboard/i);
 });
 
 test('documentation links report a false openExternal result', async () => {
