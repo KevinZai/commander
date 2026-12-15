@@ -8,6 +8,7 @@ import test from 'node:test';
 
 import { pathToFileURL } from 'node:url';
 
+import { clearMissionModelCaches } from '../../dashboard/lib/mission-model.js';
 import {
   createServer,
   DEFAULT_PORT,
@@ -157,6 +158,89 @@ test('health endpoint returns ok', async () => {
   assert.equal(body.status, 'ok');
   assert.equal(body.version, '1.3.0');
   assert.equal(typeof body.uptime, 'number');
+});
+
+async function missionProfiles(t) {
+  const home = await fs.mkdtemp(path.join(tmpRoot, 'profiles-'));
+  const env = {
+    HOME: home,
+    CLAUDE_CONFIG_DIR: path.join(home, '.claude-work'),
+    CCC_CONFIG_DIR: path.join(home, '.claude-test'),
+    PATH: home, // No real ccusage process during a poll.
+  };
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  t.after(clearMissionModelCaches);
+  const legacy = path.join(home, '.claude', 'commander');
+  const lane = path.join(env.CCC_CONFIG_DIR, 'commander');
+  const other = path.join(env.CLAUDE_CONFIG_DIR, 'commander');
+  const event = JSON.stringify({ ts: new Date().toISOString(), type: 'delegation', actor: 'legacy' }) + '\n';
+  await fs.mkdir(path.join(legacy, 'mission-control'), { recursive: true });
+  await fs.writeFile(path.join(legacy, 'mission-control', 'events.jsonl'), event);
+  return { legacy, lane, other, event };
+}
+
+async function pollMission(server, url = '/api/mission') {
+  const response = await dispatch(server, url);
+  assert.equal(response.statusCode, 200);
+  return JSON.parse(response.body);
+}
+
+test('AC-1: generated metrics do not hide legacy activity on subsequent polls', async (t) => {
+  const { legacy, lane, other, event } = await missionProfiles(t);
+  const server = createServer();
+  const actors = async () => (await pollMission(server)).events.map((e) => e.actor);
+  assert.deepEqual(await actors(), ['legacy']);
+  assert.deepEqual(await fs.readdir(path.join(lane, 'mission-control')), ['metrics.jsonl']);
+  assert.deepEqual(await actors(), ['legacy']);
+
+  // Force a fresh read as well, so a warm cache cannot hide a broken fallback.
+  clearMissionModelCaches();
+  assert.deepEqual(await actors(), ['legacy']);
+  assert.deepEqual(await fs.readdir(path.join(legacy, 'mission-control')), ['events.jsonl']);
+  assert.equal(await fs.readFile(path.join(legacy, 'mission-control', 'events.jsonl'), 'utf8'), event);
+  await assert.rejects(fs.stat(other), { code: 'ENOENT' });
+});
+
+test('AC-2: the first local input switches the whole dashboard to the preferred lane', async (t) => {
+  const { lane, other } = await missionProfiles(t);
+  await fs.mkdir(other, { recursive: true });
+  await fs.writeFile(path.join(other, 'tasks.jsonl'), '{"id":"other","ts":1}\n');
+  const server = createServer();
+  assert.deepEqual((await pollMission(server)).events.map((e) => e.actor), ['legacy']);
+  await fs.writeFile(path.join(lane, 'tasks.jsonl'), '{"id":"local","ts":2}\n');
+  const { events } = await pollMission(server, '/api/mission/events');
+  assert.deepEqual(events.map((e) => e.actor), ['local']);
+  assert.deepEqual(await fs.readdir(other), ['tasks.jsonl']);
+});
+
+test('AC-3: an explicit commanderDir isolates both activity and metrics, even when empty', async (t) => {
+  const { legacy, lane, other } = await missionProfiles(t);
+  const commanderDir = path.join(tmpRoot, 'override');
+  const server = createServer({ commanderDir });
+  assert.deepEqual((await pollMission(server)).events, []);
+  assert.deepEqual(await fs.readdir(path.join(commanderDir, 'mission-control')), ['metrics.jsonl']);
+  for (const dir of [lane, other]) await assert.rejects(fs.stat(dir), { code: 'ENOENT' });
+  assert.deepEqual(await fs.readdir(path.join(legacy, 'mission-control')), ['events.jsonl']);
+});
+
+test('AC-4: profiles sharing legacy inputs persist independent metrics', async (t) => {
+  const { legacy, lane, other } = await missionProfiles(t);
+  const metrics = (dir) => path.join(dir, 'mission-control', 'metrics.jsonl');
+  await pollMission(createServer());
+  const first = await fs.readFile(metrics(lane), 'utf8');
+  assert.match(first, /"agents_dispatched":1/);
+  delete process.env.CCC_CONFIG_DIR;
+  await pollMission(createServer(), '/api/metrics');
+  assert.match(await fs.readFile(metrics(other), 'utf8'), /"agents_dispatched":1/);
+  assert.equal(await fs.readFile(metrics(lane), 'utf8'), first);
+  await assert.rejects(fs.stat(metrics(legacy)), { code: 'ENOENT' });
 });
 
 test('sessions endpoint returns tmp files sorted by mtime', async () => {

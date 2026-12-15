@@ -42,12 +42,13 @@
  * yields zero-state for that slice, never a 500.
  * Core free forever — no license check, no tier gating.
  */
+import { lstatSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 import { getMetrics } from '../../commander/cowork-plugin/lib/metrics.js';
 import { readTopSkills } from '../../commander/cowork-plugin/lib/top-skills.js';
-import { readableStateDir, stateDir } from '../../commander/cowork-plugin/lib/lane-state.js';
+import { legacyStateDir, readablePath, stateDir } from '../../commander/cowork-plugin/lib/lane-state.js';
 import { withoutInternalRuns } from '../../commander/cowork-plugin/lib/agent-runs.js';
 
 const AGENT_CAP = 200;
@@ -100,8 +101,31 @@ function personaFor(sourceApp, name) {
   return DEFAULT_PERSONA;
 }
 
+const MODEL_LOGS = [
+  'subagent-runs.jsonl',
+  'agent-runs.jsonl',
+  'tasks.jsonl',
+  'mission-control/events.jsonl',
+  'mission-control/suggestions.jsonl',
+];
+const ACTIVITY_LOGS = [...MODEL_LOGS, 'skill-runs.jsonl', 'tool-failures.jsonl'];
+
 function defaultBaseDir() {
-  return readableStateDir();
+  const lane = stateDir();
+  const legacy = legacyStateDir();
+  if (lane === legacy) return lane;
+
+  // Keep one profile per model. A poll creates metrics.jsonl in the lane, but
+  // only hook inputs should end the fallback, even on a cold cache.
+  try {
+    if (ACTIVITY_LOGS.some((log) => lstatSync(path.join(lane, log), { throwIfNoEntry: false }))) {
+      return lane;
+    }
+  } catch {
+    return lane; // An inaccessible lane is not an absent one.
+  }
+  // The shared resolver also refuses fallback through a dangling profile link.
+  return ACTIVITY_LOGS.some((log) => readablePath(log) === path.join(legacy, log)) ? legacy : lane;
 }
 
 function parseTs(value) {
@@ -811,15 +835,9 @@ function summarize(agents, tasks, nowMs, awaitingPermission, suggestions = []) {
 }
 
 async function computeBaseModel({ baseDir, now }) {
-  const root = baseDir || defaultBaseDir();
-
-  const [starts, rawStops, taskEntries, rawEventEntries, suggestionEntries] = await Promise.all([
-    readJsonl(path.join(root, 'subagent-runs.jsonl')),
-    readJsonl(path.join(root, 'agent-runs.jsonl')),
-    readJsonl(path.join(root, 'tasks.jsonl')),
-    readJsonl(path.join(root, 'mission-control', 'events.jsonl')),
-    readJsonl(path.join(root, 'mission-control', 'suggestions.jsonl')),
-  ]);
+  const [starts, rawStops, taskEntries, rawEventEntries, suggestionEntries] = await Promise.all(
+    MODEL_LOGS.map((log) => readJsonl(path.join(baseDir, log)))
+  );
   const eventEntries = dedupeById(rawEventEntries);
   // Claude Code's internal agents would show up as orphan "unknown" agents (CC-2120).
   const stops = withoutInternalRuns(rawStops, starts);
@@ -897,7 +915,7 @@ function cached(map, key, ttlMs, factory) {
 }
 
 const modelCache = new Map(); // baseDir -> { expiresAt, promise<baseModel> }
-const slowFieldCache = new Map(); // baseDir -> { expiresAt, promise<{metrics, topSkills}> }
+const slowFieldCache = new Map(); // [baseDir, writeDir] -> { expiresAt, promise<{metrics, topSkills}> }
 
 /** Test-only escape hatch: drop every cached model/metrics/topSkills entry. */
 function clearMissionModelCaches() {
@@ -931,7 +949,7 @@ async function buildMissionModel({
       ? cached(modelCache, root, cacheTtlMs, () => computeBaseModel({ baseDir: root, now }))
       : computeBaseModel({ baseDir: root, now }),
     cache
-      ? cached(slowFieldCache, root, slowFieldTtlMs, () =>
+      ? cached(slowFieldCache, JSON.stringify([root, persistDir]), slowFieldTtlMs, () =>
           computeSlowFields({ baseDir: root, writeDir: persistDir, now, metricsDays })
         )
       : computeSlowFields({ baseDir: root, writeDir: persistDir, now, metricsDays }),

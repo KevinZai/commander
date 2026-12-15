@@ -9,6 +9,7 @@
 
 ### Fixed
 - **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.
+- **Mission Control keeps showing activity after the first refresh.** The dashboard reads legacy logs until the active profile has its own activity logs. Saving metrics no longer hides the feed, and each profile keeps its own metrics.
 - **Codex plugin catalog** now shows the installed version and TOML agents in Cockpit, Browse and guided setup. Claude continues to use Markdown agents.
 - **Narrow terminals no longer crash the CLI.** The cockpit status panel, banner, compact header and separator now render even when the terminal is only one to five columns wide.
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
