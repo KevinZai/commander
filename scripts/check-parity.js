@@ -29,6 +29,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const EXTENSION_MANIFEST = 'vscode-extension/package.json';
 const SURFACES = [
   'README.md',
   'BIBLE.md',
@@ -36,6 +37,8 @@ const SURFACES = [
   'SKILLS-INDEX.md',
   'NAMING.md',
   'CONTRIBUTING.md',
+  'vscode-extension/README.md',
+  EXTENSION_MANIFEST,
   'RUNBOOK.md',
   'SECURITY.md',
   'PRIVACY.html',
@@ -81,9 +84,9 @@ function parseArgs(argv) {
   return opts;
 }
 
-function readJson(file) {
+function readJson(file, source) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return JSON.parse(source ?? fs.readFileSync(file, 'utf8'));
   } catch (err) {
     throw new Error('cannot read ' + file + ': ' + err.message, { cause: err });
   }
@@ -234,18 +237,19 @@ function versionRegExp(major) {
 
 function claimRules(truth) {
   const skillsBare = [truth.pluginSkills, truth.ecosystemSkills, truth.totalSkills];
+  const skillKind = (m) => m[3]?.startsWith('/') ? 'plugin' : (m[3] || 'bare').toLowerCase();
   return [
     {
       what: 'skills',
-      re: /(?<![\w.])(\d{1,4})(\+?)\s+(plugin\s+|ecosystem\s+)?skills\b/gi,
+      re: /(?<![\w.])(\d{1,4})(\+?)\s+(?:(plugin|ecosystem|\/ccc-\*\s+plugin)\s+)?skills\b/gi,
       expected: (m) => {
-        const kind = (m[3] || '').trim().toLowerCase();
+        const kind = skillKind(m);
         if (kind === 'plugin') return [truth.pluginSkills];
         if (kind === 'ecosystem') return [truth.ecosystemSkills];
         if (!m[2] && Number(m[1]) < SUBSET_SKILL_CEILING) return null;
         return skillsBare;
       },
-      label: (m) => ((m[3] || '').trim().toLowerCase() || 'bare') + ' skills',
+      label: (m) => skillKind(m) + ' skills',
     },
     {
       what: 'visible skills',
@@ -260,7 +264,7 @@ function claimRules(truth) {
     },
     {
       what: 'agents',
-      re: /(?<![\w.])(\d{1,4})\+?\s+(?:specialist\s+)?(?:sub-?)?agents\b/gi,
+      re: /(?<![\w.])(\d{1,4})\+?\s+(?:(?:specialist\s+)?(?:sub-?)?agents|specialist\s+agent\s+personas)\b/gi,
       expected: () => [truth.agents],
     },
     {
@@ -294,7 +298,18 @@ function claimRules(truth) {
 }
 
 function scanFile(root, rel, rules, allowlist) {
-  const lines = fs.readFileSync(path.join(root, rel), 'utf8').split(/\r?\n/);
+  const file = path.join(root, rel);
+  const source = fs.readFileSync(file, 'utf8');
+  let lines = source.split(/\r?\n/);
+  let offset = 0;
+  if (rel === EXTENSION_MANIFEST) {
+    // Only the listing describes Commander. The extension has its own version and settings.
+    const { description } = readJson(file, source);
+    if (typeof description !== 'string') return [];
+    const value = JSON.stringify(description);
+    offset = Math.max(0, lines.findIndex((line) => line.includes(value)));
+    lines = [description];
+  }
   const out = [];
   lines.forEach((line, i) => {
     if (/parity-ignore(?!-next-line)/.test(line)) return;
@@ -307,7 +322,7 @@ function scanFile(root, rel, rules, allowlist) {
         if (want === null || want.includes(got)) continue;
         out.push({
           file: rel,
-          line: i + 1,
+          line: offset + i + 1,
           what: rule.label ? rule.label(m) : rule.what,
           claimed: m[0],
           expected: want.join(' | '),

@@ -61,7 +61,7 @@ async function openAgentPicker() {
   );
 
   if (pick) {
-    const prompt = `Use the @${pick.label} agent to help with this task. Full agent info: ${pick.detail}`;
+    const prompt = `Use the @${pick.agentId} agent to help with this task. Full agent info: ${pick.detail}`;
     await openInDesktopOrPrompt(prompt);
   }
 }
@@ -71,10 +71,10 @@ async function openSkill(skillId: string, command: string, label: string) {
   await openInDesktopOrPrompt(command);
 }
 
-async function openAgent(agentId: string, label: string) {
+async function openAgent(agentId: string) {
   const agent = agents.find(a => a.id === agentId);
   if (!agent) return;
-  const prompt = `Use the @${label} agent to help with this task.`;
+  const prompt = `Use the @${agent.id} agent to help with this task.`;
   await openInDesktopOrPrompt(prompt);
 }
 
@@ -141,10 +141,15 @@ async function openInDesktopOrPrompt(prompt: string) {
     opened = false;
   }
   if (!opened) {
-    // openExternal resolves false when nothing handled the link: say so and keep the command usable.
-    try { await vscode.env.clipboard.writeText(prompt); } catch { /* clipboard unavailable */ }
+    let clipboardStatus: string;
+    try {
+      await vscode.env.clipboard.writeText(prompt);
+      clipboardStatus = 'Copied to clipboard';
+    } catch {
+      clipboardStatus = 'Could not copy to clipboard';
+    }
     vscode.window.showWarningMessage(
-      `CC Commander: Claude Code Desktop did not open. Copied to clipboard: ${prompt}`
+      `CC Commander: Claude Code Desktop did not open. ${clipboardStatus}: ${prompt}`
     );
     insertIntoEditor(prompt);
   }

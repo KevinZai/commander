@@ -1,15 +1,15 @@
 # CC Commander — VS Code Extension
 
-**Guided AI PM for Claude Code directly in VS Code.** Access 60 plugin skills, 22 specialist agents, and your command hub without leaving the editor.
+Browse Commander skills and specialist agents in VS Code. Send a command to Claude Code Desktop or insert the prompt into your editor.
 
 ## Features
 
-- **22 Specialist Agents** in a searchable sidebar panel
-  - Architect, Builder, Designer, Security Auditor, Debugger, and 17 more
+- **Specialist Agents** in the sidebar and agent picker
+  - Choose a specialist such as Architect, Builder, or Security Auditor
   - Click to launch with automatic prompt generation
   - Shows effort level and model assignment
 
-- **60 Plugin Skills** with keyboard shortcut access
+- **Plugin Skills** with keyboard shortcut access
   - `Ctrl+Shift+Alt+S` (or `Cmd+Shift+Alt+S` on Mac) to open skill picker
   - Full-text search across skill names and descriptions
   - One-click skill launcher
@@ -58,15 +58,9 @@ If Claude Code Desktop is not installed, commands insert a prompt into your acti
 Open **Settings** → **CC Commander** to toggle:
 - `ccCommander.openInDesktop` — launch in Desktop (default) or inline
 
-## For Full Power
+## Using the Commander plugin
 
-Install **Claude Code Desktop** to unlock:
-- All 60 /ccc-* plugin skills
-- All 22 specialist sub-agents
-- 9 lifecycle hooks with 25+ handlers
-- 2 bundled MCP servers (context7, sequential-thinking)
-- 19 opt-in MCP connectors
-- Free forever
+The extension prepares commands and prompts. [Install the Commander plugin](https://github.com/KevinZai/commander#install) in Claude Code to run the skills, use specialist agents, and enable lifecycle hooks. Open `/ccc` for the command hub or `/ccc-connect` for optional MCP connections.
 
 Download: https://claude.ai/download
 
