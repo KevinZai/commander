@@ -9,6 +9,7 @@
 - CLI skill discovery, plugin detection and status-line skill counts now follow the selected profile. Skill usage reads legacy history until the first write and saves only to the selected profile.
 
 ### Fixed
+- **Flaky changelog generator test.** `scripts/generate-changelog.js` treated a not-yet-written stdin pipe (EAGAIN) as no input and fell back to the real git log, so a piped fixture was sometimes ignored under load. It now waits for the data (up to 2 s without `--stdin`, until EOF with it).
 - **Release tag gate accepts an empty `[Unreleased]` heading.** The tag check skips an `## [Unreleased]` heading with nothing under it, so a release no longer fails as v8.2.0 did. An `[Unreleased]` section that still lists changes fails as before.
 - **Daemon start messages and a three-starter race (#341 follow-ups).** `ccc --daemon` now says when a recorded PID's identity could not be read instead of calling it an older CC Commander. A starter that replaces a stale PID file now puts back a record another starter wrote meanwhile instead of deleting it.
 - **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.

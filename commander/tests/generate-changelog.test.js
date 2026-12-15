@@ -155,3 +155,16 @@ test('dry-run output is idempotent for the same range', function (t) {
   assert.strictEqual(second.status, 0, second.stderr);
   assert.strictEqual(second.stdout, first.stdout);
 });
+
+test('reads a piped fixture that arrives after the script starts (no fallback to real git)', async function (t) {
+  const changelogPath = makeTempChangelog(t);
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.execPath, [SCRIPT].concat(baseArgs(changelogPath, ['--dry-run'])), { stdio: ['pipe', 'pipe', 'pipe'] });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  const done = new Promise((resolve) => child.on('close', resolve));
+  setTimeout(() => { child.stdin.end(hash('a') + '|feat(skills): add late fixture skill|\n'); }, 300);
+  const code = await done;
+  assert.strictEqual(code, 0);
+  assert.match(out, /Add late fixture skill/);
+});
