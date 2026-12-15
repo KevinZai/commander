@@ -16,6 +16,7 @@
 - **Build cancellation (#347).** Ctrl+C, q and Escape stop a running build or pending retry, record cancellation and leave the next menu prompt ready for input.
 
 ### Added
+- **Browse every skill in the CLI.** The picker now shows ten skills per page with Next page and Previous page controls. Back from a preview returns to the same page.
 - **Deep review covers uncommitted changes.** Reviewers, verifiers and the report now use the same tracked diff from the merge base through staged and unstaged edits. Untracked files are counted without opening them. Excluded files or a failed scope command prevent approval.
 
 ### Documentation

@@ -755,18 +755,36 @@ class KitCommander {
     var all = sb.listSkills();
     var skills = megaOnly ? all.filter(function(s) { return s.isMega; }) : all;
     if (skills.length === 0) { process.stdout.write('\n  No skills found.\n'); await this.pause(2000); return { next: 'learn-skill' }; }
-    var page = skills.slice(0, 10);
-    var items = page.map(function(s) { return { label: s.name, description: s.description ? s.description.slice(0, 50) : '' }; });
-    items.push({ label: 'Back' });
-    process.stdout.write('\n' + tui.divider((megaOnly ? 'Mega-' : '') + 'Skills (' + skills.length + ' total)') + '\n\n');
-    var idx = await tui.select(items, 'Pick a skill to preview:');
-    if (idx < 0 || idx >= page.length) return { next: 'learn-skill' };
-    var skill = page[idx];
-    var preview = sb.getSkillPreview(skill.path);
-    process.stdout.write('\n' + tui.divider(skill.name) + '\n');
-    process.stdout.write('  ' + tui.dimText(preview) + '\n\n');
-    var actionIdx = await tui.select([{ label: 'Try it now' }, { label: 'Back' }], 'What next?');
-    if (actionIdx === 0) { await this.executeBuild('Use the /' + skill.dirName + ' skill'); return { next: 'main-menu' }; }
+    var pageSize = 10;
+    var pageCount = Math.ceil(skills.length / pageSize);
+    var pageNumber = 1;
+    for (;;) {
+      var start = (pageNumber - 1) * pageSize;
+      var page = skills.slice(start, start + pageSize);
+      var items = page.map(function(s) { return { label: s.name, description: s.description ? s.description.slice(0, 50) : '' }; });
+      if (pageNumber < pageCount) items.push({ label: 'Next page', page: pageNumber + 1 });
+      if (pageNumber > 1) items.push({ label: 'Previous page', page: pageNumber - 1 });
+      items.push({ label: 'Back' });
+
+      var position = pageCount > 1 ? ', page ' + pageNumber + ' of ' + pageCount : '';
+      process.stdout.write('\n' + tui.divider((megaOnly ? 'Mega-' : '') + 'Skills (' + skills.length + ' total' + position + ')') + '\n\n');
+      var idx = await tui.select(items, 'Pick a skill to preview:');
+      if (items[idx] && items[idx].page) {
+        pageNumber = items[idx].page;
+        continue;
+      }
+      var skill = page[idx];
+      if (!skill) break;
+
+      var preview = sb.getSkillPreview(skill.path);
+      process.stdout.write('\n' + tui.divider(skill.name) + '\n');
+      process.stdout.write('  ' + tui.dimText(preview) + '\n\n');
+      var actionIdx = await tui.select([{ label: 'Try it now' }, { label: 'Back' }], 'What next?');
+      if (actionIdx === 1) continue;
+      if (actionIdx !== 0) break;
+      await this.executeBuild('Use the /' + skill.dirName + ' skill');
+      return { next: 'main-menu' };
+    }
     return { next: 'learn-skill' };
   }
 
