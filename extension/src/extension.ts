@@ -127,6 +127,16 @@ async function runCli(args: string[]): Promise<void> {
   terminal.show();
 }
 
+async function dispatchTask(): Promise<void> {
+  if (!(await requireTrust())) return;
+  const task = await vscode.window.showInputBox({
+    prompt: 'What task should CC Commander run?',
+    validateInput: value => value.trim() ? undefined : 'Enter a task to dispatch.',
+  });
+  if (!task?.trim()) return;
+  await runCli(['--dispatch', '--', task]);
+}
+
 // Buttons map to fixed argument lists; the webview never supplies arguments.
 const ACTIONS: Record<string, string[]> = {
   build: [],
@@ -222,7 +232,7 @@ export function activate(context: vscode.ExtensionContext) {
     register('ccCommander.yolo', []),
     register('ccCommander.skills', ['--list-skills']),
     register('ccCommander.linear', ['--stats']),
-    register('ccCommander.dispatch', ['--dispatch']),
+    vscode.commands.registerCommand('ccCommander.dispatch', dispatchTask),
     register('ccCommander.status', ['--status']),
   );
 }
