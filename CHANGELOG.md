@@ -22,6 +22,9 @@
 - **Browse every skill in the CLI.** The picker now shows ten skills per page with Next page and Previous page controls. Back from a preview returns to the same page.
 - **Deep review covers uncommitted changes.** Reviewers, verifiers and the report now use the same tracked diff from the merge base through staged and unstaged edits. Untracked files are counted without opening them. Excluded files or a failed scope command prevent approval.
 
+### Tests
+- The intent classifier test now checks the full path to the standup skill and passes when the checkout path contains spaces.
+
 ### Documentation
 - **Contributor and VS Code docs** now describe skills, agents, and hooks without hard-coded totals. The contributor guide shows how to isolate a test run, and the parity check catches stale counts in agent persona descriptions, the VS Code README, and the extension listing.
 

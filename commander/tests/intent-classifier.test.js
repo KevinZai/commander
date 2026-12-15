@@ -586,7 +586,9 @@ test('ask: weak matches below the old 0.55 menu floor are proposed too', async f
 test('ask: on-demand (hidden) and side-effect skills are proposed, run only after a yes', function () {
   const hidden = routeContext(classify('write my standup for today'));
   assert.match(hidden, /CCC pick: \/ccc-standup, /);
-  assert.match(hidden, /\/ccc-standup: read \S*skills\/ccc-standup\/SKILL\.md and follow it/);
+  const standupPath = path.join(__dirname, '..', 'cowork-plugin', 'skills', 'ccc-standup', 'SKILL.md');
+  const action = `/ccc-standup: read ${standupPath} and follow it`;
+  assert.ok(hidden.includes(action), `Expected "${action}" in ${hidden}`);
   assert.doesNotMatch(hidden, /<id>|never invoke it|user types it/i);
   const deploy = routeContext(classify('should I deploy this branch now or wait'));
   assert.match(deploy, /CCC pick: \/ccc-deploy-check/);
