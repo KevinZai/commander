@@ -4,6 +4,7 @@
 var fs = require('fs');
 var os = require('os');
 var path = require('path');
+var lane = require('./lib/lane');
 
 var pkg = require('../package.json');
 var themes = require('../lib/themes');
@@ -48,7 +49,7 @@ function formatModel(raw) {
 }
 
 function countSkills() {
-  var globalSkillsDir = path.join(os.homedir(), '.claude', 'skills');
+  var globalSkillsDir = path.join(lane.resolveLane().configDir, 'skills');
   try {
     var entries = fs.readdirSync(globalSkillsDir, { withFileTypes: true });
     var count = 0;

@@ -31,16 +31,25 @@ const PLAN = [
   '',
 ].join('\n');
 
+function commit(dir, message) {
+  execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', message], { cwd: dir });
+}
+
 function tmpRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-contract-'));
   execFileSync('git', ['init', '-q'], { cwd: dir });
-  execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: dir });
+  commit(dir, 'init');
   return dir;
 }
 
-function run(cwd, args, input) {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, input, encoding: 'utf8' });
+function run(cwd, args, input, env = process.env) {
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, input, env, encoding: 'utf8' });
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
+}
+
+function passingReport(dir, ...target) {
+  const { head, fingerprint, clean } = run(dir, ['status', ...target]).json;
+  return { head, fingerprint, clean, verdict: 'PASS', criteria: [{ id: 'AC1', status: 'pass', evidence: 'check exited 0' }] };
 }
 
 test('criteriaFromPlan reads the done-evals section and its check commands', async () => {
@@ -102,7 +111,7 @@ test('CLI: from-plan, record, status, and archive on a new contract', () => {
   const fingerprint = made.json.fingerprint;
   assert.match(fingerprint, /^[0-9a-f]{16}$/);
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
-  const bind = { fingerprint, head };
+  const bind = { fingerprint, head, clean: false };
 
   const failing = run(dir, ['record', '-'], JSON.stringify({ ...bind, verdict: 'PASS', criteria: [{ id: 'AC1', status: 'pass', evidence: 'exit 0' }] }));
   assert.strictEqual(failing.code, 2, 'FAIL exits 2');
@@ -122,13 +131,100 @@ test('CLI: from-plan, record, status, and archive on a new contract', () => {
   assert.strictEqual(status.json.status, 'verified');
   assert.strictEqual(status.json.current, false, 'untracked plan.md makes the tree dirty');
   fs.rmSync(path.join(dir, 'plan.md'));
-  assert.strictEqual(run(dir, ['status']).json.current, true);
+  assert.strictEqual(run(dir, ['status']).json.current, false, 'removing the plan cannot promote a local PASS');
 
   const next = run(dir, ['new', '--title', 'Second piece', '--criterion', 'The second thing works :: true']);
   assert.strictEqual(next.code, 0, JSON.stringify(next.json));
   assert.match(next.json.archived, /^tasks\/contracts\/\d{8}-dark-mode-toggle\.md$/);
   assert.ok(fs.existsSync(path.join(dir, next.json.archived)));
   assert.strictEqual(run(dir, ['validate']).code, 0);
+});
+
+for (const change of ['unstaged', 'staged', 'untracked']) {
+  test(`AC-1: a PASS on ${change} work stays local after restoring the failing HEAD`, () => {
+    const dir = tmpRepo();
+    const git = (...args) => execFileSync('git', args, { cwd: dir });
+    const check = () => spawnSync(process.execPath, ['check.js'], { cwd: dir }).status;
+    const source = path.join(dir, 'check.js');
+    const extra = path.join(dir, 'local.js');
+    fs.writeFileSync(source, "process.exit(require('node:fs').existsSync('local.js') ? 0 : 1)\n");
+    git('add', 'check.js');
+    commit(dir, 'Fail without local changes');
+    git('config', 'status.showUntrackedFiles', 'no');
+    run(dir, ['new', '--title', 'Gate', '--criterion', 'The check passes :: node check.js']);
+    assert.strictEqual(check(), 1);
+    if (change === 'untracked') fs.writeFileSync(extra, '');
+    else fs.writeFileSync(source, 'process.exit(0)\n');
+    if (change === 'staged') git('add', 'check.js');
+    assert.strictEqual(check(), 0);
+
+    const report = passingReport(dir);
+    // Even a stale claim of cleanliness cannot override the recorder's Git check.
+    const recorded = run(dir, ['record', '-'], JSON.stringify({ ...report, clean: true }));
+    assert.strictEqual(recorded.code, 0, recorded.stderr);
+    assert.strictEqual(run(dir, ['status']).json.current, false);
+    if (change === 'untracked') fs.unlinkSync(extra);
+    else git('restore', '--staged', '--worktree', 'check.js');
+    assert.strictEqual(check(), 1);
+    assert.strictEqual(run(dir, ['status']).json.current, false);
+    assert.strictEqual(recorded.json.current, false);
+    assert.strictEqual(report.clean, false);
+    // The verifier can finish before the caller restores HEAD and records the report.
+    assert.strictEqual(run(dir, ['record', '-'], JSON.stringify(report)).json.current, false);
+    assert.strictEqual(run(dir, ['status']).json.current, false);
+  });
+}
+
+test('AC-2: only a clean PASS is current, and older records and reports need fresh verification', () => {
+  const dir = tmpRepo();
+  const contract = path.join(dir, 'tasks', 'sprint-contract.md');
+  run(dir, ['new', '--title', 'Gate', '--criterion', 'The check passes :: true']);
+  const report = passingReport(dir);
+  assert.strictEqual(report.clean, true);
+  assert.strictEqual(run(dir, ['record', '-'], JSON.stringify(report)).json.current, true);
+  assert.strictEqual(run(dir, ['status']).json.current, true);
+  const local = path.join(dir, 'tasks', 'source.js');
+  fs.writeFileSync(local, 'changed');
+  assert.strictEqual(run(dir, ['status']).json.current, false);
+  fs.unlinkSync(local);
+  assert.strictEqual(run(dir, ['status']).json.current, true);
+  const old = fs.readFileSync(contract, 'utf8').replace(/ · clean tree$/m, '');
+  fs.writeFileSync(contract, old);
+  assert.strictEqual(run(dir, ['status']).json.current, false);
+  for (const clean of [undefined, 'true', false]) {
+    const recorded = run(dir, ['record', '-'], JSON.stringify({ ...report, clean }));
+    assert.strictEqual(recorded.code, 0);
+    assert.strictEqual(run(dir, ['status']).json.current, false);
+  }
+  assert.strictEqual(run(dir, ['record', '-'], JSON.stringify(report)).json.current, true);
+  commit(dir, 'next');
+  assert.strictEqual(run(dir, ['status']).json.current, false);
+});
+
+test('AC-3: a failed git status cannot issue or reuse clean evidence', () => {
+  const dir = tmpRepo();
+  run(dir, ['new', '--title', 'Gate', '--criterion', 'The check passes :: true']);
+  const report = JSON.stringify(passingReport(dir));
+  const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'tasks', 'sprint-contract.md') };
+  assert.strictEqual(run(dir, ['record', '-'], report).code, 0);
+  const status = run(dir, ['status'], undefined, env).json;
+  assert.strictEqual(status.current, false);
+  assert.strictEqual(status.clean, false);
+  assert.strictEqual(run(dir, ['record', '-'], report, env).json.current, false);
+  assert.strictEqual(run(dir, ['status']).json.current, false);
+});
+
+test('AC-3: record reports freshness after writing a tracked contract outside tasks/', () => {
+  const dir = tmpRepo();
+  run(dir, ['new', '--out', 'contract.md', '--title', 'Gate', '--criterion', 'The check passes :: true']);
+  execFileSync('git', ['add', 'contract.md'], { cwd: dir });
+  commit(dir, 'contract');
+  const report = passingReport(dir, 'contract.md');
+  assert.strictEqual(report.clean, true);
+  const recorded = run(dir, ['record', '-', 'contract.md'], JSON.stringify(report));
+  assert.strictEqual(recorded.code, 0);
+  assert.strictEqual(recorded.json.current, false);
+  assert.strictEqual(run(dir, ['status', 'contract.md']).json.current, false);
 });
 
 test('CLI: validate fails cleanly with no contract', () => {
@@ -141,10 +237,10 @@ test('CLI: validate fails cleanly with no contract', () => {
 
 test('CLI: record refuses evidence for another contract or another commit', () => {
   const dir = tmpRepo();
-  const a = run(dir, ['new', '--out', 'tasks/a.md', '--title', 'Contract A', '--criterion', 'The A thing works fine :: true']);
+  const a = run(dir, ['new', '--out', 'tasks/b.md', '--title', 'Contract A', '--criterion', 'The A thing works fine :: true']);
   const b = run(dir, ['new', '--out', 'tasks/b.md', '--title', 'Contract B', '--criterion', 'The B thing works fine :: true']);
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
-  const pass = (fp, h) => JSON.stringify({ fingerprint: fp, head: h, verdict: 'PASS', criteria: [{ id: 'AC1', status: 'pass', evidence: 'ok' }] });
+  const pass = (fp, h) => JSON.stringify({ fingerprint: fp, head: h, clean: true, verdict: 'PASS', criteria: [{ id: 'AC1', status: 'pass', evidence: 'ok' }] });
   const before = fs.readFileSync(path.join(dir, 'tasks/b.md'), 'utf8');
   const wrongContract = run(dir, ['record', '-', 'tasks/b.md'], pass(a.json.fingerprint, head));
   assert.strictEqual(wrongContract.code, 1);
@@ -157,6 +253,7 @@ test('CLI: record refuses evidence for another contract or another commit', () =
   assert.strictEqual(run(dir, ['record', '-', 'tasks/b.md'], JSON.stringify({ verdict: 'PASS', criteria: [] })).code, 1, 'unbound report refused');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'tasks/b.md'), 'utf8'), before, 'nothing recorded');
   assert.strictEqual(run(dir, ['record', '-', 'tasks/b.md'], pass(b.json.fingerprint, head)).code, 0);
+  assert.strictEqual(run(dir, ['status', 'tasks/b.md']).json.current, true);
   // Editing the contract after verification makes it not current.
   const p = path.join(dir, 'tasks/b.md');
   fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('The B thing works fine', 'The B thing works differently'));
@@ -223,7 +320,7 @@ test('CLI: breaking a verified criterion makes status not current and record ref
   const made = run(dir, ['new', '--title', 'Gate', '--criterion', 'A manual thing is checked :: manual']);
   assert.strictEqual(made.code, 0, JSON.stringify(made.json));
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
-  const report = (fp) => JSON.stringify({ fingerprint: fp, head, verdict: 'PASS', criteria: [{ id: 'AC1', status: 'pass', evidence: 'looked' }] });
+  const report = (fp) => JSON.stringify({ fingerprint: fp, head, clean: true, verdict: 'PASS', criteria: [{ id: 'AC1', status: 'pass', evidence: 'looked' }] });
   assert.strictEqual(run(dir, ['record', '-'], report(made.json.fingerprint)).code, 0);
   assert.strictEqual(run(dir, ['status']).json.current, true);
   const p = path.join(dir, 'tasks', 'sprint-contract.md');
