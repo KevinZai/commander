@@ -180,6 +180,40 @@ test('headless build binds the session to the project root and sends that projec
   assert.strictEqual(session.projectDir, dirA);
 });
 
+test('each build scans plugins once and keeps the pipeline out of the system prompt', async function(t) {
+  state.updateState({ activeProject: { dir: dirA, name: 'project-a' }, user: { level: 'power' } });
+  var calls = stubDispatch();
+  var engine = quietEngine();
+  engine.ask = async function() { return 'build a report'; };
+  var plugins = require('../plugins');
+  var detection = {
+    installed: ['gstack'],
+    phaseTools: {
+      plan: { tools: [], fallback: 'local planner' },
+      test: { tools: [{ package: 'gstack', skill: 'fixture-qa' }] },
+    },
+  };
+  var detect = t.mock.method(plugins, 'detectPlugins', function() { return detection; });
+  var plan = t.mock.method(plugins, 'buildDispatchPlan');
+
+  var out = require('../tui').stripAnsi(await quietly(function() { return engine.nightBuild(); }));
+  assert.match(out, /Build Pipeline/);
+  assert.match(out, /o Research-driven planning -> local planner/);
+  assert.match(out, /v QA testing -> \/fixture-qa \(gstack\)/);
+  assert.ok(out.includes(plugins.getAttribution(detection.installed)));
+  assert.strictEqual(detect.mock.callCount(), 1);
+  assert.strictEqual(plan.mock.callCount(), 1);
+
+  detection = { installed: [], phaseTools: {} };
+  var plain = await quietly(function() { return engine.executeBuild('build a report'); });
+  assert.doesNotMatch(plain, /Build Pipeline|Powered by:/);
+  assert.strictEqual(detect.mock.callCount(), 2);
+  assert.strictEqual(calls.length, 2);
+  assert.match(calls[0].options.systemPrompt, /^## CCC Project Manager/);
+  assert.doesNotMatch(calls[0].options.systemPrompt, /fixture-qa|local planner/);
+  assert.strictEqual(calls[0].options.systemPrompt, calls[1].options.systemPrompt);
+});
+
 // CC-2257: the menu's budget is picked for the person, so it never lifts the cost ceiling; with nobody to
 // ask, a build over the ceiling is refused and nothing claims to have been built.
 test('headless build over the cost ceiling dispatches nothing and says why', async function() {

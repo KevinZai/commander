@@ -5,6 +5,7 @@
 ### Changed
 - When Claude Code Desktop fails to open, the VS Code extension now reports whether copying succeeded and keeps the prompt visible if the clipboard write fails.
 - **Sprint contract verification stays tied to the code checked.** A PASS on staged, unstaged or untracked changes stays local even after those changes are removed. `/ccc-ship` requires a clean checkout and fresh verification for older records that lack clean-tree evidence.
+- **Builds scan for plugins once.** Commander shows the same Build Pipeline and plugin credits without scanning again when it prepares the system prompt.
 - CLI skill discovery, plugin detection and status-line skill counts now follow the selected profile. Skill usage reads legacy history until the first write and saves only to the selected profile.
 
 ### Fixed
