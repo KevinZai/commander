@@ -141,10 +141,11 @@ function renderCockpitStatus(data) {
   if (!data) data = {};
   var t = getTui().getTheme();
   var cols = Math.min(process.stdout.columns || 80, 72);
+  var border = '\u2500'.repeat(Math.max(0, cols - 5));
   var out = '';
 
   // Top rounded border
-  out += '  ' + rgb(t.primary[0], t.primary[1], t.primary[2]) + '\u256d' + '\u2500'.repeat(cols - 5) + '\u256e' + RESET + '\n';
+  out += '  ' + rgb(t.primary[0], t.primary[1], t.primary[2]) + '\u256d' + border + '\u256e' + RESET + '\n';
 
   // Line 1: Model + emoji + cost + tokens + duration
   var emoji = data.thinking ? '\u{1F525}' : data.toolActive ? '\u26A1' : '\u{1F9E0}';
@@ -185,7 +186,7 @@ function renderCockpitStatus(data) {
   out += '  ' + parts.join(dim('  \u2502  ')) + '\n';
 
   // Bottom rounded border
-  out += '  ' + rgb(t.dim[0], t.dim[1], t.dim[2]) + '\u2570' + '\u2500'.repeat(cols - 5) + '\u256f' + RESET + '\n';
+  out += '  ' + rgb(t.dim[0], t.dim[1], t.dim[2]) + '\u2570' + border + '\u256f' + RESET + '\n';
 
   return out;
 }

@@ -17,9 +17,9 @@ node bin/kc.js --simple      # launch the CLI (menu mode)
 ```
 .
 ├── commander/cowork-plugin/   ← the Desktop plugin (primary product)
-│   ├── skills/                ← 94 plugin skills
-│   ├── agents/                ← 22 specialist agent personas
-│   └── hooks/                 ← 28 lifecycle hooks (47 handlers)
+│   ├── skills/                ← plugin skills, each defined in SKILL.md
+│   ├── agents/                ← specialist agent definitions
+│   └── hooks/                 ← lifecycle events and their handlers
 ├── apps/mcp-server-cloud/     ← hosted MCP backend (v4.1)
 ├── site/                      ← commanderplugin.com (Next.js)
 ├── mintlify-docs/             ← docs.commanderplugin.com
@@ -36,7 +36,7 @@ node bin/kc.js --simple      # launch the CLI (menu mode)
 
 ## Adding a new skill
 
-1. Create `commander/cowork-plugin/skills/<your-skill>/SKILL.md` following [docs/PROMPT-STANDARD.md](docs/PROMPT-STANDARD.md): no `model:`/`effort:` pin, and `disable-model-invocation: true` unless the skill joins the model-visible set (the 12 core skills plus the skills their menus open)
+1. Create `commander/cowork-plugin/skills/<your-skill>/SKILL.md` following [docs/PROMPT-STANDARD.md](docs/PROMPT-STANDARD.md). Omit `model:` and `effort:` pins. Set `disable-model-invocation: true` unless the skill joins the model-visible set (core skills and the skills their menus open).
 2. Bump `commander/contract.json` `plugin_skills` count
 3. Re-render the skill table: `node scripts/render-skill-table.js --write SKILLS-INDEX.md`
 4. Run `npm test`, `npm run check:parity` (counts from disk) and `npm run check:listing` (listing budget, no dispatch to an on-demand skill)
@@ -60,12 +60,24 @@ node bin/kc.js --simple      # launch the CLI (menu mode)
 
 ## Running tests
 
+`npm test` runs the full suite. It preloads `tests/lane-env-isolation.mjs` to clear profile overrides such as `CLAUDE_CONFIG_DIR`. Keep that preload when running a single file from the repository root.
+
+This example runs the contract tests with a temporary home directory. Replace the test path to run a different file, or replace the whole `node` command with `npm test` to isolate the full suite.
+
 ```bash
-npm test                                        # full suite
-node --test commander/tests/<file>.test.js      # single suite
-node --test commander/tests/contract.test.js    # count parity check
-node commander/cowork-plugin/skills/ccc-doc-sync/sync.js --check  # doc drift check
-npm run check:parity                            # every count/version claim vs disk
+(
+  test_home=$(mktemp -d) || exit 1
+  trap 'rm -rf -- "$test_home"' EXIT
+  export HOME="$test_home"
+  node --test --import ./tests/lane-env-isolation.mjs commander/tests/contract.test.js
+)
+```
+
+To check documentation without rewriting it, run both checks.
+
+```bash
+npm run docs:sync:check   # compare generated sections with the contract
+npm run check:parity      # compare published counts and versions with disk
 ```
 
 ## Style

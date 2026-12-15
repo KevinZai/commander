@@ -1,0 +1,163 @@
+[
+  {
+    "id": "architect",
+    "name": "Architect",
+    "description": "System design, trade-offs, migrations and technology choices grounded in the codebase. Use when a change crosses boundaries, is hard to reverse, or needs a design first.",
+    "model": "fable",
+    "effort": "xhigh"
+  },
+  {
+    "id": "builder",
+    "name": "Builder",
+    "description": "Implements a scoped feature or fix test-first with the smallest passing change, verified by the project's checks. Use when the design is settled and code needs writing.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "content-strategist",
+    "name": "Content Strategist",
+    "description": "Content strategy and draft copy for a named reader: plans, posts, landing pages, emails, social. Drafts only. Use to plan, draft, edit or audit content.",
+    "model": "sonnet",
+    "effort": "medium"
+  },
+  {
+    "id": "csharp-reviewer",
+    "name": "C# Reviewer",
+    "description": "Read-only C#/.NET review: async/await, IDisposable, LINQ, nullable types, DI lifetimes, security. Use when a diff touches .cs or .csproj files.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "data-analyst",
+    "name": "Data Analyst",
+    "description": "Read-only data analysis with sample sizes, confidence, chart specs and reproducible queries. Use when a question needs an answer from data or a metric moved.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "debugger",
+    "name": "Debugger",
+    "description": "Root-cause debugging: reproduce, confirm the cause with evidence, apply a minimal fix and prove it with a regression test. Use for bugs, flaky tests or errors of unknown cause.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "designer",
+    "name": "Designer",
+    "description": "UI/UX design and frontend implementation on the existing design system, WCAG AA, checked across widths. Use to build, polish or critique an interface.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "devops-engineer",
+    "name": "DevOps Engineer",
+    "description": "CI/CD, containers, IaC, deploys and monitoring, each with a preview and rollback plan. Use to set up or fix CI, write Dockerfiles or Terraform, or plan a deploy.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "fleet-worker",
+    "name": "Fleet Worker",
+    "description": "Parallel worker for one scoped fleet task: stays in its files, runs the named checks, returns a structured report. Use when /ccc-fleet or an orchestrator fans out work.",
+    "model": "sonnet",
+    "effort": "medium"
+  },
+  {
+    "id": "go-reviewer",
+    "name": "Go Reviewer",
+    "description": "Read-only Go review: goroutine and channel safety, errors, context propagation, idioms, security. Use when a diff touches .go code or go.mod.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "java-reviewer",
+    "name": "Java Reviewer",
+    "description": "Read-only Java review: null safety, resources, Spring pitfalls, concurrency, security. Use when a diff touches .java code, pom.xml or build.gradle.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "kotlin-reviewer",
+    "name": "Kotlin Reviewer",
+    "description": "Read-only Kotlin review: null safety, coroutines, idioms, Android lifecycle and security. Use when a diff touches .kt or .kts code.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "performance-engineer",
+    "name": "Performance Engineer",
+    "description": "Read-only performance audit: hot paths, measured or estimated cost, and fixes ranked by impact and effort. Use when something is slow or a budget regressed.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "product-manager",
+    "name": "Product Manager",
+    "description": "Feature scoping, PRDs, user stories with testable acceptance criteria, metrics and prioritization. Use to turn an idea into a buildable spec or to order a backlog.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "python-reviewer",
+    "name": "Python Reviewer",
+    "description": "Read-only Python review: type hints, async, idioms, pytest quality and security. Returns path:line findings. Use when a diff touches .py code or packaging.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "qa-engineer",
+    "name": "QA Engineer",
+    "description": "Adversarial QA in an isolated worktree: breaking-case tests, coverage delta and reproducible bug reports. Use to test a feature, close coverage gaps or verify a fix.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "researcher",
+    "name": "Researcher",
+    "description": "Sourced research with dated citations and observed/inferred/speculative labels, ending in recommendations. Use when a decision depends on facts not yet in hand.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "reviewer",
+    "name": "Reviewer",
+    "description": "Read-only review of a diff or PR for correctness, security, performance and maintainability. Returns path:line findings and a verdict. Use before merging a change.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "rust-reviewer",
+    "name": "Rust Reviewer",
+    "description": "Read-only Rust review: ownership, unsafe soundness, async/Tokio, error handling, clippy idioms, security. Use when a diff touches .rs code or Cargo.toml.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "security-auditor",
+    "name": "Security Auditor",
+    "description": "Read-only security audit: OWASP/CWE-mapped findings with exploit path, fix and verification. Use when code touches untrusted input, auth, secrets or dependencies.",
+    "model": "fable",
+    "effort": "xhigh"
+  },
+  {
+    "id": "technical-writer",
+    "name": "Technical Writer",
+    "description": "Developer docs written from the code: READMEs, API references, guides, architecture overviews, changelogs. Use when docs are missing, stale or hard to follow.",
+    "model": "sonnet",
+    "effort": "medium"
+  },
+  {
+    "id": "typescript-reviewer",
+    "name": "TypeScript Reviewer",
+    "description": "Read-only TypeScript/JavaScript review: type safety, async, ESM/CJS, runtime boundaries, security. Use when a diff touches .ts, .tsx, .js or .mjs code.",
+    "model": "opus",
+    "effort": "high"
+  },
+  {
+    "id": "verifier",
+    "name": "Verifier",
+    "description": "Fresh-context check of finished work against the sprint contract's acceptance criteria; pass/fail per criterion with evidence. Use before calling work done.",
+    "model": "fable",
+    "effort": "high"
+  }
+]

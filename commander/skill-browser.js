@@ -5,8 +5,10 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const lane = require('./lib/lane');
+const { physicalProfilePath } = require('./lib/profile-path');
 
-const SKILL_USAGE_PATH = path.join(os.homedir(), '.claude', 'commander', 'skill-usage.json');
+const SKILL_USAGE_FILE = 'skill-usage.json';
 
 /**
  * Load skill usage stats from disk.
@@ -14,9 +16,7 @@ const SKILL_USAGE_PATH = path.join(os.homedir(), '.claude', 'commander', 'skill-
  */
 function loadUsageStats() {
   try {
-    if (fs.existsSync(SKILL_USAGE_PATH)) {
-      return JSON.parse(fs.readFileSync(SKILL_USAGE_PATH, 'utf8'));
-    }
+    return JSON.parse(fs.readFileSync(lane.readable(SKILL_USAGE_FILE), 'utf8'));
   } catch (_e) {}
   return {};
 }
@@ -27,10 +27,19 @@ function loadUsageStats() {
  */
 function saveUsageStats(stats) {
   try {
-    const dir = path.dirname(SKILL_USAGE_PATH);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(SKILL_USAGE_PATH, JSON.stringify(stats, null, 2));
-  } catch (_e) {}
+    const usagePath = lane.statePath(SKILL_USAGE_FILE);
+    const dir = path.dirname(usagePath);
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.lstatSync(dir).isDirectory()) return;
+    // Replace the lane's entry without writing through a link to another profile.
+    const tmp = usagePath + '.' + require('crypto').randomUUID() + '.tmp';
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(stats, null, 2), { flag: 'wx', mode: 0o600 });
+      fs.renameSync(tmp, usagePath);
+    } catch (err) {
+      if (err.code !== 'EEXIST') fs.rmSync(tmp, { force: true });
+    }
+  } catch (_e) { /* Usage tracking is best effort. */ }
 }
 
 /**
@@ -88,11 +97,18 @@ function usageBoost(skillName, usageStats) {
   return successCount * 1.5 - errorCount * 0.5 + recencyBonus;
 }
 
-const SKILL_DIRS = [
-  path.join(__dirname, '..', 'skills'),
-  path.join(os.homedir(), '.claude', 'skills'),
-  path.join(process.cwd(), '.claude', 'skills'),
-];
+function skillConfigDirs() {
+  const dirs = [lane.resolveLane().configDir];
+  const cwd = process.cwd();
+  // In HOME, .claude is the default profile. Only add a separate project's config.
+  const home = physicalProfilePath(os.homedir());
+  if (!home || path.relative(home, cwd)) dirs.push(path.join(cwd, '.claude'));
+  return dirs;
+}
+
+function skillDirs() {
+  return [path.join(__dirname, '..', 'skills'), ...skillConfigDirs().map(dir => path.join(dir, 'skills'))];
+}
 
 /**
  * Extract name and description from SKILL.md frontmatter.
@@ -128,7 +144,7 @@ function getSkillSummary(skillPath) {
  * @param {string[]} dirs - Directories to scan (default: SKILL_DIRS)
  * @returns {Array<{ name: string, description: string, path: string, isMega: boolean }>}
  */
-function listSkills(dirs = SKILL_DIRS) {
+function listSkills(dirs = skillDirs()) {
   const skills = [];
   const seen = new Set();
 
@@ -441,7 +457,8 @@ module.exports = {
   trackSkillUsage,
   getSkillUsageStats,
   getTrendingSkills,
-  SKILL_DIRS,
+  skillConfigDirs,
+  get SKILL_DIRS() { return skillDirs(); },
   STACK_MAP,
   listSkills,
   listSkillsEnhanced,
