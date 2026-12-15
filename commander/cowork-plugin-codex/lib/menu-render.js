@@ -29,19 +29,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readPluginVersion } = require('./plugin-catalog.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE_PATH = path.join(__dirname, 'menu-artifact.html.tpl');
 const MENUS_DIR = path.join(PLUGIN_ROOT, 'menus');
-
-function readPluginVersion() {
-  try {
-    const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
-    return pj.version || 'unknown';
-  } catch (_) {
-    return 'unknown';
-  }
-}
 
 function escapeHtml(s) {
   return String(s || '')

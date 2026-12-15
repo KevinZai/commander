@@ -35,19 +35,17 @@ Broad reviews run workflow-first: fan out by dimension, then adversarially verif
 
 ### 1. Read the review context
 
-Run these in parallel with Bash; treat a failure as "unknown", not an error:
+Use `main` as `<base>` unless `git symbolic-ref --short refs/remotes/origin/HEAD` names another default branch. Substitute a single ref made of letters, digits, `_`, `.`, `/`, `@`, `+` or `-` with no leading dash or `..`. For other names use the commit SHA. Run these in parallel with Bash from the repository root. Treat a failed probe as unknown.
 
 ```bash
 git rev-parse --abbrev-ref HEAD
-git rev-list --count main..HEAD 2>/dev/null
-git diff --shortstat main..HEAD 2>/dev/null
-git status --porcelain 2>/dev/null | wc -l
+git rev-list --count '<base>..HEAD' 2>/dev/null
+git diff --shortstat --no-ext-diff --no-textconv --merge-base '<base>' --
+set -o pipefail && git status --porcelain | wc -l
 test -d .github/workflows && echo yes || echo no
 ```
 
-If the default branch is not `main` (`git symbolic-ref --short refs/remotes/origin/HEAD` names another), use that as `<base>` everywhere below.
-
-When the session exposes the `REPL` tool (Code Mode), gather these in one program and return one JSON object (`branch`, `ahead`, `files`, `lines`, `dirty`, `ci`, `base`, plus the changed paths grouped by top-level directory, at most 20); otherwise use the parallel Bash calls above. The rest of the flow reads the same fields either way ([rules/workflow-first.md §6](../../rules/workflow-first.md#6-code-mode-fan-out)).
+When the session exposes the `REPL` tool (Code Mode), gather these in one program and return one JSON object (`branch`, `ahead`, `files`, `lines`, `dirty`, `ci`, `base`, plus the changed tracked paths grouped by top-level directory, at most 20); otherwise use the parallel Bash calls above. The rest of the flow reads the same fields either way ([rules/workflow-first.md §6](../../rules/workflow-first.md#6-code-mode-fan-out)).
 
 Render one line:
 
@@ -102,7 +100,9 @@ Workflow({
 })
 ```
 
-It reviews security 35%, correctness 25%, performance 25%, maintainability 15%, and returns only verified findings with a verdict.
+It reviews security 35%, correctness 25%, performance 25% and maintainability 15%. Reviewers and verifiers use `git diff --no-color --no-ext-diff --no-textconv --merge-base '<base>' --` for the net tracked changes from the merge base through staged and unstaged edits.
+
+Untracked files can contain private data. Use the workflow's `excludedUntracked` count (fallback in Bash with `set -o pipefail && git ls-files --others --exclude-standard | wc -l`). Do not open these files or report their names. If any are excluded, report the count and suggest staging only intended files before rerunning. Mark exclusions, missing coverage or failed commands as incomplete and withhold approval.
 
 **Branch review, built-in engine.** Invoke the built-in review with the Skill tool: `skill: "code-review"`, `args: "--max-findings all"` (a number caps the list). Carry its verdicts into the report in step 7; a finding it returns without a verdict is PLAUSIBLE. Since Claude Code 2.1.329 it reports only bugs and CLAUDE.md violations, labelled Important, Pre-existing or Nit: map Important to 🟠 High (🔴 Critical if it is a security or data-loss bug), list Pre-existing findings in their own "Pre-existing" group, and keep Nit as ℹ️ Nit. It no longer covers cleanups; offer the built-in `/simplify` for reuse and simplification.
 
@@ -130,7 +130,7 @@ Workflow({
 
 | Lens | Agent | Task |
 |---|---|---|
-| Branch | `reviewer` | Four-dimension review (security 35 / performance 25 / correctness 25 / maintainability 15) of `git diff <base>...HEAD`; severity-grouped findings with `file:line` and a one-line fix |
+| Branch | `reviewer` | Review the same tracked diff as the deep engine across all four dimensions. Return severity, `file:line` and a one-line fix for each finding. |
 | Security | `security-auditor` | OWASP Top 10 sweep of the diff, or the whole codebase when there is no diff: secrets in source, injection, XSS, authn/authz, insecure deserialization, SSRF, path traversal; run `npm audit` or `pip-audit` when the manifest exists; CWE ids |
 | Performance | `performance-engineer` | N+1 queries, quadratic work in hot paths, unbounded loops or queries, missing indexes, leaks; bundle size when `.next/`, `dist/` or `build/` exists; label each impact estimated or measured |
 
@@ -144,7 +144,7 @@ Then emit one progress card and wait for the completion notification:
 
 When it returns, dispatch one fresh refute agent (verifier ≠ worker): "Adversarially verify these findings. Try to refute each from the actual code. Mark CONFIRMED only when the code proves it; otherwise PLAUSIBLE; drop anything you refute." The workflows already verify, so skip this pass for them.
 
-Codex: replace the workflow with `codex review --base <base>` (or `codex review --uncommitted` when nothing is committed yet) for the branch lens, and `codex exec --json` with the agent task above for the security and performance lenses.
+For the branch fallback, give the reviewer and verifier the deep engine's tracked diff command and untracked-file restriction. On Codex use `codex exec --json --sandbox read-only` with that branch task. For security and performance use `codex exec --json` with the agent task above.
 
 ### 6. Report findings
 
@@ -153,7 +153,7 @@ Codex: replace the workflow with `codex review --base <base>` (or `codex review 
 
 ### 7. Write the report
 
-Write `tasks/reviews/ccc-review-<YYYYMMDD>-<lens>.md` using [references/output-format.md](references/output-format.md). For the branch lens, append a `## Changes (before / after)` section from `git diff --no-color --no-ext-diff "$(git merge-base <base> HEAD)" | node "${CLAUDE_PLUGIN_ROOT}/scripts/render-diff.mjs" --max-rows 40` (committed and uncommitted changes; one Before | After table per hunk). Never overwrite an earlier report; append `-2`, `-3` for a second run the same day. `/ccc-ship` reads this directory.
+Write `tasks/reviews/ccc-review-<YYYYMMDD>-<lens>.md` using [references/output-format.md](references/output-format.md). For the branch lens, append a `## Changes (before / after)` section from Bash with `set -o pipefail && git diff --no-color --no-ext-diff --no-textconv --merge-base '<base>' -- | node "${CLAUDE_PLUGIN_ROOT}/scripts/render-diff.mjs" --max-rows 40`. On nonzero exit discard the output, identify the failed command and mark the report incomplete. Never overwrite an earlier report. Append `-2`, `-3` for a second run the same day. `/ccc-ship` reads this directory.
 
 ### 8. Turn blockers into actions
 
