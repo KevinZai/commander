@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": "8.2.0",
-  "tag": "v8.2.0",
+  "version": "8.2.1",
+  "tag": "v8.2.1",
   "package_name": "cc-commander",
   "plugin_name": "commander",
   "marketplace_name": "commander-hub",

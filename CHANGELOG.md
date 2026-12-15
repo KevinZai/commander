@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [8.2.1] - 2026-12-15
 
 ### Changed
 - When Claude Code Desktop fails to open, the VS Code extension now reports whether copying succeeded and keeps the prompt visible if the clipboard write fails.
