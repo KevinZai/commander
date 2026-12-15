@@ -142,14 +142,22 @@ async function cleanupTempHome(home) {
   await rm(home, { recursive: true, force: true }).catch(() => {});
 }
 
-function baseEnv(home, extra = {}) {
-  return {
+function baseEnv(home) {
+  const env = {
     ...process.env,
     HOME: home,
+    USERPROFILE: home,
     CLAUDE_SESSION_ID: 'perf-bench',
+    CCC_OFFLINE: '1',
+    CCC_TELEMETRY: '0',
+    CCC_GIT_TRUTH: '0',
     CI: '1',
-    ...extra,
   };
+  // Explicit lane and plugin directories would override the temporary home.
+  for (const key of ['CCC_CONFIG_DIR', 'CLAUDE_CONFIG_DIR', 'CCC_LANE_USAGE_FILE', 'CLAUDE_PLUGIN_DATA', 'PLUGIN_DATA']) {
+    delete env[key];
+  }
+  return env;
 }
 
 function runProcess(command, args, opts = {}) {
@@ -400,7 +408,7 @@ async function getHookCommands(eventName) {
         command: parts[0] === 'node' ? process.execPath : parts[0],
         args: parts.slice(1),
         raw: hook.command,
-        timeout: hook.timeout,
+        timeoutMs: (hook.timeout || 20) * 1000, // hooks.json uses seconds
       });
     }
   }
@@ -417,7 +425,7 @@ async function runCommandChain(commands, home) {
       cwd: ROOT,
       env: baseEnv(home),
       input: '',
-      timeoutMs: command.timeout || 20000,
+      timeoutMs: command.timeoutMs,
     });
     steps.push({
       raw: command.raw,
@@ -439,6 +447,7 @@ async function runCommandChain(commands, home) {
 async function benchB() {
   const bench = emptyBench('B', 'SessionStart hook chain total');
   const commands = await getHookCommands('SessionStart');
+  if (!commands.length) throw new Error('No SessionStart commands to measure');
   const samples = [];
   const stepSamples = new Map();
   const failures = [];
@@ -447,14 +456,16 @@ async function benchB() {
     const home = await makeTempHome();
     try {
       const result = await runCommandChain(commands, home);
-      samples.push(result.durationMs);
+      const failuresBefore = failures.length;
       for (const step of result.steps) {
         if (!stepSamples.has(step.raw)) stepSamples.set(step.raw, []);
-        stepSamples.get(step.raw).push(step.durationMs);
         if (step.exitCode !== 0 || step.error || step.timedOut) {
           failures.push({ run: i + 1, ...step });
+        } else {
+          stepSamples.get(step.raw).push(step.durationMs);
         }
       }
+      if (failures.length === failuresBefore) samples.push(result.durationMs);
     } finally {
       await cleanupTempHome(home);
     }
@@ -470,8 +481,9 @@ async function benchB() {
     stats: stats(values),
   }));
   bench.failures = failures;
-  if (commands.length !== 4) {
-    bench.notes.push(`Active hooks.json has ${commands.length} SessionStart handlers; benchmark used the active chain.`);
+  if (failures.length) {
+    bench.status = 'failed';
+    bench.notes.push(`${failures.length} handler failures; ${samples.length} complete chains measured.`);
   }
   return bench;
 }
@@ -893,6 +905,9 @@ async function compareAgainstBaseline(path, current) {
     const oldBench = baseline.benches?.[id];
     const newBench = current.benches?.[id];
     if (!oldBench || !newBench) continue;
+    if (oldBench.status === 'failed' || newBench.status === 'failed') continue;
+    // Older SessionStart reports counted timed-out chains as successful.
+    if (oldBench.failures?.length) continue;
     const oldP95 = oldBench.stats?.p95;
     const newP95 = newBench.stats?.p95;
     if (!Number.isFinite(oldP95) || !Number.isFinite(newP95)) continue;
@@ -988,6 +1003,7 @@ async function main() {
   }
   process.stderr.write(renderTable(result));
   process.stdout.write(json);
+  if (Object.values(result.benches).some((bench) => bench.status === 'failed')) process.exitCode = 1;
 }
 
 main().catch((err) => {

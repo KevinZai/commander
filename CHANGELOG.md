@@ -13,6 +13,7 @@
 - **Narrow terminals no longer crash the CLI.** The cockpit status panel, banner, compact header and separator now render even when the terminal is only one to five columns wide.
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
 - The VS Code agent picker and sidebar now include Verifier and use the shipped agent ID in prompts. Selecting C# Reviewer sends `@csharp-reviewer`. Both views use a catalog generated from the plugin's agent definitions.
+- **The SessionStart benchmark now reads hook timeouts in seconds.** If a hook fails or times out, the benchmark excludes failed timings from percentiles, writes the JSON report and exits with status 1.
 - `/ccc-release-audit` now compares the Codex mirror with a temporary build. Drift blocks release without overwriting local edits or removing untracked files.
 - **Build cancellation (#347).** Ctrl+C, q and Escape stop a running build or pending retry, record cancellation and leave the next menu prompt ready for input.
 
