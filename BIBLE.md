@@ -1238,7 +1238,7 @@ CCC is designed to be driven by AI agents, not just humans. Any orchestrator —
 | `ccc --dispatch "task" --json` | JSON | Run task, return result |
 | `ccc --list-skills --json` | JSON | Full skill catalog |
 | `ccc --list-sessions --json` | JSON | Session history |
-| `ccc --status` | JSON | Health + config check |
+| `ccc --status` | JSON | Inventory: version, skill and vendor counts (`health` is always `ok`) |
 
 **Override flags:** `--model <alias>` · `--max-turns <n>` · `--budget <$>` · `--cwd <path>`
 
@@ -1253,7 +1253,7 @@ echo $result | jq '.session_id, .cost, .result'
 ccc --list-skills --json | jq '.[] | select(.name | contains("auth"))'
 ```
 
-JSON responses include: `session_id`, `cost`, `model`, `turns`, `result`, `status`. Use `--status` for a health check before dispatching from CI pipelines or scheduled runners.
+JSON responses include: `session_id`, `cost`, `model`, `turns`, `result`, `status`. `--status` prints the installed version and counts; it runs no checks, so use `ccc doctor` to diagnose an install before dispatching from CI pipelines or scheduled runners.
 
 ---
 

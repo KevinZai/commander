@@ -197,11 +197,11 @@ test('install-remote.sh installs the Claude Code CLI only after the pin checks p
 
 // CC-2226 (Codex deep audit M10 remainder): no shipped surface tells users to pipe the installer from `main` into
 // bash (it runs whatever main holds before any tag check). They download the release-pinned script, as the
-// beginner guide does, and the pinned tag tracks package.json (scripts/bump-version.js rewrites it). site/ deploys
-// on merge and is tracked separately; docs/reference/ and CHANGELOG.md are historical.
+// beginner guide does, and the pinned tag tracks package.json (scripts/bump-version.js rewrites it). site/ is
+// covered too since CC-2243 (its install section); docs/reference/ and CHANGELOG.md are historical.
 test('no shipped surface pipes main/install-remote.sh to bash, and pinned installer refs match the release', () => {
   const root = join(__dirname, '..');
-  const pathspecs = ['--', '.', ':!site', ':!vendor', ':!docs/reference', ':!CHANGELOG.md', ':!tests/install-remote-pin.test.js'];
+  const pathspecs = ['--', '.', ':!vendor', ':!docs/reference', ':!CHANGELOG.md', ':!tests/install-remote-pin.test.js'];
   const mainPipe = spawnSync('git', ['grep', '-n', '-e', 'commander/main/install-remote.sh', ...pathspecs], { cwd: root, encoding: 'utf8' });
   assert.strictEqual(mainPipe.stdout, '', 'still pipes main:\n' + mainPipe.stdout);
   const version = require(join(root, 'package.json')).version;
