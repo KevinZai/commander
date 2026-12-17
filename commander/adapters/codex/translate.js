@@ -61,6 +61,28 @@ function escapeTomlString(value) {
 // the quoted-path form used throughout hooks.json is already correct for it.
 // Translation strips "async": true (Codex parses it but skips the handler) and
 // normalizes timeouts to seconds within the Codex caps.
+// Codex fails a PreToolUse, PermissionRequest or PostToolUse hook run whose
+// JSON carries `suppressOutput` (and `continue` on the first two), then ignores
+// the rest of that output, a deny included (learn.chatgpt.com/docs/hooks, read
+// 2026-12-16). Claude Code accepts those fields, so the handlers keep them and
+// the Codex build runs each tool-event handler through hooks/lib/codex-output.mjs,
+// which drops them.
+export const CODEX_STRICT_OUTPUT_EVENTS = Object.freeze(['PreToolUse', 'PermissionRequest', 'PostToolUse']);
+const CODEX_OUTPUT_FILTER = '${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs';
+const NODE_HANDLER_COMMAND = /^node ("\$\{CLAUDE_PLUGIN_ROOT\}\/[^"]+"|\$\{CLAUDE_PLUGIN_ROOT\}\/\S+)((?: .*)?)$/;
+
+export function wrapCommandForCodexOutput(command, codexEvent) {
+  if (!CODEX_STRICT_OUTPUT_EVENTS.includes(codexEvent)) return command;
+  if (command.includes(CODEX_OUTPUT_FILTER)) return command;
+  const match = NODE_HANDLER_COMMAND.exec(command);
+  if (!match) {
+    throw new Error(
+      `Cannot mirror the ${codexEvent} hook command to Codex: expected node "\${CLAUDE_PLUGIN_ROOT}/<file>", got: ${command}`
+    );
+  }
+  return `node "${CODEX_OUTPUT_FILTER}" ${codexEvent} ${match[1]}${match[2]}`;
+}
+
 function translateHookHandlers(handlers, log, codexEvent) {
   const translated = JSON.parse(JSON.stringify(handlers));
   const eventCap = SHORT_EVENT_TIMEOUT_CAP_SEC[codexEvent];
@@ -68,6 +90,13 @@ function translateHookHandlers(handlers, log, codexEvent) {
     for (const hook of slot.hooks || []) {
       if (hook.type === 'command' && typeof hook.command !== 'string' && Array.isArray(hook.args)) {
         throw new Error('Exec-form (args) hook handlers cannot be mirrored to Codex; use a shell-form command');
+      }
+      if (hook.type === 'command' && typeof hook.command === 'string') {
+        const wrapped = wrapCommandForCodexOutput(hook.command, codexEvent);
+        if (wrapped !== hook.command) {
+          log(`hook ${hook.command}: output filtered for Codex ${codexEvent}`);
+          hook.command = wrapped;
+        }
       }
       for (const field of UNSUPPORTED_HANDLER_FIELDS) {
         if (Object.hasOwn(hook, field)) {

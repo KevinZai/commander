@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Codex no longer rejects Commander's tool hooks (CC-2251).** Codex fails a PreToolUse, PermissionRequest or PostToolUse hook whose output carries `suppressOutput`, and then ignores that output, so the secret guard's deny did not block on Codex. The Codex build now runs those handlers through `hooks/lib/codex-output.mjs`, which removes the fields Codex refuses and keeps the decision, the reason and the exit code. Claude Code output is unchanged.
+- **`ccc --status` docs (CC-2250).** BIBLE.md and the plugin install page no longer call `--status` a health check; they point to `ccc doctor` and `/ccc-doctor`.
+
 ## [8.2.1] - 2026-12-15
 
 ### Changed
