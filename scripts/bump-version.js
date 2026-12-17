@@ -86,6 +86,8 @@ var TEXT_FILES = [
   ['mintlify-docs', 'quickstart.mdx'],
   ['mintlify-docs', 'why-ccc.mdx'],
   ['.claude', 'product-marketing-context.md'],
+  // The marketing site's install section (CC-2243). A change under site/ deploys on merge.
+  ['site', 'components', 'install-section.tsx'],
 ].map(function (parts) {
   return { path: path.join.apply(path, [ROOT].concat(parts)), patterns: [/(\/commander\/v)\d+\.\d+\.\d+[^/]*(\/install-remote\.sh)/g] };
 }));

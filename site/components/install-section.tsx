@@ -9,8 +9,14 @@ const DESKTOP_CMDS = [
   "/plugin install commander",
 ];
 
-const CLI_CMD =
-  "curl -fsSL https://raw.githubusercontent.com/KevinZai/commander/main/install-remote.sh | bash";
+// Download the installer from the release tag, read it, then run it. The tag
+// is rewritten by scripts/bump-version.js and checked by
+// tests/install-remote-pin.test.js; never pipe the main branch into bash.
+const CLI_CMDS = [
+  "curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.1/install-remote.sh",
+  "less install-remote.sh",
+  "bash install-remote.sh",
+];
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -100,13 +106,19 @@ export function InstallSection() {
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="relative rounded-lg border border-zinc-800 bg-zinc-950 p-5 font-mono text-sm overflow-x-auto">
-              <span className="text-zinc-600 select-none mr-2">$</span>
-              <span className="text-zinc-100 whitespace-nowrap">{CLI_CMD}</span>
-              <CopyButton text={CLI_CMD} />
-            </div>
+            {CLI_CMDS.map((cmd, i) => (
+              <div
+                key={i}
+                className="relative rounded-lg border border-zinc-800 bg-zinc-950 p-5 pr-20 font-mono text-sm overflow-x-auto"
+              >
+                <span className="text-zinc-600 select-none mr-2">$</span>
+                <span className="text-zinc-100 whitespace-nowrap">{cmd}</span>
+                <CopyButton text={cmd} />
+              </div>
+            ))}
             <p className="text-xs text-zinc-500 text-center pt-4">
-              Installs the full CLI at{" "}
+              Downloads the installer from the release tag so you can read it
+              before it runs. Installs the full CLI at{" "}
               <code className="text-zinc-400 font-mono">ccc</code>. Then type{" "}
               <code className="text-violet-400 font-mono">ccc</code> in your
               terminal.
