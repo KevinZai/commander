@@ -63,7 +63,7 @@ function escapeTomlString(value) {
 // normalizes timeouts to seconds within the Codex caps.
 // Codex fails a PreToolUse, PermissionRequest or PostToolUse hook run whose
 // JSON carries `suppressOutput: true`, so every silent pass showed as a hook
-// error (denies never carried the field and were not affected; checked on Codex
+// error (a deny carries suppressOutput: false, which Codex accepts, so denies were not affected; checked on Codex
 // 0.178.0). The docs also list `continue` as unsupported on the first two
 // (learn.chatgpt.com/docs/hooks, read 2026-12-16). Claude Code accepts those
 // fields, so the handlers keep them and the Codex build runs each tool-event

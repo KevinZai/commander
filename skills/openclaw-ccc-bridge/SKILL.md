@@ -22,7 +22,7 @@ OpenClaw Agent (Alfred, Neo, etc.)
     ├─ ccc --dispatch "task" --json    → Claude Code builds it
     ├─ ccc --list-skills --json        → Browse 450+ skills
     ├─ ccc --list-sessions --json      → Check session history
-    ├─ ccc --status                    → Health check
+    ├─ ccc --status                    → Inventory as JSON (for checks: ccc doctor)
     │
     └─ CCC dispatches to Claude Code with:
        --dangerously-skip-permissions
