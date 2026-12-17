@@ -1,8 +1,8 @@
 'use strict';
 
 // Codex fails a PreToolUse, PermissionRequest or PostToolUse hook run whose
-// JSON carries `suppressOutput` (and `continue` on the first two) and then
-// ignores the rest of that output, a deny included (CC-2251). The Codex build
+// JSON carries `suppressOutput: true`, so every silent pass showed as a hook
+// error; denies never carried the field and were not affected (CC-2251). The Codex build
 // runs those handlers through hooks/lib/codex-output.mjs. These tests pin the
 // filter, the build-time wrapping and the generated mirror.
 
@@ -181,5 +181,75 @@ test('filter runs when reached through a symlinked plugin path', function () {
     assert.deepStrictEqual(JSON.parse(r.stdout), {});
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('filter runs the handler under --preserve-symlinks-main, and never exits 0 without running it', function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-codex-out-psm-'));
+  try {
+    var link = path.join(dir, 'plugin link');
+    fs.symlinkSync(MIRROR, link, 'dir');
+    var handler = path.join(dir, 'h.mjs');
+    fs.writeFileSync(handler, 'process.stdout.write(\'{"systemMessage":"ran","suppressOutput":true}\');\n');
+    var r = childProcess.spawnSync(process.execPath, [path.join(link, 'hooks', 'lib', 'codex-output.mjs'), 'PreToolUse', handler], {
+      encoding: 'utf8',
+      timeout: 20000,
+      env: Object.assign({}, process.env, { NODE_OPTIONS: '--preserve-symlinks-main --preserve-symlinks' }),
+    });
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.deepStrictEqual(JSON.parse(r.stdout), { systemMessage: 'ran' }, 'the handler ran and its output was filtered');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the strict-event list is the same in the filter and in the build', async function () {
+  var filter = await load('commander/cowork-plugin/hooks/lib/codex-output.mjs');
+  var build = await load('commander/adapters/codex/translate.js');
+  assert.deepStrictEqual(Array.from(filter.CODEX_STRICT_OUTPUT_EVENTS), Array.from(build.CODEX_STRICT_OUTPUT_EVENTS));
+  assert.deepStrictEqual(Array.from(filter.CODEX_STRICT_OUTPUT_EVENTS), STRICT);
+});
+
+test('wrapCommandForCodexOutput refuses shell operators and does not trust a substring match', async function () {
+  var mod = await load('commander/adapters/codex/translate.js');
+  var cmd = 'node "${CLAUDE_PLUGIN_ROOT}/hooks/x.js"';
+  ['; rm -rf x', ' && other', ' | tee log', ' > out', ' $(id)', ' `id`'].forEach(function (tail) {
+    assert.throws(function () { mod.wrapCommandForCodexOutput(cmd + tail, 'PreToolUse'); }, /Cannot mirror/, 'accepted: ' + tail);
+  });
+  // A handler that merely mentions the filter path in an argument is still wrapped.
+  var mention = cmd + ' --note ${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs';
+  assert.match(mod.wrapCommandForCodexOutput(mention, 'PreToolUse'), /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/lib\/codex-output\.mjs" PreToolUse "\$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/x\.js" --note /);
+});
+
+test('generated Codex mirror: the secret guard still denies through the mirror command', function () {
+  var hooks = JSON.parse(fs.readFileSync(path.join(MIRROR, 'hooks.json'), 'utf8')).hooks;
+  var commands = (hooks.PreToolUse || []).flatMap(function (g) { return g.hooks || []; }).map(function (h) { return h.command; });
+  var dispatcher = commands.find(function (c) { return /pre-tool-use-dispatcher\.js/.test(c); });
+  assert.ok(dispatcher, 'the PreToolUse dispatcher is in the mirror');
+  // Built at runtime: no key-shaped literal in the source.
+  var fakeKey = 'sk-' + 'ant-' + 'api03-' + 'A1b2C3d4'.repeat(6);
+  var home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-codex-out-deny-'));
+  try {
+    // The command string exactly as hooks.json has it, expanded by a shell as Codex does.
+    var r = childProcess.spawnSync('/bin/sh', ['-c', dispatcher], {
+      input: JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        session_id: 'codex-output-deny',
+        cwd: os.tmpdir(),
+        tool_name: 'Bash',
+        tool_input: { command: 'echo ' + fakeKey },
+      }),
+      encoding: 'utf8',
+      timeout: 20000,
+      env: Object.assign({}, process.env, { HOME: home, CLAUDE_PLUGIN_ROOT: MIRROR, CLAUDE_CONFIG_DIR: path.join(home, '.claude') }),
+    });
+    assert.strictEqual(r.status, 0, r.stderr);
+    var out = JSON.parse(r.stdout);
+    assert.strictEqual(out.hookSpecificOutput.permissionDecision, 'deny');
+    assert.ok(out.hookSpecificOutput.permissionDecisionReason, 'the deny keeps its reason');
+    assert.ok(!('suppressOutput' in out) && !('continue' in out));
+    assert.ok(!r.stdout.includes(fakeKey), 'the deny does not echo the secret');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });

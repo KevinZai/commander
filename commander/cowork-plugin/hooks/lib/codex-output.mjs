@@ -4,21 +4,23 @@
  * refuses on tool events.
  *
  * Codex marks a PreToolUse, PermissionRequest or PostToolUse hook run as
- * failed when its JSON carries `suppressOutput`, and then ignores the rest of
- * that output, a deny included (learn.chatgpt.com/docs/hooks, read
- * 2026-12-16). `continue` is also unsupported on PreToolUse and
- * PermissionRequest. Claude Code accepts both fields, so the handlers keep
- * them; the Codex build (commander/adapters/codex/translate.js) routes the
- * tool-event handlers through this file instead.
+ * failed when its JSON carries `suppressOutput: true`: the hook shows as an
+ * error on every tool call where the handler passes silently. Denies never
+ * carried the field, so they blocked before and block now (checked on Codex
+ * 0.178.0, 2026-12-17). The docs (learn.chatgpt.com/docs/hooks, read
+ * 2026-12-16) also list `continue` as unsupported on PreToolUse and
+ * PermissionRequest; 0.178.0 accepts `continue: true`, and it is dropped
+ * anyway because it is the default. Claude Code accepts both fields, so the
+ * handlers keep them; the Codex build (commander/adapters/codex/translate.js)
+ * routes the tool-event handlers through this file instead.
  *
  * Usage: node codex-output.mjs <Event> <handler.js> [args...]
  * stdin and stderr pass straight through; the handler's exit code is kept.
  */
 
 import { spawn } from 'node:child_process';
-import { realpathSync } from 'node:fs';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { isMainModule } from './code-mode.mjs';
 
 /** Events whose output Codex checks field by field. */
 export const CODEX_STRICT_OUTPUT_EVENTS = Object.freeze(['PreToolUse', 'PermissionRequest', 'PostToolUse']);
@@ -65,18 +67,18 @@ function run(argv) {
   child.on('close', (code) => {
     const out = sanitizeForCodex(event, Buffer.concat(chunks).toString('utf8'));
     // A handler killed by a signal has no exit code; report that as a failure.
-    process.stdout.write(out, () => process.exit(code ?? 1));
+    // So is output that could not be delivered: Codex must not read that as a silent pass.
+    process.stdout.write(out, (err) => process.exit(err ? 1 : (code ?? 1)));
   });
 }
 
-// Compare real paths: Node resolves symlinks for import.meta.url but not for argv[1].
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
-  } catch {
-    return false;
-  }
+// This file is only ever started as a command. When it is, and the main-module
+// check cannot tell (it compares real paths, so it holds under symlinks and
+// --preserve-symlinks-main), fail loudly: exiting 0 without running the handler
+// would turn a guard into a silent pass.
+if (isMainModule(import.meta.url)) {
+  run(process.argv.slice(2));
+} else if (/(^|[\\/])codex-output\.mjs$/.test(process.argv[1] || '')) {
+  process.stderr.write('codex-output: could not confirm the entry script; the hook handler was not run\n');
+  process.exit(1);
 }
-
-if (isMain()) run(process.argv.slice(2));

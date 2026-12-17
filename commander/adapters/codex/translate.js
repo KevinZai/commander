@@ -62,20 +62,25 @@ function escapeTomlString(value) {
 // Translation strips "async": true (Codex parses it but skips the handler) and
 // normalizes timeouts to seconds within the Codex caps.
 // Codex fails a PreToolUse, PermissionRequest or PostToolUse hook run whose
-// JSON carries `suppressOutput` (and `continue` on the first two), then ignores
-// the rest of that output, a deny included (learn.chatgpt.com/docs/hooks, read
-// 2026-12-16). Claude Code accepts those fields, so the handlers keep them and
-// the Codex build runs each tool-event handler through hooks/lib/codex-output.mjs,
-// which drops them.
+// JSON carries `suppressOutput: true`, so every silent pass showed as a hook
+// error (denies never carried the field and were not affected; checked on Codex
+// 0.178.0). The docs also list `continue` as unsupported on the first two
+// (learn.chatgpt.com/docs/hooks, read 2026-12-16). Claude Code accepts those
+// fields, so the handlers keep them and the Codex build runs each tool-event
+// handler through hooks/lib/codex-output.mjs, which drops them.
+// CODEX_STRICT_OUTPUT_EVENTS mirrors the list in that file (a test keeps them equal).
 export const CODEX_STRICT_OUTPUT_EVENTS = Object.freeze(['PreToolUse', 'PermissionRequest', 'PostToolUse']);
 const CODEX_OUTPUT_FILTER = '${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs';
-const NODE_HANDLER_COMMAND = /^node ("\$\{CLAUDE_PLUGIN_ROOT\}\/[^"]+"|\$\{CLAUDE_PLUGIN_ROOT\}\/\S+)((?: .*)?)$/;
+// node <plugin file> [plain arguments]. Shell operators (; & | < > ` $( newline)
+// after the file are refused: the rewrite must wrap the whole command.
+const NODE_HANDLER_COMMAND = /^node ("\$\{CLAUDE_PLUGIN_ROOT\}\/[^"]+"|\$\{CLAUDE_PLUGIN_ROOT\}\/[^\s;&|<>`]+)((?: [^;&|<>`\n]*)?)$/;
+const ALREADY_WRAPPED = `node "${CODEX_OUTPUT_FILTER}" `;
 
 export function wrapCommandForCodexOutput(command, codexEvent) {
   if (!CODEX_STRICT_OUTPUT_EVENTS.includes(codexEvent)) return command;
-  if (command.includes(CODEX_OUTPUT_FILTER)) return command;
+  if (command.startsWith(ALREADY_WRAPPED)) return command;
   const match = NODE_HANDLER_COMMAND.exec(command);
-  if (!match) {
+  if (!match || /\$\(/.test(match[2])) {
     throw new Error(
       `Cannot mirror the ${codexEvent} hook command to Codex: expected node "\${CLAUDE_PLUGIN_ROOT}/<file>", got: ${command}`
     );
