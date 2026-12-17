@@ -4,7 +4,8 @@
 
 ### Fixed
 - **Codex no longer rejects Commander's tool hooks (CC-2251).** Codex fails a PreToolUse, PermissionRequest or PostToolUse hook whose output carries `suppressOutput: true`, so Commander's hooks showed as failed on every tool call they passed silently (7 of 13 hook runs on a shell call with Codex 0.178.0). Denies were not affected: the secret guard blocked before and blocks now. The Codex build now runs those handlers through `hooks/lib/codex-output.mjs`, which removes the field and keeps the decision, the reason and the exit code. Claude Code output is unchanged.
-- **`ccc --status` docs (CC-2250).** BIBLE.md and the plugin install page no longer call `--status` a health check; they point to `ccc doctor` and `/ccc-doctor`.
+- **`ccc --status` docs (CC-2250).** BIBLE.md and the plugin install page no longer call `--status` a health check; they point to `ccc doctor` and `/ccc-doctor`. `ccc --help` says the same.
+- **Site install section (CC-2243).** The CLI tab on the marketing site no longer shows `curl .../main/install-remote.sh | bash`. It shows the release-pinned download, a read step and `bash install-remote.sh`; `bump-version.js` rewrites the tag on release and the installer pin test now covers `site/`.
 
 ## [8.2.1] - 2026-12-15
 
