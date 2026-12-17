@@ -2,7 +2,9 @@
 
 // Codex fails a PreToolUse, PermissionRequest or PostToolUse hook run whose
 // JSON carries `suppressOutput: true`, so every silent pass showed as a hook
-// error; denies never carried the field and were not affected (CC-2251). The Codex build
+// error. No deny carries `suppressOutput: true` (a PreToolUse deny sets it to
+// false, the permission gate's deny omits it), so denies were not affected
+// (CC-2251). The Codex build
 // runs those handlers through hooks/lib/codex-output.mjs. These tests pin the
 // filter, the build-time wrapping and the generated mirror.
 
