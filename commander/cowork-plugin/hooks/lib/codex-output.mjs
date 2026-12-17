@@ -5,10 +5,10 @@
  *
  * Codex marks a PreToolUse, PermissionRequest or PostToolUse hook run as
  * failed when its JSON carries `suppressOutput: true`: the hook shows as an
- * error on every tool call where the handler passes silently. A deny carries
- * `suppressOutput: false`, which Codex accepts, so denies blocked before and
- * block now (checked on Codex
- * 0.178.0, 2026-12-17). The docs (learn.chatgpt.com/docs/hooks, read
+ * error on every tool call where the handler passes silently. No deny carries
+ * `suppressOutput: true` (a PreToolUse deny sets it to false, the permission
+ * gate's deny omits it), so denies blocked before and block now (checked on
+ * Codex 0.178.0, 2026-12-17). The docs (learn.chatgpt.com/docs/hooks, read
  * 2026-12-16) also list `continue` as unsupported on PreToolUse and
  * PermissionRequest; 0.178.0 accepts `continue: true`, and it is dropped
  * anyway because it is the default. Claude Code accepts both fields, so the
