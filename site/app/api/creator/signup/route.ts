@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ function tierFromFollowers(followers: number): "affiliate" | "creator" | "influe
   return "affiliate";
 }
 
-export async function POST(req: NextRequest) {
+export async function POST() {
   const session = await auth();
 
   if (!session?.user) {

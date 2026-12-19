@@ -1,0 +1,14 @@
+{
+  "name": "@commander/site-eslint-config",
+  "private": true,
+  "exports": "./index.mjs",
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "@next/eslint-plugin-next": "16.5.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  },
+  "peerDependencies": {
+    "eslint": "10.17.0"
+  }
+}
