@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook script (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions; a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
+
 ### Fixed
 - **Codex no longer rejects Commander's tool hooks (CC-2251).** Codex fails a PreToolUse, PermissionRequest or PostToolUse hook whose output carries `suppressOutput: true`, so Commander's hooks showed as failed on every tool call they passed silently (7 failed of 15 hook runs across four shell calls with Codex 0.178.0). Denies were not affected: the secret guard blocked before and blocks now. The Codex build now runs those handlers through `hooks/lib/codex-output.mjs`, which removes the field and keeps the decision, the reason and the exit code. Claude Code output is unchanged.
 - **`ccc --status` docs (CC-2250).** BIBLE.md and the plugin install page no longer call `--status` a health check; they point to `ccc doctor` and `/ccc-doctor`. `ccc --help` says the same.
