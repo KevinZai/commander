@@ -22,8 +22,13 @@ pnpm install
 pnpm dev           # http://localhost:3000
 pnpm build         # production build
 pnpm typecheck     # tsc --noEmit
-pnpm lint          # next lint
+pnpm lint          # ESLint for TypeScript and TSX
+pnpm test:lint     # verify coverage and rejection of invalid input
 ```
+
+Use Node 24 and pnpm 10 to match the deployment workflow. The private
+`eslint-config/` workspace gives `typescript-eslint` the TypeScript 6 compiler
+API it requires. The site still uses TypeScript 7 for typechecking and builds.
 
 ## Environment variables
 

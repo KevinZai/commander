@@ -83,7 +83,7 @@ export function WaitlistModal({
       setState("success");
       setMessage(data.deduped ? "You're already on the list 👍" : "You're in. We'll only email you when it's real.");
       track("waitlist_signup", { tier, deduped: !!data.deduped });
-    } catch (err) {
+    } catch {
       setState("error");
       setMessage("Network error — try again?");
       track("waitlist_signup_failed", { tier, error: "network" });
