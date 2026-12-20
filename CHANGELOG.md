@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Site dependencies.** Removed four unused packages from the site install. Checkout still uses the server-side Stripe SDK.
+
 ### Fixed
 - **Site lint runs again.** `pnpm lint` in `site/` now checks TypeScript and TSX with ESLint. Next.js 16 treated the old `next lint` command as a directory name and stopped before checking any files.
 - **Codex no longer rejects Commander's tool hooks (CC-2251).** Codex fails a PreToolUse, PermissionRequest or PostToolUse hook whose output carries `suppressOutput: true`, so Commander's hooks showed as failed on every tool call they passed silently (7 failed of 15 hook runs across four shell calls with Codex 0.178.0). Denies were not affected: the secret guard blocked before and blocks now. The Codex build now runs those handlers through `hooks/lib/codex-output.mjs`, which removes the field and keeps the decision, the reason and the exit code. Claude Code output is unchanged.
