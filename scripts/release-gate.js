@@ -62,14 +62,28 @@ function parseArgs(argv) {
   return opts;
 }
 
+// The first `## [...]` heading, skipping an [Unreleased] heading whose section is empty.
+function topChangelogVersion(changelog) {
+  var re = /^## \[v?([^\]]+)\][^\n]*$/gm;
+  var m;
+  while ((m = re.exec(changelog)) !== null) {
+    if (m[1].toLowerCase() !== 'unreleased') return m[1];
+    var rest = changelog.slice(re.lastIndex);
+    var next = rest.search(/^## /m);
+    var body = next === -1 ? rest : rest.slice(0, next);
+    if (body.trim() !== '') return m[1];
+  }
+  return null;
+}
+
 // G2: the pushed tag, package.json and the top CHANGELOG entry name one version.
 function checkTag(tag, root) {
   var tagVersion = String(tag).replace(/^refs\/tags\//, '').replace(/^v/, '');
   var pkgVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
   var changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  // The FIRST `## [...]` heading must be the version: a leftover [Unreleased] section fails here.
-  var m = changelog.match(/^## \[v?([^\]]+)\]/m);
-  var top = m ? m[1] : null;
+  // The first `## [...]` heading with content must be the version. An empty [Unreleased]
+  // heading (Keep a Changelog style) is skipped; one that still lists changes fails here.
+  var top = topChangelogVersion(changelog);
   var problems = [];
   if (tagVersion !== pkgVersion) problems.push('tag ' + tag + ' != package.json ' + pkgVersion);
   if (top !== pkgVersion) problems.push('top CHANGELOG entry ' + top + ' != package.json ' + pkgVersion);

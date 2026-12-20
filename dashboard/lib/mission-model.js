@@ -47,7 +47,7 @@ import path from 'node:path';
 
 import { getMetrics } from '../../commander/cowork-plugin/lib/metrics.js';
 import { readTopSkills } from '../../commander/cowork-plugin/lib/top-skills.js';
-import { readableStateDir, stateDir } from '../../commander/cowork-plugin/lib/lane-state.js';
+import { activityStateDir, stateDir } from '../../commander/cowork-plugin/lib/lane-state.js';
 import { withoutInternalRuns } from '../../commander/cowork-plugin/lib/agent-runs.js';
 
 const AGENT_CAP = 200;
@@ -100,9 +100,13 @@ function personaFor(sourceApp, name) {
   return DEFAULT_PERSONA;
 }
 
-function defaultBaseDir() {
-  return readableStateDir();
-}
+const MODEL_LOGS = [
+  'subagent-runs.jsonl',
+  'agent-runs.jsonl',
+  'tasks.jsonl',
+  'mission-control/events.jsonl',
+  'mission-control/suggestions.jsonl',
+];
 
 function parseTs(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -811,15 +815,9 @@ function summarize(agents, tasks, nowMs, awaitingPermission, suggestions = []) {
 }
 
 async function computeBaseModel({ baseDir, now }) {
-  const root = baseDir || defaultBaseDir();
-
-  const [starts, rawStops, taskEntries, rawEventEntries, suggestionEntries] = await Promise.all([
-    readJsonl(path.join(root, 'subagent-runs.jsonl')),
-    readJsonl(path.join(root, 'agent-runs.jsonl')),
-    readJsonl(path.join(root, 'tasks.jsonl')),
-    readJsonl(path.join(root, 'mission-control', 'events.jsonl')),
-    readJsonl(path.join(root, 'mission-control', 'suggestions.jsonl')),
-  ]);
+  const [starts, rawStops, taskEntries, rawEventEntries, suggestionEntries] = await Promise.all(
+    MODEL_LOGS.map((log) => readJsonl(path.join(baseDir, log)))
+  );
   const eventEntries = dedupeById(rawEventEntries);
   // Claude Code's internal agents would show up as orphan "unknown" agents (CC-2120).
   const stops = withoutInternalRuns(rawStops, starts);
@@ -897,7 +895,7 @@ function cached(map, key, ttlMs, factory) {
 }
 
 const modelCache = new Map(); // baseDir -> { expiresAt, promise<baseModel> }
-const slowFieldCache = new Map(); // baseDir -> { expiresAt, promise<{metrics, topSkills}> }
+const slowFieldCache = new Map(); // [baseDir, writeDir] -> { expiresAt, promise<{metrics, topSkills}> }
 
 /** Test-only escape hatch: drop every cached model/metrics/topSkills entry. */
 function clearMissionModelCaches() {
@@ -922,7 +920,8 @@ async function buildMissionModel({
   metricsDays,
   writeDir,
 } = {}) {
-  const root = baseDir || defaultBaseDir();
+  // One profile per model: generated metrics.jsonl does not end the legacy fallback.
+  const root = baseDir || activityStateDir();
   // Metrics persist to the lane even when reads fall back to the legacy dir.
   const persistDir = writeDir || baseDir || stateDir();
 
@@ -931,7 +930,7 @@ async function buildMissionModel({
       ? cached(modelCache, root, cacheTtlMs, () => computeBaseModel({ baseDir: root, now }))
       : computeBaseModel({ baseDir: root, now }),
     cache
-      ? cached(slowFieldCache, root, slowFieldTtlMs, () =>
+      ? cached(slowFieldCache, JSON.stringify([root, persistDir]), slowFieldTtlMs, () =>
           computeSlowFields({ baseDir: root, writeDir: persistDir, now, metricsDays })
         )
       : computeSlowFields({ baseDir: root, writeDir: persistDir, now, metricsDays }),

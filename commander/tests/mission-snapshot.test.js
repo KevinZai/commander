@@ -944,3 +944,54 @@ describe('buildSnapshotHtml — Data through stamp + staleness banner', () => {
     assert.doesNotMatch(html, /Run \/ccc-doctor to check your hooks are wired/);
   });
 });
+
+// readModel() with no baseDir is what /ccc-mission-control and the console
+// call. Its metrics write creates <lane>/commander; that alone must not end the
+// legacy fallback (the same rule as dashboard/lib/mission-model.js, #353).
+describe('readModel() default profile', () => {
+  async function withProfiles(fn) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-snapshot-profiles-'));
+    const env = { HOME: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude-work'), PATH: home };
+    const saved = {};
+    for (const [key, value] of Object.entries(env)) {
+      saved[key] = process.env[key];
+      process.env[key] = value;
+    }
+    const legacy = path.join(home, '.claude', 'commander');
+    const lane = path.join(env.CLAUDE_CONFIG_DIR, 'commander');
+    fs.mkdirSync(path.join(legacy, 'mission-control'), { recursive: true });
+    fs.writeFileSync(
+      path.join(legacy, 'mission-control', 'events.jsonl'),
+      JSON.stringify({ ts: '2026-07-16T11:00:00.000Z', type: 'delegation', actor: 'legacy' }) + '\n'
+    );
+    try {
+      await fn({ legacy, lane });
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+  const actors = (model) => model.events.map((event) => event.actor);
+
+  it('keeps legacy activity after its own metrics write creates the lane dir', async () => {
+    const { readModel } = await loadLib();
+    await withProfiles(async ({ legacy, lane }) => {
+      assert.deepEqual(actors(await readModel({ now: FIXED_NOW })), ['legacy']);
+      assert.deepEqual(fs.readdirSync(path.join(lane, 'mission-control')), ['metrics.jsonl']);
+      assert.deepEqual(actors(await readModel({ now: FIXED_NOW })), ['legacy']);
+      assert.deepEqual(fs.readdirSync(path.join(legacy, 'mission-control')), ['events.jsonl']);
+    });
+  });
+
+  it('reads only the lane once the lane has its own activity log', async () => {
+    const { readModel } = await loadLib();
+    await withProfiles(async ({ lane }) => {
+      fs.mkdirSync(lane, { recursive: true });
+      fs.writeFileSync(path.join(lane, 'tasks.jsonl'), '{"id":"local","ts":"2026-07-16T11:30:00.000Z"}\n');
+      assert.deepEqual(actors(await readModel({ now: FIXED_NOW })), ['local']);
+    });
+  });
+});

@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const timers = require('node:timers/promises');
 
 // The cost gate reads <config dir>/commander/config.json; keep it, and every dispatch record, in a temp home.
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-dispatch-cost-')));
@@ -287,8 +288,9 @@ describe('simple mode asks before a build over the cost ceiling (CC-2257)', () =
   it('both simple-mode builds in engine.js go through it', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'engine.js'), 'utf8');
     assert.equal((src.match(/await this\.costApprovedOptions\(d, dispatchTask, \{/g) || []).length, 2);
-    assert.equal((src.match(/d\.dispatchWithRetry\(dispatchTask, buildOptions\)/g) || []).length, 2);
-    assert.equal((src.match(/if \(!inSplitMode\(\) && !notStarted\) \{/g) || []).length, 2, 'a build that was not started shows no completion');
+    assert.equal((src.match(/await runSimpleBuild\(session, fullTask, buildOptions, function\(approved\)/g) || []).length, 2);
+    assert.equal((src.match(/d\.dispatchWithRetry\(dispatchTask, approved\)/g) || []).length, 2);
+    assert.equal((src.match(/if \(!inSplitMode\(\) && result\) \{/g) || []).length, 2, 'a declined or cancelled build shows no completion');
   });
 });
 
@@ -475,20 +477,42 @@ describe('retry policy (CC-2257)', () => {
     assert.deepEqual(budgetsPassed(), ['4', '1.5'], '$2.50 + $2.50 leaves nothing of $4 for a third attempt');
   });
 
-  it('streaming retries share the budget too', fakeCli, async () => {
+  it('streaming retries share the budget too', fakeCli, async (t) => {
     process.env.FAKE_CLAUDE_MODE = 'rate-limit-always';
-    // The streaming path waits with a real timer; run it without the 60 s wait.
-    const realSetTimeout = globalThis.setTimeout;
-    globalThis.setTimeout = (fn, _ms, ...rest) => realSetTimeout(fn, 0, ...rest);
-    try {
-      await quiet(() => assert.rejects(
-        dispatcher.dispatchWithRetry('do the thing', { model: 'sonnet', maxBudgetUsd: 6, stream: true, bare: false, cwd: TMP }),
-        (e) => e.kind === 'rate-limit'
-      ));
-    } finally {
-      globalThis.setTimeout = realSetTimeout;
-    }
+    t.mock.method(timers, 'setTimeout', async () => {});
+    await quiet(() => assert.rejects(
+      dispatcher.dispatchWithRetry('do the thing', { model: 'sonnet', maxBudgetUsd: 6, stream: true, bare: false, cwd: TMP }),
+      (e) => e.kind === 'rate-limit'
+    ));
     assert.deepEqual(budgetsPassed(), ['6', '3.5', '1']);
+  });
+
+  it('cancellation reaches the streaming process and prevents a new attempt', fakeCli, async () => {
+    const controller = new AbortController();
+    const opts = { stream: true, bare: false, cwd: TMP, signal: controller.signal };
+    const pending = dispatcher.dispatchWithRetry('tiny change', opts);
+    controller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+    await assert.rejects(dispatcher.dispatchWithRetry('already cancelled', opts), { name: 'AbortError' });
+    assert.ok(calls().length <= 1);
+  });
+
+  it('cancelling during backoff aborts the wait and starts no retry', fakeCli, async (t) => {
+    process.env.FAKE_CLAUDE_MODE = 'rate-limit-then-ok';
+    const controller = new AbortController();
+    const wait = timers.setTimeout;
+    t.mock.method(timers, 'setTimeout', (ms, value, opts) => {
+      assert.equal(ms, 60000);
+      assert.equal(opts.signal, controller.signal);
+      const pending = wait(1000, value, opts);
+      controller.abort();
+      return pending;
+    });
+    await quiet(() => assert.rejects(
+      dispatcher.dispatchWithRetry('small change', { stream: true, bare: false, cwd: TMP, signal: controller.signal }),
+      { name: 'AbortError' }
+    ));
+    assert.equal(calls().length, 1);
   });
 
   it('a retry is not turned into a cost-gate refusal by its smaller budget', fakeCli, async () => {

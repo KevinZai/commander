@@ -13,7 +13,7 @@
   --list-skills  List all skills (add --json for JSON)
   --skills       Manage installed skills (list, available, install, remove, tier)
   --list-sessions  Session history (add --json for JSON)
-  --status     Health check (JSON: version, skills, vendors)
+  --status     Inventory as JSON: version, skills, vendors (runs no checks; use doctor)
   --template   Print the latest CLAUDE.md template (pipe to file)
   --daemon     Start persistent background daemon
   --queue "task"  Add task to daemon queue

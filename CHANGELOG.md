@@ -1,20 +1,50 @@
 # Changelog
 
 ## [Unreleased]
-### Fixed
-- **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.
 
 ### Changed
 - **Site dependencies.** Removed four unused packages from the site install. Checkout still uses the server-side Stripe SDK.
-- **Sprint contract verification stays tied to the code checked.** A PASS on staged, unstaged or untracked changes stays local even after those changes are removed. `/ccc-ship` requires a clean checkout and fresh verification for older records that lack clean-tree evidence.
 
 ### Fixed
+- **Site lint runs again.** `pnpm lint` in `site/` now checks TypeScript and TSX with ESLint. Next.js 16 treated the old `next lint` command as a directory name and stopped before checking any files.
+- **Codex no longer rejects Commander's tool hooks (CC-2251).** Codex fails a PreToolUse, PermissionRequest or PostToolUse hook whose output carries `suppressOutput: true`, so Commander's hooks showed as failed on every tool call they passed silently (7 failed of 15 hook runs across four shell calls with Codex 0.178.0). Denies were not affected: the secret guard blocked before and blocks now. The Codex build now runs those handlers through `hooks/lib/codex-output.mjs`, which removes the field and keeps the decision, the reason and the exit code. Claude Code output is unchanged.
+- **`ccc --status` docs (CC-2250).** BIBLE.md and the plugin install page no longer call `--status` a health check; they point to `ccc doctor` and `/ccc-doctor`. `ccc --help` says the same.
+- **Site install section (CC-2243).** The CLI tab on the marketing site no longer shows `curl .../main/install-remote.sh | bash`. It shows the release-pinned download, a read step and `bash install-remote.sh`; `bump-version.js` rewrites the tag on release and the installer pin test now covers `site/`.
+
+## [8.2.1] - 2026-12-15
+
+### Changed
+- When Claude Code Desktop fails to open, the VS Code extension now reports whether copying succeeded and keeps the prompt visible if the clipboard write fails.
+- **Sprint contract verification stays tied to the code checked.** A PASS on staged, unstaged or untracked changes stays local even after those changes are removed. `/ccc-ship` requires a clean checkout and fresh verification for older records that lack clean-tree evidence.
+- **Builds scan for plugins once.** Commander shows the same Build Pipeline and plugin credits without scanning again when it prepares the system prompt.
+- CLI skill discovery, plugin detection and status-line skill counts now follow the selected profile. Skill usage reads legacy history until the first write and saves only to the selected profile.
+
+### Fixed
+- **Flaky changelog generator test.** `scripts/generate-changelog.js` treated a not-yet-written stdin pipe (EAGAIN) as no input and fell back to the real git log, so a piped fixture was sometimes ignored under load. It now waits for the data (up to 2 s without `--stdin`, until EOF with it).
+- **Release tag gate accepts an empty `[Unreleased]` heading.** The tag check skips an `## [Unreleased]` heading with nothing under it, so a release no longer fails as v8.2.0 did. An `[Unreleased]` section that still lists changes fails as before.
+- **Daemon start messages and a three-starter race (#341 follow-ups).** `ccc --daemon` now says when a recorded PID's identity could not be read instead of calling it an older CC Commander. A starter that replaces a stale PID file now puts back a record another starter wrote meanwhile instead of deleting it.
+- **CLI session history counts only usable sessions.** Plugin counters, hook records and malformed files no longer crowd recent tasks out of the resume menu or `ccc --list-sessions`. Older session IDs still work, and the selected profile’s copy takes precedence.
+- **Snapshot, Cockpit and console auto-open keep showing legacy activity.** These readers now use the profile rule that Mission Control uses. Activity logs, not generated files such as `metrics.jsonl` or the auto-open marker, end the fallback to `~/.claude/commander`. The `/ccc-mission-control` snapshot no longer empties after its first read. The Cockpit no longer goes blank once another tool has written to the profile. The console nudge no longer stops after the first session. A profile with its own activity logs is still read on its own.
+- **Mission Control keeps showing activity after the first refresh.** The dashboard reads legacy logs until the active profile has its own activity logs. Saving metrics no longer hides the feed, and each profile keeps its own metrics.
 - **Codex plugin catalog** now shows the installed version and TOML agents in Cockpit, Browse and guided setup. Claude continues to use Markdown agents.
+- **Narrow terminals no longer crash the CLI.** The cockpit status panel, banner, compact header and separator now render even when the terminal is only one to five columns wide.
 - **CLI sessions can finish after history is damaged.** If `history.json` is truncated or contains a non-array value, Commander saves the original local bytes in `history.json.corrupt-*` before starting a new history. A profile using shared history leaves the shared file untouched. Retrying a failed write keeps the first outcome and counts each session once.
+- **VS Code Dispatch Task** now prompts for a task and passes it to `ccc` as one literal argument, even when it starts with `-`. Cancelling or leaving the task blank opens no terminal.
+- The VS Code agent picker and sidebar now include Verifier and use the shipped agent ID in prompts. Selecting C# Reviewer sends `@csharp-reviewer`. Both views use a catalog generated from the plugin's agent definitions.
+- **The SessionStart benchmark now reads hook timeouts in seconds.** If a hook fails or times out, the benchmark excludes failed timings from percentiles, writes the JSON report and exits with status 1.
 - `/ccc-release-audit` now compares the Codex mirror with a temporary build. Drift blocks release without overwriting local edits or removing untracked files.
+- **Build cancellation (#347).** Ctrl+C, q and Escape stop a running build or pending retry, record cancellation and leave the next menu prompt ready for input.
+- **CLI dispatch preserves streamed text, session IDs and costs across split writes (#348).** Empty answers stay empty. Missing or failed results now fail the run even when the CLI exits with code 0.
 
 ### Added
+- **Browse every skill in the CLI.** The picker now shows ten skills per page with Next page and Previous page controls. Back from a preview returns to the same page.
 - **Deep review covers uncommitted changes.** Reviewers, verifiers and the report now use the same tracked diff from the merge base through staged and unstaged edits. Untracked files are counted without opening them. Excluded files or a failed scope command prevent approval.
+
+### Tests
+- The intent classifier test now checks the full path to the standup skill and passes when the checkout path contains spaces.
+
+### Documentation
+- **Contributor and VS Code docs** now describe skills, agents, and hooks without hard-coded totals. The contributor guide shows how to isolate a test run, and the parity check catches stale counts in agent persona descriptions, the VS Code README, and the extension listing.
 
 ## [8.2.0] - 2026-12-09
 

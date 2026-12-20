@@ -34,7 +34,7 @@
 import { readFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import { join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readablePath, readableStateDir, stateDir } from '../lib/lane-state.js';
+import { activityStateDir, readablePath, stateDir } from '../lib/lane-state.js';
 import { emitModel, emitSilent } from './lib/emit.mjs';
 
 // Sources that mean "a session is beginning". `resume` and `compact` re-fire
@@ -128,7 +128,8 @@ async function builderExists(path) {
 }
 
 async function hasTelemetry(env) {
-  const base = readableStateDir(env);
+  // claimSession() creates the lane dir; only activity logs end the legacy fallback.
+  const base = activityStateDir(env);
   for (const relative of TELEMETRY_FILES) {
     try {
       const info = await stat(join(base, relative));

@@ -82,7 +82,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/orchestrator/pre-tool-use-dispatcher.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PreToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/orchestrator/pre-tool-use-dispatcher.js\"",
             "timeout": 8
           }
         ]
@@ -92,7 +92,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/config-protection.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PreToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/config-protection.js\"",
             "timeout": 3
           }
         ]
@@ -102,7 +102,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/doc-file-warning.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PreToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/doc-file-warning.js\"",
             "timeout": 3
           }
         ]
@@ -112,7 +112,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/git-push-reminder.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PreToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/git-push-reminder.js\"",
             "timeout": 3
           }
         ]
@@ -124,12 +124,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge-capture.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PostToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/knowledge-capture.js\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/mission-control-feed.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PostToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/mission-control-feed.js\"",
             "timeout": 3
           }
         ]
@@ -139,7 +139,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/console-log-warn.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PostToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/console-log-warn.js\"",
             "timeout": 5
           }
         ]
@@ -149,7 +149,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-link-notify.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PostToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-link-notify.js\"",
             "timeout": 3
           }
         ]
@@ -238,12 +238,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/permission-gate.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PermissionRequest \"${CLAUDE_PLUGIN_ROOT}/hooks/permission-gate.js\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/mission-control-feed.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PermissionRequest \"${CLAUDE_PLUGIN_ROOT}/hooks/mission-control-feed.js\"",
             "timeout": 3
           }
         ]

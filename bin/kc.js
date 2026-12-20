@@ -64,7 +64,7 @@ if (flags.includes('--help') || flags.includes('-h')) {
   console.log('  --list-skills  List all skills (add --json for JSON)');
   console.log('  --skills       Manage installed skills (list, available, install, remove, tier)');
   console.log('  --list-sessions  Session history (add --json for JSON)');
-  console.log('  --status     Health check (JSON: version, skills, vendors)');
+  console.log('  --status     Inventory as JSON: version, skills, vendors (runs no checks; use doctor)');
   console.log('  checkin      Fleet check-in: versions, drift, lane, health (--json, --no-cli)');
   console.log('  statusline sync  Diff each lane\'s status line with this checkout (--lane X, --apply, --json, --home DIR)');
   console.log('  next         Fleet what-next for a job (JSON on stdin or --kind/--tags/--title; --json)');
@@ -839,10 +839,8 @@ if (flags.includes('--daemon')) {
   dispatching = true; // prevent interactive launch
   var daemon = require(path.join(__dirname, '..', 'commander', 'daemon'));
   var blocker = daemon.startBlocker();
-  if (blocker && blocker.reason === 'running') { console.log('Daemon already running (PID ' + blocker.pid + '). Use --daemon-stop first.'); process.exit(1); }
   if (blocker) {
-    console.log('A process with PID ' + blocker.pid + ' is recorded in ' + daemon.PID_FILE + ' by an older CC Commander, and it is still alive.');
-    console.log('It may be a daemon still consuming the queue, so a second one is not started. Stop it (kill ' + blocker.pid + ') or, if it is not a daemon, delete the PID file.');
+    daemon.blockerMessage(blocker, daemon.PID_FILE).forEach(function (line) { console.log(line); });
     process.exit(1);
   }
   daemon.start({
