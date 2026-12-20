@@ -4,18 +4,44 @@
 
 # Only do this in a cloud session
 [ "$CLAUDE_CODE_REMOTE" = "true" ] || exit 0
-cd "$CLAUDE_PROJECT_DIR" || exit 2
 
-# The try counter and the log are keyed by project, so two projects on one host never share them
-state_dir="${TMPDIR:-/tmp}"; state_dir="${state_dir%/}/claude-on-stop"
-mkdir -p "$state_dir" || exit 2
-key=$(printf '%s' "$CLAUDE_PROJECT_DIR" | cksum | cut -d' ' -f1)
+# If the hook can't keep its own state safely, it lets Claude stop and says why, so it never sends Claude back
+# without a count (which would never end)
+give_up() {
+  echo "{\"systemMessage\": \"Stop hook skipped scripts/check.sh: $1\"}"
+  exit 0
+}
+
+# Everything this hook writes is private to you (files 600, folder 700); the check itself runs under your own umask
+caller_umask=$(umask)
+umask 077
+
+# Key the state by the SHA-256 of the project's physical path, so two projects on one host never share a count
+# or a log (cksum was dropped because two real paths can share a cksum)
+[ -n "$CLAUDE_PROJECT_DIR" ] || give_up "CLAUDE_PROJECT_DIR is not set"
+cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || give_up "can't open the project folder"
+project=$(pwd -P)
+if command -v sha256sum >/dev/null 2>&1; then
+  key=$(printf '%s' "$project" | sha256sum | cut -d' ' -f1)
+elif command -v shasum >/dev/null 2>&1; then
+  key=$(printf '%s' "$project" | shasum -a 256 | cut -d' ' -f1)
+else
+  give_up "neither sha256sum nor shasum is installed"
+fi
+[[ "$key" =~ ^[0-9a-f]{64}$ ]] || give_up "couldn't compute the project key"
+
+# One private folder per user; refuse one that is a link or belongs to someone else
+tmp="${TMPDIR:-/tmp}"
+state_dir="${tmp%/}/claude-stop-hook-$(id -u)"
+mkdir -m 700 "$state_dir" 2>/dev/null
+{ [ -d "$state_dir" ] && [ ! -L "$state_dir" ] && [ -O "$state_dir" ] && chmod 700 "$state_dir"; } \
+  || give_up "its state folder is not a private folder you own"
 log="$state_dir/$key.log"
 tries="$state_dir/$key.tries"
 max_failures=3
 
 # Your checks pass, so Claude can stop
-if bash scripts/check.sh > "$log" 2>&1 < /dev/null; then
+if (umask "$caller_umask"; bash scripts/check.sh) > "$log" 2>&1 < /dev/null; then
   rm -f "$tries"; exit 0
 fi
 

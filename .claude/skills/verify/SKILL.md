@@ -18,7 +18,7 @@ HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --test           # "27/27 passed" s
 HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --status         # {"version":...,"skills":...,"vendors":17,"health":"ok"}
 HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --list-skills --json   # JSON array of skills
 ```
-Working means the version matches `package.json`, the self-test passes and `--status` reports `"health":"ok"`.
+Working means the version matches `package.json`, the self-test passes, and `--status` lists the skills and vendors you expect. `--status` always prints `"health":"ok"` (it is hardcoded in `bin/kc.js`), so treat it as an inventory, not a health check.
 
 ## A plugin hook with real input
 ```bash
