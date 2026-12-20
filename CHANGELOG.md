@@ -3,9 +3,11 @@
 ## [Unreleased]
 
 ### Changed
-- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook script (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions; a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
+- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions and lets Claude stop on the 3rd failed check in a row, with its try counter and log kept per project (`tests/on-stop-hook.test.js` covers it); a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
+- **Site dependencies.** Removed four unused packages from the site install. Checkout still uses the server-side Stripe SDK.
 
 ### Fixed
+- **Site lint runs again.** `pnpm lint` in `site/` now checks TypeScript and TSX with ESLint. Next.js 16 treated the old `next lint` command as a directory name and stopped before checking any files.
 - **Codex no longer rejects Commander's tool hooks (CC-2251).** Codex fails a PreToolUse, PermissionRequest or PostToolUse hook whose output carries `suppressOutput: true`, so Commander's hooks showed as failed on every tool call they passed silently (7 failed of 15 hook runs across four shell calls with Codex 0.178.0). Denies were not affected: the secret guard blocked before and blocks now. The Codex build now runs those handlers through `hooks/lib/codex-output.mjs`, which removes the field and keeps the decision, the reason and the exit code. Claude Code output is unchanged.
 - **`ccc --status` docs (CC-2250).** BIBLE.md and the plugin install page no longer call `--status` a health check; they point to `ccc doctor` and `/ccc-doctor`. `ccc --help` says the same.
 - **Site install section (CC-2243).** The CLI tab on the marketing site no longer shows `curl .../main/install-remote.sh | bash`. It shows the release-pinned download, a read step and `bash install-remote.sh`; `bump-version.js` rewrites the tag on release and the installer pin test now covers `site/`.
