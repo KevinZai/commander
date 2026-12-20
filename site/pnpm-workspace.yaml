@@ -1,3 +1,6 @@
+packages:
+  - eslint-config
+
 overrides:
   ws: '>=8.21.0'
   sharp: '>=0.35.0'
