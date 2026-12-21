@@ -17,17 +17,14 @@
       "Bash(git checkout -- *)",
       "Bash(git stash drop *)",
       "Bash(git clean *)",
-      "Bash(git restore *)",
       "Edit(/.claude/hooks/**)",
       "Edit(/.claude/settings*.json)",
       "Edit(/scripts/check.sh)",
       "Bash(git -C * clean *)",
-      "Bash(git -C * restore *)",
       "Bash(git -C * checkout -- *)",
       "Bash(git -C * stash drop*)",
       "Bash(git -C * * --hard*)",
       "Bash(git -c * clean *)",
-      "Bash(git -c * restore *)",
       "Bash(git -c * checkout -- *)",
       "Bash(git -c * stash drop*)",
       "Bash(git -c * * --hard*)",
@@ -46,6 +43,11 @@
       "Bash(git -c * push * --force*)",
       "Bash(git -c * push * -f*)",
       "Bash(git -c * push * +*)"
+    ],
+    "ask": [
+      "Bash(git restore *)",
+      "Bash(git -C * restore *)",
+      "Bash(git -c * restore *)"
     ]
   },
   "hooks": {
