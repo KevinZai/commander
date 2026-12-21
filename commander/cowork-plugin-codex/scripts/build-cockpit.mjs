@@ -693,7 +693,7 @@ function hasTokenData(entry) {
   );
 }
 
-// Rough Sonnet 5.5-rate estimate ($/M): new input 2, cache-read 0.1, output 10.
+// Rough Sonnet 5.6-rate estimate ($/M): new input 2, cache-read 0.1, output 10.
 // cache_read is priced (a cache-heavy run costs real money) but is NOT folded
 // into the token headline, where cross-turn re-reads would inflate the count.
 function estimatedCostUsd(inputTokens, outputTokens, cacheReadTokens = 0) {

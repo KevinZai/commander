@@ -382,7 +382,7 @@ test('translate.js --agent --verbose emits TOML and decision log', () => {
     `---
 name: reviewer
 description: Reviews code.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 ---
 

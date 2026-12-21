@@ -209,7 +209,7 @@ const CLAUDE_TIER_PATTERNS = [
 
 /**
  * Map a Claude alias (`fable`, `opus`, `sonnet`, `haiku`) or full Claude id
- * (`claude-opus-5-5`, ...) to the Codex model id for the matching role.
+ * (`claude-opus-5-6`, ...) to the Codex model id for the matching role.
  * Unknown or empty input resolves to the default role.
  */
 export function resolveClaudeTier(aliasOrId) {
