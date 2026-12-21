@@ -22,6 +22,7 @@ const EXPECTED_IDS = [
   'gpt-6.1-terra',
   'gpt-6.2-astra',
   'gpt-6.2-sol',
+  'gpt-6.3-astra',
 ];
 
 test('models: registry lists the GPT-6 family plus legacy fallbacks with required fields', async () => {
@@ -32,10 +33,12 @@ test('models: registry lists the GPT-6 family plus legacy fallbacks with require
 
   for (const entry of CODEX_MODEL_REGISTRY) {
     assert.ok(['flagship', 'balanced', 'light'].includes(entry.tier), `${entry.id} tier`);
-    assert.ok(['6.2', '6.1', '6', '5.6'].includes(entry.family), `${entry.id} family`);
+    assert.ok(['6.3', '6.2', '6.1', '6', '5.6'].includes(entry.family), `${entry.id} family`);
     assert.ok(['current', 'legacy', 'retiring'].includes(entry.status), `${entry.id} status`);
-    // Every id passed the live probe (scripts/check-codex-models.js) on 2026-11-30.
-    assert.equal(entry.verified, '2026-11-30', `${entry.id} verified date`);
+    // Every id passed the live probe (scripts/check-codex-models.js) on 2026-11-30;
+    // gpt-6.3-astra passed it on codex 0.179.0 on 2026-12-21 (CC-2266).
+    const verified = entry.id === 'gpt-6.3-astra' ? '2026-12-21' : '2026-11-30';
+    assert.equal(entry.verified, verified, `${entry.id} verified date`);
     assert.ok(entry.fallback === null || typeof entry.fallback === 'string', `${entry.id} fallback`);
     assert.ok(Object.isFrozen(entry), `${entry.id} frozen`);
   }
@@ -53,7 +56,7 @@ test('models: retired ids are absent', async () => {
 test('models: current entries carry tier, family and role', async () => {
   const { getModelEntry } = await import(adapterUrl('models.js'));
   const expected = {
-    'gpt-6.2-astra': { tier: 'flagship', family: '6.2', role: 'deep' },
+    'gpt-6.3-astra': { tier: 'flagship', family: '6.3', role: 'deep' },
     'gpt-6.2-sol': { tier: 'balanced', family: '6.2', role: 'default' },
     'gpt-6-sol': { tier: 'balanced', family: '6', role: 'bounded' },
     'gpt-6-luna': { tier: 'light', family: '6', role: 'bulk' },
@@ -69,7 +72,7 @@ test('models: current entries carry tier, family and role', async () => {
 
 test('models: non-routing entries are marked legacy', async () => {
   const { getModelEntry } = await import(adapterUrl('models.js'));
-  for (const id of ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
+  for (const id of ['gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']) {
     assert.equal(getModelEntry(id).status, 'legacy', `${id} status`);
     assert.equal(getModelEntry(id).role, undefined, `${id} has no routing role`);
     assert.notEqual(getModelEntry(id).default, true, `${id} is not the default`);
@@ -85,7 +88,7 @@ test('models: getDefaultModel returns gpt-6.2-sol and exactly one entry is defau
 test('models: CODEX_ROUTING maps roles onto current registry ids', async () => {
   const { CODEX_ROUTING, getModelEntry } = await import(adapterUrl('models.js'));
   assert.deepEqual({ ...CODEX_ROUTING }, {
-    deep: 'gpt-6.2-astra',
+    deep: 'gpt-6.3-astra',
     default: 'gpt-6.2-sol',
     bounded: 'gpt-6-sol',
     bulk: 'gpt-6-luna',
@@ -101,8 +104,8 @@ test('models: CODEX_ROUTING maps roles onto current registry ids', async () => {
 test('models: resolveClaudeTier maps Claude aliases and ids to Codex roles', async () => {
   const { resolveClaudeTier } = await import(adapterUrl('models.js'));
 
-  assert.equal(resolveClaudeTier('fable'), 'gpt-6.2-astra');
-  assert.equal(resolveClaudeTier('claude-fable-5-2'), 'gpt-6.2-astra');
+  assert.equal(resolveClaudeTier('fable'), 'gpt-6.3-astra');
+  assert.equal(resolveClaudeTier('claude-fable-5-2'), 'gpt-6.3-astra');
   assert.equal(resolveClaudeTier('opus'), 'gpt-6.2-sol');
   assert.equal(resolveClaudeTier('claude-opus-5-5'), 'gpt-6.2-sol');
   assert.equal(resolveClaudeTier('sonnet'), 'gpt-6-sol');
@@ -131,6 +134,7 @@ test('models: getModelsByFamily filters correctly', async () => {
   );
   assert.deepEqual(getModelsByFamily('6.1').map((entry) => entry.id).sort(), ['gpt-6.1-sol', 'gpt-6.1-terra']);
   assert.deepEqual(getModelsByFamily('6.2').map((entry) => entry.id).sort(), ['gpt-6.2-astra', 'gpt-6.2-sol']);
+  assert.deepEqual(getModelsByFamily('6.3').map((entry) => entry.id), ['gpt-6.3-astra']);
   assert.deepEqual(
     getModelsByFamily('5.6').map((entry) => entry.id).sort(),
     ['gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra']
@@ -141,6 +145,10 @@ test('models: getModelsByFamily filters correctly', async () => {
 test('models: getFallbackChain walks fallback links until null, no cycles', async () => {
   const { CODEX_MODEL_REGISTRY, getFallbackChain, getModelEntry } = await import(adapterUrl('models.js'));
 
+  // 6.3 Astra falls back to 6.2 Astra first, then the existing 6.2 chain (CC-2266).
+  assert.deepEqual(getFallbackChain('gpt-6.3-astra'), [
+    'gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-sol', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna',
+  ]);
   assert.deepEqual(getFallbackChain('gpt-6.2-astra'), [
     'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-sol', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna',
   ]);
@@ -172,13 +180,14 @@ test('models: remapModel (translate.js) emits only registry ids and passes unkno
 
 // Plugin-source skills, rules and the plugin README route Codex work to the
 // registry's current targets; legacy ids appear only in the registry's own
-// fallback note. Codex review of PR #306, finding 3.
+// fallback note. Codex review of PR #306, finding 3; gpt-6.2-astra joined the
+// legacy set when deep routing moved to gpt-6.3-astra (CC-2266).
 test('plugin source routes Codex work to the registry deep and default ids', async () => {
   const fs = require('node:fs');
   const { CODEX_ROUTING } = await import(adapterUrl('models.js'));
   const PLUGIN = path.join(__dirname, '..', 'cowork-plugin');
   const ALLOWED = new Set([path.join('skills', 'ccc-codex', 'references', 'models.md')]);
-  const legacy = /\bgpt-6-astra\b|\bgpt-6\.1-sol\b|GPT-6 Astra|GPT-6\.1 Sol/;
+  const legacy = /\bgpt-6-astra\b|\bgpt-6\.1-sol\b|\bgpt-6\.2-astra\b|GPT-6 Astra|GPT-6\.1 Sol|GPT-6\.2 Astra/;
   const hits = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -192,6 +201,6 @@ test('plugin source routes Codex work to the registry deep and default ids', asy
   };
   walk(PLUGIN);
   assert.deepEqual(hits, [], `legacy Codex ids used as live routing:\n${hits.join('\n')}`);
-  assert.equal(CODEX_ROUTING.deep, 'gpt-6.2-astra');
+  assert.equal(CODEX_ROUTING.deep, 'gpt-6.3-astra');
   assert.equal(CODEX_ROUTING.default, 'gpt-6.2-sol');
 });

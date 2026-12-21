@@ -21,7 +21,7 @@ CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plug
 | Plugin workflows | `/commander:ccc-audit` · `/commander:ccc-deep-review` · `/commander:ccc-fleet-run` · `/commander:ccc-migrate` · `/commander:ccc-prompt-audit` · `/commander:ccc-release-audit` |
 | Plugin evals | `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases that use Bash or Write need `--allow-tools Write Bash` (cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray) |
 | New hook events | PermissionDenied · PreModelSwitch · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
-| Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.5) default · `sonnet` (Sonnet 5.5) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.2-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
+| Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.5) default · `sonnet` (Sonnet 5.5) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.3-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
 
 ### Plugin Installation
 
@@ -55,7 +55,7 @@ codex plugin add commander@commander-hub
 | `/ccc-ship` | Pre-flight → release → deploy → rollback |
 | `/ccc-xray` | Project health scorecard (runs `ccc-audit`) |
 | `/ccc-codex` | Codex CLI management from Claude |
-| `/ccc-orchestrate` | Fable/Opus goal file → Codex (`gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-luna`), Codex Cloud or a Sonnet subagent executes → orchestrator verifies |
+| `/ccc-orchestrate` | Fable/Opus goal file → Codex (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6-luna`), Codex Cloud or a Sonnet subagent executes → orchestrator verifies |
 | `/ccc-ultracode` | Explains `/effort ultracode` and launches a bundled workflow |
 | `/ccc-fleet` | Parallel agents in git worktrees — fan-out, pipeline, judge, debate |
 | `/ccc-console` | Inline console — Overview · Usage · Safety · Memory · History · Launch |

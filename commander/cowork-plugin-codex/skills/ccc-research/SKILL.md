@@ -53,7 +53,7 @@ Restate the question in one sentence, the depth (overview, detailed, exhaustive)
 
   ```bash
   codex review --uncommitted                                   # code changes in the working tree
-  codex exec --json -m gpt-6.2-astra --sandbox read-only "$(cat review-prompt.md)" < /dev/null   # a document or decision
+  codex exec --json -m gpt-6.3-astra --sandbox read-only "$(cat review-prompt.md)" < /dev/null   # a document or decision
   ```
 
   Reviewers never see each other's output. Report agreements, single-reviewer findings and contradictions separately.
