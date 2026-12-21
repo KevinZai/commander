@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions and lets Claude stop on the 3rd failed check in a row, with its try counter and log kept private (folder 700, files 600) and per project, keyed by the SHA-256 of the project's physical path (`tests/on-stop-hook.test.js` covers it); a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
+- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions and lets Claude stop on the 3rd failed check in a row, with only a fail counter, private to you and to this project, and it lets Claude stop on any unsafe or unknown state (the canonical hook shared across repos; `scripts/check.sh` runs `.claude/hooks/tests/stop-hook-test.sh`); a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
 - **Site dependencies.** Removed four unused packages from the site install. Checkout still uses the server-side Stripe SDK.
 
 ### Fixed

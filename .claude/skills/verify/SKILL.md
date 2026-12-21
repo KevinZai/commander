@@ -37,3 +37,10 @@ In that session run `/ccc` and the skill you changed: the menu opens as an AskUs
 
 ## The Codex mirror
 After a plugin-source change: `npm run build:codex`, then read `git diff commander/cowork-plugin-codex/`. The diff should be exactly the translation of your change.
+
+## The Stop hook
+`.claude/hooks/on-stop.sh` is the canonical hook shared by every repo; copy it byte for byte, never edit it here.
+- It runs only in a cloud session (`CLAUDE_CODE_REMOTE=true`). It reruns `scripts/check.sh`: a failure sends Claude back with the end of the output, and the 3rd failed check in a row lets Claude stop, then the count starts over. A pass resets the count.
+- Its only state is a fail counter in `${TMPDIR:-/tmp}/claude-stop-hook-<uid>/` (folder 700, file 600), keyed by the SHA-256 of the project's physical path, so it is private to you and to this project. No log is kept.
+- Anything unsafe or unknown (no project folder, no `scripts/check.sh`, no hasher, a state folder or counter it can't trust, a busy lock, a failed counter update) lets Claude stop with a one-line `systemMessage` saying why; it never sends Claude back without a working count.
+- `bash .claude/hooks/tests/stop-hook-test.sh .claude/hooks/on-stop.sh` runs its regression tests (`check.sh` runs them). `bash .claude/hooks/tests/stop-hook-mutation-test.sh .claude/hooks/on-stop.sh` checks that those tests catch deliberately broken hooks; it is slow and is for review, not for `check.sh`.
