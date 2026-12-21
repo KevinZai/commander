@@ -218,9 +218,9 @@ Update 2026-12-21 (CC-2266): the local 0.179.0 catalog (`~/.codex/models_cache.j
 
 | Id | Positioning | Notes |
 |---|---|---|
-| `gpt-6.3-astra` | Flagship, most capable | **catalog default in 0.179.0** (seen 2026-12-21); priority 1; default effort `medium`; adds a `persistent` effort level; 272K default context, up to 872K |
+| `gpt-6.3-astra` | Flagship, most capable | **catalog default since 0.177.3** (0.179.0 checked 2026-12-21); priority 1; default effort `medium`; adds a `persistent` effort level; 272K default context, up to 872K |
 | `gpt-6.2-astra` | Previous flagship | added 2026-11-17 (0.171.0 bundled catalog); 272K default context, up to 1M (872K in the 0.179.0 catalog); first fallback for `gpt-6.3-astra` since 2026-12-21 |
-| `gpt-6.2-sol` | Balanced: near-Astra at lower cost | catalog default from 0.171.0 until `gpt-6.3-astra` replaced it in 0.179.0; `codex debug models` priority 1 on 0.171.0, priority 3 on 0.179.0 |
+| `gpt-6.2-sol` | Balanced: near-Astra at lower cost | catalog default from 0.171.0 until `gpt-6.3-astra` replaced it in 0.177.3 (announced in 0.178.0 for eligible accounts); `codex debug models` priority 1 on 0.171.0, priority 3 on 0.179.0 |
 | `gpt-6-astra`, `gpt-6.1-sol` | Previous flagship and default | still served; fallback chain only |
 | `gpt-6.1-terra` | Fast, efficient: writing, visual understanding, computer use | added 0.165.0 (2026-10-27); upgrade target for `gpt-5.6-terra`; Commander does not route to it |
 | `gpt-6-sol` | Complex coding and agentic work | 2026-09-22; no longer among the public model cards, still served |

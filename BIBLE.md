@@ -2604,8 +2604,8 @@ Ultracode is its own toggle: `/effort ultracode on` makes Claude plan a verified
 **Cost note:** a workflow spawns many agents; a full-repo audit can cost ten to fifty times a single pass. Scope to a path first. The `cost-ceiling-enforcer.js` hook caps tool calls only when you set `CCC_COST_CEILING` (off by default). Check spend with `/ccc-usage`.
 
 **Cost optimization tips:**
-- Use Haiku for 90% of subagent work (3x savings, 90% of Sonnet capability)
-- Set `MAX_THINKING_TOKENS=10000` for routine work (saves ~60% thinking budget)
+- Use Haiku for simple subagent work such as search, classification and extraction
+- Lower `/effort` for routine work
 - Compact within 5 min of last message (cache still warm = cheaper re-read)
 - Add `.claudeignore` to exclude node_modules, .git, build artifacts (30-40% context savings)
 - Context at 70% = precision loss begins → plan handoff to fresh session

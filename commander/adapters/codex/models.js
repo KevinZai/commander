@@ -45,7 +45,7 @@
  * @property {'current'|'legacy'|'retiring'} status - Lifecycle status.
  *   Only `current` entries are routing targets; the rest are fallbacks or
  *   listed for completeness.
- * @property {boolean} [default] - True on Commander's default executor (Codex's own default is gpt-6.3-astra from 0.179.0).
+ * @property {boolean} [default] - True on Commander's default executor (Codex's own catalog default is gpt-6.3-astra).
  * @property {string} [retires] - ISO date the model leaves Codex.
  * @property {string} verified - ISO date this id was last confirmed to run
  *   on the local codex CLI (OAuth).
