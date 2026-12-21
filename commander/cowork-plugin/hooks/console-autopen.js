@@ -129,7 +129,7 @@ async function builderExists(path) {
 
 async function hasTelemetry(env) {
   // claimSession() creates the lane dir; only activity logs end the legacy fallback.
-  const base = activityStateDir(env);
+  const base = activityStateDir(env, ['savings.json', 'analytics/permission-gate.jsonl']);
   for (const relative of TELEMETRY_FILES) {
     try {
       const info = await stat(join(base, relative));

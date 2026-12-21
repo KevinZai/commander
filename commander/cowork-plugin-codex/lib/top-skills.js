@@ -25,7 +25,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { readableStateDir } from './lane-state.js';
+import { activityStateDir } from './lane-state.js';
 
 const MAX_JSONL_LINES = 5000; // Item 6 bounded-scan cap
 const TOP_SKILLS_CAP = 10;
@@ -34,7 +34,7 @@ const WINDOW_7D_MS = 7 * DAY_MS;
 const WINDOW_30D_MS = 30 * DAY_MS;
 
 function defaultBaseDir() {
-  return readableStateDir();
+  return activityStateDir();
 }
 
 function skillRunsFile(baseDir) {

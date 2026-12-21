@@ -53,7 +53,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { readableStateDir } from './lane-state.js';
+import { activityStateDir } from './lane-state.js';
 import { fileURLToPath } from 'node:url';
 
 import { buildDeckHtml } from './console-render.js';
@@ -66,7 +66,8 @@ const SAMPLE_MAX = 240;
 const SIGNATURE_MAX = 160;
 
 function defaultBaseDir() {
-  return readableStateDir();
+  // The gate log is this deck's own source, so a lane that has only denials still shows them.
+  return activityStateDir(undefined, ['analytics/permission-gate.jsonl']);
 }
 
 function toMs(value) {
