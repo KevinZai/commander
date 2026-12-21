@@ -45,7 +45,7 @@ A 3M-token repo is usually a 200K-token repo plus noise.
 
 Still too big — split on a natural boundary (module, chapter, date range), process each chunk in its own subagent, and have each return **conclusions only**, never raw content. Synthesize the returned findings in the lead context.
 
-Per the Opus 5.6 delegation rules: fan out only when chunks are genuinely independent, and keep spawn counts low. Three sequential passes beat thirty parallel agents returning file dumps.
+Fan out only when chunks are genuinely independent, and keep spawn counts low. Three sequential passes beat thirty parallel agents returning file dumps.
 
 ### 4. Hand execution to the Codex CLI
 

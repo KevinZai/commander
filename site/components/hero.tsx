@@ -7,7 +7,7 @@ const TERMINAL_LINES = [
   { prompt: ">", text: "/plugin marketplace add KevinZai/commander" },
   { prompt: "✓", text: "Marketplace added", color: "text-green-400" },
   { prompt: ">", text: "/plugin install commander" },
-  { prompt: "✓", text: "Installed: commander v8.0.0 · Opus 5.6", color: "text-green-400" },
+  { prompt: "✓", text: "Installed: commander · Opus 5.6", color: "text-green-400" },
   { prompt: " ", text: "94 skills · 23 agents · 28 hooks · 47 handlers · 2 bundled MCP + 19 opt-in", color: "text-zinc-500" },
   { prompt: "✓", text: "Ready. Try /ccc-ultracode to ship something.", color: "text-green-400" },
 ];

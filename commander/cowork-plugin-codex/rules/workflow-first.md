@@ -12,7 +12,7 @@ Ambient session rules for CC Commander. The lead session is a thin control plane
 | Work that should run on a separate budget or a GPT-6 executor | Codex: `codex exec --json` through `/ccc-orchestrate` or `/ccc-codex` |
 | Recurring or unattended work | `/loop` locally, cloud scheduled tasks (formerly Routines) via `/schedule`, `/goal` for a verifiable stop condition (gate in fable-method Pillar 3) |
 
-- Opus 5.6 delegates readily. Delegate only large, independent, parallelizable work and keep spawn counts low; spawn overhead is real.
+- Delegate only large, independent, parallelizable work and keep spawn counts low; spawn overhead is real.
 - Delegation is a judgment call, never a mandate. One agent loading the right skill often beats a fixed team of specialist roles; split work by the context each part needs, not by an org chart (`docs/PROMPT-STANDARD.md` section 0).
 - Prefer `pipeline()` over barriers in workflow scripts so no stage idles waiting on the slowest sibling.
 - After you delegate a search, do not also run it yourself. Wait for the result.

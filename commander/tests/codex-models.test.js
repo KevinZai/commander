@@ -36,7 +36,7 @@ test('models: registry lists the GPT-6 family plus legacy fallbacks with require
     assert.ok(['6.3', '6.2', '6.1', '6', '5.6'].includes(entry.family), `${entry.id} family`);
     assert.ok(['current', 'legacy', 'retiring'].includes(entry.status), `${entry.id} status`);
     // Every id passed the live probe (scripts/check-codex-models.js) on 2026-11-30;
-    // gpt-6.3-astra passed it on codex 0.179.0 on 2026-12-21 (CC-2266).
+    // gpt-6.3-astra passed a `codex exec` probe on codex 0.179.0 on 2026-12-21 (CC-2266).
     const verified = entry.id === 'gpt-6.3-astra' ? '2026-12-21' : '2026-11-30';
     assert.equal(entry.verified, verified, `${entry.id} verified date`);
     assert.ok(entry.fallback === null || typeof entry.fallback === 'string', `${entry.id} fallback`);

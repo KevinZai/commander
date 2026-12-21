@@ -15,8 +15,9 @@ Facts (model ids, hook events, frontmatter keys) come from
 ## 0. Get out of the model's way (unhobbling, Dec 2026)
 
 Source: Anthropic, "Unhobbling agent harnesses" (claude.dev/blog/unhobbling-agent-harnesses, 2026-12-08).
-Structure that helped older models now over-constrains Opus 5.6, Sonnet 5.6
-and Fable 5.2: it raises cost with no accuracy gain. Every rule below applies
+Structure that helped older models now over-constrains current ones: it
+raises cost with no accuracy gain (the post's cost test ran on Opus 5.5; Commander
+applies the rules to Opus 5.6 and Sonnet 5.6 without its own test). Every rule below applies
 before the shape rules in sections 1 to 4, and wins where they conflict.
 
 1. **Goal, reason, done.** Give the goal, why it matters, and the completion

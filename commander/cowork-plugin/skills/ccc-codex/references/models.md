@@ -7,7 +7,7 @@ Source of truth: `docs/reference/platform-facts-2026-10.md` §3.1 in the Command
 | Model id | Role in Commander | Notes |
 |---|---|---|
 | `gpt-6.3-astra` | Deep work, review, verification | Most capable; costliest; default effort `medium` |
-| `gpt-6.2-sol` | Default executor | Codex catalog default since 0.171.0; default effort `low` |
+| `gpt-6.2-sol` | Default executor | Commander's default executor; Codex's own default from 0.171.0 until `gpt-6.3-astra` took over in 0.179.0; default effort `low` |
 | `gpt-6-sol` | Bounded implementation | Complex coding at lower cost |
 | `gpt-6-luna` | Mechanical, high-volume edits | Fastest; effort up to `max`, not `ultra` |
 

@@ -522,7 +522,9 @@ response = client.messages.create(
 )
 
 import json
-data = json.loads(response.content[0].text)
+if response.stop_reason != "end_turn":
+    raise RuntimeError(f"No usable JSON: {response.stop_reason}")
+data = json.loads(next(b.text for b in response.content if b.type == "text"))
 ```
 
 ### Strict Tool Use

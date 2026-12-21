@@ -53,7 +53,7 @@ Control when Claude uses tools:
 | `{"type": "tool", "name": "..."}` | Claude must use the specified tool            |
 | `{"type": "none"}`                | Claude cannot use tools                       |
 
-`any` and `tool` return a 400 error on Opus 5.6, Sonnet 5.6 and the Fable models (platform release notes, 2026-09-22 and 2026-09-28). On those models use `auto` with strict tool use (`"strict": true` on the tool definition) and say in the prompt when to call the tool.
+`any` and `tool` return a 400 error on Opus 5.6, Sonnet 5.6 and the Fable models (Opus 5.6 and Sonnet 5.6 migration guides, 2026-12-21). On those models use `auto` with strict tool use (`"strict": true` on the tool definition) and say in the prompt when to call the tool.
 
 Any `tool_choice` value can also include `"disable_parallel_tool_use": true` to force Claude to use at most one tool per response. By default, Claude may request multiple tool calls in a single response.
 

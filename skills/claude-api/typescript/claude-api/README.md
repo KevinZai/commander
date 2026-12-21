@@ -244,7 +244,7 @@ async function chat(userMessage: string): Promise<string> {
   const response = await client.beta.messages.create({
     betas: ["compact-2026-01-12"],
     model: "claude-opus-5-6",
-    max_tokens: 4096,
+    max_tokens: 16000, // a low limit can cut the compaction summary off; use 64000 at xhigh or max effort
     messages,
     context_management: {
       edits: [{ type: "compact_20260112" }],

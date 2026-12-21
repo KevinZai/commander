@@ -400,7 +400,7 @@ Session saved — run /codex again to continue this conversation.
 | Role | Model id |
 |---|---|
 | Deep reasoning, review, verification | `gpt-6.3-astra` |
-| Default executor (Codex catalog default) | `gpt-6.2-sol` |
+| Default executor | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical, high-volume | `gpt-6-luna` |
 
