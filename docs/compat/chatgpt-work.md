@@ -146,7 +146,7 @@ Verified as of 2026-07-10:
 |---------|-------------|--------------|
 | **Claude Cowork / Code Desktop** | Customize → Plugins → Add → Add marketplace → `KevinZai/commander` → add `commander` | Full plugin: 94 skills, 23 agents, 24 hooks × 43 handlers, 2 bundled MCPs |
 | **Claude Code CLI** | `/plugin marketplace add KevinZai/commander` → `/plugin install commander` | Same as Desktop |
-| **Codex CLI** | `codex plugin marketplace add KevinZai/commander` then `codex plugin add commander@commander-hub`, or cherry-pick skills into `~/.agents/skills/` | 94 skills, 22 TOML agents, hooks on the 12 Codex events, 2 MCPs, AGENTS.md |
+| **Codex CLI** | `codex plugin marketplace add KevinZai/commander` then `codex plugin add commander@commander-hub`, or cherry-pick skills into `~/.agents/skills/` | 94 skills, 22 TOML agents, hooks on nine of the 14 Codex events, 2 MCPs, AGENTS.md |
 | **ChatGPT Work / Codex desktop app** | Same local marketplace (restart the desktop app after `marketplace add`), or — once **G3** clears — install "commander" from the universal plugin directory | Plugin skills + connectors surfaced inside ChatGPT Work |
 | **ChatGPT Work custom connector (workspace)** | **G2 code complete** (pending deploy + issuer config) — once deployed: Developer mode → Settings → Plugins → ＋ → enter `https://mcp.commanderplugin.com/mcp` | 18 `commander_*` tools (skill catalog, plan composer, diagnostics) inside ChatGPT Work |
 

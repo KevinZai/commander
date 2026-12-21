@@ -4,7 +4,7 @@ description: "Commander registers 24 Claude Code lifecycle hook events with 43 h
 ---
 
 <Note>
-  **Introduced in v8.0.0.** Seven events Claude Code added since August were wired: `PermissionDenied`, `PreModelSwitch`, `PostModelSwitch`, `TeammateIdle`, `CwdChanged`, `DirectoryAdded` and `FileChanged`. The registry grew from 23 events to **30 events**. Later releases removed six registrations that had nothing to do, `PreModelSwitch` among them.
+  **Introduced in v8.0.0.** Seven events Claude Code added since August were wired: `PermissionDenied`, `PreModelSwitch`, `PostModelSwitch`, `TeammateIdle`, `CwdChanged`, `DirectoryAdded` and `FileChanged`. The registry grew from 23 events to **30 events**. Later releases removed six registrations, `PreModelSwitch` among them, whose output was discarded or whose files nothing read.
 </Note>
 
 ## Full hook registry (current)

@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 // hook-event-map.json).
 //
 // Handler fields Codex understands: type (command | mcp_tool), command,
-// commandWindows, timeout, async (background hooks in the current docs;
-// Commander still strips it, see hook-event-map.json schema_compat), matcher,
+// commandWindows, timeout, async (background hooks; Commander keeps
+// it, and Codex runs it from CODEX_ASYNC_HOOKS_MIN_VERSION on), matcher,
 // statusMessage, additionalContextLimit, server/tool/input. Codex has no
 // args, onFailure, if or once.
 export const CODEX_HOOK_EVENTS_VERIFIED_20261130 = Object.freeze([
