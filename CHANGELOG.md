@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Changed
+- **Four hook registrations removed (CC-2241).** The plugin no longer registers PreCompact, PostCompact, InstructionsLoaded or PreModelSwitch, so it now has 24 hook events and 43 handlers (was 28 and 47). The PostCompact and InstructionsLoaded handlers printed nothing and did nothing; the message after a compaction and the stale-CLAUDE.md nudge still come from SessionStart. The PreCompact handler wrote `handoff-<session>.json`, which nothing in Commander read; that file is no longer written, and copies already on disk are left alone. The PreModelSwitch logger could block `/model` when it timed out; completed switches are still logged on PostModelSwitch, but a switch that is requested and then refused no longer is.
+- **Background hooks stay in the background on Codex (CC-2242).** The Codex mirror keeps `"async": true` on the eight handlers that have it, instead of running them synchronously. Codex 0.148.0 is the first release that runs such handlers; on 0.147.0 and older they are skipped with a startup warning, so activity logging, the update nudge, console auto-open and the PR link need 0.148.0 or later. Codex cancels a background handler that is still running when the session ends. No guard is among the eight.
 - **Site dependencies.** Removed four unused packages from the site install. Checkout still uses the server-side Stripe SDK.
 
 ### Fixed

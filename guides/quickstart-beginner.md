@@ -19,7 +19,7 @@ CC Commander is a configuration toolkit that makes Claude Code dramatically more
 - **70+ commands** — slash commands for common workflows (`/plan`, `/verify`, `/tdd`)
 - **9 workflow modes** — switch Claude's behavior to match your task (design, SaaS, marketing, etc.)
 - **36+ prompt templates** — battle-tested starting points for common tasks
-- **30 lifecycle hooks (49 handlers)** — automatic behaviors (secret guards, tool-call budget, context monitoring, session saves)
+- **24 lifecycle hooks (43 handlers)** — automatic behaviors (secret guards, tool-call budget, context monitoring, session saves)
 
 Without CC Commander, Claude Code is a general-purpose assistant. With CC Commander, it becomes a structured development environment with best practices baked in.
 
@@ -375,7 +375,7 @@ New to AI-assisted development? Here are the key terms you will encounter:
 | **MCP (Model Context Protocol)** | A standard for connecting Claude Code to external tools and data sources. MCP servers provide capabilities like GitHub access, database queries, or browser automation. |
 | **MCP Server** | A service that implements MCP to give Claude Code a specific capability. Example: `github` MCP lets Claude read/write GitHub repos. |
 | **Subagent** | A separate Claude Code instance spawned to handle a specific subtask. Subagents run in parallel and report back. Used for large features. |
-| **Context Compaction** | When the context window fills up, Claude Code automatically summarizes older content to make room. CC Commander's pre-compact hook saves state before this happens. |
+| **Context Compaction** | When the context window fills up, Claude Code automatically summarizes older content to make room. CC Commander re-orients the session afterwards; run `/ccc-handoff` first to keep a full record. |
 | **Conventional Commits** | A commit message format: `type: description` (e.g., `feat: add login page`, `fix: resolve null pointer`). CC Commander enforces this standard. |
 | **TDD (Test-Driven Development)** | Writing tests before implementation. CC Commander's `/tdd` command follows the red-green-refactor cycle. |
 | **DAG (Directed Acyclic Graph)** | A workflow where tasks have dependencies but no circular references. Used by task-commander to parallelize work. |

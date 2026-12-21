@@ -80,7 +80,7 @@ Verified 2026-07-22 against primary Codex docs (learn.chatgpt.com/docs/hooks).
 | Slash commands | first-class | deprecated → use skills | skip — already skills ✅ |
 | Hooks — supported (12) | `SessionStart`, `SubagentStart`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `UserPromptSubmit`, `SubagentStop`, `Stop`, `SessionEnd` (3 s cap) + Codex-only `Interrupt` | same (verified 2026-10-13) | hooks-detector.js + translate.js ✅ |
 | Hooks — Claude-only, dropped | `Notification`, `PostToolUseFailure`, `PostToolBatch`, `StopFailure`, `Elicitation`, `ElicitationResult`, `TaskCreated`, `TaskCompleted`, `ConfigChange`, `UserPromptExpansion`, `InstructionsLoaded`, `Setup`, `PermissionDenied`, `PreModelSwitch`, `PostModelSwitch`, `TeammateIdle`, `CwdChanged`, `DirectoryAdded`, `FileChanged` | ❌ no equivalent | drop on translate ❌ |
-| Hook `"async": true` | ✅ supported | parsed but **skipped** — "asynchronous command hooks aren't supported yet" | stripped on translate; handler still runs, synchronously, with a clamped timeout ⚠️ |
+| Hook `"async": true` | ✅ supported | ✅ from 0.148.0, in the background (at most 8 at once per session; cancelled when the session ends; `SessionEnd` always runs synchronously). 0.147.0 and older skip the handler with a startup warning | kept ✅ |
 | Env vars in hook commands | `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` | native `PLUGIN_ROOT` / `PLUGIN_DATA`, plus `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` as documented compatibility aliases | kept verbatim — no rewrite ✅ |
 | Sub-agent personas | `agents/*.md` (YAML) | `agents/*.toml` (TOML) | translate.js (md→toml) ⚠️ |
 | MCP servers | `.mcp.json` | `[mcp_servers.<name>]` in config.toml or `.mcp.json` | translate.js (json→toml) ✅ |
@@ -128,7 +128,7 @@ The translator uses this detector before writing hooks. If `hook-event-map.json`
 
 No version threshold is documented for hook-event support, so `supportedEventsForVersion()` returns the verified set unconditionally regardless of the detected Codex CLI version.
 
-Hook commands are deep-cloned during translation. `${CLAUDE_PLUGIN_ROOT}` is kept verbatim (see the "Correction" note above). The one real transform is stripping `"async": true` — Codex parses it but silently skips the handler ("asynchronous command hooks aren't supported yet"), so translation removes the flag and clamps the timeout so the handler still runs, now synchronously.
+Hook commands are deep-cloned during translation. `${CLAUDE_PLUGIN_ROOT}` is kept verbatim (see the "Correction" note above). `"async": true` is kept: Codex 0.148.0 (`CODEX_ASYNC_HOOKS_MIN_VERSION`) is the first release that runs those handlers in the background, and it is the minimum for them. Older releases skip them with a startup warning. The mirror is built once for every Codex version, so nothing is gated on the installed one.
 
 **Hook trust gate:** installing or enabling this plugin does not automatically trust its hooks. Codex skips plugin-bundled hooks until the user reviews and trusts the current hook definition — there is no adapter-side workaround; this is a one-time manual step on the Codex side after install. Onboarding steps and the shared hook contract: [docs/reference/dual-host-hooks.md](../../../docs/reference/dual-host-hooks.md).
 

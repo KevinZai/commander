@@ -54,7 +54,6 @@ describe('hooks.json v8 registrations', () => {
 
   const expected = {
     PermissionDenied: 'permission-denied-logger.js',
-    PreModelSwitch: 'model-switch-logger.js',
     PostModelSwitch: 'model-switch-logger.js',
     TeammateIdle: 'fleet-telemetry.js',
     CwdChanged: 'session-state-sync.js',
@@ -134,6 +133,12 @@ describe('hooks.json v8 registrations', () => {
     }
   });
 
+  it('events whose handler had no effect, or could block /model, stay unregistered (CC-2241)', () => {
+    for (const event of ['PreCompact', 'PostCompact', 'InstructionsLoaded', 'PreModelSwitch']) {
+      assert.ok(!(event in cfg.hooks), event);
+    }
+  });
+
   it('new v8 handlers time out within 6 s; SessionEnd handlers within the Codex 3 s cap', () => {
     for (const event of Object.keys(expected)) {
       for (const g of cfg.hooks[event]) for (const h of g.hooks) assert.ok(h.timeout <= 6, event);
@@ -142,7 +147,7 @@ describe('hooks.json v8 registrations', () => {
   });
 
   it('slow synchronous lifecycle handlers carry a statusMessage', () => {
-    for (const event of ['SessionStart', 'SessionEnd', 'PreCompact', 'PostCompact']) {
+    for (const event of ['SessionStart', 'SessionEnd']) {
       const sync = cfg.hooks[event].flatMap((g) => g.hooks).filter((h) => !h.async && h.timeout >= 3);
       const withStatus = sync.filter((h) => typeof h.statusMessage === 'string' && h.statusMessage);
       assert.ok(withStatus.length >= 1, `${event} needs a statusMessage on its slow handler`);
@@ -210,7 +215,7 @@ describe('permission-denied-logger.js (PermissionDenied)', () => {
   });
 });
 
-describe('model-switch-logger.js (PreModelSwitch / PostModelSwitch)', () => {
+describe('model-switch-logger.js (PostModelSwitch)', () => {
   const base = {
     session_id: 's1',
     from_model: 'claude-sonnet-5-5',
@@ -218,21 +223,6 @@ describe('model-switch-logger.js (PreModelSwitch / PostModelSwitch)', () => {
     requested_model: 'opus',
     source: 'command',
   };
-
-  it('PreModelSwitch: logs the switch and never decides (switch stays allowed)', () => {
-    const home = tempDir('ccc-v8-pre-');
-    const r = runHook('model-switch-logger.js', { ...base, hook_event_name: 'PreModelSwitch' }, { home });
-    assert.equal(r.status, 0, r.stderr);
-    const out = JSON.parse(r.stdout);
-    assert.equal(out.continue, true);
-    assert.ok(!('hookSpecificOutput' in out), 'no permissionDecision');
-    assert.ok(!('decision' in out), 'no top-level block');
-    const rows = readJsonl(path.join(home, '.claude', 'commander', 'model-switches.jsonl'));
-    assert.deepEqual(
-      { event: rows[0].event, from: rows[0].from, to: rows[0].to, requested: rows[0].requested, source: rows[0].source },
-      { event: 'PreModelSwitch', from: 'claude-sonnet-5-5', to: 'claude-opus-5-5', requested: 'opus', source: 'command' }
-    );
-  });
 
   it('PostModelSwitch: logs and emits one line of routing-tier additionalContext', () => {
     const home = tempDir('ccc-v8-post-');
@@ -409,15 +399,6 @@ describe('handlers on events that discard systemMessage (CC-2226)', () => {
     }, { home });
     assert.equal(r.status, 0, r.stderr);
     assert.ok(!fs.existsSync(path.join(home, '.claude', 'commander', 'analytics', 'config-changes.jsonl')));
-  });
-
-  it('pre-compact writes its handoff snapshot and prints silent JSON', () => {
-    const home = tempDir('ccc-v8-precompact-');
-    const r = runHook('pre-compact.js', { session_id: 'pc1', hook_event_name: 'PreCompact', trigger: 'auto' }, { home });
-    assert.equal(r.status, 0, r.stderr);
-    assert.ok(!('systemMessage' in lastJson(r.stdout)), 'PreCompact discards systemMessage');
-    const files = fs.readdirSync(path.join(home, '.claude', 'commander')).filter((f) => f.startsWith('handoff-'));
-    assert.equal(files.length, 1, 'handoff snapshot written');
   });
 
   it('SessionEnd handlers finish well inside the 1.5 s budget plugin timeouts cannot raise', () => {

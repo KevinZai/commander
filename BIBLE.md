@@ -5,7 +5,7 @@
 > **Which document?** **BIBLE.md = learning guide (you are here).** CHEATSHEET.md = daily reference (quick lookup). SKILLS-INDEX.md = skill discovery (search by keyword/category).
 
 > **The competitive moat:** Claude Code has 500+ skills and 50+ plugins. Every beginner hits the same wall — **info paralysis**. CC Commander is the first guided PM layer that reads your project state, picks ONE next step, and names the exact tool to use (including competitor plugins when they're the right call). Every other plugin is a slice. CC Commander is the map.
-> **Latest: v8.2.1** is a fix release: the CLI no longer crashes in narrow terminals, recovers from a damaged `history.json`, can cancel a running build, keeps streamed output, session IDs and costs intact, and follows the selected profile for skills, sessions and Mission Control; the skill browser pages through every skill, deep review covers uncommitted changes, and the VS Code extension prompts for a literal task and lists every shipped agent. v8.2.0 asked before it ran a skill (new default routing mode `ask`: it scores your prompt, names the skill it would use and why, and waits for a yes), rewrote Commander's prompts to get out of the model's way (goal, reason and done criteria instead of step-by-step scripts; one completion check; delegation left to judgment), added `/ccc-beginner`, and hardened the CLI spend gate, the signed task queue and the hosted server. v8.1.9 shipped the safe installer to people installing from the latest tag, ran CCC skills on every turn and every fleet worker, and made the secret guard and config protection fail closed. v8.1.6 added `ccc hold set|clear|show`, the one writer of the lane's `fleet-hold.json`, and fixes `pr-wait` (time limit, hand-back when no AI reviewer arrives), the Codex mirror's executable bits and the Superfleet status line's time-zone parsing. The 8.1.5 release made the permission gate deny every force-push and remote-delete form, folds the context-warning hook into `context-guard` (47 handlers), fixes several hook, telemetry and session bugs, shows each lane's 7-day usage window next to the 5-hour one in the Superfleet status line and in `ccc checkin` (a new `usage` block), and adds nine on-demand PR-workflow skills adapted from t3dotgg/tstack (`/ccc-full-send`, `/ccc-babysit-pr`, `/ccc-council` and six more; now 29 model-visible, 65 on demand) with CCC's safety rules: no force-push, draft PRs and the full local suite before every push. v8.1.4 loaded most skills on demand, turned telemetry and outbound lookups off by default, closed the status-line injection hole, added saved auto-routing modes with an offline routing eval, and added a one-channel `/ccc-broadcast` option. v8.1.3 made CCC lane-aware: `ccc checkin --json` for the Fleet dispatch gate, per-lane state in `<config dir>/commander`, a green `ccc doctor` hook chain and a Superfleet status-line segment. The release before it fixed the status line: it reads the CCC version from the installed plugin and shows the lane from `CLAUDE_CONFIG_DIR`. The previous fix release brought a secret scan that cannot be silently disabled, session state keyed on the real session id, skill pickers that fit the tool schema, correct installer config dir and Sonnet 5.5 cost pricing. v8.1.0 added MCP catalog annotations and reliable cloud test startup. The October 2026 revamp remains included: `/ccc-codex` manages the Codex CLI from Claude, the Commander HUD mod draws a status band above the prompt, six plugin workflows ship as `/commander:<name>`, eight plugin evals guard the core skills, seven new hook events are wired (28 events, 47 handlers), and every model reference moved to the Claude 5.5 generation and the GPT-6 family. See [What's New in v8](#whats-new-in-v8). Earlier releases are in [CHANGELOG.md](CHANGELOG.md).
+> **Latest: v8.2.1** is a fix release: the CLI no longer crashes in narrow terminals, recovers from a damaged `history.json`, can cancel a running build, keeps streamed output, session IDs and costs intact, and follows the selected profile for skills, sessions and Mission Control; the skill browser pages through every skill, deep review covers uncommitted changes, and the VS Code extension prompts for a literal task and lists every shipped agent. v8.2.0 asked before it ran a skill (new default routing mode `ask`: it scores your prompt, names the skill it would use and why, and waits for a yes), rewrote Commander's prompts to get out of the model's way (goal, reason and done criteria instead of step-by-step scripts; one completion check; delegation left to judgment), added `/ccc-beginner`, and hardened the CLI spend gate, the signed task queue and the hosted server. v8.1.9 shipped the safe installer to people installing from the latest tag, ran CCC skills on every turn and every fleet worker, and made the secret guard and config protection fail closed. v8.1.6 added `ccc hold set|clear|show`, the one writer of the lane's `fleet-hold.json`, and fixes `pr-wait` (time limit, hand-back when no AI reviewer arrives), the Codex mirror's executable bits and the Superfleet status line's time-zone parsing. The 8.1.5 release made the permission gate deny every force-push and remote-delete form, folds the context-warning hook into `context-guard`, fixes several hook, telemetry and session bugs, shows each lane's 7-day usage window next to the 5-hour one in the Superfleet status line and in `ccc checkin` (a new `usage` block), and adds nine on-demand PR-workflow skills adapted from t3dotgg/tstack (`/ccc-full-send`, `/ccc-babysit-pr`, `/ccc-council` and six more; now 29 model-visible, 65 on demand) with CCC's safety rules: no force-push, draft PRs and the full local suite before every push. v8.1.4 loaded most skills on demand, turned telemetry and outbound lookups off by default, closed the status-line injection hole, added saved auto-routing modes with an offline routing eval, and added a one-channel `/ccc-broadcast` option. v8.1.3 made CCC lane-aware: `ccc checkin --json` for the Fleet dispatch gate, per-lane state in `<config dir>/commander`, a green `ccc doctor` hook chain and a Superfleet status-line segment. The release before it fixed the status line: it reads the CCC version from the installed plugin and shows the lane from `CLAUDE_CONFIG_DIR`. The previous fix release brought a secret scan that cannot be silently disabled, session state keyed on the real session id, skill pickers that fit the tool schema, correct installer config dir and Sonnet 5.5 cost pricing. v8.1.0 added MCP catalog annotations and reliable cloud test startup. The October 2026 revamp remains included: `/ccc-codex` manages the Codex CLI from Claude, the Commander HUD mod draws a status band above the prompt, six plugin workflows ship as `/commander:<name>`, eight plugin evals guard the core skills, six of the hook events added since August are wired (24 events, 43 handlers), and every model reference moved to the Claude 5.5 generation and the GPT-6 family. See [What's New in v8](#whats-new-in-v8). Earlier releases are in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -48,17 +48,17 @@ A run pre-approves only read-only tools. The build, codex, doctor, plan-contract
 
 ### New hook events
 
-28 lifecycle hooks, 47 handlers. New in v8:
+24 lifecycle hooks, 43 handlers. New in v8:
 
 | Event | Handler | What it does |
 |---|---|---|
 | `PermissionDenied` | `permission-denied-logger` | Auto-mode denials reach `/ccc-safety` |
-| `PreModelSwitch` / `PostModelSwitch` | `model-switch-logger` | Routing telemetry and a tier reminder |
+| `PostModelSwitch` | `model-switch-logger` | Routing telemetry and a tier reminder |
 | `TeammateIdle` | `fleet-telemetry` | Fleet telemetry |
 | `CwdChanged` / `DirectoryAdded` | `session-state-sync` | Session state follows the working directory |
 | `FileChanged` | `stale-claude-md-nudge` | Stale-instructions nudge when `CLAUDE.md` changes (watch list seeded at SessionStart) |
 
-`WorktreeCreate` and `WorktreeRemove` are deliberately not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 11 of Codex's 14 events (Interrupt, PreModelRequest and PostModelRequest have no Claude source).
+`WorktreeCreate` and `WorktreeRemove` are deliberately not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 9 of Codex's 14 events (Commander registers no PreCompact or PostCompact handler; Interrupt, PreModelRequest and PostModelRequest have no Claude source).
 
 ### Routing
 
@@ -507,7 +507,7 @@ Every pass — explicit invocation and ambient tick alike — runs **three PM le
 
 **Plus 23 specialist agents** (architect, security-auditor, performance-engineer, content-strategist, data-analyst, designer, product-manager, technical-writer, devops-engineer, qa-engineer, reviewer, builder, researcher, debugger, fleet-worker, verifier, typescript-reviewer, python-reviewer, go-reviewer, rust-reviewer, java-reviewer, kotlin-reviewer, csharp-reviewer) — each with a persona voice layer in `commander/cowork-plugin/rules/personas/`.
 
-**Plus 2 credential-free bundled MCPs** (context7, sequential-thinking) — 19 more opt-in via `/ccc-connect` (Tavily, Firecrawl, Exa, GitHub, Figma, Playwright, Notion, Zapier, Supabase, Slack, GDrive, and more) + 28 lifecycle hooks × 47 handlers (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, PermissionDenied, PreModelSwitch, Stop, PreCompact, SubagentStop, TeammateIdle, FileChanged, SessionEnd, and more). Plus the Commander HUD mod, 6 plugin workflows (`/commander:<name>`) and 13 plugin evals.
+**Plus 2 credential-free bundled MCPs** (context7, sequential-thinking) — 19 more opt-in via `/ccc-connect` (Tavily, Firecrawl, Exa, GitHub, Figma, Playwright, Notion, Zapier, Supabase, Slack, GDrive, and more) + 24 lifecycle hooks × 43 handlers (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, PermissionDenied, PostModelSwitch, Stop, SubagentStop, TeammateIdle, FileChanged, SessionEnd, and more). Plus the Commander HUD mod, 6 plugin workflows (`/commander:<name>`) and 13 plugin evals.
 
 ---
 
@@ -2735,7 +2735,7 @@ You don't configure sub-agents. You don't pick them. The skills route automatica
 ---
 ## CC Commander
 
-> *v8.2.1* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 94 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`; or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
+> *v8.2.1* — **Primary surface: Claude Code Desktop (aka Cowork Desktop).** 94 plugin skills, 23 specialist sub-agents, 2 bundled MCPs (19 opt-in), 24 lifecycle hooks (43 handlers), the Commander HUD mod, 6 plugin workflows and 13 plugin evals. Click-first via AskUserQuestion. A CLI also exists for power users. Install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`; or in one step from the CLI with `/plugin install commander --marketplace KevinZai/commander`.
 >
 > Cowork Desktop and Claude Code Desktop are the same app, two UI modes. Skills, agents and hooks load in both. The HUD mod runs in Claude Code only. The two bundled MCP servers are commands started on the machine that hosts the session, so a Cowork session that runs off your device does not load them.
 
@@ -2751,7 +2751,7 @@ Claude Code session
   +-- /ccc-build, /ccc-review, ...    (94 plugin skills)
   +-- 23 specialist sub-agents        (architect, reviewer, debugger, typescript-reviewer, go-reviewer, rust-reviewer, ...)
   +-- 2 bundled MCP servers (context7 + sequential-thinking)           (pre-wired: GitHub, Linear, Tavily, ...)
-  +-- 28 lifecycle hooks               (SessionStart, Stop, PreToolUse, ...)
+  +-- 24 lifecycle hooks               (SessionStart, Stop, PreToolUse, ...)
   +-- Commander HUD mod               (band above the prompt, /ccc-hud)
   +-- 6 plugin workflows              (/commander:ccc-audit, ...)
   +-- AskUserQuestion chip picker     (click-first — no menu traversal)
@@ -2794,7 +2794,7 @@ ccc --repair
 | **Stats dashboard** | Sparklines, activity heatmap, streak tracking |
 | **Progressive disclosure** | Guided → Assisted (5 sessions) → Power (20 sessions) |
 | **Rich footer bar** | 12-segment status line with color-coded limits |
-| **Desktop-first** | 94 plugin skills, 23 agents, 2 bundled MCPs (19 opt-in), 28 lifecycle hooks (47 handlers) — install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`, in the Claude desktop app, claude.ai or Cowork |
+| **Desktop-first** | 94 plugin skills, 23 agents, 2 bundled MCPs (19 opt-in), 24 lifecycle hooks (43 handlers) — install via Customize → Plugins → Add → Add marketplace → `KevinZai/commander`, then add `commander`, in the Claude desktop app, claude.ai or Cowork |
 | **AskUserQuestion chips** | Click-first UX — no menu traversal, no typing commands |
 | **Proactive intelligence** | After every action, suggests 3-4 contextual next steps |
 
@@ -3116,7 +3116,7 @@ CC Commander is designed to take advantage of the latest Claude Code features au
 | **500K character output** | Knowledge pipeline ingests full session transcripts in one pass — no chunking needed. |
 | **Pause mid-agent** | Confidence-gate hook emits PAUSE (not ABORT) when confidence drops. User can redirect, then resume. Works in YOLO and overnight modes. |
 | **Auto-mode boundaries** | Dispatcher defaults to `--permission-mode auto` for unattended runs. The background safety classifier blocks scope escalation without needing `--dangerously-skip-permissions`. |
-| **Plugin lifecycle hooks** | 28 lifecycle hooks (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop, Notification) — loaded automatically when the plugin is installed. |
+| **Plugin lifecycle hooks** | 24 lifecycle hooks (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop, Notification) — loaded automatically when the plugin is installed. |
 
 > These features require Claude Code v2.189+. Run `claude --version` to check.
 

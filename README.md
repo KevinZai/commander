@@ -12,7 +12,7 @@ A guided AI project manager for Claude Code. `/ccc` reads your project, recommen
 |---|---|
 | Plugin skills (`/ccc-*`) | 94: 29 model-visible, 65 on demand |
 | Specialist agents | 23 |
-| Lifecycle hooks | 28 hook events, 47 handlers |
+| Lifecycle hooks | 24 hook events, 43 handlers |
 | Bundled MCP servers | 2 bundled MCP (`context7`, `sequential-thinking`), +19 opt-in via `/ccc-connect` |
 | Plugin workflows / evals | 6 / 8 |
 | Ecosystem catalog | 568 skills across 11 CCC domains |

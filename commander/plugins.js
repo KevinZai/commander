@@ -57,7 +57,7 @@ var KNOWN_PACKAGES = {
     author: 'Community',
     repo: 'github.com/example/ecc',
     stars: '100K',
-    description: '28 lifecycle hooks, developer profiles, agent definitions',
+    description: '24 lifecycle hooks, developer profiles, agent definitions',
     skills: {
       'configure-ecc': { phase: 'execute', description: 'Configure ECC profiles' },
       'harness-audit': { phase: 'review', description: 'Audit harness configuration' },

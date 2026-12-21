@@ -1,6 +1,6 @@
 # CC Commander
 
-> CC Commander — Guided AI PM for Claude Code. **Primary surface: Claude Code Desktop (aka Cowork Desktop).** Brain/hands architecture with **23 specialist sub-agent personas** (architect · reviewer · builder · security-auditor · debugger · designer · qa-engineer · devops-engineer · data-analyst · content-strategist · product-manager · performance-engineer · researcher · technical-writer · fleet-worker · verifier · typescript-reviewer · python-reviewer · go-reviewer · rust-reviewer · java-reviewer · kotlin-reviewer · csharp-reviewer). **94 plugin skills** including `/ccc-codex`. **28 lifecycle hooks × 47 handlers**. The **Commander HUD mod**, **6 plugin workflows** (`/commander:<name>`) and **13 plugin evals**. **2 credential-free bundled MCP servers** (`context7` + `sequential-thinking`) + 19 opt-in via `/ccc-connect`. 568 skills across 11 CCC domains. Works in Claude Code Desktop, Cowork Desktop, CLI, Codex, Cursor, Windsurf, Cline, Continue. MIT-licensed.
+> CC Commander — Guided AI PM for Claude Code. **Primary surface: Claude Code Desktop (aka Cowork Desktop).** Brain/hands architecture with **23 specialist sub-agent personas** (architect · reviewer · builder · security-auditor · debugger · designer · qa-engineer · devops-engineer · data-analyst · content-strategist · product-manager · performance-engineer · researcher · technical-writer · fleet-worker · verifier · typescript-reviewer · python-reviewer · go-reviewer · rust-reviewer · java-reviewer · kotlin-reviewer · csharp-reviewer). **94 plugin skills** including `/ccc-codex`. **24 lifecycle hooks × 43 handlers**. The **Commander HUD mod**, **6 plugin workflows** (`/commander:<name>`) and **13 plugin evals**. **2 credential-free bundled MCP servers** (`context7` + `sequential-thinking`) + 19 opt-in via `/ccc-connect`. 568 skills across 11 CCC domains. Works in Claude Code Desktop, Cowork Desktop, CLI, Codex, Cursor, Windsurf, Cline, Continue. MIT-licensed.
 
 > Add it once to your claude.ai account (Customize → Plugins) and it loads in Cowork and syncs into Claude Code as `commander@synced`; a `/plugin install` from the CLI or the Code tab stays on that machine. The Commander HUD mod runs in Claude Code only.
 
@@ -56,7 +56,7 @@ Codex runs the generated mirror in `commander/cowork-plugin-codex/`; review its 
 |---|---|
 | `skills/` | 94 `/ccc-*` skills: 29 model-visible, 65 on demand (`disable-model-invocation: true`); long tables in each skill's `references/` |
 | `agents/` | 23 specialist agents on model aliases |
-| `hooks/hooks.json` | 28 lifecycle hooks, 47 handlers |
+| `hooks/hooks.json` | 24 lifecycle hooks, 43 handlers |
 | `mods/commander-hud/` | The Commander HUD mod and its `/ccc-hud` command |
 | `workflows/` | 6 dynamic workflows, run as `/commander:<name>` |
 | `evals/` | 13 `claude plugin eval` cases |
@@ -69,7 +69,7 @@ Codex runs the generated mirror in `commander/cowork-plugin-codex/`; review its 
 - **Commander HUD mod** — a band above the prompt with the Commander Method state, running agents, the session's tool-call budget and an update pill; `/ccc-hud` toggles it without a model turn. Observe-only. Needs Claude Code 2.1.287+ (Desktop 2.1.286+). See `docs/MODS.md` in the repository.
 - **Plugin workflows** — `ccc-audit`, `ccc-deep-review`, `ccc-fleet-run`, `ccc-migrate`, `ccc-prompt-audit`, `ccc-release-audit`.
 - **Plugin evals** — `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray. Cases that call Bash or Write need `--allow-tools Write Bash` (put the target first).
-- **Seven new hook events** — PermissionDenied, PreModelSwitch, PostModelSwitch, TeammateIdle, CwdChanged, DirectoryAdded, FileChanged. WorktreeCreate and WorktreeRemove are deliberately not registered.
+- **Six new hook events** — PermissionDenied, PostModelSwitch, TeammateIdle, CwdChanged, DirectoryAdded, FileChanged. WorktreeCreate and WorktreeRemove are deliberately not registered.
 - **Models by alias** — `fable` (the alias tracks the newest Fable; now Fable 5.2), `opus` (Opus 5.5), `sonnet` (Sonnet 5.5), `haiku` (Haiku 5.5); Codex on `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-sol`, `gpt-6-luna`.
 
 ## Core skills
@@ -108,7 +108,7 @@ The three `fable` agents keep that pin on purpose: they make the architecture, s
 
 ## Lifecycle hooks
 
-28 lifecycle hooks with 47 handlers run automatically throughout every session:
+24 lifecycle hooks with 43 handlers run automatically throughout every session:
 
 | Event | Handlers | Count |
 |-------|----------|-------|
@@ -122,13 +122,10 @@ The three `fable` agents keep that pin on purpose: they make the architecture, s
 | `Stop` | `suggest-lightweight`, `clickability-watch`, `intent-classifier` | 3 |
 | `StopFailure` | `stop-failure-handler` | 1 |
 | `Notification` | `fleet-notify` | 1 |
-| `PreCompact` | `pre-compact` | 1 |
-| `PostCompact` | `post-compact-recovery` | 1 |
 | `SubagentStart` | `subagent-start-tracker` | 1 |
 | `SubagentStop` | `subagent-stop`, `agent-run-logger` | 2 |
 | `PermissionRequest` | `permission-gate`, `mission-control-feed` | 2 |
 | `PermissionDenied` | `permission-denied-logger` | 1 |
-| `PreModelSwitch` | `model-switch-logger` | 1 |
 | `PostModelSwitch` | `model-switch-logger` | 1 |
 | `TeammateIdle` | `fleet-telemetry` | 1 |
 | `CwdChanged` | `session-state-sync` | 1 |
@@ -139,10 +136,9 @@ The three `fable` agents keep that pin on purpose: they make the architecture, s
 | `TaskCreated` | `task-tracker` | 1 |
 | `TaskCompleted` | `task-tracker` | 1 |
 | `ConfigChange` | `config-protection` | 1 |
-| `InstructionsLoaded` | `stale-claude-md-nudge` | 1 |
-| **TOTAL** | **28 events** | **47 handlers** |
+| **TOTAL** | **24 events** | **43 handlers** |
 
-`WorktreeCreate` and `WorktreeRemove` are not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 11 of Codex's 14 events (Interrupt, PreModelRequest and PostModelRequest have no Claude source).
+`WorktreeCreate` and `WorktreeRemove` are not registered: a hook on either replaces git's own worktree handling. The Codex mirror wires 9 of Codex's 14 events (Commander registers no PreCompact or PostCompact handler; Interrupt, PreModelRequest and PostModelRequest have no Claude source).
 
 ## Data & network
 
