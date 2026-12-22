@@ -15,7 +15,7 @@ Bring an existing CLAUDE.md in line with the current CC Commander template witho
 1. Split the existing CLAUDE.md and the template into sections on their `## ` headers. Match headers without regard to case. "Coding Standards" equals "Code Style"; "Workflow" equals "Development Workflow".
 2. Classify each section:
    - **UPDATE**: in both, and the bodies differ.
-   - **REMOVE**: text an older Commander template wrote that Claude can read from the code (directory map, stack list, script list) or that current models do not need (model routing table, startup checklist).
+   - **REMOVE**: text an older Commander template wrote that Claude can read from the code (directory map, stack list, script list) or that current models do not need (model routing table, startup checklist). A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file.
    - **OPTIONAL**: in the template only. List it; add it only if the user picks it.
    - **KEEP**: the user's own section. When it is unclear whether a section is KEEP or REMOVE, it is KEEP.
 3. Show the plan as a table, then the full diff:
@@ -29,7 +29,7 @@ Bring an existing CLAUDE.md in line with the current CC Commander template witho
    | KEEP     | My Custom Rules | Custom section                      |
    ```
 
-4. Apply after the user confirms. In an updated section, keep any line the user wrote.
+4. Apply after the user confirms. If git does not track the file, copy it to `CLAUDE.md.bak-<YYYYMMDD>` first. In an updated or removed section, keep any line the user wrote.
 5. Set the top comment to `<!-- CC Commander Template vX.Y.Z | Generated: YYYY-MM-DD -->` with the installed version.
 6. Re-read the file. Report the line count before and after, and confirm that each KEEP section is unchanged.
 

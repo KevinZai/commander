@@ -2,7 +2,7 @@
 
 // CC Commander — CLAUDE.md Staleness Check
 // Type: PreToolUse (SessionStart equivalent — fires on first tool use)
-// Reports a CLAUDE.md that is missing, too long or old. It does not check for
+// Reports a user-level CLAUDE.md that is missing, too long or old. It does not check for
 // template sections: a short file with only project facts is healthy.
 
 var fs = require('fs');
@@ -19,11 +19,12 @@ function defaultPath() {
 
 function checkStaleness(file, now) {
   var target = file || defaultPath();
-  if (!fs.existsSync(target)) {
+  var stat = fs.statSync(target, { throwIfNoEntry: false });
+  if (!stat || !stat.isFile()) {
     return {
       stale: true,
       issues: ['CLAUDE.md not found at ' + target],
-      suggestion: 'Run /ccc-init to create one from the CC Commander template.',
+      suggestion: 'Start one from CLAUDE.md.template in your CC Commander install.',
     };
   }
 
@@ -34,7 +35,7 @@ function checkStaleness(file, now) {
     issues.push('CLAUDE.md is ' + lines + ' lines (target: under ' + MAX_LINES + ')');
   }
 
-  var ageMs = (now || Date.now()) - fs.statSync(target).mtimeMs;
+  var ageMs = (now || Date.now()) - stat.mtimeMs;
   var ageDays = Math.floor(ageMs / (1000 * 60 * 60 * 24));
   if (ageDays > MAX_AGE_DAYS) {
     issues.push('CLAUDE.md is ' + ageDays + ' days old (threshold: ' + MAX_AGE_DAYS + ')');
@@ -43,7 +44,7 @@ function checkStaleness(file, now) {
   return {
     stale: issues.length > 0,
     issues: issues,
-    suggestion: issues.length > 0 ? 'Run /ccc-claudemd to audit and prune it.' : null,
+    suggestion: issues.length > 0 ? 'Ask Claude to prune ' + target + ', or run /doctor prompt-audit.' : null,
   };
 }
 

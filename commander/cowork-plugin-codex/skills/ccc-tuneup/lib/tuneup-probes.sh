@@ -345,11 +345,16 @@ if [ -f "$SETTINGS" ]; then
       };
 
       // 1. effortLevel — lower effort = fewer thinking tokens on routine work.
-      //    Unset inherits the Claude Code default (medium on current models), so it is fine.
+      //    /effort saves a level per model under modelSettings. Claude Code ignores a
+      //    top-level effortLevel in user settings for Opus 5.5, Sonnet 5.5, Haiku 5.5,
+      //    Fable 5.2 and newer, so a value there is a leftover. Unset means medium.
       {
+        const ms=s.modelSettings||{};
+        const high=Object.keys(ms).filter(m=>ms[m]&&ms[m].effortLevel==='xhigh');
         const v=s.effortLevel;
-        if(v==='xhigh') emit('effortLevel',v,'medium (raise per task with /effort)','suboptimal');
-        else emit('effortLevel',v,'medium','ok');
+        if(high.length) emit('effortLevel','xhigh for '+high.join(', '),'medium (run /effort medium on that model)','suboptimal');
+        else if(v!==undefined&&v!==null) emit('effortLevel',v,'unset (user settings ignore it on current models; use /effort)','suboptimal');
+        else emit('effortLevel',undefined,'unset','ok');
       }
 
       // 2. autoCompactEnabled — auto-compaction caps runaway context growth.
@@ -365,7 +370,7 @@ if [ -f "$SETTINGS" ]; then
       //    '0' is left alone: it turns thinking off on models that allow it.
       {
         const v=env.MAX_THINKING_TOKENS;
-        if(v===undefined||String(v)==='0') emit('MAX_THINKING_TOKENS',v,'unset','ok');
+        if(v===undefined||v===null||v===''||String(v)==='0') emit('MAX_THINKING_TOKENS',v,'unset','ok');
         else emit('MAX_THINKING_TOKENS',v,'unset (no cap on adaptive-reasoning models; use effort)','suboptimal');
       }
 

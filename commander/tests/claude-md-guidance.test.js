@@ -53,7 +53,8 @@ test('claude-md-staleness reports missing, long and old files only', (t) => {
 
   const run = spawnSync(process.execPath, [path.join(ROOT, 'hooks/claude-md-staleness.js')], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: dir } });
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /\/ccc-claudemd/);
+  assert.match(run.stdout, /\/doctor prompt-audit/);
+  assert.equal(checkStaleness(dir).stale, true, 'a directory is not a CLAUDE.md');
 });
 
 test('/ccc-tuneup never recommends a thinking budget and accepts unset effort', { skip: process.platform === 'win32' }, (t) => {
@@ -69,8 +70,12 @@ test('/ccc-tuneup never recommends a thinking budget and accepts unset effort', 
   };
   const clean = costs({});
   assert.match(clean.MAX_THINKING_TOKENS, /\|unset\|ok$/);
-  assert.match(clean.effortLevel, /\|medium\|ok$/);
+  assert.match(clean.effortLevel, /\|unset\|ok$/);
+  assert.match(costs({ env: { MAX_THINKING_TOKENS: '' } }).MAX_THINKING_TOKENS, /\|ok$/);
   const old = costs({ effortLevel: 'xhigh', env: { MAX_THINKING_TOKENS: '10000' } });
   assert.match(old.MAX_THINKING_TOKENS, /^10000\|unset .*\|suboptimal$/);
-  assert.match(old.effortLevel, /^xhigh\|medium .*\|suboptimal$/);
+  assert.match(old.effortLevel, /^xhigh\|unset .*\|suboptimal$/, 'user settings ignore the top-level key on current models');
+  const saved = costs({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'xhigh' }, 'claude-sonnet-5-6': { effortLevel: 'medium' } } });
+  assert.match(saved.effortLevel, /^xhigh for claude-opus-5-6\|medium .*\|suboptimal$/);
+  assert.match(costs({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'high' } } }).effortLevel, /\|ok$/);
 });

@@ -23,7 +23,7 @@ If CLAUDE.md does not exist, stop and point to `/ccc-init`, which scaffolds it.
 3. **Classify each section** (header match is case-insensitive):
    - **MATCH** — in both files. Compare content; when the bodies differ, mark it **UPDATE**.
    - **MISSING** — in the template only; list it as **OPTIONAL** and leave it out unless the user picks it.
-   - **RETIRED** — written by an older Commander template (directory map, stack list, script list, model routing table, startup checklist); mark it **REMOVE**. When unsure, treat it as CUSTOM.
+   - **RETIRED** — written by an older Commander template (directory map, stack list, script list, model routing table, startup checklist); mark it **REMOVE**. Print the exact text to be removed. A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file. When unsure, treat the section as CUSTOM.
    - **CUSTOM** — in the user's file only; mark it **KEEP** and never touch it.
 4. **Present the merge plan:**
 
@@ -36,16 +36,18 @@ If CLAUDE.md does not exist, stop and point to `/ccc-init`, which scaffolds it.
    | KEEP     | <section>   | Custom (not in template)        |
    ```
 
+   Below the table, print the full text of every REMOVE row, so no removal is approved unseen.
 5. **Decide.** Ask with AskUserQuestion (Codex: plain-text question):
    - 🟢 **Apply all** — update and remove the listed sections; optional sections stay out and custom ones stay as they are.
    - **Pick sections** — choose from the UPDATE, REMOVE and OPTIONAL rows.
    - **Show the diff first** — print each change as a diff block, then ask again.
    - **Cancel** — change nothing.
 6. **Apply** after "Apply all" or a pick:
+   - First, if the file is not tracked by git (`git ls-files --error-unmatch <file>` fails), copy it to `<file>.bak-<YYYYMMDD>` and name the backup.
    - Insert picked OPTIONAL sections with the marker `<!-- Added by CC Commander v<installed version> -->`.
    - Replace UPDATE sections with the template version, keeping any user lines the template lacks.
    - Keep the user's name; never replace it with a template placeholder.
-   - Set the top comment to `<!-- CC Commander Template v<installed version> | Generated: <YYYY-MM-DD> -->` so the staleness hook can read it.
+   - Set the top comment to `<!-- CC Commander Template v<installed version> | Generated: <YYYY-MM-DD> -->` so the next refresh can read the version.
 7. **Verify.** Re-read the file and confirm every UPDATE and picked OPTIONAL header is present, every REMOVE header is gone and every KEEP section is byte-identical to before. Report the line count before and after. Show `git diff --stat -- <file>` when the file is tracked.
 
 ## Done when
@@ -55,7 +57,7 @@ The re-read matches the approved plan and every custom section is unchanged, or 
 ## Guardrails
 
 - Write only after "Apply all" or a pick, and only to the one CLAUDE.md named in step 1.
-- Never delete or rewrite a CUSTOM section.
+- Never delete or rewrite a CUSTOM section or a line the user added.
 - Replace `<installed version>` with the value read from `package.json`; never hardcode one.
 
 ## See also

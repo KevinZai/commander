@@ -36,7 +36,7 @@ node -e '
 const fs=require("fs"),p=require("path");
 const files={user:p.join(process.env.HOME,".claude/settings.json"),project:".claude/settings.json"};
 for(const [layer,f] of Object.entries(files)){let j={};try{j=JSON.parse(fs.readFileSync(f,"utf8"))}catch(e){}
-  const pick={defaultMode:(j.permissions||{}).defaultMode,effortLevel:j.effortLevel,availableModels:j.availableModels,availableModelsMatch:j.availableModelsMatch,deniedModels:j.deniedModels,workflowSizeGuideline:j.workflowSizeGuideline,workflowSubagentModel:(j.env||{}).CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL};
+  const pick={defaultMode:(j.permissions||{}).defaultMode,effortLevel:j.effortLevel,effortByModel:Object.fromEntries(Object.entries(j.modelSettings||{}).map(([m,v])=>[m,(v||{}).effortLevel])),availableModels:j.availableModels,availableModelsMatch:j.availableModelsMatch,deniedModels:j.deniedModels,workflowSizeGuideline:j.workflowSizeGuideline,workflowSubagentModel:(j.env||{}).CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL};
   console.log(layer+": "+JSON.stringify(pick));}'
 ```
 
@@ -115,10 +115,10 @@ Verify with `node -e "const p=require('path');console.log(JSON.parse(require('fs
 
 ### 4. Claude Code settings (user or project `settings.json`)
 
-Ask the Claude Code picker in Decision points, then the value picker for the chosen setting. For permission mode and workflow size, then ask the settings-layer picker (🟢 user settings unless the user wants this repository only). Effort is always written to user settings. Values, layers and caveats for each are in [references/claude-code-settings.md](references/claude-code-settings.md).
+Ask the Claude Code picker in Decision points, then the value picker for the chosen setting. For permission mode and workflow size, then ask the settings-layer picker (🟢 user settings unless the user wants this repository only). Effort is not written by this skill; the user sets it with `/effort`. Values, layers and caveats for each are in [references/claude-code-settings.md](references/claude-code-settings.md).
 
 - **Permission mode** → `permissions.defaultMode`. Offer 🟢 `auto` (the interactive default since Claude Code 2.1.284), `default` (ask before edits and commands), `acceptEdits`, `plan`. Mention Shift+Tab to switch for one session. Route `bypassPermissions` requests to `$ccc-yolo-setup`.
-- **Effort** → `effortLevel`. Offer `low` / 🟢 `medium` (the Claude Code default on current models) / `high` / `xhigh`. Say that `max` is session-only (`/effort max`), that `/effort` opens the slider, and that `/effort ultracode on|off` is a separate toggle that does not change the effort level.
+- **Effort** → `/effort`. Show the levels saved per model from Step 1, then ask the user to type `/effort <level>` (it is not invocable from here), which saves the level for the active model. Do not write `effortLevel` to user settings: current models ignore it there. Offer `low` / 🟢 `medium` (the Claude Code default on current models) / `high` / `xhigh`. Say that `max` is session-only (`/effort max`), that `/effort` opens the slider, and that `/effort ultracode on|off` is a separate toggle that does not change the effort level.
 - **Model restrictions** → `availableModels`, `availableModelsMatch`, `deniedModels`. Show current values from Step 1. These are administrator controls: print a managed-settings snippet from the reference instead of writing them. Use aliases (`fable`, `opus`, `sonnet`, `haiku`) or full ids such as `claude-opus-5-6`.
 - **Workflow size** → `workflowSizeGuideline`. Offer `small` / 🟢 `medium` / `large` / `unrestricted`. Mention `CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL` only if the user wants every workflow agent pinned to one model.
 
@@ -203,7 +203,7 @@ options:
   - label: "🟢 Permission mode"
     description: "Currently: <defaultMode or auto>. Auto is the interactive default."
   - label: "Effort"
-    description: "Currently: <effortLevel or model default>. Higher means more thinking tokens."
+    description: "Currently: <level saved for the active model, or medium>. Higher means more thinking tokens."
   - label: "Model restrictions"
     description: "availableModels / deniedModels; shown, with an admin snippet."
   - label: "Workflow size"

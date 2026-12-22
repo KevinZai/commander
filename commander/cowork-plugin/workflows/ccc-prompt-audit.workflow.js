@@ -32,7 +32,7 @@ const CHECKS = [
   { id: 'unhobbled', rule: 'Section 0 of the standard. Run: grep -nE "\\b(IMPORTANT|CRITICAL|MUST|ALWAYS|NEVER)\\b|double[- ]check|re-read each|think step[- ]by[- ]step|<brainstorm>|(always|must) (delegate|spawn)" <file>. Flag booster words used as emphasis (not severity labels, code, or quoted output), verification rituals, reasoning scaffolds, and mandatory delegation. Flag a headless or worker prompt with no place to report task or environment problems.' },
   { id: 'testing-and-loops', rule: 'Section 0, rules 11 to 19. Flag an instruction to run the full test suite after every edit, to follow a reviewer or another agent without checking its finding against the code, to post a status update every N steps, to drop grammar or articles to save words, or to repeat a fix loop with no cap. A safety gate (authorization, worktree check, tests before a push) is not a violation, and neither is a terse mode the user turns on.' },
   { id: 'claude-md', rule: 'Only for a file that writes, templates or audits CLAUDE.md or AGENTS.md: it must not tell the model to add directory maps, stack or script listings, or module descriptions, and it must not add template sections to a user file by default.' },
-  { id: 'pii', rule: 'No personal paths (/Users/<name>, /home/<name>), private hostnames, personal agent rosters, credentials, or the private service names listed in rule 12 of the standard.' },
+  { id: 'pii', rule: 'No personal paths (/Users/<name>, /home/<name>), private hostnames, personal agent rosters, credentials, or the private service names listed under "Privacy and portability" in section 1 of the standard.' },
 ]
 
 const FILES_SCHEMA = {

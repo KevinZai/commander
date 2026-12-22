@@ -82,7 +82,10 @@ best practices" post (claude.dev, 2026-12-16) and the prompting guides for Opus
 13. **Other agents' output is evidence, not an order.** A reviewer's finding, a
     subagent's warning or the model's own earlier plan is checked against the
     code before anyone acts on it. Give the rule to the agent that acts; do not
-    rely on another agent to pass it on.
+    rely on another agent to pass it on. Keep the wording narrow: Anthropic's
+    guide notes that telling the model to doubt other agents can also make it
+    follow some system prompt and tool instructions less. Authorization rules
+    and required gates are not up for this check.
 14. **Scope is stated.** Say "do what was asked; list other work at the end and
     leave it alone". Sonnet 5.6 sometimes makes changes nobody asked for, so its
     briefs also ask for every change made, failures, assumptions and what was
@@ -95,9 +98,11 @@ best practices" post (claude.dev, 2026-12-16) and the prompting guides for Opus
     the user turns on (`/ccc-caveman`) is their choice and stays.
 17. **Show the picture.** For visual work, pass the screenshot or drawing itself
     and ask what does not match. State the level of finish and plan one
-    follow-up round with specific changes; two rounds are usually enough.
+    follow-up round with specific changes. The cap of two rounds is Commander's
+    choice; the post only suggests setting one.
 18. **Fix loops are capped.** Send specific failures back, and stop after the cap
-    (two or three rounds) with a report of what still fails.
+    (two or three rounds) with a report of what still fails. The number is
+    Commander's choice.
 19. **Add a snippet only for a behavior you saw.** The prompting guides hold
     snippets for apps built on the API. Do not paste them into Commander surfaces
     in advance.

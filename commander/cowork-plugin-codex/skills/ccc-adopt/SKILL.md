@@ -115,8 +115,9 @@ Insert this, markers included. Its body is the `## Working rules` and `## Orches
 ## Orchestrator and executor
 Most tasks run in one session. When a task is large enough that a written goal and a separate check pay off:
 
-- **Orchestrator** (`fable` or `opus`) writes a goal file: objective, why it matters, constraints, acceptance criteria, files not to touch and report format. It then checks the result against the criteria.
+- **Orchestrator** (`fable` or `opus`) writes a goal file: objective, why it matters, constraints, acceptance criteria, files not to touch and report format. It does not write the final code.
 - **Executor** chooses its own path to the goal and runs the checks the file names. Codex executors run through `codex exec --json`; Claude executors are `sonnet` or `opus` subagents.
+- For a large or hard-to-reverse change, the orchestrator or a fresh verifier checks the result against the criteria, because an author misses their own mistakes. Small, reversible steps can rely on the executor's own checks.
 - Stop after two fix rounds and report what still fails, so a stuck loop reaches me.
 
 Commands: `$ccc-orchestrate` (Claude plans, Codex or a Claude subagent executes, Claude verifies) · `$ccc-plan-exec` (Claude only) · `$ccc-handoff` (write a handoff and continue in a fresh session).
