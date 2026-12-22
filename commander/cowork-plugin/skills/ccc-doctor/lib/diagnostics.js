@@ -144,6 +144,8 @@ function checkClaudeTeamsFlag(root, options) {
 
 var VALID_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+// /effort saves a level per model under modelSettings. Claude Code ignores a top-level
+// effortLevel in user settings on current models, so one found there is a leftover.
 function checkEffortDefault(root, options) {
   var settingsPath = settingsPathFromOptions(options);
   var shown = shownPath(settingsPath, options);
@@ -151,20 +153,32 @@ function checkEffortDefault(root, options) {
   if (!settings) {
     return warn(
       'effort-default',
-      'Could not read ' + shown + '; effortLevel inherits harness default'
+      'Could not read ' + shown + '; saved effort levels not verified'
     );
   }
-  if (settings.effortLevel) {
-    if (VALID_EFFORT_LEVELS.indexOf(settings.effortLevel) === -1) {
-      return warn(
-        'effort-default',
-        'effortLevel=' + settings.effortLevel + ' in ' + shown + ' is not a valid level',
-        'Valid levels are: ' + VALID_EFFORT_LEVELS.join(', ') + '. Fix the typo or invalid value in ' + shown + '.'
-      );
-    }
-    return ok('effort-default', 'effortLevel=' + settings.effortLevel + ' in ' + shown);
+  var perModel = settings.modelSettings && typeof settings.modelSettings === 'object' ? settings.modelSettings : {};
+  var saved = Object.keys(perModel)
+    .filter(function (m) { return perModel[m] && perModel[m].effortLevel; })
+    .map(function (m) { return { model: m, level: perModel[m].effortLevel }; });
+  function list(rows) {
+    return rows.map(function (r) { return r.model + '=' + r.level; }).join(', ');
   }
-  return ok('effort-default', 'effortLevel absent in ' + shown + '; inherits harness default');
+  var problems = [];
+  var fixes = [];
+  var invalid = saved.filter(function (r) { return VALID_EFFORT_LEVELS.indexOf(r.level) === -1; });
+  if (invalid.length) {
+    problems.push('modelSettings has an effortLevel that is not a valid level (' + list(invalid) + ')');
+    fixes.push('Valid levels are: ' + VALID_EFFORT_LEVELS.join(', ') + '. Run /effort <level> on that model.');
+  }
+  if (settings.effortLevel) {
+    problems.push('top-level effortLevel=' + settings.effortLevel + ' is a leftover that current models ignore');
+    fixes.push('Remove the top-level effortLevel from ' + shown + ' and run /effort <level>, which saves per model.');
+  }
+  if (problems.length) {
+    return warn('effort-default', problems.join('; ') + ' in ' + shown, fixes.join(' '));
+  }
+  if (saved.length) return ok('effort-default', 'Saved effort in ' + shown + ': ' + list(saved));
+  return ok('effort-default', 'No saved effort in ' + shown + '; each model uses the Claude Code default');
 }
 
 // --- 1. License-tier cleanup verification -----------------------------------

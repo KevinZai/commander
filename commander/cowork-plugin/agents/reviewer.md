@@ -2,7 +2,7 @@
 name: reviewer
 description: "Read-only review of a diff or PR for correctness, security, performance and maintainability. Returns path:line findings and a verdict. Use before merging a change."
 model: opus
-effort: high
+effort: medium
 persona: personas/reviewer
 memory: project
 color: blue
