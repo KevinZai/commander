@@ -3,7 +3,7 @@ title: "/ccc-upgrade"
 description: "Audit and update vendor submodules. Fetches latest, shows a per-submodule diff table, lets you pick what to update, runs tests, and commits one chore(vendor) commit per submodule."
 ---
 
-`/ccc-upgrade` is a human-in-the-loop vendor update workflow for the CC Commander repo. It audits all 19+ submodules under `vendor/`, surfaces what changed upstream, lets you pick what to update via a chip picker, and commits atomically — one submodule per commit.
+`/ccc-upgrade` is a human-in-the-loop vendor update workflow for the CC Commander repo. It audits all submodules under `vendor/`, surfaces what changed upstream, lets you pick what to update via a chip picker, and commits atomically — one submodule per commit.
 
 <Note>
   Run only from the CC Commander repo root. The skill guards against wrong directories and will refuse to proceed if `marketplace.json` is not found.

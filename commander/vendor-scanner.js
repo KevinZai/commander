@@ -365,6 +365,7 @@ function getCachedIndex() {
 }
 
 module.exports = {
+  registeredVendorNames: registeredVendorNames,
   scanVendorDir: scanVendorDir,
   detectSkills: detectSkills,
   detectCommands: detectCommands,

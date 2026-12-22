@@ -337,7 +337,8 @@ if (flags.includes('--test')) {
 if (flags.includes('--status')) {
   var sb = require(path.join(__dirname,'..','commander','skill-browser'));
   var B = require(path.join(__dirname,'..','commander','branding'));
-  var vc = 0; try { vc = fs.readdirSync(path.join(__dirname,'..','vendor'), { withFileTypes: true }).filter(function(d) { return d.isDirectory(); }).length; } catch(_e) {}
+  // Count registered vendors only: an update can leave a removed vendor's folder on disk.
+  var vc = 0; try { var vendorDir = path.join(__dirname,'..','vendor'); var registered = require(path.join(__dirname,'..','commander','vendor-scanner')).registeredVendorNames(vendorDir); vc = fs.readdirSync(vendorDir, { withFileTypes: true }).filter(function(d) { return d.isDirectory() && (!registered || registered.has(d.name)); }).length; } catch(_e) {}
   console.log(JSON.stringify({ version: B.version, skills: sb.listSkills().length, vendors: vc, health: 'ok' }));
   process.exit(0);
 }
