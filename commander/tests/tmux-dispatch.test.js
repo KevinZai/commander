@@ -253,7 +253,9 @@ test('a real tmux passes tasks ending in ";" to the pane process unchanged', { s
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-tmux-semi-'));
   var out = path.join(dir, 'argv.json');
   var recv = path.join(dir, 'recv.js');
-  fs.writeFileSync(recv, '#!' + process.execPath + '\nrequire("fs").writeFileSync(' + JSON.stringify(out) + ', JSON.stringify(process.argv.slice(2)));\n');
+  // The receiver stays alive, as Claude Code does, until kill-server ends it (60 s at most). If it exited at once, its
+  // pane could close between the next launch's pane count and its split, and that split would find no pane.
+  fs.writeFileSync(recv, '#!' + process.execPath + '\nrequire("fs").writeFileSync(' + JSON.stringify(out) + ', JSON.stringify(process.argv.slice(2)));\nsetTimeout(function() {}, 60000);\n');
   fs.chmodSync(recv, 0o755);
   var socket = 'ccc-semi-' + process.pid;
   var exec = function(cmd, args) {
