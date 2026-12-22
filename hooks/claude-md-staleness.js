@@ -30,7 +30,16 @@ function checkStaleness(file, now) {
   }
 
   var issues = [];
-  var content = fs.readFileSync(target, 'utf8');
+  var content;
+  try {
+    content = fs.readFileSync(target, 'utf8');
+  } catch (e) {
+    return {
+      stale: true,
+      issues: ['CLAUDE.md at ' + target + ' could not be read (' + (e.code || e.message) + ')'],
+      suggestion: 'Check the permissions on ' + target + '.',
+    };
+  }
   var lines = content.replace(/\n$/, '').split('\n').length;
   if (lines > MAX_LINES) {
     issues.push('CLAUDE.md is ' + lines + ' lines (target: under ' + MAX_LINES + ')');

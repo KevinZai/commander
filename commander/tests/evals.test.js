@@ -125,6 +125,7 @@ for (const name of CASES) {
     // A user-invoked-only skill cannot be reached through the Skill tool, so its
     // case may type the slash command instead of grading a Skill call.
     const typed = new RegExp(`^/(commander:)?${skill}(\\s|$)`).test(c.execution.prompt.trim());
+    assert.ok(!hiddenSkill(skill) || !/"Skill"/.test(JSON.stringify(c.graders)), `${skill} sets disable-model-invocation, so no Skill call can reach it: type its slash command in the prompt`);
     if (!skillGrader && typed && hiddenSkill(skill)) return;
     assert.ok(skillGrader, 'case checks that the skill fired (or, for a user-invoked skill, types its slash command)');
     const re = new RegExp(skillGrader.input_match);

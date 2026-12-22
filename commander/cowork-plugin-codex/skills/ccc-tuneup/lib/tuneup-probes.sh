@@ -352,8 +352,9 @@ if [ -f "$SETTINGS" ]; then
         const ms=s.modelSettings||{};
         const high=Object.keys(ms).filter(m=>ms[m]&&ms[m].effortLevel==='xhigh');
         const v=s.effortLevel;
-        if(high.length) emit('effortLevel','xhigh for '+high.join(', '),'medium (run /effort medium on that model)','suboptimal');
-        else if(v!==undefined&&v!==null) emit('effortLevel',v,'unset (user settings ignore it on current models; use /effort)','suboptimal');
+        const left=v!==undefined&&v!==null;
+        if(high.length) emit('effortLevel','xhigh for '+high.join(', ')+(left?'; top-level '+v:''),'medium (run /effort medium on that model)'+(left?'; unset the top-level key, which current models ignore':''),'suboptimal');
+        else if(left) emit('effortLevel',v,'unset (user settings ignore it on current models; use /effort)','suboptimal');
         else emit('effortLevel',undefined,'unset','ok');
       }
 

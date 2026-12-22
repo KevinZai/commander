@@ -23,10 +23,10 @@ written by Commander.
 
 - The user types `/effort <level>`; Claude Code saves it for the active model
   under `modelSettings` in user settings. A top-level `effortLevel` in user
-  settings is ignored for every current Claude model, so do not write it there. In project, local or managed settings the
-  key sets a default for every model. Persisted values: `low`, `medium`,
-  `high`, `xhigh`. `max` is session-only in Claude Code and is never saved as a
-  default.
+  settings is ignored for every current Claude model, so do not write it there.
+  In project, local or managed settings the key sets a default for every model.
+  Persisted values: `low`, `medium`, `high`, `xhigh`. `max` is session-only in
+  Claude Code and is never saved as a default.
 - `/effort` with no value opens the slider; `/effort auto` clears a saved level.
 - `/effort ultracode on|off` is a separate toggle (since 2.1.284). It does not
   force `xhigh`; the effort level and the ultracode toggle are independent.
