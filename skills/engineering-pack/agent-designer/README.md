@@ -377,7 +377,7 @@ with open('my_tools_anthropic.json') as f:
 # Use with Anthropic tool use
 client = anthropic.Anthropic()
 response = client.messages.create(
-    model="claude-opus-5-5",
+    model="claude-opus-5-6",
     messages=[{"role": "user", "content": "Search for AI news"}],
     tools=schemas['tools']
 )

@@ -29,7 +29,7 @@ The orchestrator is the calling session (the `fable` or `opus` tier, whichever t
 
 | Executor id | Runs on | Use for |
 |---|---|---|
-| `codex-gpt-6.2-astra` | `codex exec -m gpt-6.2-astra` | deep work: migrations, tricky concurrency, security-sensitive changes |
+| `codex-gpt-6.3-astra` | `codex exec -m gpt-6.3-astra` | deep work: migrations, tricky concurrency, security-sensitive changes |
 | `codex-gpt-6.2-sol` | `codex exec -m gpt-6.2-sol` | default implementation executor |
 | `codex-gpt-6-luna` | `codex exec -m gpt-6-luna` | mechanical, high-volume edits with exact steps |
 | `codex-cloud` | `codex cloud exec --env <id>` | long tasks that should run off this machine; needs a Codex Cloud environment and a pushed branch |
@@ -55,7 +55,7 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
    goal: <slug>
    created: <ISO date>
    orchestrator: <calling session model id>
-   executor: codex-gpt-6.2-astra | codex-gpt-6.2-sol | codex-gpt-6-luna | codex-cloud | sonnet-subagent
+   executor: codex-gpt-6.3-astra | codex-gpt-6.2-sol | codex-gpt-6-luna | codex-cloud | sonnet-subagent
    worktree: <absolute worktree path from step 5>
    ---
 
@@ -89,7 +89,7 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
 
 4. **Pick the executor** when the choice is still open. Ask with AskUserQuestion (header "Executor"); on Codex, ask the same options as a numbered plain-text question:
    - 🟢 **Codex GPT-6.2 Sol** — default executor; different runtime, different failure modes
-   - **Codex GPT-6.2 Astra** — deepest Codex model; slower and costlier
+   - **Codex GPT-6.3 Astra** — deepest Codex model; slower and costlier
    - **Codex GPT-6 Luna** — mechanical edits with exact steps
    - **Sonnet subagent** — stays in Claude; no Codex needed
 
@@ -106,7 +106,7 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
 
 6. **Execute.**
 
-   Local Codex (`codex-gpt-6.2-astra`, `codex-gpt-6.2-sol`, `codex-gpt-6-luna`):
+   Local Codex (`codex-gpt-6.3-astra`, `codex-gpt-6.2-sol`, `codex-gpt-6-luna`):
    ```bash
    codex exec --json --output-last-message /tmp/ccc-orchestrate/<slug>.result.md \
      --sandbox workspace-write --cd "<worktree>" -m <model-id> - \

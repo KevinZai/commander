@@ -30,13 +30,13 @@ Preserve the model and effort the user selected. Route delegated work to another
 | Tier | Claude alias | Use |
 |---|---|---|
 | Deep | `fable` (Claude Fable 5.2) | Architecture, migrations, threat models, verifying load-bearing claims |
-| Default | `opus` (Claude Opus 5.5) | Implementation, review, orchestration |
-| Fast | `sonnet` (Claude Sonnet 5.5) | Bounded edits, docs, focused reviews |
+| Default | `opus` (Claude Opus 5.6) | Implementation, review, orchestration |
+| Fast | `sonnet` (Claude Sonnet 5.6) | Bounded edits, docs, focused reviews |
 | Bulk | `haiku` (Claude Haiku 5.5) | Classification, routing, extraction |
 
 | Codex role | Model |
 |---|---|
-| Deep work and verification | `gpt-6.2-astra` |
+| Deep work and verification | `gpt-6.3-astra` |
 | Default executor | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical or bulk steps | `gpt-6-luna` |
@@ -50,7 +50,7 @@ Confirm a model is available in the installed CLI before naming it in an overrid
 - `/effort ultracode` is a separate toggle for workflow-scale orchestration; it does not raise the effort level by itself.
 
 ## Delegation
-- Delegate only large, independent, parallelizable work. Opus 5.5 delegates readily; keep spawn counts low and do anything that fits in a handful of tool calls inline.
+- Delegate only large, independent, parallelizable work. Keep spawn counts low and do anything that fits in a handful of tool calls inline.
 - One task per subagent, with non-overlapping file ownership, exact paths, required verification, and a report format.
 - Code-writing subagents use `isolation: worktree`. Afterward, confirm the main tree is tracked-clean: `git status --porcelain | grep -v '^??'` prints nothing.
 - After you delegate a search, wait for the result instead of repeating it.
@@ -59,7 +59,7 @@ Confirm a model is available in the installed CLI before naming it in an overrid
 Split thinking from typing when the task benefits:
 
 - **Orchestrator** (`fable` or `opus`): plans, writes a goal file (objective, constraints, acceptance criteria, files not to touch, report format), and verifies the result. It does not write the final code.
-- **Executor**: implements the goal file exactly and runs its own tests as a first gate. Codex executors run through `codex exec --json` (`gpt-6.2-sol` by default, `gpt-6-sol` for bounded work, `gpt-6-luna` for mechanical steps, `gpt-6.2-astra` when the step itself is hard); Claude executors are `sonnet` or `opus` subagents.
+- **Executor**: implements the goal file exactly and runs its own tests as a first gate. Codex executors run through `codex exec --json` (`gpt-6.2-sol` by default, `gpt-6-sol` for bounded work, `gpt-6-luna` for mechanical steps, `gpt-6.3-astra` when the step itself is hard); Claude executors are `sonnet` or `opus` subagents.
 - For substantive or expensive-to-reverse changes, the orchestrator or a fresh verifier confirms the result against the acceptance criteria. Small, reversible steps can rely on self-verification.
 
 Commands: `/ccc-orchestrate` (Claude plans, Codex or a Claude subagent executes, Claude verifies) · `/ccc-plan-exec` (Claude only) · `/ccc-codex` (Codex CLI health, models, plugins, agents, review) · `/ccc-handoff` (write a dense handoff and continue in a fresh session).

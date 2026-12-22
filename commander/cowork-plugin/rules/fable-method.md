@@ -24,7 +24,7 @@ The session model and effort the user selected are preserved; the tiers above de
 - Findings are **PLAUSIBLE** until a verify pass makes them **CONFIRMED**.
 - Verifiers are prompted to refute ("try to prove this wrong; default to refuted if uncertain"). For high stakes, use several skeptics with distinct lenses (correctness, security, reproduces).
 - Subagent reports are claims: re-run the tests, curl the live URL, check the merge commit yourself.
-- Scope the gate to substantive work. Deterministic checks (tests, gate scripts, diffs, `/code-review`, the Claude Approvals check on a PR) outrank a spawned verifier wherever they exist. Opus 5.5 self-verifies well on small, reversible edits; a verifier there is redundant spend.
+- Scope the gate to substantive work. Deterministic checks (tests, gate scripts, diffs, `/code-review`, the Claude Approvals check on a PR) outrank a spawned verifier wherever they exist. On small, reversible edits a spawned verifier is usually redundant spend.
 **Gate:** who verified this, and were they the one who made it?
 
 ### 3. Loops with gates
@@ -64,7 +64,7 @@ The session model and effort the user selected are preserved; the tiers above de
 
 ### 8. Delegation discipline
 **Rule:** a subagent brief is a contract: scope, non-overlapping file domains, hard constraints, report format, and what not to do.
-- Delegation is the model's call, not a mandate. It pays for large, independent, context-heavy parts; anything that fits in a handful of tool calls stays inline. Split work by the context each part needs, not by fixed roles. Opus 5.5 delegates readily; keep spawn counts low.
+- Delegation is the model's call, not a mandate. It pays for large, independent, context-heavy parts; anything that fits in a handful of tool calls stays inline. Split work by the context each part needs, not by fixed roles. Keep spawn counts low.
 - Set the Agent tool `effort` per brief (low for mechanical, high or xhigh for judgment) instead of inheriting one level everywhere.
 - Name exact paths, the verification the agent must run, and a parseable report format.
 - Run anything longer than about 30 seconds in the background; keep orchestrating.

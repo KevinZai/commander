@@ -54,7 +54,7 @@ Pick the workflow that matches the task. The DAG files live in `skills/task-comm
 ### Phase 1: Assess
 - Confirm the scope (P0-P10) matches the task's complexity.
 - Select the workflow DAG.
-- Map agents to tasks by strength and cost: `fable` or `gpt-6.2-astra` for architecture and verification, `opus` or `gpt-6.2-sol` for implementation, `sonnet` or `gpt-6-sol` for bounded edits and focused review, `haiku` or `gpt-6-luna` for mechanical and bulk work.
+- Map agents to tasks by strength and cost: `fable` or `gpt-6.3-astra` for architecture and verification, `opus` or `gpt-6.2-sol` for implementation, `sonnet` or `gpt-6-sol` for bounded edits and focused review, `haiku` or `gpt-6-luna` for mechanical and bulk work.
 - Estimate cost and duration.
 - Present the plan for approval. Proceed without approval only for P0-P2.
 

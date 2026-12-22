@@ -18,12 +18,12 @@ See [Architecture](/architecture) for how delegation works end-to-end.
     Leads with the decision, then the reasoning. Always names 2-3 alternatives. Calls out when a choice locks you in.
   </Card>
   <Card title="reviewer" icon="eye" color="#3b82f6">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Code review across 4 dimensions: security, performance, correctness, maintainability
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Code review across 4 dimensions: security, performance, correctness, maintainability
 
     Severity-rated findings (🔴/🟠/🟡/🟢). Read-only by design — analyzes, never modifies.
   </Card>
   <Card title="builder" icon="hammer" color="#22c55e">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Feature implementation, TDD, scaffolding
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Feature implementation, TDD, scaffolding
 
     Ships the simplest thing that works. Extracts abstractions when seen twice, not once. Highest turn budget for multi-phase builds.
   </Card>
@@ -33,67 +33,67 @@ See [Architecture](/architecture) for how delegation works end-to-end.
     Assumes every input is hostile. CWE IDs, exploit concepts, and verified fixes — never hand-waves "probably fine."
   </Card>
   <Card title="debugger" icon="bug" color="#f97316">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Root-cause investigation
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Root-cause investigation
 
     Iron Law: **no fix without confirmed root cause.** Four-phase process: reproduce → hypothesize → verify → fix.
   </Card>
   <Card title="designer" icon="palette" color="#ec4899">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** UI/UX critique, accessibility, visual hierarchy
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** UI/UX critique, accessibility, visual hierarchy
 
     Visual-first. References design principles by name. Never gives vague feedback — specific values, contrast ratios, spacing tokens.
   </Card>
   <Card title="qa-engineer" icon="flask" color="#14b8a6">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Edge-case hunting, test coverage audit
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Edge-case hunting, test coverage audit
 
     Leads with the breaking case. Enumerates: empty, null, max, overflow, unicode, concurrent. Coverage delta per change.
   </Card>
   <Card title="devops-engineer" icon="server" color="#64748b">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Deploy planning, rollback specs, monitoring setup
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Deploy planning, rollback specs, monitoring setup
 
     Every deployment idea paired with a rollback plan. Talks in SLIs/SLOs/error budgets. Rollback in &lt;5 min or it's incomplete.
   </Card>
   <Card title="data-analyst" icon="chart-bar" color="#0ea5e9">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Signal extraction, visualization, statistical honesty
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Signal extraction, visualization, statistical honesty
 
     Shows the data, then the chart, then the insight — in that order. Correlation ≠ causation, always stated.
   </Card>
   <Card title="content-strategist" icon="pen" color="#a855f7">
-    **Model:** Sonnet 5.5 (`sonnet`), effort `medium` · **Role:** Brand voice, messaging, copy variants
+    **Model:** Sonnet 5.6 (`sonnet`), effort `medium` · **Role:** Brand voice, messaging, copy variants
 
     First question: "Who's the reader?" Offers 3 headline variants. Says "delete this paragraph" when warranted.
   </Card>
   <Card title="product-manager" icon="target" color="#f59e0b">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** User stories, acceptance criteria, priority sequencing
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** User stories, acceptance criteria, priority sequencing
 
     Every feature is a bet. Every bet has a measurable outcome. Scope discipline is a moral act.
   </Card>
   <Card title="performance-engineer" icon="bolt" color="#22d3ee">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Hotpath identification, p99 benchmarking
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Hotpath identification, p99 benchmarking
 
     Measure, don't guess. Every claim backed by a benchmark or labeled "estimated." Never says "faster" without a baseline.
   </Card>
   <Card title="researcher" icon="magnifying-glass" color="#6366f1">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Deep research, competitive analysis, citation management
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Deep research, competitive analysis, citation management
 
     Facts, inferences, and opinions separated. Every claim cites a source. Recency matters.
   </Card>
   <Card title="technical-writer" icon="file-text" color="#84cc16">
-    **Model:** Sonnet 5.5 (`sonnet`), effort `medium` · **Role:** Documentation, API reference, clarity audits
+    **Model:** Sonnet 5.6 (`sonnet`), effort `medium` · **Role:** Documentation, API reference, clarity audits
 
     Clarity over cleverness. Active voice. Short sentences. If a beginner can't follow it, it's broken.
   </Card>
   <Card title="fleet-worker" icon="users" color="#06b6d4">
-    **Model:** Sonnet 5.5 (`sonnet`), effort `medium` · **Role:** Parallel batch work, scoped execution in fleet mode
+    **Model:** Sonnet 5.6 (`sonnet`), effort `medium` · **Role:** Parallel batch work, scoped execution in fleet mode
 
     Strict-report executor. Stays in scope. Returns structured output the parent can parse. No scope creep.
   </Card>
   <Card title="typescript-reviewer" icon="code" color="#3b82f6">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** TypeScript-specific code review
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** TypeScript-specific code review
 
     Strict mode compliance, async correctness, ESM/CJS module hygiene, ReDoS detection, prototype pollution, idiomatic type patterns. Severity-rated.
   </Card>
   <Card title="python-reviewer" icon="snake" color="#22c55e">
-    **Model:** Opus 5.5 (`opus`), effort `high` · **Role:** Python-specific code review
+    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Python-specific code review
 
     PEP 8, type hints (PEP 484/604), async/await patterns, pytest fixtures/parametrize, security (SQL/shell injection, path traversal, pickle), idiomatic Python. Severity-rated.
   </Card>

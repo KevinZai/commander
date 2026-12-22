@@ -5,7 +5,7 @@ Applies to every prompt surface this repository ships: plugin skills
 (`commander/cowork-plugin/agents/*.md`), rules and personas
 (`commander/cowork-plugin/rules/**`), menus, the Codex mirror, toolkit
 commands (`commands/*.md`), prompt templates (`prompts/*`), `CLAUDE.md.template`
-and `AGENTS.md`. The reader is Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 /
+and `AGENTS.md`. The reader is Claude Opus 5.6 / Sonnet 5.6 / Haiku 5.5 /
 Fable 5.2 or GPT-6 via Codex: capable models that follow precise instructions
 and over-comply with vague emphasis. Write for them.
 
@@ -15,8 +15,9 @@ Facts (model ids, hook events, frontmatter keys) come from
 ## 0. Get out of the model's way (unhobbling, Dec 2026)
 
 Source: Anthropic, "Unhobbling agent harnesses" (claude.dev/blog/unhobbling-agent-harnesses, 2026-12-08).
-Structure that helped older models now over-constrains Opus 5.5, Sonnet 5.5
-and Fable 5.2: it raises cost with no accuracy gain. Every rule below applies
+Structure that helped older models now over-constrains current ones: it
+raises cost with no accuracy gain (the post's cost test ran on Opus 5.5; Commander
+applies the rules to Opus 5.6 and Sonnet 5.6 without its own test). Every rule below applies
 before the shape rules in sections 1 to 4, and wins where they conflict.
 
 1. **Goal, reason, done.** Give the goal, why it matters, and the completion
@@ -37,7 +38,7 @@ before the shape rules in sections 1 to 4, and wins where they conflict.
    adding instructions.
 4. **No reasoning scaffolds.** No "think step by step", `<brainstorm>` or
    `<thinking>` tags, dedicated think tools, or "write out your reasoning
-   first": interleaved thinking replaced them, and on Opus 5.5 a request to
+   first": interleaved thinking replaced them, and on Opus 5.6 a request to
    write out reasoning can be declined.
 5. **Delegation is the model's call.** Say when delegation pays (large,
    independent, context-heavy parts) and let the model split work by the
@@ -98,7 +99,7 @@ Rules:
 4. **Exact commands where a command is needed.** Number steps only where order matters (section 0, rule 1). A step that runs something says what to run (fenced command, with the plugin-root form `node "${CLAUDE_PLUGIN_ROOT}/…"` and the repo fallback where the skill needs a script), what output to look for, and what to do on failure. Never "run the tests" without naming the command.
 5. **Choices are AskUserQuestion pickers.** 2 to 4 options, the recommended one first and marked 🟢, each with a one-line consequence. `header` is at most 12 characters ("Memory", "More (2/3)"; branding goes in the question text). Options use only `label`, `description` and, where a visual comparison helps, `preview`; free text is built in, so never add `autocomplete`, `value` or a hand-made "Other". Never a typed-letter menu ("Reply A/B/C"), never a table pretending to be a menu.
 6. **Counts and versions are never literals.** Say "every plugin skill" or read `commander/contract.json`; never write "82 skills" or "v7.4.2" inside a skill body. Historical release notes belong in `CHANGELOG.md`, not in skills.
-7. **Models by role, not by nostalgia.** Name the tier (`fable`/`opus`/`sonnet`/`haiku`; Codex `gpt-6.2-astra`/`gpt-6.2-sol`/`gpt-6-sol`/`gpt-6-luna`) only where the skill actually routes work. State that the user's selected model is preserved unless they choose otherwise. No "Opus 5", "Fable 5", "GPT-5.6", "Sol/Terra", "Haiku 4.5" anywhere.
+7. **Models by role, not by nostalgia.** Name the tier (`fable`/`opus`/`sonnet`/`haiku`; Codex `gpt-6.3-astra`/`gpt-6.2-sol`/`gpt-6-sol`/`gpt-6-luna`) only where the skill actually routes work. State that the user's selected model is preserved unless they choose otherwise. No "Opus 5", "Fable 5", "GPT-5.6", "Sol/Terra", "Haiku 4.5" anywhere.
 8. **One check before "done".** Every skill that changes state ends with the completion check it runs (test command, `git status`, curl of the live URL, `claude plugin validate`) and reports the actual result. A self-report is a claim; load-bearing claims that no deterministic check covers get one fresh-context verifier on the finished work (Commander Method pillar 2), not a reviewer per step.
 9. **Authorization is explicit.** Publishing, deploying, posting, deleting, paying, pushing, and writing to trackers each need authorization in the current request or conversation. The skill says so once, in Guardrails, and asks with a picker at the exact moment, not at the start.
 10. **No persona theater.** No "You are a world-class…", no ALL-CAPS emphasis or boosters (section 0, rule 3), no exclamation marks, no emoji outside the fixed semantic palette (🎯 💡 🚀 📊 💰 ✅ ❌ 🔄 ⏭️ ⏳ 🔒 🟢 🟡 🔴 ⚠️ 🎉 🏗️ 🔧 🧪 📝 🎨 🔐 🤖 🔬 🧠 📦 🌐 ⌨️). Instructions are imperative sentences.

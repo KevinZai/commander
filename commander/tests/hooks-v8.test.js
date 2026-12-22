@@ -218,8 +218,8 @@ describe('permission-denied-logger.js (PermissionDenied)', () => {
 describe('model-switch-logger.js (PostModelSwitch)', () => {
   const base = {
     session_id: 's1',
-    from_model: 'claude-sonnet-5-5',
-    to_model: 'claude-opus-5-5',
+    from_model: 'claude-sonnet-5-6',
+    to_model: 'claude-opus-5-6',
     requested_model: 'opus',
     source: 'command',
   };
@@ -233,7 +233,7 @@ describe('model-switch-logger.js (PostModelSwitch)', () => {
     const ctx = out.hookSpecificOutput.additionalContext;
     assert.ok(!ctx.includes('\n'), 'one line');
     for (const tier of ['fable', 'opus', 'sonnet', 'haiku']) assert.ok(ctx.includes(tier), tier);
-    assert.ok(ctx.includes('claude-opus-5-5'));
+    assert.ok(ctx.includes('claude-opus-5-6'));
     const rows = readJsonl(path.join(home, '.claude', 'commander', 'model-switches.jsonl'));
     assert.equal(rows[0].event, 'PostModelSwitch');
     assert.equal(rows[0].requested, null);

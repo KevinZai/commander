@@ -23,25 +23,29 @@
  *     catalog default. The previous ids stay as legacy fallbacks. 6.2
  *     rejects `reasoning_effort: none`. Luna has no 6.2 release:
  *     gpt-6-luna stays.
+ *   - GPT-6.3 Astra (Codex 0.179.0 signed-in catalog, fetched 2026-12-21,
+ *     priority 1, default effort `medium`) replaces gpt-6.2-astra as the
+ *     deep/verify target; gpt-6.2-astra stays as its first fallback. There
+ *     is no 6.3 Sol: gpt-6.2-sol stays the default executor (CC-2266).
  *   - gpt-6.1-terra (Codex 0.165.0/0.166.0 catalogs) is listed for
  *     completeness and is not a routing target.
  *   - Every id below answered `codex exec -m <id> "reply with exactly: OK"`
  *     on the local codex CLI (0.171.0, ChatGPT OAuth) on its `verified` date.
  *
- * Commander routing (v8): deep/verify -> gpt-6.2-astra; default executor ->
+ * Commander routing (v8): deep/verify -> gpt-6.3-astra; default executor ->
  * gpt-6.2-sol; bounded implementation -> gpt-6-sol; mechanical/bulk ->
  * gpt-6-luna.
  *
  * @typedef {Object} CodexModelEntry
  * @property {string} id - Codex CLI model identifier (`codex exec -m <id>`).
  * @property {'flagship'|'balanced'|'light'} tier - Capability/cost tier.
- * @property {'6.2'|'6.1'|'6'|'5.6'} family - Model generation.
+ * @property {'6.3'|'6.2'|'6.1'|'6'|'5.6'} family - Model generation.
  * @property {'deep'|'default'|'bounded'|'bulk'} [role] - Commander routing
  *   role for current entries.
  * @property {'current'|'legacy'|'retiring'} status - Lifecycle status.
  *   Only `current` entries are routing targets; the rest are fallbacks or
  *   listed for completeness.
- * @property {boolean} [default] - True on the Codex catalog default.
+ * @property {boolean} [default] - True on Commander's default executor (Codex's own catalog default is gpt-6.3-astra).
  * @property {string} [retires] - ISO date the model leaves Codex.
  * @property {string} verified - ISO date this id was last confirmed to run
  *   on the local codex CLI (OAuth).
@@ -51,17 +55,20 @@
 
 // Every id passed `node scripts/check-codex-models.js` on 2026-11-30.
 const VERIFIED = '2026-11-30';
+// gpt-6.3-astra answered `codex exec -m gpt-6.3-astra "reply OK"` on codex
+// 0.179.0 (ChatGPT OAuth) on 2026-12-21.
+const VERIFIED_6_3 = '2026-12-21';
 
 /** @type {CodexModelEntry[]} */
 export const CODEX_MODEL_REGISTRY = Object.freeze([
   Object.freeze({
-    id: 'gpt-6.2-astra',
+    id: 'gpt-6.3-astra',
     tier: 'flagship',
-    family: '6.2',
+    family: '6.3',
     role: 'deep',
     status: 'current',
-    verified: VERIFIED,
-    fallback: 'gpt-6.2-sol',
+    verified: VERIFIED_6_3,
+    fallback: 'gpt-6.2-astra', // model-refresh: keep (legacy fallback)
   }),
   Object.freeze({
     id: 'gpt-6.2-sol',
@@ -90,6 +97,14 @@ export const CODEX_MODEL_REGISTRY = Object.freeze([
     status: 'current',
     verified: VERIFIED,
     fallback: 'gpt-5.6-luna',
+  }),
+  Object.freeze({
+    id: 'gpt-6.2-astra', // model-refresh: keep (legacy fallback)
+    tier: 'flagship',
+    family: '6.2',
+    status: 'legacy',
+    verified: VERIFIED,
+    fallback: 'gpt-6.2-sol',
   }),
   Object.freeze({
     id: 'gpt-6-astra', // model-refresh: keep (legacy fallback)
@@ -143,7 +158,7 @@ export const CODEX_MODEL_REGISTRY = Object.freeze([
 
 /** Commander's Codex routing roles, mapped to registry ids. */
 export const CODEX_ROUTING = Object.freeze({
-  deep: 'gpt-6.2-astra',
+  deep: 'gpt-6.3-astra',
   default: 'gpt-6.2-sol',
   bounded: 'gpt-6-sol',
   bulk: 'gpt-6-luna',
@@ -161,7 +176,7 @@ export function getModelsByFamily(family) {
   return CODEX_MODEL_REGISTRY.filter((entry) => entry.family === family);
 }
 
-/** The registry entry flagged as the Codex catalog default. */
+/** The registry entry flagged as Commander's default executor. */
 export function getDefaultModel() {
   return CODEX_MODEL_REGISTRY.find((entry) => entry.default === true) ?? null;
 }
@@ -194,7 +209,7 @@ const CLAUDE_TIER_PATTERNS = [
 
 /**
  * Map a Claude alias (`fable`, `opus`, `sonnet`, `haiku`) or full Claude id
- * (`claude-opus-5-5`, ...) to the Codex model id for the matching role.
+ * (`claude-opus-5-6`, ...) to the Codex model id for the matching role.
  * Unknown or empty input resolves to the default role.
  */
 export function resolveClaudeTier(aliasOrId) {

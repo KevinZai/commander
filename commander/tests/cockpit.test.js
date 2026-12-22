@@ -257,7 +257,7 @@ test('analytics aggregates local JSONL activity into the documented payload shap
     emoji: '🔨',
     runs: 2,
     tokens: 3300,
-    costUsd: 0.009, // Sonnet 5.5 rates: (3000*2 + 300*10) / 1e6
+    costUsd: 0.009, // Sonnet 5.6 rates: (3000*2 + 300*10) / 1e6
     avgMs: 2000,
   });
   assert.deepStrictEqual(analytics.topAgents.map(function(agent) { return agent.name; }), ['builder', 'reviewer']);
@@ -488,7 +488,7 @@ test('telemetry tiles and topAgents render real numbers once a run carries posit
   assert.strictEqual(ghost.runs, 2);
   assert.strictEqual(ghost.tokens, 2000);
   assert.ok(ghost.tokens > 0);
-  // Sonnet 5.5 rates: (1000*2 + 1000*10) / 1e6
+  // Sonnet 5.6 rates: (1000*2 + 1000*10) / 1e6
   assert.strictEqual(ghost.costUsd, 0.012);
 });
 

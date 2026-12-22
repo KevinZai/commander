@@ -359,7 +359,7 @@ function tryReturn(name, fn) {
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
 const COCKPIT_DATA = {
-  model: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
   cost: 2.47,
   inputTokens: 145200,
   outputTokens: 12800,

@@ -7,13 +7,13 @@ The user's selected model and effort are preserved. The tiers below say where de
 | Tier | Claude alias | Use |
 |---|---|---|
 | Deep | `fable` (Claude Fable 5.2) | Architecture, migrations, threat models, verification of load-bearing claims |
-| Default | `opus` (Claude Opus 5.5) | Implementation, review, orchestration |
-| Fast | `sonnet` (Claude Sonnet 5.5) | Bounded edits, docs, routers, focused reviews |
+| Default | `opus` (Claude Opus 5.6) | Implementation, review, orchestration |
+| Fast | `sonnet` (Claude Sonnet 5.6) | Bounded edits, docs, routers, focused reviews |
 | Bulk | `haiku` (Claude Haiku 5.5) | Classification, routing, extraction, hook-side summaries |
 
 | Codex role | Model |
 |---|---|
-| Deep work and verification | `gpt-6.2-astra` |
+| Deep work and verification | `gpt-6.3-astra` |
 | Default executor | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical or bulk steps | `gpt-6-luna` |

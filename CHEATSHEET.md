@@ -21,7 +21,7 @@ CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plug
 | Plugin workflows | `/commander:ccc-audit` · `/commander:ccc-deep-review` · `/commander:ccc-fleet-run` · `/commander:ccc-migrate` · `/commander:ccc-prompt-audit` · `/commander:ccc-release-audit` |
 | Plugin evals | `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases that use Bash or Write need `--allow-tools Write Bash` (cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray) |
 | New hook events | PermissionDenied · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
-| Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.5) default · `sonnet` (Sonnet 5.5) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.2-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
+| Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.6) default · `sonnet` (Sonnet 5.6) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.3-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
 
 ### Plugin Installation
 
@@ -55,7 +55,7 @@ codex plugin add commander@commander-hub
 | `/ccc-ship` | Pre-flight → release → deploy → rollback |
 | `/ccc-xray` | Project health scorecard (runs `ccc-audit`) |
 | `/ccc-codex` | Codex CLI management from Claude |
-| `/ccc-orchestrate` | Fable/Opus goal file → Codex (`gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-luna`), Codex Cloud or a Sonnet subagent executes → orchestrator verifies |
+| `/ccc-orchestrate` | Fable/Opus goal file → Codex (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6-luna`), Codex Cloud or a Sonnet subagent executes → orchestrator verifies |
 | `/ccc-ultracode` | Explains `/effort ultracode` and launches a bundled workflow |
 | `/ccc-fleet` | Parallel agents in git worktrees — fan-out, pipeline, judge, debate |
 | `/ccc-console` | Inline console — Overview · Usage · Safety · Memory · History · Launch |
@@ -774,8 +774,8 @@ You can always load an on-demand skill mid-session: `"use the skill-name skill"`
 | Model | Best for | Cost |
 |-------|---------|------|
 | `fable` (`claude-fable-5-2`) | Architecture, migrations, threat models, verification | $$$$ |
-| `opus` (`claude-opus-5-5`) | Implementation, review, orchestration — the default | $$$ |
-| `sonnet` (`claude-sonnet-5-5`) | Bounded edits, docs, routers, focused reviews | $$ |
+| `opus` (`claude-opus-5-6`) | Implementation, review, orchestration — the default | $$$ |
+| `sonnet` (`claude-sonnet-5-6`) | Bounded edits, docs, routers, focused reviews | $$ |
 | `haiku` (`claude-haiku-5-5`) | Classification, routing, extraction, bulk ops | $ |
 | `/model <alias>` | Switch mid-session | `/model haiku` |
 
@@ -924,7 +924,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
 const response = await client.messages.create({
-  model: "claude-opus-5-5",
+  model: "claude-opus-5-6",
   max_tokens: 1024,
   messages: [{ role: "user", content: "Hello!" }],
 });
@@ -963,8 +963,8 @@ See `claude-api` skill for full patterns including tool use, streaming, vision.
 | Model | Role | Input | Output | Use |
 |-------|------|-------|--------|-----|
 | **Fable 5.2** (`fable`) | Deep reasoning escalation | $8/MTok | $40/MTok | `/model fable` for architecture, migrations, threat models; architect + security-auditor agents |
-| **Opus 5.5** (`opus`) | Everyday session default | $4/MTok | $20/MTok | Main thread, implementation, review, most specialist agents |
-| **Sonnet 5.5** (`sonnet`) | Fast tier | $2/MTok | $10/MTok | Writers, fleet workers, routers, bounded edits |
+| **Opus 5.6** (`opus`) | Everyday session default | $4/MTok | $20/MTok | Main thread, implementation, review, most specialist agents |
+| **Sonnet 5.6** (`sonnet`) | Fast tier | $2/MTok | $10/MTok | Writers, fleet workers, routers, bounded edits |
 | **Haiku 5.5** (`haiku`) | Bulk tier | from $0.10/MTok | $0.50/MTok | Classification, extraction, hook-side summaries |
 
 **Savings tracking:** `ccc --savings` shows estimated cost vs all-Opus baseline (±30%). Smart routing via `selectModelForComplexity(0-100)`: 0-29→haiku, 30-65→sonnet, 66-85→opus, 86-100→fable.
@@ -997,8 +997,8 @@ See `claude-api` skill for full patterns including tool use, streaming, vision.
 | Model | Input (per 1M) | Output (per 1M) | Best Use |
 |-------|---------------|-----------------|---------|
 | claude-fable-5-2 | $8 | $40 | Architecture, deep reasoning |
-| claude-opus-5-5 | $4 | $20 | Default — implementation, review |
-| claude-sonnet-5-5 | $2 | $10 | Fast tier — bounded edits, docs |
+| claude-opus-5-6 | $4 | $20 | Default — implementation, review |
+| claude-sonnet-5-6 | $2 | $10 | Fast tier — bounded edits, docs |
 | claude-haiku-5-5 | from $0.10 | $0.50 | Bulk — classification, extraction |
 
 ### Context Budget Rules

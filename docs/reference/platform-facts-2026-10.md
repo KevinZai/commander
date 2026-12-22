@@ -1,4 +1,4 @@
-# Platform facts — verified 2026-10-13, refreshed 2026-11-30
+# Platform facts — verified 2026-10-13, refreshed 2026-11-30, Opus/Sonnet 5.6 added 2026-12-21
 
 Single source of truth for the v8.0.0 revamp. Every model id, event name and
 field below was checked on 2026-10-13 against the primary source named in the
@@ -14,41 +14,43 @@ first with its source.
 
 ## 1. Anthropic models (Claude API)
 
-Source: platform.claude.com/docs/en/about-claude/models/overview (fetched 2026-10-13; Fable 5.2 row re-fetched 2026-11-09; whole section re-checked 2026-11-30 with /about-claude/model-deprecations, /about-claude/pricing and the release notes).
+Source: platform.claude.com/docs/en/about-claude/models/overview (fetched 2026-10-13; Fable 5.2 row re-fetched 2026-11-09; whole section re-checked 2026-11-30 with /about-claude/model-deprecations, /about-claude/pricing and the release notes; Opus 5.6 and Sonnet 5.6 rows, retirement dates, the alias table and fast mode fetched 2026-12-21 from the overview, /about-claude/model-deprecations, code.claude.com/docs/en/model-config, code.claude.com/docs/en/fast-mode and the Claude Code 2.1.354 changelog).
 
 | Model | API id (also the alias) | Role | Context / max out | Price in/out per MTok | API default effort |
 |---|---|---|---|---|---|
 | Claude Fable 5.2 | `claude-fable-5-2` | Demanding reasoning, long-horizon agentic work | 1M / 128K | $8 / $40 | high |
-| Claude Opus 5.5 | `claude-opus-5-5` | Long-running agentic coding and knowledge work; recommended default | 1M / 128K | $4 / $20 | medium |
-| Claude Sonnet 5.5 | `claude-sonnet-5-5` | Best speed/intelligence balance | 1M / 128K | $2 / $10 | high |
+| Claude Opus 5.6 | `claude-opus-5-6` | Long-running agentic coding and knowledge work; recommended default | 1M / 128K | $4 / $20 | medium |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | Best speed/intelligence balance | 1M / 128K | $2 / $10 | medium |
 | Claude Haiku 5.5 | `claude-haiku-5-5` | High-volume, latency-sensitive: classification, extraction, routing | 1M / 128K | from $0.10 / $0.50 | medium |
 
-- Thinking is adaptive on every current model and **cannot be turned off** on Fable 5.x, Opus 5.5, Sonnet 5.5 or Haiku 5.5: omit `thinking` or send `{type: "adaptive"}`; `disabled` and `budget_tokens` return 400. Sonnet 5.5 can skip up-front thinking with `thinking: {type: "between_tools"}` at `high` effort or below. (The older rule, `disabled` refused only at `xhigh`/`max`, is Opus 5's.)
-- Effort levels: `low`, `medium`, `high`, `xhigh`, `max`. The table gives the **API** default. In Claude Code, Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 all start at `medium` (code.claude.com/docs/en/model-config, 2026-11-30); levels are saved per model in `modelSettings`, and max is session-scoped unless set with `CLAUDE_CODE_EFFORT_LEVEL`.
-- Prompt-cache reads: 2.5% of input price on Fable 5.2, Mythos 5.2, Fable 5.1 and Mythos 5.1 ($0.20/MTok on Fable 5.2); 5% on Opus 5.5 and Sonnet 5.5; 10% elsewhere. Sonnet 5.5 cache reads were cut to $0.10/MTok in Claude Code 2.1.296.
+- Thinking is adaptive on every current model and **cannot be turned off** on Fable 5.x, Opus 5.6 or Sonnet 5.6: omit `thinking` or send `{type: "adaptive"}`; `disabled`, `between_tools` and `budget_tokens` return 400. Of the legacy pair, Opus 5.5 has the same rule and Sonnet 5.5 still accepts `{type: "between_tools"}` at `high` effort or below. (The older rule, `disabled` refused only at `xhigh`/`max`, is Opus 5's.)
+- Effort levels: `low`, `medium`, `high`, `xhigh`, `max`. The table gives the **API** default. In Claude Code, Fable 5.2, Opus 5.5 and later, Sonnet 5.5 and later, and Haiku 5.5 all start at `medium` (code.claude.com/docs/en/model-config, 2026-12-21); an effort level or auto-compact window saved for Opus 5.5 or Sonnet 5.5 does not carry over to 5.6, so set it again. Levels are saved per model in `modelSettings`, and max is session-scoped unless set with `CLAUDE_CODE_EFFORT_LEVEL`.
+- Prompt-cache reads: 2.5% of input price on Fable 5.2, Mythos 5.2, Fable 5.1 and Mythos 5.1 ($0.20/MTok on Fable 5.2); 5% on Opus 5.6, Sonnet 5.6, Opus 5.5 and Sonnet 5.5 ($0.20 and $0.10/MTok); 10% elsewhere. Sonnet 5.5 cache reads were cut to $0.10/MTok in Claude Code 2.1.296.
 - Haiku 5.5 is priced by prompt length: $0.10 / $0.50 (cache read $0.01) up to 100K prompt tokens, $0.50 / $2.50 (cache read $0.05) above; cache reads and writes count toward the threshold.
-- Fast mode (`speed: "fast"`): Fable 5.2 $16 / $80, Opus 5.5 $8 / $40 per MTok.
-- Retirement commitments: Fable 5.2 not before 2027-11-09; Fable 5.1 not before 2027-09-01; Opus 5.5 2027-09-22; Sonnet 5.5 2027-09-28; Haiku 5.5 2027-10-07.
+- Fast mode (`speed: "fast"`): Fable 5.2 $16 / $80, Opus 5.5 $8 / $40 per MTok. **Not generally available for Opus 5.6 on the Anthropic API**, subscription plans included: with fast mode on, new terminal, VS Code and Agent SDK sessions start on Opus 5.5, and Opus 5.6 picked by hand runs at standard speed. Opus 5.6 runs fast only on Google Cloud (Agent Platform, and Claude Models on Google Cloud (Anthropic managed) at $8 / $40).
+- Retirement commitments: Fable 5.2 not before 2027-11-09; Fable 5.1 not before 2027-09-01; Opus 5.6 and Sonnet 5.6 2027-12-21; Opus 5.5 2027-09-22; Sonnet 5.5 2027-09-28; Haiku 5.5 2027-10-07.
 - Dateless ids are pinned snapshots from the 4.6 generation on; there is no `-latest` alias to use.
 - Claude Mythos 5.2 (`claude-mythos-5-2`) has the same capabilities, pricing and API surface as Fable 5.2 and is available only to approved organizations. Never default to it.
 - Fable 5.2 vs 5.1 (GA 2026-11-09): preserved thinking's history-editing check is enforced on every account; no earlier model reads Fable 5.2 thinking blocks; `computer_20251124` returns 400 except on Amazon Bedrock (use `computer_toolset_20260801`); a Fable 5.2 executor accepts only `claude-fable-5-2` or `claude-mythos-5-2` as advisor. Forced `tool_choice` `any`/`tool` and assistant prefill still return 400. Start effort at `high`; use `xhigh` only where a gain is measured. Fable 5.2 reads Opus 5.5, Sonnet 5.5 and Haiku 5.5 thinking blocks (Claude API and Google-managed Cloud); its own thinking blocks work only in the account that produced them or a linked one. It requires 30-day data retention (not available under zero data retention without Anthropic's approval). Source: release notes 2026-11-09.
+- Opus 5.6 and Sonnet 5.6 vs 5.5 (GA 2026-12-21, same prices; Claude Code 2.1.354 or later): structured outputs and strict tools can end with `stop_reason: "schema_enforcement_failed"` (HTTP 200; on Amazon Bedrock a 400 or a stream `error` event; discard the response and run none of its tool calls); preserved thinking's history-editing check returns 400 by default on every account; no earlier model reads their thinking blocks, and Sonnet 5.6 does not read Opus 5.6's; most JSON Schema keywords outside the standard, such as `nullable`, return 400; some MCP server names, such as `localhost:8080`, return 400; `computer_20251124` returns 400 on Amazon Bedrock too; no 300K batch output beta. A Sonnet 5.6 executor rejects an earlier Sonnet, a Haiku or an Opus 4.x as its advisor. **Opus 5.6 requires 30-day data retention** (Sonnet 5.6 does not): keep `claude-opus-5-5` under zero data retention unless Anthropic has approved the organization. Start effort at `medium` and test other levels. Source: Anthropic's `claude-api` skill bundled with Claude Code 2.1.354 (migration guides for both models).
 
-**Legacy, still served (do not recommend as defaults):** Claude Fable 5.1 (`claude-fable-5-1`), Claude Fable 5 (`claude-fable-5`), Opus 5 (`claude-opus-5`), Sonnet 5 (`claude-sonnet-5`), Haiku 4.5 (`claude-haiku-4-5`), Opus 4.8 / 4.7 / 4.6, Sonnet 4.6.
+**Legacy, still served (do not recommend as defaults):** Claude Opus 5.5 (`claude-opus-5-5`; still the choice for fast mode on the Anthropic API, for zero data retention, and the default on Enterprise plans until an admin allows 5.6), Claude Sonnet 5.5 (`claude-sonnet-5-5`), Claude Fable 5.1 (`claude-fable-5-1`), Claude Fable 5 (`claude-fable-5`), Opus 5 (`claude-opus-5`), Sonnet 5 (`claude-sonnet-5`), Haiku 4.5 (`claude-haiku-4-5`), Opus 4.8 / 4.7 / 4.6, Sonnet 4.6.
 
-**Deprecated (migrate now):** Opus 4.5 (`claude-opus-4-5`) was deprecated on 2026-11-23 and retires from the Claude API on 2027-01-22. Sonnet 4.5 (`claude-sonnet-4-5-20250929`) retires from the Claude API on 2026-11-30; Bedrock sets its own dates. Source: /about-claude/model-deprecations (fetched 2026-11-30).
+**Deprecated (migrate now):** Opus 4.5 (`claude-opus-4-5`) was deprecated on 2026-11-23 and retires from the Claude API on 2027-01-22. Sonnet 4.5 (`claude-sonnet-4-5-20250929`) was retired from the Claude API on 2026-11-30; Bedrock sets its own dates. Source: /about-claude/model-deprecations (fetched 2026-12-21).
 
-**Claude Code model aliases** (subagent `model:` frontmatter, `/model`, Agent tool): `fable`, `opus`, `sonnet`, `haiku`, `inherit`, or a full id such as `claude-opus-5-5`. Also `best` (same model as `opus`), `opusplan` (opus in plan mode, sonnet to execute), `default`, and a `[1m]` suffix (no effect on 5.x models, which are 1M already). Prefer aliases in plugin frontmatter and name the full id only in prose that is about a specific model.
+**Claude Code model aliases** (subagent `model:` frontmatter, `/model`, Agent tool): `fable`, `opus`, `sonnet`, `haiku`, `inherit`, or a full id such as `claude-opus-5-6`. Also `best` (same model as `opus`), `opusplan` (opus in plan mode, sonnet to execute), `default`, and a `[1m]` suffix (no effect on 5.x models, which are 1M already). Prefer aliases in plugin frontmatter and name the full id only in prose that is about a specific model.
 
-Aliases resolve **per provider** (code.claude.com/docs/en/model-config, fetched 2026-11-30; `sonnet` on Agent Platform and Foundry moved to Sonnet 5.5 in 2.1.332):
+Aliases resolve **per provider** (code.claude.com/docs/en/model-config, fetched 2026-12-21; Claude Code 2.1.354 or later, older versions still resolve to 5.5 or earlier):
 
 | Provider | `opus` | `sonnet` | `haiku` |
 |---|---|---|---|
-| Anthropic API | Opus 5.5 | Sonnet 5.5 | Haiku 5.5 |
-| Claude Platform on AWS | Opus 5.5 | Sonnet 4.6 | Haiku 4.5 |
-| Claude Models on Google Cloud (Anthropic managed) | Opus 5.5 | Sonnet 5.5 | Haiku 4.5 |
-| Amazon Bedrock | Opus 5.5 | Sonnet 4.5 | Haiku 4.5 |
-| Bedrock Mantle alone | Opus 5.5 | Sonnet 5 | Haiku 4.5 |
-| Google Cloud's Agent Platform, Microsoft Foundry | Opus 5.5 | Sonnet 5.5 | Haiku 4.5 |
+| Anthropic API | Opus 5.6 | Sonnet 5.6 | Haiku 5.5 |
+| Claude Platform on AWS | Opus 5.6 | Sonnet 5.6 | Haiku 4.5 |
+| Claude Models on Google Cloud (Anthropic managed) | Opus 5.6 | Sonnet 5.6 | Haiku 4.5 |
+| Amazon Bedrock | Opus 5.6 | Sonnet 5.6 | Haiku 4.5 |
+| Google Cloud's Agent Platform, Microsoft Foundry | Opus 5.6 | Sonnet 5.6 | Haiku 4.5 |
+
+Exceptions: on Enterprise plans 5.6 is off until an admin allows it and the default stays Opus 5.5; the Claude apps gateway sets its own versions; Bedrock keeps an older Opus and Sonnet in the EU, Japan and Australia while they have no 5.6 profile; the Mantle endpoint does not have the 5.6 models yet (2.1.354 changelog). A full `claude-opus-5-5` or `claude-sonnet-5-5` id in a settings file is not moved to 5.6.
 
 `fable` is Fable 5 in Claude apps gateway sessions and Fable 5.2 everywhere else. Pin a provider's model with `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL`.
 
@@ -57,8 +59,8 @@ Aliases resolve **per provider** (code.claude.com/docs/en/model-config, fetched 
 | Tier | Claude | Use |
 |---|---|---|
 | Deep | `fable` (Fable 5.2) | architecture, migrations, threat models, verification of load-bearing claims |
-| Default | `opus` (Opus 5.5) | implementation, review, orchestration |
-| Fast | `sonnet` (Sonnet 5.5) | bounded edits, docs, routers, focused reviews |
+| Default | `opus` (Opus 5.6) | implementation, review, orchestration |
+| Fast | `sonnet` (Sonnet 5.6) | bounded edits, docs, routers, focused reviews |
 | Bulk | `haiku` (Haiku 5.5) | classification, routing, extraction, hook-side summaries |
 
 ---
@@ -92,6 +94,12 @@ Sources: code.claude.com/docs/en/changelog, /hooks, /sub-agents, /skills, /plugi
 | 2.1.330 | A skill's `model` setting no longer applies to subagents, forks, compaction or `/recap` (except `context: fork` skills) |
 | 2.1.331 | Code Mode on Amazon Bedrock, Google Cloud's Agent Platform, Microsoft Foundry and Claude Platform on AWS; plugin manifest `optionalDependencies`; `PermissionDenied` `retry: true` wording changed |
 | 2.1.332 | **`PreSkillShellCommand` hook event** (34 events; on 2.1.331 and older a settings file naming it opens a dialog at start); skills from MCP servers (beta, shown as `server:skill`; the skills doc says 2.1.331); `sonnet` alias moves to Sonnet 5.5 on Agent Platform and Foundry; `/schedule` says "cloud scheduled task" instead of "routine" (`/routines` still works); `computer-use` is a reserved skill name on Macs with computer use on |
+| 2.1.335 | `Interrupt` hook event (a 35th event). Not in §2.2 or in Commander's event lists yet, and Commander does not register it |
+| 2.1.347 | **Breaking:** with `CLAUDE_CONFIG_DIR` set, `~/.claude` instructions no longer load; add `@~/.claude/CLAUDE.md` to that folder's `CLAUDE.md` and link its `rules` |
+| 2.1.349 | Default limit on subagents running at once goes from 20 to 64 (32 with 4 GB of memory or less); `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` overrides it |
+| 2.1.354 | Claude Opus 5.6 and Claude Sonnet 5.6 become what `opus` and `sonnet` resolve to; both start at `medium` effort; `CLAUDE_CODE_EXTRA_BODY` that sets thinking to `disabled` or `between_tools` now fails on `sonnet` |
+
+Rows after 2.1.332 are the entries that matter to Commander from the 2.1.333-2.1.354 changelog (read 2026-12-21); §2.2 onward was not re-verified on that date.
 
 Also current: Workflow tool (dynamic workflows, `/workflows`, `/deep-research`), cloud scheduled tasks (formerly Routines; `/schedule`), `/loop`, Remote Control, Claude Code on the web (cloud sessions), the Artifact tool (publish, `capabilities`, shared `db` via ArtifactData, comments, Artifact types via `quickstart`), Claude Docs, `ReportFindings`, `/code-review ultra`, Claude Approvals check, auto permission mode, `/effort` slider.
 
@@ -206,21 +214,24 @@ Sources: learn.chatgpt.com/docs/{changelog,models,hooks,config-file/config-refer
 
 Live probe on 2026-11-30 (`codex exec -m <id> "reply with exactly: OK"`, ChatGPT OAuth): every id below except `gpt-5.5` returned OK.
 
+Update 2026-12-21 (CC-2266): the local 0.179.0 catalog (`~/.codex/models_cache.json`, fetched 2026-12-21) lists `gpt-6.3-astra` at priority 1, and `codex exec -m gpt-6.3-astra "reply OK"` returned OK with ChatGPT OAuth. The other ids were not re-probed that day.
+
 | Id | Positioning | Notes |
 |---|---|---|
-| `gpt-6.2-astra` | Flagship, most capable | added 2026-11-17 (0.171.0 bundled catalog); 272K default context, up to 1M |
-| `gpt-6.2-sol` | Balanced: near-Astra at lower cost | **catalog default since 0.171.0**; `codex debug models` priority 1 |
+| `gpt-6.3-astra` | Flagship, most capable | **catalog default since 0.177.3** (0.179.0 checked 2026-12-21); priority 1; default effort `medium`; adds a `persistent` effort level; 272K default context, up to 872K |
+| `gpt-6.2-astra` | Previous flagship | added 2026-11-17 (0.171.0 bundled catalog); 272K default context, up to 1M (872K in the 0.179.0 catalog); first fallback for `gpt-6.3-astra` since 2026-12-21 |
+| `gpt-6.2-sol` | Balanced: near-Astra at lower cost | catalog default from 0.171.0 until `gpt-6.3-astra` replaced it in 0.177.3 (announced in 0.178.0 for eligible accounts); `codex debug models` priority 1 on 0.171.0, priority 3 on 0.179.0 |
 | `gpt-6-astra`, `gpt-6.1-sol` | Previous flagship and default | still served; fallback chain only |
 | `gpt-6.1-terra` | Fast, efficient: writing, visual understanding, computer use | added 0.165.0 (2026-10-27); upgrade target for `gpt-5.6-terra`; Commander does not route to it |
 | `gpt-6-sol` | Complex coding and agentic work | 2026-09-22; no longer among the public model cards, still served |
 | `gpt-6-luna` | Fast, focused, high-volume | 2026-09-22; Free/Go tier model; up to `max` effort, not `ultra` |
 | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | Older generation | fallback chain only |
 
-Retired: `gpt-5.5` for ChatGPT sign-in (2026-10-14; the 2026-11-30 probe returns "not supported when using Codex with a ChatGPT account"; API-key sessions unaffected), `gpt-5.4`, `gpt-5.4-mini` (2026-08-31), `gpt-5.3-codex-spark` (2026-09-14), `gpt-5.3-codex`, `gpt-5.2`. No GPT-6.2 Luna, 6.3 or 7 line exists as of 2026-11-30.
+Retired: `gpt-5.5` for ChatGPT sign-in (2026-10-14; the 2026-11-30 probe returns "not supported when using Codex with a ChatGPT account"; API-key sessions unaffected), `gpt-5.4`, `gpt-5.4-mini` (2026-08-31), `gpt-5.3-codex-spark` (2026-09-14), `gpt-5.3-codex`, `gpt-5.2`. No GPT-6.2 Luna, 6.3 or 7 line exists as of 2026-11-30. By 2026-12-21 the 0.179.0 catalog adds `gpt-6.3-astra` only: no 6.3 Sol or Luna.
 
 Reasoning effort (`model_reasoning_effort`): `low`, `medium`, `high`, `xhigh`, `max`, `ultra` (model/client dependent; Ultra uses subagents).
 
-**Commander Codex routing:** deep/verify → `gpt-6.2-astra`; default executor → `gpt-6.2-sol`; bounded implementation → `gpt-6-sol`; mechanical/bulk → `gpt-6-luna`. Fallbacks follow `getFallbackChain()` in `commander/adapters/codex/models.js`: 6.2-astra → 6.2-sol → 6-sol → previous generation; 6-luna → 5.6-luna.
+**Commander Codex routing:** deep/verify → `gpt-6.3-astra`; default executor → `gpt-6.2-sol`; bounded implementation → `gpt-6-sol`; mechanical/bulk → `gpt-6-luna`. Fallbacks follow `getFallbackChain()` in `commander/adapters/codex/models.js`: 6.3-astra → 6.2-astra → 6.2-sol → 6-sol → previous generation; 6-luna → 5.6-luna.
 
 ### 3.2 CLI surface
 
@@ -269,10 +280,10 @@ Skill metadata (source: learn.chatgpt.com/docs/build-skills, fetched 2026-10-27)
 | Was | Now |
 |---|---|
 | Claude Fable 5 (`claude-fable-5`) or Fable 5.1 (`claude-fable-5-1`) as deep tier | Fable 5.2 (`claude-fable-5-2`, alias `fable`) |
-| Claude Opus 5 as default | Opus 5.5 (`claude-opus-5-5`, alias `opus`) |
-| Claude Sonnet 5 / 4.6 as fast tier | Sonnet 5.5 (alias `sonnet`) |
+| Claude Opus 5 or 5.5 as default | Opus 5.6 (`claude-opus-5-6`, alias `opus`) |
+| Claude Sonnet 5.5 / 5 / 4.6 as fast tier | Sonnet 5.6 (`claude-sonnet-5-6`, alias `sonnet`) |
 | Claude Haiku 4.5 as bulk tier | Haiku 5.5 (alias `haiku`) |
-| GPT-5.6 Sol / Terra / Luna, or GPT-6 Astra / GPT-6.1 Sol, as Codex tiers | GPT-6.2 Astra / GPT-6.2 Sol / GPT-6 Sol / GPT-6 Luna |
+| GPT-5.6 Sol / Terra / Luna, or GPT-6 Astra / GPT-6.1 Sol / GPT-6.2 Astra, as Codex tiers | GPT-6.3 Astra / GPT-6.2 Sol / GPT-6 Sol / GPT-6 Luna |
 | `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.3-codex*` | retired; fallback-chain history only |
 | Codex "10" or "12 hook events" | 14 (adds `SessionEnd`, `Interrupt`, then `PreModelRequest`, `PostModelRequest`) |
 | Claude Code "23" or "33 hook events" / "20-event hookSpecificOutput union" | 34 events; see §2.2 for the union |

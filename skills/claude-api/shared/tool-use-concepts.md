@@ -53,7 +53,7 @@ Control when Claude uses tools:
 | `{"type": "tool", "name": "..."}` | Claude must use the specified tool            |
 | `{"type": "none"}`                | Claude cannot use tools                       |
 
-`any` and `tool` return a 400 error on Opus 5.5, Sonnet 5.5 and the Fable models (platform release notes, 2026-09-22 and 2026-09-28). On those models use `auto` with strict tool use (`"strict": true` on the tool definition) and say in the prompt when to call the tool.
+`any` and `tool` return a 400 error on Opus 5.6, Sonnet 5.6 and the Fable models (Opus 5.6 and Sonnet 5.6 migration guides, 2026-12-21). On those models use `auto` with strict tool use (`"strict": true` on the tool definition) and say in the prompt when to call the tool.
 
 Any `tool_choice` value can also include `"disable_parallel_tool_use": true` to force Claude to use at most one tool per response. By default, Claude may request multiple tool calls in a single response.
 
@@ -76,7 +76,7 @@ if response.stop_reason == "pause_turn":
     ]
     # Make another API request — server resumes automatically
     response = client.messages.create(
-        model="claude-opus-5-5", messages=messages, tools=tools
+        model="claude-opus-5-6", messages=messages, tools=tools
     )
 ```
 
@@ -260,7 +260,7 @@ Two features are available:
 - **JSON outputs** (`output_config.format`): Control Claude's response format
 - **Strict tool use** (`strict: true`): Guarantee valid tool parameter schemas
 
-**Supported models:** Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, and Claude Haiku 5.5. Legacy models still served (see `shared/models.md`) also support structured outputs.
+**Supported models:** Claude Fable 5.2, Claude Opus 5.6, Claude Sonnet 5.6, and Claude Haiku 5.5. Legacy models still served (see `shared/models.md`) also support structured outputs.
 
 > **Recommended:** Use `client.messages.parse()` which automatically validates responses against your schema. When using `messages.create()` directly, use `output_config: {format: {...}}`. The `output_format` convenience parameter is also accepted by some SDK methods (e.g., `.parse()`), but `output_config.format` is the canonical API-level parameter.
 

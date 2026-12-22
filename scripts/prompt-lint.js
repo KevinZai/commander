@@ -62,6 +62,8 @@ var STALE = new RegExp([
   'claude-(' + FAM.join('|') + ')-5(?![-\\d])',
   'claude-fable-5-' + '1(?!\\d)',
   '\\bFable 5\\' + '.1(?!\\d)',
+  'claude-(opus|sonnet)-5-' + '5(?!\\d)',
+  '\\b(Opus|Sonnet) 5\\' + '.5(?!\\d)',
   'claude-haiku-4-5',
   'claude-(opus|sonnet)-4-\\d',
   '\\b(Opus|Fable|Sonnet) ' + '5(?![.\\d])',

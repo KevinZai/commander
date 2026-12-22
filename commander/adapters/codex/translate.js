@@ -255,7 +255,7 @@ function translateMatcherGroups(groups, event, log) {
 // The Claude manifest description counts Claude-only surfaces (hook events,
 // the HUD mod, plugin workflows, evals). The Codex manifest describes what the
 // mirror actually ships and keeps only the skill count from the Claude text.
-// gpt-6.2-astra -> GPT-6.2 Astra: the description names the models the registry routes to.
+// gpt-6.3-astra -> GPT-6.3 Astra: the description names the models the registry routes to.
 function modelLabel(id) {
   return String(id).replace(/^gpt-/i, 'GPT-').replace(/-([a-z])([a-z]*)$/, (_m, a, rest) => ` ${a.toUpperCase()}${rest}`);
 }
