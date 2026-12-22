@@ -133,7 +133,7 @@ function checkFableNudge(prompt) {
     // Codex (PLUGIN_ROOT set) has no `fable` alias; its deep tier is CODEX_ROUTING.deep in
     // commander/adapters/codex/models.js (kept equal by commander/tests/intent-classifier.test.js).
     return process.env.PLUGIN_ROOT
-      ? '🧠 Deep-reasoning session detected — consider /model gpt-6.2-astra (GPT-6.2 Astra). CCC routes subagents cost-efficiently either way.'
+      ? '🧠 Deep-reasoning session detected — consider /model gpt-6.3-astra (GPT-6.3 Astra). CCC routes subagents cost-efficiently either way.'
       : '🧠 Deep-reasoning session detected — consider /model fable (Fable 5.2, 1M context). CCC routes subagents cost-efficiently either way.';
   } catch (_) {
     return null; // fail-safe: never break the hook

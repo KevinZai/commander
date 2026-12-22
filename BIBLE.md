@@ -64,7 +64,7 @@ A run pre-approves only read-only tools. The build, codex, doctor, plan-contract
 
 | Tier | Claude alias | Codex | Use |
 |---|---|---|---|
-| Deep | `fable` (Fable 5.2) | `gpt-6.2-astra` | architecture, migrations, threat models, verification |
+| Deep | `fable` (Fable 5.2) | `gpt-6.3-astra` | architecture, migrations, threat models, verification |
 | Default | `opus` (Opus 5.5) | `gpt-6.2-sol` | implementation, review, orchestration |
 | Fast | `sonnet` (Sonnet 5.5) | `gpt-6-sol` | bounded edits, docs, routers |
 | Bulk | `haiku` (Haiku 5.5) | `gpt-6-luna` | classification, extraction, hook-side summaries |
@@ -152,7 +152,7 @@ Use a high-reasoning orchestrator for ambiguity, judgment, and acceptance criter
 | Role | Job | Default Tool |
 |------|-----|--------------|
 | **Orchestrator** | Compress fuzzy intent into a Skill.md-style goal file with concrete done-when checks. It does not write production code. | Claude Fable 5.2 `effort: high`, or Opus 5.5 |
-| **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.2 Sol, or GPT-6.2 Astra for deep work) via `codex`, or a Sonnet subagent |
+| **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.2 Sol, or GPT-6.3 Astra for deep work) via `codex`, or a Sonnet subagent |
 | **Verifier** | Re-reads the goal file and checks every acceptance criterion before calling the work done. | Same Fable/Opus orchestrator |
 
 Run `/ccc-orchestrate` when the work is big enough that planning and execution should be split. The orchestrator writes the goal file, dispatches the Codex CLI executor (GPT-6.2 Sol) through the `codex` adapter or a Sonnet subagent, then verifies against the checklist. If one criterion fails, re-dispatch only that gap.

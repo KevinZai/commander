@@ -18,7 +18,7 @@ CC Commander's plugin is built on Anthropic's **Agent Skills spec**, which OpenA
 - **Twelve Codex events.** Codex now supports `SessionEnd` and `Interrupt`, so the mirror keeps Commander's `SessionEnd` handlers. The event map (`commander/adapters/codex/hook-event-map.json`) drives which Claude events are dropped.
 - **Timeouts in seconds,** with Codex's 3-second cap on `SessionEnd`.
 - **TOML subagents.** `scripts/build-codex.js` emits valid TOML agents from the plugin's agent files, with models resolved through the registry. `/ccc-codex` installs them into `~/.codex/agents/`.
-- **Current models.** Deep and verification work routes to `gpt-6.2-astra`, the default executor is `gpt-6.2-sol`, bounded implementation is `gpt-6-sol`, and mechanical work is `gpt-6-luna` (registry: `commander/adapters/codex/models.js`).
+- **Current models.** Deep and verification work routes to `gpt-6.3-astra`, the default executor is `gpt-6.2-sol`, bounded implementation is `gpt-6-sol`, and mechanical work is `gpt-6-luna` (registry: `commander/adapters/codex/models.js`).
 - **Manifest.** The plugin carries the `com.openai` interface extension and the marketplace entry uses the current source, policy and category schema. `mods/`, `evals/` and `workflows/` are never copied into the mirror.
 
 `${CLAUDE_PLUGIN_ROOT}` is left verbatim: Codex exposes its native `PLUGIN_ROOT` / `PLUGIN_DATA` env vars plus `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` as documented compatibility aliases.

@@ -13,7 +13,7 @@ The user's selected model and effort are preserved. The tiers below say where de
 
 | Codex role | Model |
 |---|---|
-| Deep work and verification | `gpt-6.2-astra` |
+| Deep work and verification | `gpt-6.3-astra` |
 | Default executor | `gpt-6.2-sol` |
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical or bulk steps | `gpt-6-luna` |

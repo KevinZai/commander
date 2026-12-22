@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Models: Codex deep tier moves to GPT-6.3 Astra (CC-2266).** The Codex registry (`commander/adapters/codex/models.js`) now routes deep work and verification to `gpt-6.3-astra` (family `6.3`, in the Codex 0.179.0 catalog, `codex exec -m gpt-6.3-astra "reply OK"` returned OK with ChatGPT OAuth on 2026-12-21). `gpt-6.2-astra` becomes a legacy fallback and is the first step of the new chain: 6.3 Astra, 6.2 Astra, 6.2 Sol, 6 Sol, then the previous generation. Both plugins follow: the Codex deep-reasoning nudge, `/ccc-codex` model picker and review commands, the models and config references, `/ccc-council`, `/ccc-orchestrate` (executor id `codex-gpt-6.3-astra`), `/ccc-plan-exec`, `/ccc-research`, `/ccc-triage`, `/ccc-adopt`, the performance rule, the plugin README, the three `fable` agent TOMLs and the Codex manifest description. Outside the plugins, the routing guidance in AGENTS.md, CLAUDE.md, CLAUDE.md.template, BIBLE, CHEATSHEET, `commands/`, `prompts/meta/`, the Mintlify pages, the prompt standard, platform facts §3.1 and §4, the `codex` toolkit skill and the default model in `hooks/codex-review-gate.sh` follow too (`CODEX_REVIEW_MODEL` still overrides it). There is no 6.3 Sol or Luna, so `gpt-6.2-sol`, `gpt-6-sol` and `gpt-6-luna` keep their roles, and the Claude aliases are unchanged. A plugin-source test now fails on any live `gpt-6.2-astra` reference.
 - **Site dependencies.** Removed four unused packages from the site install. Checkout still uses the server-side Stripe SDK.
 
 ### Fixed

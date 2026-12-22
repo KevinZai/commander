@@ -206,21 +206,24 @@ Sources: learn.chatgpt.com/docs/{changelog,models,hooks,config-file/config-refer
 
 Live probe on 2026-11-30 (`codex exec -m <id> "reply with exactly: OK"`, ChatGPT OAuth): every id below except `gpt-5.5` returned OK.
 
+Update 2026-12-21 (CC-2266): the local 0.179.0 catalog (`~/.codex/models_cache.json`, fetched 2026-12-21) lists `gpt-6.3-astra` at priority 1, and `codex exec -m gpt-6.3-astra "reply OK"` returned OK with ChatGPT OAuth. The other ids were not re-probed that day.
+
 | Id | Positioning | Notes |
 |---|---|---|
-| `gpt-6.2-astra` | Flagship, most capable | added 2026-11-17 (0.171.0 bundled catalog); 272K default context, up to 1M |
-| `gpt-6.2-sol` | Balanced: near-Astra at lower cost | **catalog default since 0.171.0**; `codex debug models` priority 1 |
+| `gpt-6.3-astra` | Flagship, most capable | in the 0.179.0 catalog (seen 2026-12-21); priority 1; default effort `medium`; adds a `persistent` effort level; 272K default context, up to 872K |
+| `gpt-6.2-astra` | Previous flagship | added 2026-11-17 (0.171.0 bundled catalog); 272K default context, up to 1M; first fallback for `gpt-6.3-astra` since 2026-12-21 |
+| `gpt-6.2-sol` | Balanced: near-Astra at lower cost | **catalog default since 0.171.0**; `codex debug models` priority 1 on 0.171.0, priority 3 on 0.179.0 |
 | `gpt-6-astra`, `gpt-6.1-sol` | Previous flagship and default | still served; fallback chain only |
 | `gpt-6.1-terra` | Fast, efficient: writing, visual understanding, computer use | added 0.165.0 (2026-10-27); upgrade target for `gpt-5.6-terra`; Commander does not route to it |
 | `gpt-6-sol` | Complex coding and agentic work | 2026-09-22; no longer among the public model cards, still served |
 | `gpt-6-luna` | Fast, focused, high-volume | 2026-09-22; Free/Go tier model; up to `max` effort, not `ultra` |
 | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | Older generation | fallback chain only |
 
-Retired: `gpt-5.5` for ChatGPT sign-in (2026-10-14; the 2026-11-30 probe returns "not supported when using Codex with a ChatGPT account"; API-key sessions unaffected), `gpt-5.4`, `gpt-5.4-mini` (2026-08-31), `gpt-5.3-codex-spark` (2026-09-14), `gpt-5.3-codex`, `gpt-5.2`. No GPT-6.2 Luna, 6.3 or 7 line exists as of 2026-11-30.
+Retired: `gpt-5.5` for ChatGPT sign-in (2026-10-14; the 2026-11-30 probe returns "not supported when using Codex with a ChatGPT account"; API-key sessions unaffected), `gpt-5.4`, `gpt-5.4-mini` (2026-08-31), `gpt-5.3-codex-spark` (2026-09-14), `gpt-5.3-codex`, `gpt-5.2`. No GPT-6.2 Luna, 6.3 or 7 line exists as of 2026-11-30. By 2026-12-21 the 0.179.0 catalog adds `gpt-6.3-astra` only: no 6.3 Sol or Luna.
 
 Reasoning effort (`model_reasoning_effort`): `low`, `medium`, `high`, `xhigh`, `max`, `ultra` (model/client dependent; Ultra uses subagents).
 
-**Commander Codex routing:** deep/verify → `gpt-6.2-astra`; default executor → `gpt-6.2-sol`; bounded implementation → `gpt-6-sol`; mechanical/bulk → `gpt-6-luna`. Fallbacks follow `getFallbackChain()` in `commander/adapters/codex/models.js`: 6.2-astra → 6.2-sol → 6-sol → previous generation; 6-luna → 5.6-luna.
+**Commander Codex routing:** deep/verify → `gpt-6.3-astra`; default executor → `gpt-6.2-sol`; bounded implementation → `gpt-6-sol`; mechanical/bulk → `gpt-6-luna`. Fallbacks follow `getFallbackChain()` in `commander/adapters/codex/models.js`: 6.3-astra → 6.2-astra → 6.2-sol → 6-sol → previous generation; 6-luna → 5.6-luna.
 
 ### 3.2 CLI surface
 
@@ -272,7 +275,7 @@ Skill metadata (source: learn.chatgpt.com/docs/build-skills, fetched 2026-10-27)
 | Claude Opus 5 as default | Opus 5.5 (`claude-opus-5-5`, alias `opus`) |
 | Claude Sonnet 5 / 4.6 as fast tier | Sonnet 5.5 (alias `sonnet`) |
 | Claude Haiku 4.5 as bulk tier | Haiku 5.5 (alias `haiku`) |
-| GPT-5.6 Sol / Terra / Luna, or GPT-6 Astra / GPT-6.1 Sol, as Codex tiers | GPT-6.2 Astra / GPT-6.2 Sol / GPT-6 Sol / GPT-6 Luna |
+| GPT-5.6 Sol / Terra / Luna, or GPT-6 Astra / GPT-6.1 Sol / GPT-6.2 Astra, as Codex tiers | GPT-6.3 Astra / GPT-6.2 Sol / GPT-6 Sol / GPT-6 Luna |
 | `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini`, `gpt-5.3-codex*` | retired; fallback-chain history only |
 | Codex "10" or "12 hook events" | 14 (adds `SessionEnd`, `Interrupt`, then `PreModelRequest`, `PostModelRequest`) |
 | Claude Code "23" or "33 hook events" / "20-event hookSpecificOutput union" | 34 events; see §2.2 for the union |
