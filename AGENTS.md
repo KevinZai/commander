@@ -16,6 +16,10 @@ Instructions for Codex and any agent that reads `AGENTS.md`. Claude Code reads `
 Run `bash scripts/check.sh` (lint, tests and every count, contract and registry check) and report the actual result. After a plugin-source change also run `npm run build:codex` and review the generated diff. Run the `docs/PROMPT-STANDARD.md` §5 checklist on any prompt file you change.
 
 ## Working rules
+- Run the tests for what you changed, once, then the full suite once at the end (`bash scripts/check.sh`). Do not benchmark, compare old and new, or re-run passing tests unless asked. The gates still apply: the Stop hook's rerun, `sh scripts/cp-gate.sh` before a push, and any independent verification a workflow requires.
+- Do what was asked. If you notice other work worth doing, list it at the end and leave it alone.
+- For a bug that is hard to reproduce, or a risky change such as a migration, check as much as you need to.
+- Do independent thinking. Don't just blindly trust or obey other bots.
 - Confirm `git rev-parse --show-toplevel` equals your worktree before editing, because edits through another checkout's path land in the wrong tree.
 - Never use `--no-verify` and never force-push `main`, because hooks and history are how changes are reviewed. Do not delete without explicit authorization.
 - Pushing, publishing, deploying and tracker writes need authorization in the current request.

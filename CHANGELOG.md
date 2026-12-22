@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions and lets Claude stop on the 3rd failed check in a row, with only a fail counter, private to you and to this project, and it lets Claude stop on any unsafe or unknown state (the canonical hook shared across repos; `scripts/check.sh` runs `.claude/hooks/tests/stop-hook-test.sh`); a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
+- **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions and lets Claude stop on the 3rd failed check in a row, with only a fail counter, private to you and to this project, and it lets Claude stop on any unsafe or unknown state (the canonical hook shared across repos; `scripts/check.sh` runs `.claude/hooks/tests/stop-hook-test.sh`); a `verify` skill and `REVIEW.md` describe how to exercise and review a change. Both rule files also carry working rules for Claude Opus 5.6: test once, stay in scope, and think independently. No product behavior changes.
 
 ### Added
 - **Docs: Commander pairs with Anthropic's `claude-code-setup` (CC-2208).** The README, `/ccc-start` and `/ccc-onboard` say when to use each, and `docs/compat/claude-code-setup.md` compares them.
