@@ -2,7 +2,7 @@
 
 Every skill, script or package CC Commander takes from another open-source project, with its license, the version we ship and what the last sync did. Checked 2026-11-30 against each upstream's default (or tracked) branch. License compatibility was confirmed from each upstream's LICENSE file at the new commit.
 
-Vendor submodules are listed with their full terms in `vendor/LICENSE`; content copied into our tree is listed in `commander/scripts/copied-content.json`, which `node commander/scripts/audit-licenses.js --check` reads.
+Vendor submodules are listed with their full terms in `vendor/LICENSE`; content copied into our tree is listed in `commander/scripts/copied-content.json`, which `node commander/scripts/audit-licenses.js --check` reads. The same command fails when a licence file at any depth of a checked-out vendor carries Business Source, EPL, GPL, AGPL, LGPL or MPL terms.
 
 ## Vendor submodules (`vendor/`)
 
