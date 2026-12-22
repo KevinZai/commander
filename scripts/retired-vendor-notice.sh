@@ -18,7 +18,7 @@ registered() {
   return 1
 }
 
-for retired in claude-code-ultimate-guide mengto-skills ui-ux-pro-max-skill; do
+for retired in claude-code-ultimate-guide mengto-skills ui-ux-pro-max-skill rtk; do
   leftover="$kit/vendor/$retired"
   [ -d "$leftover" ] && [ ! -L "$leftover" ] || continue
   registered "vendor/$retired" && continue

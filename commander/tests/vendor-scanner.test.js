@@ -53,12 +53,12 @@ test('detectSkills handles non-existent path gracefully', function() {
 test('detectSkills finds .claude/skills pattern', function() {
   var vendorDir = vendorScanner.VENDOR_DIR;
   if (!fs.existsSync(vendorDir)) return;
-  var rtkPath = path.join(vendorDir, 'rtk');
-  if (!fs.existsSync(rtkPath)) return;
+  var vendorPath = path.join(vendorDir, 'claude-code-best-practice');
+  if (!fs.existsSync(vendorPath)) return;
   // Uninitialized submodule (e.g. git worktree) — dir exists but is empty; skip
-  if (fs.readdirSync(rtkPath).length === 0) return;
-  var skills = vendorScanner.detectSkills(rtkPath);
-  assert.ok(skills.length > 0, 'rtk should have .claude/skills, got ' + skills.length);
+  if (fs.readdirSync(vendorPath).length === 0) return;
+  var skills = vendorScanner.detectSkills(vendorPath);
+  assert.ok(skills.length > 0, 'claude-code-best-practice should have .claude/skills, got ' + skills.length);
 });
 
 // ─── buildCapabilityIndex ────────────────────────────────────
