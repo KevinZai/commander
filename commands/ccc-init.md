@@ -23,7 +23,7 @@ description: "Scaffold or refresh a project's CLAUDE.md, tasks/, lessons.md and 
      - **MATCH** — header in both, bodies equal → keep
      - **UPDATE** — header in both, bodies differ → side-by-side proposal
      - **MISSING** — in the template only → list it and leave it out unless the user picks it. When picked, mark it `<!-- Added by CC Commander <installed version> -->`
-     - **RETIRED** — in the user's file, written by an older Commander template (directory map, stack list, script list, model routing table, startup checklist) → propose removing it, with the line count saved. Print the exact text to be removed. A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file. When a section to be removed holds a rule that the template now states elsewhere (asking before a deploy, push or delete; keeping secrets out of code; how much to test), that template section replaces it: mark it UPDATE, not MISSING, because a refresh must not drop a safety rule.
+     - **RETIRED** — in the user's file, written by an older Commander template (directory map, stack list, script list, model routing table, startup checklist) → propose removing it, with the line count saved. Print the exact text to be removed. A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file. When a section to be removed holds a rule that the template now states elsewhere (asking before a deploy, push or delete; keeping secrets out of code; how much to test), that template section replaces it: mark it UPDATE, not MISSING, because a refresh must not drop a safety rule. If the user picks sections one by one and takes the removal without its replacement, say which rule would be lost and ask again.
      - **CUSTOM** — in the user's file only → preserved untouched
    - Aim for a file under 200 lines that holds only what Claude cannot see from the code: exact test commands, decisions and their reasons, misleading patterns, repeated corrections. A refresh should usually make the file shorter.
    - Fill `## Checks` with the project's real commands, read from its manifest. Do not add a stack, folder or script description.
@@ -57,7 +57,7 @@ description: "Scaffold or refresh a project's CLAUDE.md, tasks/, lessons.md and 
    - Pick sections — choose which UPDATE, RETIRED and MISSING sections to apply
    - Cancel — nothing is written
 7. On Apply, write the changes and set the first line of `CLAUDE.md` to `<!-- CC Commander template | Version: <installed version> | Generated: <YYYY-MM-DD> -->`.
-   Before the first write, if `git ls-files --error-unmatch CLAUDE.md` fails, copy the file to `CLAUDE.md.bak-<YYYYMMDD>` and name the backup.
+   Before the first write, if `git ls-files --error-unmatch CLAUDE.md` fails or `git diff --quiet HEAD -- CLAUDE.md` reports uncommitted changes, copy the file to `CLAUDE.md.bak-<YYYYMMDD-HHMMSS>` and name the backup.
 8. Verify: `head -1 CLAUDE.md`, `ls tasks/ .claude/settings.json`, and `git diff --stat` inside git. Confirm `.claude/settings.json` parses with `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json'))"`. Report the results.
 
 ## Scaffold layout (new project)

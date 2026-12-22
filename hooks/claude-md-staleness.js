@@ -19,7 +19,8 @@ function defaultPath() {
 
 function checkStaleness(file, now) {
   var target = file || defaultPath();
-  var stat = fs.statSync(target, { throwIfNoEntry: false });
+  var stat = null;
+  try { stat = fs.statSync(target); } catch (_) { /* missing or unreadable */ }
   if (!stat || !stat.isFile()) {
     return {
       stale: true,

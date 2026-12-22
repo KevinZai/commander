@@ -55,6 +55,11 @@ test('claude-md-staleness reports missing, long and old files only', (t) => {
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /\/doctor prompt-audit/);
   assert.equal(checkStaleness(dir).stale, true, 'a directory is not a CLAUDE.md');
+  const loop = path.join(dir, 'loop');
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(loop, loop);
+    assert.match(checkStaleness(loop).issues[0], /not found/);
+  }
 });
 
 test('/ccc-tuneup never recommends a thinking budget and accepts unset effort', { skip: process.platform === 'win32' }, (t) => {

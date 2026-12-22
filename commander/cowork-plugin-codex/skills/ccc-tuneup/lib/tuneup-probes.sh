@@ -346,8 +346,8 @@ if [ -f "$SETTINGS" ]; then
 
       // 1. effortLevel — lower effort = fewer thinking tokens on routine work.
       //    /effort saves a level per model under modelSettings. Claude Code ignores a
-      //    top-level effortLevel in user settings for Opus 5.5, Sonnet 5.5, Haiku 5.5,
-      //    Fable 5.2 and newer, so a value there is a leftover. Unset means medium.
+      //    top-level effortLevel in user settings for every current model
+      //    (settings-reference, effortLevel), so a value there is a leftover. Unset means medium.
       {
         const ms=s.modelSettings||{};
         const high=Object.keys(ms).filter(m=>ms[m]&&ms[m].effortLevel==='xhigh');

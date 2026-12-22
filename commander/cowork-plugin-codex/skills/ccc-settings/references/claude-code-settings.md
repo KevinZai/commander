@@ -23,8 +23,7 @@ written by Commander.
 
 - The user types `/effort <level>`; Claude Code saves it for the active model
   under `modelSettings` in user settings. A top-level `effortLevel` in user
-  settings is ignored for Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 and newer
-  models, so do not write it there. In project, local or managed settings the
+  settings is ignored for every current Claude model, so do not write it there. In project, local or managed settings the
   key sets a default for every model. Persisted values: `low`, `medium`,
   `high`, `xhigh`. `max` is session-only in Claude Code and is never saved as a
   default.

@@ -240,7 +240,7 @@ options:
 
 ## Done when
 
-- The chosen value was read back from the file it was written to and reported (`key = value`).
+- The chosen value was read back from the file it was written to and reported (`key = value`). For effort, the user was given the `/effort <level>` command to type instead.
 - Each write has a backup path reported, or the file did not exist before.
 - For reset, `ls "$base"` shows the folders gone (and the archive path when archived).
 
