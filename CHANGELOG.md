@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
+
 ## [8.2.2] - 2026-12-21
 
 ### Changed

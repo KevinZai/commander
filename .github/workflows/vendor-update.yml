@@ -1,3 +1,6 @@
+# Weekly vendor submodule bumps. The organization does not let GitHub Actions open
+# pull requests, so this pushes one rolling branch and keeps one issue with the
+# report and a link that opens the pull request. A person opens and merges it.
 name: vendor-update
 
 on:
@@ -8,11 +11,12 @@ on:
 
 jobs:
   update:
-    name: Audit + update vendor submodules + open PR
+    name: Audit + update vendor submodules + notify
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write       # push the update branch
+      issues: write         # the notice
+      pull-requests: read   # find a pull request that is already open
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -139,16 +143,16 @@ jobs:
           echo "flagged=$FLAGGED" >> "$GITHUB_OUTPUT"
           echo "errors=$ERRORS" >> "$GITHUB_OUTPUT"
 
-          # The PR must hold exactly the reported updates: the commits since checkout touch only
+          # The branch must hold exactly the reported updates: the commits since checkout touch only
           # the updated gitlinks and nothing else is staged or modified. Checked before any exit
           # so a broken tree is reported even when other errors occurred.
           if ! vendor_tree_matches "$UPDATED_PATHS" "$START_SHA"; then
-            echo "::error::The working tree or the new commits do not match the report; no PR is opened."
+            echo "::error::The working tree or the new commits do not match the report; nothing is pushed."
             exit 1
           fi
-          # Any error means a submodule could not be checked or updated: no PR from this run.
+          # Any error means a submodule could not be checked or updated: this run pushes nothing.
           if [ "$ERRORS" -gt 0 ]; then
-            echo "::error::$ERRORS submodule error(s); no PR is opened. See the job summary."
+            echo "::error::$ERRORS submodule error(s); nothing is pushed. See the job summary."
             exit 1
           fi
           # A run that updated nothing but held bumps must not pass.
@@ -163,23 +167,86 @@ jobs:
           node scripts/audit-frontmatter.js --check
           node scripts/audit-counts.js --check
 
-      - name: Open PR with vendor updates
+      - name: Push the update branch
+        id: push
         if: steps.audit.outputs.updated_count != '0'
-        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6.1.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          branch: vendor/weekly-update-${{ steps.audit.outputs.date }}
-          delete-branch: true
-          title: "chore(vendor): weekly submodule update ${{ steps.audit.outputs.date }}"
-          body-path: ${{ runner.temp }}/vendor-pr-body.md
-          labels: |
-            vendor:auto
-            dependencies
-          commit-message: |
-            chore(vendor): weekly submodule update ${{ steps.audit.outputs.date }}
+        env:
+          BRANCH: vendor/weekly-update
+          BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          START_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # One rolling branch, rebuilt from the base on each run. The lease stops a push over
+          # anything that arrives after this read ("" means the branch must not exist).
+          OLD="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
+          if [ -n "$OLD" ]; then
+            git fetch --quiet --no-recurse-submodules origin "$OLD"
+            AUTHORS="$(git log --no-merges --format=%ae "$START_SHA..$OLD")"
+            if [ -n "$AUTHORS" ] && grep -qvFx -- "$BOT_EMAIL" <<< "$AUTHORS"; then
+              echo "::error::$BRANCH has commits that this workflow did not make. Merge or delete the branch, then run this again."
+              exit 1
+            fi
+          fi
+          git push --quiet --force-with-lease="refs/heads/$BRANCH:$OLD" origin "HEAD:refs/heads/$BRANCH"
+
+      - name: Post the notice
+        id: notice
+        if: steps.audit.outputs.updated_count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          BASE: ${{ github.ref_name }}
+          BRANCH: vendor/weekly-update
+          DATE_STR: ${{ steps.audit.outputs.date }}
+          TITLE: "Weekly vendor update is ready: open the pull request"
+          BODY_FILE: ${{ runner.temp }}/vendor-pr-body.md
+        run: |
+          set -euo pipefail
+          uri() { jq -rn --arg v "$1" '$v|@uri'; }
+          NOTICE="$RUNNER_TEMP/vendor-notice.md"
+          PR_URL="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH&per_page=1" --jq '.[0].html_url // empty')"
+          ISSUE="$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '[.[] | select(.title == env.TITLE and (.pull_request | not))][0].number // empty')"
+          NEW=""
+          if [ -z "$ISSUE" ]; then
+            NEW=1
+            ISSUE="$(gh api "repos/$REPO/issues" -f title="$TITLE" -F body=@"$BODY_FILE" -f 'labels[]=dependencies' --jq .number)"
+          fi
+          if [ -n "$PR_URL" ]; then
+            LINE="The open pull request now has these updates: $PR_URL"
+          else
+            LINK="$SERVER/$REPO/compare/$BASE...$BRANCH?expand=1&title=$(uri "chore(vendor): weekly submodule update $DATE_STR")&body=$(uri "Closes #$ISSUE. The report is in that issue.")"
+            LINE="**[Open the pull request]($LINK)**, then review and merge it. GitHub Actions may not open pull requests in this organization."
+          fi
+          { echo "$LINE"; echo ""; cat "$BODY_FILE"; } > "$NOTICE"
+          gh api -X PATCH "repos/$REPO/issues/$ISSUE" -F body=@"$NOTICE" --silent
+          # Editing an issue notifies nobody, so a refresh also leaves a comment.
+          if [ -z "$NEW" ]; then
+            gh api "repos/$REPO/issues/$ISSUE/comments" -f body="Refreshed on $DATE_STR. The report and link above are current." --silent
+          fi
+          { echo ""; echo "$LINE"; echo ""; echo "Notice: $SERVER/$REPO/issues/$ISSUE"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Vendor update ready: $SERVER/$REPO/issues/$ISSUE"
+
+      - name: Close a leftover notice
+        id: close-notice
+        # The audit step fails when bumps are held or errored, so this runs only when every pin is current.
+        if: steps.audit.outputs.updated_count == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TITLE: "Weekly vendor update is ready: open the pull request"
+        run: |
+          set -euo pipefail
+          ISSUE="$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '[.[] | select(.title == env.TITLE and (.pull_request | not))][0].number // empty')"
+          if [ -n "$ISSUE" ]; then
+            gh api "repos/$REPO/issues/$ISSUE/comments" -f body="Every vendor pin is current, so there is nothing left to merge." --silent
+            gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f state=closed --silent
+          fi
 
       - name: Fail when a submodule was held for review
         if: steps.audit.outputs.flagged != '0'
         run: |
-          echo "::error::${{ steps.audit.outputs.flagged }} submodule(s) held for review; the PR lists them."
+          echo "::error::${{ steps.audit.outputs.flagged }} submodule(s) held for review; the notice lists them."
           exit 1
