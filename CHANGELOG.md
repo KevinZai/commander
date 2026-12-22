@@ -5,8 +5,16 @@
 ### Changed
 - **Contributor agent setup.** `CLAUDE.md` and `AGENTS.md` keep only what the code does not show, each rule with its reason. New `scripts/check.sh` runs lint, the tests and every count, contract and registry check in one command; a Stop hook (`.claude/hooks/on-stop.sh`) reruns it at the end of cloud sessions and lets Claude stop on the 3rd failed check in a row, with only a fail counter, private to you and to this project, and it lets Claude stop on any unsafe or unknown state (the canonical hook shared across repos; `scripts/check.sh` runs `.claude/hooks/tests/stop-hook-test.sh`); a `verify` skill and `REVIEW.md` describe how to exercise and review a change. No product behavior changes.
 
+### Added
+- **Docs: Commander pairs with Anthropic's `claude-code-setup` (CC-2208).** The README, `/ccc-start` and `/ccc-onboard` say when to use each, and `docs/compat/claude-code-setup.md` compares them.
+- **Full local gate `scripts/cp-gate.sh` and `paseo.json` (CP-GIT-007).** `scripts/cp-gate.sh` runs `scripts/release-gate.js --require-plugin-validate`, the checks only `ci.yml` runs (shell and JS syntax, JSON, Code Mode smoke, secret and PII scans of tracked files, skill structure, `release.json`) and the `apps/mcp-server-cloud` typecheck, tests and build; it reports every step as PASS or FAIL and exits nonzero if any failed. Because the repo now tracks the script, the control plane's pre-push refuses a push without a green `cp-gate-run` receipt for that commit. `paseo.json` installs both lockfiles in a new worktree (falling back to a temp npm cache when the default one is unusable, e.g. a dangling `~/.npm` symlink) and runs the gate as its `test` script. The secret and PII scans pass only when `git grep` finds nothing (exit 1); a match or a scan that could not run fails, and they print file names, never the matched text (`tests/cp-gate.test.js`). The step functions live in `scripts/cp-gate-lib.sh`, which defines functions only, so no environment setting can make the gate exit before its steps. Tooling only; no product change.
+
 ### Fixed
+- **`ccc --status` counts registered vendors only.** A removed vendor's leftover folder, such as `vendor/rtk` after an update, no longer adds to the count.
 - **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
+
+### Removed
+- **`rtk` is no longer a vendor package (17 to 16).** Its `engine/`, `proxy/` and `plugin/` folders are under the Business Source License 1.1, which does not fit the MIT-or-permissive rule. Nothing in Commander ran the vendored copy. The optional RTK hook still works if you install `rtk` yourself. After an update, `install.sh` names a leftover `vendor/rtk` folder.
 
 ## [8.2.2] - 2026-12-21
 

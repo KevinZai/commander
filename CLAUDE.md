@@ -4,11 +4,12 @@ CC Commander is a PM and orchestration layer over Claude's agent capabilities. T
 
 ## Sources of truth
 - Version: `package.json`. History: `CHANGELOG.md`. Current skills, agents, hooks and connectors: the source directories, the plugin manifest, `commander/contract.json` and `commander/cowork-plugin/CONNECTORS.md`. Do not copy counts into prose, because the parity, contract and doc-sync checks fail when a count in the docs they scan drifts.
-- Release-check marker: **8.2.2**; **17 vendor** packages; the ecosystem catalog under `skills/` holds 568 skills (`ecosystem_skills` in `commander/contract.json`). `scripts/audit-counts.js --check` and `bin/doc-sync.js` require these literals here, so update them through release validation.
+- Release-check marker: **8.2.2**; **16 vendor** packages; the ecosystem catalog under `skills/` holds 568 skills (`ecosystem_skills` in `commander/contract.json`). `scripts/audit-counts.js --check` and `bin/doc-sync.js` require these literals here, so update them through release validation.
 - Platform facts (model ids, hook events, frontmatter keys, Codex CLI surface) live in `docs/reference/platform-facts-2026-10.md`; do not introduce one that is not there. Every prompt surface follows `docs/PROMPT-STANDARD.md`.
 
 ## Checks
 - `bash scripts/check.sh` runs lint, the full test suite and the count, contract, registry, routing, parity and context checks and the Stop hook's tests (about 2 minutes). Run it before you call work done. In cloud sessions the Stop hook (`.claude/hooks/on-stop.sh`) reruns it and sends Claude back on a failure; after the 3rd failed check in a row it lets Claude stop. Its fail counter is private to you and to this project, and any unsafe or unknown state lets Claude stop rather than loop; `.claude/hooks/tests/stop-hook-test.sh` (run by `check.sh`) tests it.
+- `scripts/check.sh` is the quick check the Stop hook reruns; `sh scripts/cp-gate.sh` is the full gate to pass before a push.
 - After a plugin-source change, run `npm run build:codex` and review the generated diff, because `commander/cowork-plugin-codex/` is generated from the Claude plugin and `commander/adapters/codex/` and must never be hand-patched.
 - `npm run check:codex-models` probes the real Codex CLI and is not part of CI. `claude plugin eval ./commander/cowork-plugin --case <name> --runs 3` scores a skill's behavior (add `--allow-tools Write Bash` for cases that need them).
 - Do not run the installer, updater, release script or a deployment as a check, because they change the machine or publish.

@@ -34,7 +34,7 @@ Key components:
 - Intelligence Layer — auto-scores task complexity, detects project stack, recommends skills
 - Knowledge Compounding — sessions build on sessions via fuzzy matching + time decay
 - 5-Layer Token Optimization Stack (see below)
-- 17 vendor packages aggregated from the Claude Code ecosystem, auto-updated weekly
+- 16 vendor packages aggregated from the Claude Code ecosystem, auto-updated weekly
 - 74 commands, 24 hooks (33 with ECC integration), tiered skill loading
 
 ---
@@ -60,7 +60,7 @@ Key components:
 2. **Intelligence Layer** — auto-scores task complexity (0–100), detects project stack from package.json/Dockerfile, recommends the right skill automatically.
 3. **Knowledge Compounding** — every session feeds the next via fuzzy matching and time decay. Stock Claude Code starts from zero.
 4. **4-Layer Token Optimization Stack** — RTK (99.5%) + tiered skills (~10K tokens loaded) + ClaudeSwap (rate rotation) + prompt caching (90% discount).
-5. **17 vendor packages** — aggregates ECC, gstack, Superpowers, oh-my-claudecode, Compound Engineering, and 12 others. Scored and auto-updated weekly.
+5. **16 vendor packages** — aggregates ECC, gstack, Superpowers, oh-my-claudecode, Compound Engineering, and 11 others. Scored and auto-updated weekly.
 6. **Tiered skill loading** — essential (37), recommended (100), full (455). Install only what you need.
 7. **Live rate meters** — ClaudeSwap failover shows real-time 5h/7d usage with heat-map coloring.
 
@@ -118,7 +118,7 @@ Use these as the foundation for any headline, tweet, ad, or email:
 1. **Context is precious** — "Load only the skills you need and filter shell output before it reaches the context window."
 2. **Skills replace amnesia** — "Stock Claude Code starts from zero every session. CCC remembers everything."
 3. **Intelligence, not just tools** — "CCC doesn't just give you tools. It scores complexity, detects your stack, and recommends the right skill."
-4. **One install, everything** — "455 skills, 17 vendors, 11 domains. One command."
+4. **One install, everything** — "455 skills, 16 vendors, 11 domains. One command."
 5. **Open source, community-built** — "Built from 200+ community articles. MIT licensed. Free for now."
 
 ---
@@ -141,7 +141,7 @@ Use these for ongoing content calendars, threads, and blog posts:
 1. **Context Budget** — how to maximize your AI context window; tiered skill loading and RTK output filtering
 2. **AI Workflow Automation** — hooks, modes (9 workflow modes), overnight YOLO builds, the daemon loop
 3. **The Intelligence Layer** — complexity scoring 0–100, stack detection, skill recommendations; why "more tools" isn't the answer
-4. **Community Aggregator** — how CCC distills 200+ articles and 17 vendor packages; the weekly auto-update pipeline
+4. **Community Aggregator** — how CCC distills 200+ articles and 16 vendor packages; the weekly auto-update pipeline
 5. **Kevin Z's Build Diary** — personal stories from building a 38-agent AI system on a Mac Mini M4; what broke, what worked
 
 ---
@@ -173,7 +173,7 @@ Use these for ongoing content calendars, threads, and blog posts:
 - **Knowledge Compounding** — always title-cased; session-to-session learning
 - **tiered skill loading** — essential / recommended / full; always lowercase
 - **hooks** — automated behaviors that run at lifecycle events (PreToolUse, PostToolUse, Stop, etc.)
-- **vendor packages** — the 17 aggregated external repos; not "dependencies"
+- **vendor packages** — the 16 aggregated external repos; not "dependencies"
 - **the aggregator** — informal name for the vendor aggregation system
 
 ---

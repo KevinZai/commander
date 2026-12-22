@@ -15,7 +15,7 @@ export T=$(mktemp -d)
 ```bash
 HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --version        # CC Commander v<package.json version>
 HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --test           # "27/27 passed" style module self-test
-HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --status         # {"version":...,"skills":...,"vendors":17,"health":"ok"}
+HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --status         # {"version":...,"skills":...,"vendors":16,"health":"ok"}
 HOME=$T CCC_CONFIG_DIR=$T/cfg node bin/kc.js --list-skills --json   # JSON array of skills
 ```
 Working means the version matches `package.json`, the self-test passes, and `--status` lists the skills and vendors you expect. `--status` always prints `"health":"ok"` (it is hardcoded in `bin/kc.js`), so treat it as an inventory, not a health check.

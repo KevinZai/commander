@@ -49,6 +49,12 @@ Once the Anthropic plugin directory lists it, the same plugin installs as `cc-co
 
 Update with `claude plugin marketplace update commander-hub && claude plugin update commander`, then restart. `/ccc-update` walks through it and `/ccc-doctor` diagnoses stale installs.
 
+## Pairs with claude-code-setup
+
+Run `/plugin install claude-code-setup@claude-plugins-official` for Anthropic's read-only list of what to install in your repo. Then use Commander to apply its conventions with a backup and a diff (`/ccc-adopt`), enforce them (gates plus a separate verifier) and run the work (`/ccc-fleet`, or the Codex version). [Side-by-side comparison](docs/compat/claude-code-setup.md).
+
+Antigravity's importer and the third-party `pi-code` package for Pi document loading Claude Code plugin skills; Commander is not tested there, and its hooks and gates are supported on Claude Code and Codex only.
+
 ## Example prompts
 
 ```
@@ -129,6 +135,6 @@ Bugs and questions: [GitHub issues](https://github.com/KevinZai/commander/issues
 
 ## License
 
-MIT. The Intelligence Layer (4 files) adds a [Commons Clause](docs/LICENSE-INTELLIGENCE.md). The 17 vendor packages under `vendor/` keep their upstream licenses. The PR workflow skills adapted from tstack carry its MIT notice; see [NOTICE.md](NOTICE.md).
+MIT. The Intelligence Layer (4 files) adds a [Commons Clause](docs/LICENSE-INTELLIGENCE.md). The 16 vendor packages under `vendor/` keep their upstream licenses. The PR workflow skills adapted from tstack carry its MIT notice; see [NOTICE.md](NOTICE.md).
 
 Built by [Kevin Z](https://kevinz.ai) ([@kzic](https://x.com/kzic)).
