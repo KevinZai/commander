@@ -25,10 +25,6 @@
 [submodule "vendor/claude-reflect"]
 	path = vendor/claude-reflect
 	url = https://github.com/BayramAnnakov/claude-reflect.git
-[submodule "vendor/rtk"]
-	path = vendor/rtk
-	url = https://github.com/rtk-ai/rtk.git
-	branch = master
 [submodule "vendor/acpx"]
 	path = vendor/acpx
 	url = https://github.com/openclaw/acpx.git

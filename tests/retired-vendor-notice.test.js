@@ -17,7 +17,7 @@ function kit(t, gitmodules) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc kit $HOME '));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   if (gitmodules !== null) fs.writeFileSync(path.join(dir, '.gitmodules'), gitmodules);
-  for (const v of ['mengto-skills', 'gstack', 'ui-ux-pro-max-skill']) {
+  for (const v of ['mengto-skills', 'gstack', 'ui-ux-pro-max-skill', 'rtk']) {
     fs.mkdirSync(path.join(dir, 'vendor', v), { recursive: true });
     fs.writeFileSync(path.join(dir, 'vendor', v, 'a.woff2'), 'x');
   }
@@ -32,6 +32,7 @@ test('names only unregistered retired vendor folders, prints the path literally,
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /vendor\/mengto-skills is left over/);
   assert.ok(r.stdout.includes(path.join(dir, 'vendor', 'mengto-skills')), 'path printed as is, $HOME not expanded');
+  assert.match(r.stdout, /vendor\/rtk is left over/);
   assert.doesNotMatch(r.stdout, /ui-ux-pro-max-skill is left over/, 'still registered: not named');
   assert.doesNotMatch(r.stdout, /gstack/);
   assert.doesNotMatch(r.stdout, /rm -rf/);
