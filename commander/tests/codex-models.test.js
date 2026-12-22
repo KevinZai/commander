@@ -36,7 +36,7 @@ test('models: registry lists the GPT-6 family plus legacy fallbacks with require
     assert.ok(['6.3', '6.2', '6.1', '6', '5.6'].includes(entry.family), `${entry.id} family`);
     assert.ok(['current', 'legacy', 'retiring'].includes(entry.status), `${entry.id} status`);
     // Every id passed the live probe (scripts/check-codex-models.js) on 2026-11-30;
-    // gpt-6.3-astra passed it on codex 0.179.0 on 2026-12-21 (CC-2266).
+    // gpt-6.3-astra passed a `codex exec` probe on codex 0.179.0 on 2026-12-21 (CC-2266).
     const verified = entry.id === 'gpt-6.3-astra' ? '2026-12-21' : '2026-11-30';
     assert.equal(entry.verified, verified, `${entry.id} verified date`);
     assert.ok(entry.fallback === null || typeof entry.fallback === 'string', `${entry.id} fallback`);
@@ -107,9 +107,9 @@ test('models: resolveClaudeTier maps Claude aliases and ids to Codex roles', asy
   assert.equal(resolveClaudeTier('fable'), 'gpt-6.3-astra');
   assert.equal(resolveClaudeTier('claude-fable-5-2'), 'gpt-6.3-astra');
   assert.equal(resolveClaudeTier('opus'), 'gpt-6.2-sol');
-  assert.equal(resolveClaudeTier('claude-opus-5-5'), 'gpt-6.2-sol');
+  assert.equal(resolveClaudeTier('claude-opus-5-6'), 'gpt-6.2-sol');
   assert.equal(resolveClaudeTier('sonnet'), 'gpt-6-sol');
-  assert.equal(resolveClaudeTier('claude-sonnet-5-5'), 'gpt-6-sol');
+  assert.equal(resolveClaudeTier('claude-sonnet-5-6'), 'gpt-6-sol');
   assert.equal(resolveClaudeTier('haiku'), 'gpt-6-luna');
   assert.equal(resolveClaudeTier('claude-haiku-5-5'), 'gpt-6-luna');
   assert.equal(resolveClaudeTier('Opus'), 'gpt-6.2-sol');
@@ -171,7 +171,7 @@ test('models: remapModel (translate.js) emits only registry ids and passes unkno
   const { remapModel } = await import(adapterUrl('translate.js'));
   const { getModelEntry } = await import(adapterUrl('models.js'));
 
-  for (const claude of ['fable', 'claude-fable-5-2', 'opus', 'claude-opus-5-5', 'sonnet', 'haiku', '', undefined]) {
+  for (const claude of ['fable', 'claude-fable-5-2', 'opus', 'claude-opus-5-6', 'sonnet', 'haiku', '', undefined]) {
     const codexId = remapModel(claude);
     assert.ok(getModelEntry(codexId), `remapModel(${claude}) -> ${codexId} is a registry id`);
   }

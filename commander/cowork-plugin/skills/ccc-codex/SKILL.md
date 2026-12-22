@@ -78,7 +78,7 @@ For the full human report, run `codex doctor --all --no-color`.
 
 ### models
 
-1. Show the lineup and roles from [references/models.md](references/models.md): `gpt-6.3-astra` (deep, review, verify), `gpt-6.2-sol` (catalog default, default executor), `gpt-6-sol` (bounded implementation), `gpt-6-luna` (mechanical, high volume).
+1. Show the lineup and roles from [references/models.md](references/models.md): `gpt-6.3-astra` (deep, review, verify; Codex's own catalog default), `gpt-6.2-sol` (Commander's default executor), `gpt-6-sol` (bounded implementation), `gpt-6-luna` (mechanical, high volume).
 2. Show what is configured:
    ```bash
    grep -nE '^\s*(model|model_reasoning_effort|review_model|model_provider)\s*=' "${CODEX_HOME:-$HOME/.codex}/config.toml" || echo "no model keys set (Codex uses its catalog default)"

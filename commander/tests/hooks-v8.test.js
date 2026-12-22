@@ -213,8 +213,8 @@ describe('permission-denied-logger.js (PermissionDenied)', () => {
 describe('model-switch-logger.js (PreModelSwitch / PostModelSwitch)', () => {
   const base = {
     session_id: 's1',
-    from_model: 'claude-sonnet-5-5',
-    to_model: 'claude-opus-5-5',
+    from_model: 'claude-sonnet-5-6',
+    to_model: 'claude-opus-5-6',
     requested_model: 'opus',
     source: 'command',
   };
@@ -230,7 +230,7 @@ describe('model-switch-logger.js (PreModelSwitch / PostModelSwitch)', () => {
     const rows = readJsonl(path.join(home, '.claude', 'commander', 'model-switches.jsonl'));
     assert.deepEqual(
       { event: rows[0].event, from: rows[0].from, to: rows[0].to, requested: rows[0].requested, source: rows[0].source },
-      { event: 'PreModelSwitch', from: 'claude-sonnet-5-5', to: 'claude-opus-5-5', requested: 'opus', source: 'command' }
+      { event: 'PreModelSwitch', from: 'claude-sonnet-5-6', to: 'claude-opus-5-6', requested: 'opus', source: 'command' }
     );
   });
 
@@ -243,7 +243,7 @@ describe('model-switch-logger.js (PreModelSwitch / PostModelSwitch)', () => {
     const ctx = out.hookSpecificOutput.additionalContext;
     assert.ok(!ctx.includes('\n'), 'one line');
     for (const tier of ['fable', 'opus', 'sonnet', 'haiku']) assert.ok(ctx.includes(tier), tier);
-    assert.ok(ctx.includes('claude-opus-5-5'));
+    assert.ok(ctx.includes('claude-opus-5-6'));
     const rows = readJsonl(path.join(home, '.claude', 'commander', 'model-switches.jsonl'));
     assert.equal(rows[0].event, 'PostModelSwitch');
     assert.equal(rows[0].requested, null);

@@ -221,7 +221,7 @@ cat > /tmp/agent-spec.json << 'EOF'
 {
   "id": "design-agent",
   "name": "Pixel",
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "workspace": "dev",
   "thinking": "medium",
   "maxTokens": 8192,

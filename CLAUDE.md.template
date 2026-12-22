@@ -30,8 +30,8 @@ Preserve the model and effort the user selected. Route delegated work to another
 | Tier | Claude alias | Use |
 |---|---|---|
 | Deep | `fable` (Claude Fable 5.2) | Architecture, migrations, threat models, verifying load-bearing claims |
-| Default | `opus` (Claude Opus 5.5) | Implementation, review, orchestration |
-| Fast | `sonnet` (Claude Sonnet 5.5) | Bounded edits, docs, focused reviews |
+| Default | `opus` (Claude Opus 5.6) | Implementation, review, orchestration |
+| Fast | `sonnet` (Claude Sonnet 5.6) | Bounded edits, docs, focused reviews |
 | Bulk | `haiku` (Claude Haiku 5.5) | Classification, routing, extraction |
 
 | Codex role | Model |
@@ -50,7 +50,7 @@ Confirm a model is available in the installed CLI before naming it in an overrid
 - `/effort ultracode` is a separate toggle for workflow-scale orchestration; it does not raise the effort level by itself.
 
 ## Delegation
-- Delegate only large, independent, parallelizable work. Opus 5.5 delegates readily; keep spawn counts low and do anything that fits in a handful of tool calls inline.
+- Delegate only large, independent, parallelizable work. Keep spawn counts low and do anything that fits in a handful of tool calls inline.
 - One task per subagent, with non-overlapping file ownership, exact paths, required verification, and a report format.
 - Code-writing subagents use `isolation: worktree`. Afterward, confirm the main tree is tracked-clean: `git status --porcelain | grep -v '^??'` prints nothing.
 - After you delegate a search, wait for the result instead of repeating it.

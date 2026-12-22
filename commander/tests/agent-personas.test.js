@@ -21,7 +21,7 @@ var EXPECTED_AGENT_COUNT = 23;
 
 // Claude Code subagent aliases plus the current full ids
 // (docs/reference/platform-facts-2026-10.md §1). Legacy ids (claude-opus-5,
-// claude-sonnet-5, claude-fable-5, claude-fable-5-1, claude-haiku-4-5) are deliberately absent
+// claude-opus-5-5, claude-sonnet-5, claude-sonnet-5-5, claude-fable-5, claude-fable-5-1, claude-haiku-4-5) are deliberately absent
 // so a stale pin fails here instead of passing silently.
 var ALLOWED_MODELS = [
   'fable',
@@ -30,8 +30,8 @@ var ALLOWED_MODELS = [
   'haiku',
   'inherit',
   'claude-fable-5-2',
-  'claude-opus-5-5',
-  'claude-sonnet-5-5',
+  'claude-opus-5-6',
+  'claude-sonnet-5-6',
   'claude-haiku-5-5',
 ];
 

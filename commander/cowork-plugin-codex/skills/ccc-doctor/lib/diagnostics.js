@@ -626,10 +626,10 @@ var EXPECTED_FABLE_AGENTS = ['architect', 'security-auditor', 'verifier'];
 var EXPECTED_SONNET_AGENTS = ['technical-writer', 'content-strategist', 'fleet-worker'];
 var ACCEPTED_MODELS = {
   fable: ['fable', 'claude-fable-5-2'],
-  opus: ['opus', 'claude-opus-5-5'],
-  sonnet: ['sonnet', 'claude-sonnet-5-5'],
+  opus: ['opus', 'claude-opus-5-6'],
+  sonnet: ['sonnet', 'claude-sonnet-5-6'],
 };
-var LEGACY_MODEL_IDS = /^claude-(fable-5|fable-5-1|opus-5|sonnet-5|haiku-4-5|opus-4-\d|sonnet-4-\d)$/;
+var LEGACY_MODEL_IDS = /^claude-(fable-5|fable-5-1|opus-5|opus-5-5|sonnet-5|sonnet-5-5|haiku-4-5|opus-4-\d|sonnet-4-\d)$/;
 
 function expectedTierFor(name) {
   if (EXPECTED_FABLE_AGENTS.indexOf(name) >= 0) return 'fable';
@@ -689,7 +689,7 @@ function checkAgentModels(root) {
     return warn(
       'agent-models',
       'Upgrade candidates on legacy aliases: ' + upgradeCandidates.join(', '),
-      'Use the v8 alias (sonnet, opus, fable) or the current id (e.g. claude-sonnet-5-5); superseded ids drift as models retire.'
+      'Use the v8 alias (sonnet, opus, fable) or the current id (e.g. claude-sonnet-5-6); superseded ids drift as models retire.'
     );
   }
   return ok('agent-models', 'All ' + files.length + ' agents on explicit model pins');

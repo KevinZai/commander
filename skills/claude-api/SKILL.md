@@ -12,7 +12,7 @@ This skill helps you build LLM-powered applications with Claude. Choose the righ
 
 Unless the user requests otherwise:
 
-For the Claude model version, please use Claude Opus 5.5, which you can access via the exact model string `claude-opus-5-5`. Please default to using adaptive thinking (`thinking: {type: "adaptive"}`) for anything remotely complicated. And finally, please default to streaming for any request that may involve long input, long output, or high `max_tokens` — it prevents hitting request timeouts. Use the SDK's `.get_final_message()` / `.finalMessage()` helper to get the complete response if you don't need to handle individual stream events
+For the Claude model version, please use Claude Opus 5.6, which you can access via the exact model string `claude-opus-5-6`. Please default to using adaptive thinking (`thinking: {type: "adaptive"}`) for anything remotely complicated. And finally, please default to streaming for any request that may involve long input, long output, or high `max_tokens` — it prevents hitting request timeouts. Use the SDK's `.get_final_message()` / `.finalMessage()` helper to get the complete response if you don't need to handle individual stream events
 
 ---
 
@@ -130,16 +130,16 @@ Everything goes through `POST /v1/messages`. Tools and output constraints are fe
 
 ---
 
-## Current Models (verified: 2026-10-13)
+## Current Models (verified: 2026-12-21)
 
 | Model             | Model ID            | Context | Input $/1M | Output $/1M |
 | ----------------- | ------------------- | ------- | ---------- | ----------- |
 | Claude Fable 5.2  | `claude-fable-5-2`  | 1M      | \$8.00      | \$40.00      |
-| Claude Opus 5.5   | `claude-opus-5-5`   | 1M      | \$4.00      | \$20.00      |
-| Claude Sonnet 5.5 | `claude-sonnet-5-5` | 1M      | \$2.00      | \$10.00      |
+| Claude Opus 5.6   | `claude-opus-5-6`   | 1M      | \$4.00      | \$20.00      |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | 1M      | \$2.00      | \$10.00      |
 | Claude Haiku 5.5  | `claude-haiku-5-5`  | 1M      | from \$0.10 | from \$0.50  |
 
-**ALWAYS use `claude-opus-5-5` unless the user explicitly names a different model.** Do not switch to another model unless the user says so (for example "use sonnet", "use haiku", or "use fable"). Never downgrade for cost — that's the user's decision, not yours. Legacy models listed in `shared/models.md` are still served and valid if the user explicitly asks for them, but are not the default recommendation.
+**ALWAYS use `claude-opus-5-6` unless the user explicitly names a different model.** Do not switch to another model unless the user says so (for example "use sonnet", "use haiku", or "use fable"). Never downgrade for cost — that's the user's decision, not yours. Exception: Opus 5.6 requires 30-day data retention, so under zero data retention use the newest legacy Opus in `shared/models.md` unless Anthropic has approved the organization. Legacy models listed in `shared/models.md` are still served and valid if the user explicitly asks for them, but are not the default recommendation.
 
 **CRITICAL: Use only the exact model ID strings from the table above — they are complete as-is. Do not append date suffixes, and do not add `-latest`.** If the user requests an older model not in the table (e.g., "opus 4.8", "sonnet 4.6"), read `shared/models.md` for the exact ID — do not construct one yourself.
 
@@ -149,13 +149,13 @@ A note: if any of the model strings above look unfamiliar to you, that's to be e
 
 ## Thinking & Effort (Quick Reference)
 
-**Opus 5.5 and Fable 5.2 — Adaptive thinking, always on:** Use `thinking: {type: "adaptive"}`. Claude dynamically decides when and how much to think. Do not use `budget_tokens`. Adaptive thinking also enables interleaved thinking (no beta header needed). **When the user asks for "extended thinking", a "thinking budget", or `budget_tokens`: use Opus 5.5 with `thinking: {type: "adaptive"}` — adaptive thinking replaces fixed thinking budgets. Do NOT switch to an older model to get `budget_tokens`.**
+**Opus 5.6 and Fable 5.2 — Adaptive thinking, always on:** Use `thinking: {type: "adaptive"}`. Claude dynamically decides when and how much to think. Do not use `budget_tokens`. Adaptive thinking also enables interleaved thinking (no beta header needed). **When the user asks for "extended thinking", a "thinking budget", or `budget_tokens`: use Opus 5.6 with `thinking: {type: "adaptive"}` — adaptive thinking replaces fixed thinking budgets. Do NOT switch to an older model to get `budget_tokens`.**
 
-**Sonnet 5.5 and Haiku 5.5:** Thinking is adaptive (`thinking: {type: "adaptive"}`) and cannot be turned off: `disabled` returns 400. On Sonnet 5.5, `thinking: {type: "between_tools"}` (at `high` effort or below) turns off up-front thinking.
+**Sonnet 5.6:** Thinking is adaptive (`thinking: {type: "adaptive"}`) and cannot be turned off: `disabled` and `between_tools` both return 400. On a route that ran with thinking off, start at `low` effort. **Haiku 5.5:** adaptive and on by default; `disabled` is accepted only at `high` effort or below.
 
-**Effort parameter (GA, no beta header):** Controls thinking depth and overall token spend via `output_config: {effort: "low"|"medium"|"high"|"xhigh"|"max"}` (inside `output_config`, not top-level). Defaults: `high` on Fable 5.2 and Sonnet 5.5, `medium` on Opus 5.5 and Haiku 5.5 (Claude Code starts all four at `medium`). `thinking: {type: "disabled"}` returns 400 on every current model. Use `low` for subagents or simple tasks; `xhigh`/`max` for the deepest reasoning.
+**Effort parameter (GA, no beta header):** Controls thinking depth and overall token spend via `output_config: {effort: "low"|"medium"|"high"|"xhigh"|"max"}` (inside `output_config`, not top-level). Defaults: `high` on Fable 5.2, `medium` on Opus 5.6, Sonnet 5.6 and Haiku 5.5 (Claude Code starts all four at `medium`). The previous Sonnet defaulted to `high`, so set effort explicitly when moving to Sonnet 5.6. Use `low` for subagents or simple tasks; `xhigh`/`max` for the deepest reasoning.
 
-**Older models (only if explicitly requested):** If the user specifically asks for an older model that predates adaptive thinking, use `thinking: {type: "enabled", budget_tokens: N}`. `budget_tokens` must be less than `max_tokens` (minimum 1024). Never choose an older model just because the user mentions `budget_tokens` — use Opus 5.5 with adaptive thinking instead.
+**Older models (only if explicitly requested):** If the user specifically asks for an older model that predates adaptive thinking, use `thinking: {type: "enabled", budget_tokens: N}`. `budget_tokens` must be less than `max_tokens` (minimum 1024). Never choose an older model just because the user mentions `budget_tokens` — use Opus 5.6 with adaptive thinking instead.
 
 ---
 
@@ -234,11 +234,12 @@ Live documentation URLs are in `shared/live-sources.md`.
 ## Common Pitfalls
 
 - Don't truncate inputs when passing files or content to the API. If the content is too long to fit in the context window, notify the user and discuss options (chunking, summarization, etc.) rather than silently truncating.
-- **Current-model thinking:** Use `thinking: {type: "adaptive"}` on Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 — do NOT use `budget_tokens`. For older models, `budget_tokens` must be less than `max_tokens` (minimum 1024). This will throw an error if you get it wrong.
+- **Current-model thinking:** Use `thinking: {type: "adaptive"}` on Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5 — do NOT use `budget_tokens`. For older models, `budget_tokens` must be less than `max_tokens` (minimum 1024). This will throw an error if you get it wrong.
 - **Sampling parameters removed:** Don't send `temperature`, `top_p` or `top_k`. API version `2026-10-21` returns a 400 for any of them on every model, and earlier versions reject non-default values on Claude 4.7 and later. Steer output with prompting instead.
-- **Prefill removed:** Assistant message prefills (last-assistant-turn prefills) return a 400 error on recent Opus models, including Opus 5.5. Use structured outputs (`output_config.format`) or system prompt instructions to control response format instead.
+- **Prefill removed:** Assistant message prefills (last-assistant-turn prefills) return a 400 error on recent Opus models, including Opus 5.6. Use structured outputs (`output_config.format`) or system prompt instructions to control response format instead.
 - **128K output tokens:** Every current model supports up to 128K `max_tokens`, but the SDKs require streaming for large `max_tokens` to avoid HTTP timeouts. Use `.stream()` with `.get_final_message()` / `.finalMessage()`.
 - **Tool call JSON parsing:** Recent models may produce different JSON string escaping in tool call `input` fields (e.g., Unicode or forward-slash escaping). Always parse tool inputs with `json.loads()` / `JSON.parse()` — never do raw string matching on the serialized input.
+- **Schema failures (Opus 5.6, Sonnet 5.6):** with `output_config.format` or a `strict` tool, a response can end with `stop_reason: "schema_enforcement_failed"` (HTTP 200; on Amazon Bedrock a 400 or a stream `error` event). Most schema keywords outside JSON Schema, such as `nullable`, return 400. Check `stop_reason` before parsing JSON or running a tool; discard that response and retry.
 - **Structured outputs (all models):** Use `output_config: {format: {...}}` instead of the deprecated `output_format` parameter on `messages.create()`. This is a general API change, not 4.6-specific.
 - **Don't reimplement SDK functionality:** The SDK provides high-level helpers — use them instead of building from scratch. Specifically: use `stream.finalMessage()` instead of wrapping `.on()` events in `new Promise()`; use typed exception classes (`Anthropic.RateLimitError`, etc.) instead of string-matching error messages; use SDK types (`Anthropic.MessageParam`, `Anthropic.Tool`, `Anthropic.Message`, etc.) instead of redefining equivalent interfaces.
 - **Don't define custom types for SDK data structures:** The SDK exports types for all API objects. Use `Anthropic.MessageParam` for messages, `Anthropic.Tool` for tool definitions, `Anthropic.ToolUseBlock` / `Anthropic.ToolResultBlockParam` for tool results, `Anthropic.Message` for responses. Defining your own `interface ChatMessage { role: string; content: unknown }` duplicates what the SDK already provides and loses type safety.

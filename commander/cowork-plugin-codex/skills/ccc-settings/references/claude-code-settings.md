@@ -36,7 +36,7 @@ written by Commander.
 - `availableModelsMatch` and `deniedModels` (since 2.1.283) are managed
   settings: an administrator allows models by pattern or denies them outright.
 - Model ids and aliases come from the platform: aliases `fable`, `opus`,
-  `sonnet`, `haiku`; full ids such as `claude-opus-5-5`. Prefer aliases, which
+  `sonnet`, `haiku`; full ids such as `claude-opus-5-6`. Prefer aliases, which
   track the newest model in each line.
 - This skill reads and displays these keys from user and project settings. It
   prints a snippet for the user's administrator instead of writing managed

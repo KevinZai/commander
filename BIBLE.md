@@ -5,7 +5,7 @@
 > **Which document?** **BIBLE.md = learning guide (you are here).** CHEATSHEET.md = daily reference (quick lookup). SKILLS-INDEX.md = skill discovery (search by keyword/category).
 
 > **The competitive moat:** Claude Code has 500+ skills and 50+ plugins. Every beginner hits the same wall — **info paralysis**. CC Commander is the first guided PM layer that reads your project state, picks ONE next step, and names the exact tool to use (including competitor plugins when they're the right call). Every other plugin is a slice. CC Commander is the map.
-> **Latest: v8.2.1** is a fix release: the CLI no longer crashes in narrow terminals, recovers from a damaged `history.json`, can cancel a running build, keeps streamed output, session IDs and costs intact, and follows the selected profile for skills, sessions and Mission Control; the skill browser pages through every skill, deep review covers uncommitted changes, and the VS Code extension prompts for a literal task and lists every shipped agent. v8.2.0 asked before it ran a skill (new default routing mode `ask`: it scores your prompt, names the skill it would use and why, and waits for a yes), rewrote Commander's prompts to get out of the model's way (goal, reason and done criteria instead of step-by-step scripts; one completion check; delegation left to judgment), added `/ccc-beginner`, and hardened the CLI spend gate, the signed task queue and the hosted server. v8.1.9 shipped the safe installer to people installing from the latest tag, ran CCC skills on every turn and every fleet worker, and made the secret guard and config protection fail closed. v8.1.6 added `ccc hold set|clear|show`, the one writer of the lane's `fleet-hold.json`, and fixes `pr-wait` (time limit, hand-back when no AI reviewer arrives), the Codex mirror's executable bits and the Superfleet status line's time-zone parsing. The 8.1.5 release made the permission gate deny every force-push and remote-delete form, folds the context-warning hook into `context-guard` (47 handlers), fixes several hook, telemetry and session bugs, shows each lane's 7-day usage window next to the 5-hour one in the Superfleet status line and in `ccc checkin` (a new `usage` block), and adds nine on-demand PR-workflow skills adapted from t3dotgg/tstack (`/ccc-full-send`, `/ccc-babysit-pr`, `/ccc-council` and six more; now 29 model-visible, 65 on demand) with CCC's safety rules: no force-push, draft PRs and the full local suite before every push. v8.1.4 loaded most skills on demand, turned telemetry and outbound lookups off by default, closed the status-line injection hole, added saved auto-routing modes with an offline routing eval, and added a one-channel `/ccc-broadcast` option. v8.1.3 made CCC lane-aware: `ccc checkin --json` for the Fleet dispatch gate, per-lane state in `<config dir>/commander`, a green `ccc doctor` hook chain and a Superfleet status-line segment. The release before it fixed the status line: it reads the CCC version from the installed plugin and shows the lane from `CLAUDE_CONFIG_DIR`. The previous fix release brought a secret scan that cannot be silently disabled, session state keyed on the real session id, skill pickers that fit the tool schema, correct installer config dir and Sonnet 5.5 cost pricing. v8.1.0 added MCP catalog annotations and reliable cloud test startup. The October 2026 revamp remains included: `/ccc-codex` manages the Codex CLI from Claude, the Commander HUD mod draws a status band above the prompt, six plugin workflows ship as `/commander:<name>`, eight plugin evals guard the core skills, seven new hook events are wired (28 events, 47 handlers), and every model reference moved to the Claude 5.5 generation and the GPT-6 family. See [What's New in v8](#whats-new-in-v8). Earlier releases are in [CHANGELOG.md](CHANGELOG.md).
+> **Latest: v8.2.1** is a fix release: the CLI no longer crashes in narrow terminals, recovers from a damaged `history.json`, can cancel a running build, keeps streamed output, session IDs and costs intact, and follows the selected profile for skills, sessions and Mission Control; the skill browser pages through every skill, deep review covers uncommitted changes, and the VS Code extension prompts for a literal task and lists every shipped agent. v8.2.0 asked before it ran a skill (new default routing mode `ask`: it scores your prompt, names the skill it would use and why, and waits for a yes), rewrote Commander's prompts to get out of the model's way (goal, reason and done criteria instead of step-by-step scripts; one completion check; delegation left to judgment), added `/ccc-beginner`, and hardened the CLI spend gate, the signed task queue and the hosted server. v8.1.9 shipped the safe installer to people installing from the latest tag, ran CCC skills on every turn and every fleet worker, and made the secret guard and config protection fail closed. v8.1.6 added `ccc hold set|clear|show`, the one writer of the lane's `fleet-hold.json`, and fixes `pr-wait` (time limit, hand-back when no AI reviewer arrives), the Codex mirror's executable bits and the Superfleet status line's time-zone parsing. The 8.1.5 release made the permission gate deny every force-push and remote-delete form, folds the context-warning hook into `context-guard` (47 handlers), fixes several hook, telemetry and session bugs, shows each lane's 7-day usage window next to the 5-hour one in the Superfleet status line and in `ccc checkin` (a new `usage` block), and adds nine on-demand PR-workflow skills adapted from t3dotgg/tstack (`/ccc-full-send`, `/ccc-babysit-pr`, `/ccc-council` and six more; now 29 model-visible, 65 on demand) with CCC's safety rules: no force-push, draft PRs and the full local suite before every push. v8.1.4 loaded most skills on demand, turned telemetry and outbound lookups off by default, closed the status-line injection hole, added saved auto-routing modes with an offline routing eval, and added a one-channel `/ccc-broadcast` option. v8.1.3 made CCC lane-aware: `ccc checkin --json` for the Fleet dispatch gate, per-lane state in `<config dir>/commander`, a green `ccc doctor` hook chain and a Superfleet status-line segment. The release before it fixed the status line: it reads the CCC version from the installed plugin and shows the lane from `CLAUDE_CONFIG_DIR`. The previous fix release brought a secret scan that cannot be silently disabled, session state keyed on the real session id, skill pickers that fit the tool schema, correct installer config dir and Sonnet cost pricing. v8.1.0 added MCP catalog annotations and reliable cloud test startup. The October 2026 revamp remains included: `/ccc-codex` manages the Codex CLI from Claude, the Commander HUD mod draws a status band above the prompt, six plugin workflows ship as `/commander:<name>`, eight plugin evals guard the core skills, seven new hook events are wired (28 events, 47 handlers), and every model reference moved to the Claude 5.5 generation and the GPT-6 family. See [What's New in v8](#whats-new-in-v8). Earlier releases are in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -65,8 +65,8 @@ A run pre-approves only read-only tools. The build, codex, doctor, plan-contract
 | Tier | Claude alias | Codex | Use |
 |---|---|---|---|
 | Deep | `fable` (Fable 5.2) | `gpt-6.3-astra` | architecture, migrations, threat models, verification |
-| Default | `opus` (Opus 5.5) | `gpt-6.2-sol` | implementation, review, orchestration |
-| Fast | `sonnet` (Sonnet 5.5) | `gpt-6-sol` | bounded edits, docs, routers |
+| Default | `opus` (Opus 5.6) | `gpt-6.2-sol` | implementation, review, orchestration |
+| Fast | `sonnet` (Sonnet 5.6) | `gpt-6-sol` | bounded edits, docs, routers |
 | Bulk | `haiku` (Haiku 5.5) | `gpt-6-luna` | classification, extraction, hook-side summaries |
 
 Agents name an alias, never a pinned id, so they track the newest model in each line.
@@ -151,7 +151,7 @@ Use a high-reasoning orchestrator for ambiguity, judgment, and acceptance criter
 
 | Role | Job | Default Tool |
 |------|-----|--------------|
-| **Orchestrator** | Compress fuzzy intent into a Skill.md-style goal file with concrete done-when checks. It does not write production code. | Claude Fable 5.2 `effort: high`, or Opus 5.5 |
+| **Orchestrator** | Compress fuzzy intent into a Skill.md-style goal file with concrete done-when checks. It does not write production code. | Claude Fable 5.2 `effort: high`, or Opus 5.6 |
 | **Executor** | Implements the goal file exactly, runs its own tests as a first gate, and reports evidence — the orchestrator (or a fresh verifier) independently confirms. It does not re-plan. | The Codex CLI executor (GPT-6.2 Sol, or GPT-6.3 Astra for deep work) via `codex`, or a Sonnet subagent |
 | **Verifier** | Re-reads the goal file and checks every acceptance criterion before calling the work done. | Same Fable/Opus orchestrator |
 
@@ -2558,13 +2558,13 @@ Verification: [how you'll know it's done]
 | Model | Best For | Cost | When to Use |
 |-------|---------|------|-------------|
 | **Haiku 5.5** (`haiku`) | Classification, routing, extraction, bulk ops | $ | Hook-side summaries, high-volume worker agents. From $0.10 / $0.50 per MTok. |
-| **Sonnet 5.5** (`sonnet`) | Bounded edits, docs, routers, focused reviews | $$ | Writers, fleet workers, quick passes. $2 / $10 per MTok. |
-| **Opus 5.5** (`opus`) | Implementation, review, orchestration | $$$ | **Everyday session default** and most specialist agents. Default effort is `medium`; step up to `high` or `xhigh` for demanding agentic work. $4 / $20 per MTok. |
+| **Sonnet 5.6** (`sonnet`) | Bounded edits, docs, routers, focused reviews | $$ | Writers, fleet workers, quick passes. $2 / $10 per MTok. |
+| **Opus 5.6** (`opus`) | Implementation, review, orchestration | $$$ | **Everyday session default** and most specialist agents. Default effort is `medium`; step up to `high` or `xhigh` for demanding agentic work. $4 / $20 per MTok. |
 | **Fable 5.2** (`fable`) | Deep multi-angle reasoning | $$$$ | **Escalation tier.** Architecture, migrations, threat models and verification of load-bearing claims; the architect and security-auditor agents run on it. Activate with `/model fable`. $8 / $40 per MTok. Motto: *pay for Fable on the thinking, not the typing.* |
 
-**Adaptive thinking:** thinking is adaptive and always on for Fable 5.2 and Opus 5.5, and adaptive for Sonnet 5.5 and Haiku 5.5. Effort levels are `low`, `medium`, `high`, `xhigh` and `max`; `max` lasts only for the current session in Claude Code. `thinking: {type: "disabled"}` is not accepted at `xhigh` or `max`. Do not use `budget_tokens`.
+**Adaptive thinking:** thinking is adaptive on every current model and always on for Fable 5.2, Opus 5.6 and Sonnet 5.6. Effort levels are `low`, `medium`, `high`, `xhigh` and `max`; `max` lasts only for the current session in Claude Code. Those three reject `thinking: {type: "disabled"}` at every effort level; lower the effort instead. Do not use `budget_tokens`.
 
-**Aliases over ids:** plugin agents and skills name `fable`, `opus`, `sonnet`, `haiku` or `inherit`; aliases track the newest model in each line. Name a full id such as `claude-opus-5-5` only when the text is about that specific model.
+**Aliases over ids:** plugin agents and skills name `fable`, `opus`, `sonnet`, `haiku` or `inherit`; aliases track the newest model in each line. Name a full id such as `claude-opus-5-6` only when the text is about that specific model.
 
 **Smart routing:** `selectModelForComplexity(score)` auto-routes subagents: 0–29 → Haiku, 30–65 → Sonnet, 66–85 → Opus, 86–100 → Fable. Dispatch tiers: `power` = Fable/Opus, `assisted` = Opus/Sonnet, `guided` = Sonnet/Haiku.
 
@@ -2604,8 +2604,8 @@ Ultracode is its own toggle: `/effort ultracode on` makes Claude plan a verified
 **Cost note:** a workflow spawns many agents; a full-repo audit can cost ten to fifty times a single pass. Scope to a path first. The `cost-ceiling-enforcer.js` hook caps tool calls only when you set `CCC_COST_CEILING` (off by default). Check spend with `/ccc-usage`.
 
 **Cost optimization tips:**
-- Use Haiku for 90% of subagent work (3x savings, 90% of Sonnet capability)
-- Set `MAX_THINKING_TOKENS=10000` for routine work (saves ~60% thinking budget)
+- Use Haiku for simple subagent work such as search, classification and extraction
+- Lower `/effort` for routine work
 - Compact within 5 min of last message (cache still warm = cheaper re-read)
 - Add `.claudeignore` to exclude node_modules, .git, build artifacts (30-40% context savings)
 - Context at 70% = precision loss begins → plan handoff to fresh session
@@ -2614,8 +2614,8 @@ Ultracode is its own toggle: `/effort ultracode on` makes Claude plan a verified
 graph TD
     A[New Task] --> B{Complexity score}
     B -->|0-29 Simple/Bulk| C[Haiku 5.5 - $]
-    B -->|30-65 Standard Dev| D[Sonnet 5.5 - $$]
-    B -->|66-85 Architecture/Research| E[Opus 5.5 - $$$]
+    B -->|30-65 Standard Dev| D[Sonnet 5.6 - $$]
+    B -->|66-85 Architecture/Research| E[Opus 5.6 - $$$]
     B -->|86-100 Deep Reasoning| F[Fable 5.2 - $$$$]
     C --> G{Subagent?}
     D --> G
@@ -2625,7 +2625,7 @@ graph TD
     G -->|No| I[Use current session model]
 ```
 
-**Rule:** Never change models mid-session. Spawn a subagent with the desired model instead. Fable 5.2 is the escalation tier — use Opus 5.5 for everything else.
+**Rule:** Never change models mid-session. Spawn a subagent with the desired model instead. Fable 5.2 is the escalation tier — use Opus 5.6 for everything else.
 
 ---
 
@@ -2726,7 +2726,7 @@ Each persona has a fixed model tier, voice system, and tool allowlist:
 | 21 | `kotlin-reviewer` | `opus` | Idiomatic Kotlin, coroutines, Android patterns, null safety |
 | 22 | `csharp-reviewer` | `opus` | .NET patterns, async/await, LINQ, IDisposable compliance |
 
-Models are aliases: `fable` (Fable 5.2) for `architect` and `security-auditor`, where deep multi-angle reasoning is the bottleneck; `sonnet` (Sonnet 5.5) for `content-strategist`, `technical-writer` and `fleet-worker`, where the work is bounded and well specified; `opus` (Opus 5.5) for everything else. Read-only reviewers carry `disallowedTools` so they cannot edit. The routing follows the Commander Method's Pillar 11 (effort calibration).
+Models are aliases: `fable` (Fable 5.2) for `architect` and `security-auditor`, where deep multi-angle reasoning is the bottleneck; `sonnet` (Sonnet 5.6) for `content-strategist`, `technical-writer` and `fleet-worker`, where the work is bounded and well specified; `opus` (Opus 5.6) for everything else. Read-only reviewers carry `disallowedTools` so they cannot edit. The routing follows the Commander Method's Pillar 11 (effort calibration).
 
 ### What This Means for Users
 

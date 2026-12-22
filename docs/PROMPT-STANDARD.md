@@ -5,7 +5,7 @@ Applies to every prompt surface this repository ships: plugin skills
 (`commander/cowork-plugin/agents/*.md`), rules and personas
 (`commander/cowork-plugin/rules/**`), menus, the Codex mirror, toolkit
 commands (`commands/*.md`), prompt templates (`prompts/*`), `CLAUDE.md.template`
-and `AGENTS.md`. The reader is Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 /
+and `AGENTS.md`. The reader is Claude Opus 5.6 / Sonnet 5.6 / Haiku 5.5 /
 Fable 5.2 or GPT-6 via Codex: capable models that follow precise instructions
 and over-comply with vague emphasis. Write for them.
 
@@ -15,8 +15,9 @@ Facts (model ids, hook events, frontmatter keys) come from
 ## 0. Get out of the model's way (unhobbling, Dec 2026)
 
 Source: Anthropic, "Unhobbling agent harnesses" (claude.dev/blog/unhobbling-agent-harnesses, 2026-12-08).
-Structure that helped older models now over-constrains Opus 5.5, Sonnet 5.5
-and Fable 5.2: it raises cost with no accuracy gain. Every rule below applies
+Structure that helped older models now over-constrains current ones: it
+raises cost with no accuracy gain (the post's cost test ran on Opus 5.5; Commander
+applies the rules to Opus 5.6 and Sonnet 5.6 without its own test). Every rule below applies
 before the shape rules in sections 1 to 4, and wins where they conflict.
 
 1. **Goal, reason, done.** Give the goal, why it matters, and the completion
@@ -37,7 +38,7 @@ before the shape rules in sections 1 to 4, and wins where they conflict.
    adding instructions.
 4. **No reasoning scaffolds.** No "think step by step", `<brainstorm>` or
    `<thinking>` tags, dedicated think tools, or "write out your reasoning
-   first": interleaved thinking replaced them, and on Opus 5.5 a request to
+   first": interleaved thinking replaced them, and on Opus 5.6 a request to
    write out reasoning can be declined.
 5. **Delegation is the model's call.** Say when delegation pays (large,
    independent, context-heavy parts) and let the model split work by the

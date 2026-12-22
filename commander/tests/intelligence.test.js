@@ -110,18 +110,18 @@ test('estimateDispatchCost: modelKey is fable for claude-fable-5-2', function() 
 
 test('estimateDispatchCost: fable pricing is higher than opus (8/40 vs 4/20 $/MTok)', function() {
   var fable = dispatcher.estimateDispatchCost('build an auth system', { model: 'claude-fable-5-2', maxTurns: 30 });
-  var opus = dispatcher.estimateDispatchCost('build an auth system', { model: 'claude-opus-5-5', maxTurns: 30 });
+  var opus = dispatcher.estimateDispatchCost('build an auth system', { model: 'claude-opus-5-6', maxTurns: 30 });
   assert.ok(fable.estimateHigh > opus.estimateHigh, 'fable cost should exceed opus at same turns');
 });
 
-test('MODEL_PRICING: fable is Claude Fable 5.2 list price ($8/$40 per MTok, 2x Opus 5.5)', function() {
+test('MODEL_PRICING: fable is Claude Fable 5.2 list price ($8/$40 per MTok, 2x Opus 5.6)', function() {
   assert.deepStrictEqual(dispatcher.MODEL_PRICING.fable, { input: 8, output: 40 });
   assert.strictEqual(dispatcher.MODEL_PRICING.fable.input / dispatcher.MODEL_PRICING.opus.input, 2);
 });
 
 test('estimateDispatchCost: haiku 5.5 pricing is $0.10/$0.50 per MTok (40x cheaper than opus 5.5)', function() {
   var haiku = dispatcher.estimateDispatchCost('fix a typo', { model: 'claude-haiku-5-5', maxTurns: 10 });
-  var opus = dispatcher.estimateDispatchCost('fix a typo', { model: 'claude-opus-5-5', maxTurns: 10 });
+  var opus = dispatcher.estimateDispatchCost('fix a typo', { model: 'claude-opus-5-6', maxTurns: 10 });
   assert.strictEqual(haiku.modelKey, 'haiku');
   assert.ok(haiku.estimateHigh < opus.estimateHigh, 'haiku should still be cheaper than opus');
   assert.ok(haiku.estimateHigh > 0, 'haiku estimate should be positive');
