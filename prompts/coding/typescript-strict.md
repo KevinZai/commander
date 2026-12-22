@@ -50,7 +50,7 @@ Phase 3: Migrate each flag.
 3. Fix the errors file by file with the Edit tool.
 4. Prefer narrowing (type guards, nullish coalescing) over `as` casts.
 5. Do not add `// @ts-ignore` or `as any` to silence an error; fix the type instead.
-6. Run the tests after each file to confirm runtime behavior is unchanged.
+6. Run the tests that cover each file you changed; the full suite runs once in Phase 4.
 7. On a task branch, commit each flag separately: `git commit -m "chore: enable {{flag}} strict check"`.
 
 Phase 4: Clean up.

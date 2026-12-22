@@ -41,31 +41,24 @@ touch tasks/todo.md tasks/lessons.md
 ```
 
 ### Step 3: Generate CLAUDE.md
-Template based on tech stack:
+Write only what Claude cannot see from the code. Leave out the stack and folder layout.
 ```markdown
 # CLAUDE.md — {Project Name}
 
-## Overview
-{One paragraph from interview answers}
+{One sentence from the interview answers. Deploys to {target}.}
 
-## Tech Stack
-- Framework: {framework}
-- Database: {db}
-- Deploy: {target}
+## Checks
+- One test file: `{single test command}`
+- Full suite, lint, types: `{commands}`
 
-## Development
-- Dev server: `{dev command}`
-- Build: `{build command}`
-- Test: `{test command}`
+## Working rules
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- For a bug that is hard to reproduce, or a risky change such as a migration, check as much as you need to.
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- Say which checks ran and what failed.
 
-## Verification Protocol (MANDATORY)
-After every change:
-- {stack-specific checks}
-- No TypeScript errors (`npx tsc --noEmit`)
-Never mark done without evidence.
-
-## Project-Specific Rules
-- {Any special constraints from interview}
+## Conventions and gotchas
+- {A constraint from the interview, and its reason}
 ```
 
 ### Step 4: Create .claude/settings.json (if needed)

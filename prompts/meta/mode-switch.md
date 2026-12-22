@@ -39,8 +39,8 @@ Switch to {{target_mode}} mode for the task below. Adjust tool usage, verificati
 - Purpose: implement a known plan; build features, fix bugs.
 - Tools: all. Prefer Edit over Write for existing files.
 - Output: working code and passing tests.
-- Pacing: steady; one change at a time, verified after each.
-- Verification: tests pass, types check, no console errors.
+- Pacing: steady; one change at a time.
+- Verification: the tests for the change pass, then the full suite once at the end, types check, no console errors.
 - Entry: the default mode (auto permission mode in interactive sessions).
 
 ### Review mode

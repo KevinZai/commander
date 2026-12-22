@@ -28,7 +28,9 @@ written by Commander.
 - `/effort ultracode on|off` is a separate toggle (since 2.1.284). It does not
   force `xhigh`; the effort level and the ultracode toggle are independent.
 - Higher effort spends more thinking tokens on every turn. `/ccc-tuneup`
-  surfaces the spend trade-off; `high` is a sound default for most work.
+  surfaces the spend trade-off. `medium` is the Claude Code default on current
+  models: start there, raise it when results fall short, and do not carry a
+  level over from an older model.
 
 ## Model restrictions
 

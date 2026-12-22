@@ -26,7 +26,7 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `/ccc-changelog` | Summarize what changed in the latest CC Commander release, or a named version, from CHANGELOG.md in a short scan-friendly digest. | on demand |
 | `/ccc-cheatsheet` | Live map of the installed Commander: skills, workflows, menus, agents, hooks and MCP servers as a Mermaid flow with a picker. | on demand |
 | `/ccc-ci` | Diagnose CI and deploy failures: pull the failing run's log, classify the cause, propose a fix, and follow runs with /loop or a Routine; optional… | on demand |
-| `/ccc-claudemd` | Audit a project CLAUDE.md against the real codebase for stale paths, dead commands, missing context and token waste, then apply fixes only after picker… | on demand |
+| `/ccc-claudemd` | Audit a project CLAUDE.md for stale paths, dead commands, lines Claude can read from the code and rules a hook should enforce, then apply fixes only after… | on demand |
 | `/ccc-code-review` | Alias for /ccc-review: forwards a code, PR or diff review request with its arguments to the canonical review workflow. | on demand |
 | `/ccc-codex` | Manage the OpenAI Codex CLI: doctor, models, plugins, MCP servers, custom agents, cloud tasks, remote control, reviews, updates, import and config, backing up… | on demand |
 | `/ccc-connect` | Opt-in connector wizard with affiliate disclosure: pick a service (Supabase, Linear, Vercel, Sentry, Notion, Slack, Stripe, research tools and more) and wire… | on demand |

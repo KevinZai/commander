@@ -18,13 +18,16 @@ The user's selected model and effort are preserved. The tiers below say where de
 | Bounded implementation | `gpt-6-sol` |
 | Mechanical or bulk steps | `gpt-6-luna` |
 
+Two choices the table does not settle: `fable` for leading a large agent team or days of unattended work, and `opus` for screenshots, drawings, 3D and computer use, and for open problems that come with a score.
+
 Pay deep-tier rates for thinking, not typing: plan and verify on `fable` or `opus`, execute on a cheaper tier (`rules/fable-method.md` Pillars 1 and 11). Verify a model is available in the current CLI before naming it in an override.
 
 ## Effort
 
 - Levels: `low`, `medium`, `high`, `xhigh`, `max`. `max` applies to the session only and is not saved as a default.
 - Set the session level with `/effort`. Set a subagent's level with the Agent tool `effort` parameter or the agent's `effort:` frontmatter, matched to the brief.
-- Escalate for judgment: architecture, anything expensive to reverse, security-sensitive changes, adversarial verification. Drop for mechanics: formatting, renames, well-specified single-file edits.
+- Start at `medium`, the Claude Code default on current models. A level does not carry over from one model to the next, so retest a pinned level after a model change, and try `low` for work that is quick to check.
+- Escalate when a result falls short, or for judgment: architecture, anything expensive to reverse, security-sensitive changes, adversarial verification. Drop for mechanics: formatting, renames, well-specified single-file edits.
 - `/effort ultracode` is its own toggle for workflow-scale orchestration; it does not raise the effort level by itself.
 - Thinking is adaptive on current models; there is no budget to tune for routine work.
 
@@ -40,5 +43,5 @@ Current models have a 1M-token window, but quality still degrades as context fil
 
 1. Read the first real error, not the last line.
 2. Reproduce with the narrowest command.
-3. Fix incrementally and re-run after each fix.
+3. Fix the cause and re-run that narrow command. Run the full build once when it passes.
 4. Hand a stubborn failure to a focused agent with the exact command and error output.

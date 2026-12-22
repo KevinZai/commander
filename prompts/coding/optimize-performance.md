@@ -50,7 +50,7 @@ Phase 4: Optimize one change at a time.
 - Implement fix 1, measure, record the result.
 - Implement fix 2, measure, record the result.
 - Implement fix 3, measure, record the result.
-- After each fix, run the test suite and stop if anything regresses.
+- After each fix, run the tests for that code and stop if anything regresses. Run the full suite once at the end.
 
 Phase 5: Report.
 Present a table with measured numbers only:

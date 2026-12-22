@@ -375,7 +375,7 @@
       "id": "ccc-claudemd",
       "kind": "skill",
       "invoke": "/ccc-claudemd",
-      "label": "Audit a project CLAUDE.md against the real…",
+      "label": "Audit a project CLAUDE.md for stale paths,…",
       "manual": true,
       "strong": [
         "audit claude.md",

@@ -360,49 +360,49 @@ Based on ALL answers collected, generate the following files:
 
 ### 4.1 Generate Project CLAUDE.md
 
-Create `CLAUDE.md` in the project root with these sections:
+Create `CLAUDE.md` in the project root. It loads on every turn, so keep it under 200 lines and write only what Claude cannot see from the code: no stack list, script list or folder map. Put the chosen skills and the workflow checklist in `tasks/todo.md` instead.
 
 ```markdown
 # CLAUDE.md — {Project Name}
 
-## Project
-{One-line description}
-Stack: {detected/chosen stack}
-Deploy: {deployment target}
-Build type: {QUICK|DEEP|SAAS|OVERNIGHT}
+{One-line description. Deploys to {deployment target}.}
 
-## Session Configuration
-- Model recommendation: {Sonnet for quick, Opus for deep/saas/overnight}
-- Build methodology: {direct for quick, spec-first for deep, full lifecycle for saas, autonomous for overnight}
+## Checks
+- One test file: {exact command}
+- Full suite, lint, types: {exact commands}
 
-## Tech Stack
-{Auto-detected or user-specified stack details}
-{Key dependencies from package.json}
-{Available scripts from package.json}
+## Working rules
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- For a bug that is hard to reproduce, or a risky change such as a migration, check as much as you need to.
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- A review or another agent's advice is a claim to check against the code, not an order.
+- Fix a bug by reproducing it in a test first.
 
-## Recommended Skills
-{List of CCC domains and individual skills selected by the decision tree}
-- Use the `{CCC domain}` skill for {domain} work
-- Use `{individual-skill}` for {specific task}
+## Boundaries
+- Ask before you delete, deploy, push or publish, because it cannot be undone or other people see it.
+- Keep secrets in environment variables, never in code or commits.
 
-## Workflow ({build-type}-specific)
-{Appropriate checklist from below}
+## Conventions and gotchas
+- {A decision from the interview that the code does not show, and its reason}
+```
+
+Workflow checklist for `tasks/todo.md`, by build type:
 
 ### Quick Build Workflow
 1. Build the thing
-2. `/verify` — works end-to-end
-3. `git commit` — conventional commit
+2. `/verify`: it works end to end
+3. Commit with a conventional message
 4. Ship
 
 ### Deep Build Workflow
-1. `/plan` — create spec
-2. New session with spec loaded
+1. `/plan`: create the spec
+2. New session with the spec loaded
 3. Write failing tests first (TDD)
-4. Implement until tests pass
-5. `/code-review` — peer review
-6. `/verify` — full verification
-7. `operationalize-fixes` if any bugs found
-8. `/pr` — create draft PR
+4. Implement until the tests pass
+5. `/code-review`: check each finding before fixing it
+6. `/verify`: full suite once
+7. `operationalize-fixes` if any bugs were found
+8. `/pr`: create a draft PR
 
 ### SaaS Build Workflow
 1. Scaffold from starter template
@@ -420,29 +420,7 @@ Build type: {QUICK|DEEP|SAAS|OVERNIGHT}
 2. Set checkpoint frequency: every {N} min
 3. Error strategy: {stop|continue|balanced}
 4. Launch with `overnight-runner`
-5. Review checkpoints in morning
-
-## Verification
-{Verification approach selected in questionnaire}
-- [ ] Feature works end-to-end
-- [ ] No TypeScript errors (`npx tsc --noEmit`)
-- [ ] No console errors
-- [ ] Tests pass
-- [ ] Committed with conventional commit
-
-## Directory Structure
-{Scanned from actual project}
-
-## Environment Variables
-{Detected from .env, .env.example, .env.local}
-
-## Rules
-1. Never delete files without asking
-2. Git commit frequently with conventional commits
-3. Never hardcode secrets — use env vars
-4. Check SKILLS-INDEX.md before building from scratch
-5. Bug fix = reproduction test FIRST, fix, operationalize
-```
+5. Review checkpoints in the morning
 
 ### 4.2 Generate tasks/ Directory
 
@@ -648,7 +626,7 @@ This diagram shows the complete questionnaire flow:
 
 1. **Don't skip questions** — The questionnaire IS the value. Don't auto-fill everything.
 2. **Don't load every CCC domain** — Only load what the user actually needs based on their answers.
-3. **Don't generate a 500-line CLAUDE.md** — Keep it focused. Only include what's relevant to this project.
+3. **Keep CLAUDE.md under 200 lines** — Only include what Claude cannot see from the code.
 4. **Don't assume build type** — Always ask. A "landing page" might be a quick build OR a deep build depending on requirements.
 5. **Don't overwrite existing CLAUDE.md** — If one exists, ask whether to replace, merge, or skip.
 6. **Don't forget auto-detection** — Check filesystem first, then confirm. Save the user's time.

@@ -132,7 +132,7 @@ Per pattern:
 
 ### 7. Track progress
 
-Emit worker progress events and write a completion marker for every worker that exits, successful or failed, with `lib/fleet-status.js`. Commands, schema and cleanup: [references/runtime-contracts.md](references/runtime-contracts.md). On a long run, post a one-line status every ten or so steps.
+Emit worker progress events and write a completion marker for every worker that exits, successful or failed, with `lib/fleet-status.js`. Commands, schema and cleanup: [references/runtime-contracts.md](references/runtime-contracts.md). On a long run, post a one-line status when a wave starts or finishes, a worker fails or the plan changes.
 
 ### 8. Verify and synthesize
 

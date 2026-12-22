@@ -39,7 +39,7 @@ Phase 2: Plan.
 
 Phase 3: Execute one change at a time.
 - Make one structural change.
-- Run the tests and the type check after each change.
+- Run the tests that cover it and the type check after each change; a refactor needs that to show which step broke behavior.
 - If a test breaks, stop and revert that single change before going further.
 - Use the Edit tool for targeted changes rather than rewriting whole files with Write.
 

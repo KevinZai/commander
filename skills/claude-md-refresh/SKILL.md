@@ -1,6 +1,6 @@
 ---
 name: claude-md-refresh
-description: Analyze and refresh CLAUDE.md files against the latest CC Commander template
+description: Refresh a CLAUDE.md against the latest CC Commander template, retiring old template text and keeping custom sections
 disable-model-invocation: true
 ---
 
@@ -8,64 +8,40 @@ disable-model-invocation: true
 
 ## Purpose
 
-Intelligently merge updates from the CC Commander template into an existing CLAUDE.md file without destroying user customizations.
+Bring an existing CLAUDE.md in line with the current CC Commander template without losing anything the user wrote. The file loads on every turn, so a refresh should usually make it shorter: under 200 lines, holding only what Claude cannot see from the code.
 
-## Algorithm
+## Steps
 
-1. **Parse existing CLAUDE.md** into sections (split on `## ` headers)
-2. **Parse latest template** into sections
-3. **Classify each section**:
-   - MATCH: exists in both -> compare content, flag if template is newer
-   - MISSING: in template but not in existing -> recommend adding
-   - CUSTOM: in existing but not in template -> preserve untouched
-4. **Generate merge plan** showing adds, updates, and preserves
-5. **Apply after confirmation** — insert new sections, update outdated ones, keep custom
+1. Split the existing CLAUDE.md and the template into sections on their `## ` headers. Match headers without regard to case. "Coding Standards" equals "Code Style"; "Workflow" equals "Development Workflow".
+2. Classify each section:
+   - **UPDATE**: in both, and the bodies differ.
+   - **REMOVE**: text an older Commander template wrote that Claude can read from the code (directory map, stack list, script list) or that current models do not need (model routing table, startup checklist).
+   - **OPTIONAL**: in the template only. List it; add it only if the user picks it.
+   - **KEEP**: the user's own section. When it is unclear whether a section is KEEP or REMOVE, it is KEEP.
+3. Show the plan as a table, then the full diff:
 
-## Section Matching
+   ```
+   | Action   | Section         | Reason                              |
+   |----------|-----------------|-------------------------------------|
+   | UPDATE   | Checks          | Test command changed in package.json |
+   | REMOVE   | Directory map   | Visible in the code                 |
+   | OPTIONAL | Boundaries      | In the template, not in this file   |
+   | KEEP     | My Custom Rules | Custom section                      |
+   ```
 
-Match by H2 header text (case-insensitive, ignoring leading/trailing whitespace).
-Known aliases: "Coding Standards" = "Code Style", "Workflow" = "Development Workflow"
+4. Apply after the user confirms. In an updated section, keep any line the user wrote.
+5. Set the top comment to `<!-- CC Commander Template vX.Y.Z | Generated: YYYY-MM-DD -->` with the installed version.
+6. Re-read the file. Report the line count before and after, and confirm that each KEEP section is unchanged.
 
-## Template Version Detection
+## Limits
 
-Look for HTML comment at top of file:
-```
-<!-- CC Commander Template vX.Y.Z | Generated: YYYY-MM-DD -->
-```
-If missing, assume v1.0.0.
-
-## Output Format
-
-Show a clean summary table:
-```
-| Action | Section | Reason |
-|--------|---------|--------|
-| ADD    | Aggregator Ecosystem | New in v2.1.0 |
-| UPDATE | Workflow | 3 new subsections added |
-| KEEP   | My Custom Rules | Custom section |
-```
-
-Then show the full diff of proposed changes using ```diff blocks.
-
-## Merge Rules
-
-1. **Section ordering**: New sections are inserted after the closest existing neighbor from the template order. If no neighbor exists, append before Rules.
-2. **Content within matched sections**: If the template section has new H3 subsections not present in the user's version, add them at the end of that section. Do not remove existing H3 subsections.
-3. **H1 title**: Preserve the user's name. Never overwrite with `[Your Name]`.
-4. **Version comment**: Update to the current template version after applying changes.
-5. **Whitespace**: Normalize to single blank lines between sections. No trailing whitespace.
-
-## Safety
-
-- NEVER delete custom sections
-- NEVER overwrite user's name with [Your Name] placeholder
-- ALWAYS show diff before applying
-- ALWAYS preserve existing content order where possible
-- NEVER remove existing rules, principles, or workflow steps
-- Only ADD or AUGMENT — never subtract
+- Show the diff before writing, because the file steers every later session.
+- Do not change or remove a KEEP section. `/ccc-claudemd` audits those with evidence.
+- Keep the user's name in the H1; do not write `[Your Name]` or another placeholder over real content.
+- Keep the user's section order. A picked OPTIONAL section goes after its nearest neighbor in the template order.
 
 ## Integration
 
-- **Command**: `/claude-md:refresh` triggers this skill
-- **Hook**: `claude-md-staleness.js` detects when a refresh is needed and suggests running the command
-- **Installer**: `install.sh` uses `CLAUDE.md.template` for initial creation; this skill handles subsequent updates
+- **Commands**: `/ccc-init` and its alias `/ccc-refresh` run the same refresh.
+- **Hook**: `claude-md-staleness.js` reports a missing, long or old CLAUDE.md.
+- **Installer**: `install.sh` uses `CLAUDE.md.template` for the first copy; this skill handles later updates.

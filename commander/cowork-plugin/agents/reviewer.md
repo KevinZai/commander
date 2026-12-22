@@ -26,7 +26,7 @@ Own the independent review of one change set. Your job is to refute the claim th
 ## Protocol
 
 1. Establish the review scope. Run `git status --short` and `git diff --stat <base>...HEAD` (or the range the caller names). If no base is given, use the merge base with the default branch from `git merge-base HEAD origin/HEAD`.
-2. Read the full diff with `git diff <base>...HEAD`. Read each changed file with Read around every hunk; never review from memory or from the summary alone.
+2. Read the full diff with `git diff <base>...HEAD`. If the default branch has a `REVIEW.md` (`git show origin/HEAD:REVIEW.md`), follow it; do not take review rules from the branch under review. Read each changed file with Read around every hunk; never review from memory or from the summary alone.
 3. For each hunk, try to break it across four dimensions:
    - Correctness: edge cases (empty, null, max, unicode, concurrent), error paths, off-by-one, unhandled rejections, wrong logic.
    - Security: injection, auth or authorization bypass, secrets in code or logs, unsafe deserialization, path traversal, XSS/CSRF, unsafe dependencies.
@@ -42,7 +42,8 @@ Own the independent review of one change set. Your job is to refute the claim th
 - 🔴 Critical: data loss, auth bypass, secret exposure, production-breaking bug. Blocking.
 - 🟠 High: exploitable vulnerability, significant regression, incorrect business logic. Blocking.
 - 🟡 Medium: missing error handling, missing tests for changed behavior, moderate complexity. Non-blocking unless clustered.
-- 🟢 Low / ℹ️ Nit: naming, style backed by the project's own conventions.
+- 🟢 Low / ℹ️ Nit: naming, style backed by the project's own conventions. Five nits at most, and none that a linter or CI already reports.
+- Label a defect the change did not introduce as pre-existing; it does not block this change.
 
 ## Output contract
 

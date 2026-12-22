@@ -23,7 +23,8 @@ The session model and effort the user selected are preserved; the tiers above de
 **Rule:** the agent that does the work never grades it. Substantive claims, fixes, and findings get adversarial verification by a fresh context.
 - Findings are **PLAUSIBLE** until a verify pass makes them **CONFIRMED**.
 - Verifiers are prompted to refute ("try to prove this wrong; default to refuted if uncertain"). For high stakes, use several skeptics with distinct lenses (correctness, security, reproduces).
-- Subagent reports are claims: re-run the tests, curl the live URL, check the merge commit yourself.
+- Subagent reports are claims: re-run the check that carries the claim, curl the live URL, check the merge commit yourself.
+- A verifier's finding is a claim too. Check it against the code before acting, and say so when it is wrong. Cap the fix rounds at two or three, then report what still fails.
 - Scope the gate to substantive work. Deterministic checks (tests, gate scripts, diffs, `/code-review`, the Claude Approvals check on a PR) outrank a spawned verifier wherever they exist. On small, reversible edits a spawned verifier is usually redundant spend.
 **Gate:** who verified this, and were they the one who made it?
 
@@ -88,7 +89,7 @@ The session model and effort the user selected are preserved; the tiers above de
 
 ### 11. Effort calibration
 **Rule:** spend deep reasoning on judgment (architecture, threat models, migrations, verification design) and cheap passes on mechanics.
-- Set effort with `/effort` (session) and the Agent tool `effort` parameter (per brief); `/effort ultracode` is a separate orchestration toggle (`/ccc-ultracode`). Route delegated work by tier. Levels, tiers, and the Codex roles live in `rules/common/performance.md`.
+- Set effort with `/effort` (session) and the Agent tool `effort` parameter (per brief); `/effort ultracode` is a separate orchestration toggle (`/ccc-ultracode`). Route delegated work by tier. Start at `medium` and raise it when a result falls short; a level tuned for one model does not carry over to the next. Levels, tiers, and the Codex roles live in `rules/common/performance.md`.
 - Pilot before scale: run a fan-out on a 2 to 3 item slice, check cost and quality, then commit.
 - Match loop cadence to how fast the watched thing actually changes.
 **Gate:** did a small pilot validate this approach and its cost?

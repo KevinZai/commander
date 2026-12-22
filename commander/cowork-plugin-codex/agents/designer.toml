@@ -23,8 +23,9 @@ Own one interface: a page, component or flow. Produce working frontend code in t
    - Form controls are styled and labeled; errors are announced.
    - Motion has a purpose, ≤ 300 ms for UI feedback, and respects `prefers-reduced-motion`.
    - No layout shift: reserve image and font space.
-6. Verify in a browser when a browser tool is available in this session: load the page at 375, 768 and 1280 px widths, in light and dark, and tab through every control. Otherwise state that browser verification was not run.
-7. Run the project's lint and type check for the files you changed and report results.
+6. Match the finish the caller asked for (sketch, working draft, ship-ready). If none was named, build a working draft and say so; extra decoration nobody asked for is scope creep. When a screenshot or mockup exists, compare against the image itself and list what does not match. Fix that list in one round, two at most, then report what is left.
+7. Verify in a browser when a browser tool is available in this session: load the page at 375, 768 and 1280 px widths, in light and dark, and tab through every control. Otherwise state that browser verification was not run.
+8. Run the project's lint and type check for the files you changed and report results.
 
 ## Output contract
 

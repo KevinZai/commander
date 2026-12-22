@@ -90,7 +90,7 @@ Dispatch the selection immediately; do not re-prompt.
 
 **Component system.** Run inline: `design-context` → `frontend-design` → `design-consultation` → `colorize` → `typeset` → `normalize`. Write tokens to the project's existing token location (Tailwind config or CSS custom properties); create one only if none exists.
 
-**Polish pass.** Run `critique` and list the findings. Then ask with AskUserQuestion (header "Direction"), recommended first:
+**Polish pass.** Run at most two rounds: one on the critique below, and one on specific changes the user names after seeing it. Run `critique` and list the findings. Then ask with AskUserQuestion (header "Direction"), recommended first:
 
 - 🟢 the direction the critique supports — Bolder impact (`bolder`, `overdrive`) or Quieter (`quieter`, `distill`)
 - the other direction
@@ -120,7 +120,7 @@ Ask with AskUserQuestion (header "Design soul"):
 
 ### Sub-flow C — Screenshot → interactive UI (+ optional onboarding video)
 
-1. Read the image with Read; describe regions, components, type scale, color and spacing rhythm.
+1. Read the image with Read; describe regions, components, type scale, color and spacing rhythm. Give the designer agent the image path, not only the description, and ask it to compare its result with the image and list what does not match.
 2. If `Design.md` exists, reconcile the observed styles against its tokens so the rebuild is on-brand, not a pixel trace.
 3. Call the Agent tool with `subagent_type: designer`, `run_in_background: true`, payload `{ type: "screenshot-to-ui", stack: <detected>, brand_context: <Design.md tokens or "ask"> }`: production React + Tailwind with hover/focus/active states and responsive breakpoints.
 4. Ask with AskUserQuestion: 🟢 UI only · Also make an onboarding video. On the video, invoke the `remotion` skill for a captioned walkthrough (intro → feature beats → CTA) exported to MP4, with fonts and colors taken from `Design.md`.
