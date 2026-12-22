@@ -235,30 +235,6 @@
         ]
       }
     ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-compact.js\"",
-            "timeout": 5,
-            "statusMessage": "Commander: checkpointing before compaction"
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact-recovery.js\"",
-            "timeout": 5,
-            "statusMessage": "Commander: restoring context after compaction"
-          }
-        ]
-      }
-    ],
     "SubagentStart": [
       {
         "hooks": [
@@ -370,17 +346,6 @@
         ]
       }
     ],
-    "InstructionsLoaded": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stale-claude-md-nudge.js\"",
-            "timeout": 3
-          }
-        ]
-      }
-    ],
     "PermissionDenied": [
       {
         "hooks": [
@@ -388,17 +353,6 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/permission-denied-logger.js\"",
             "timeout": 3
-          }
-        ]
-      }
-    ],
-    "PreModelSwitch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/model-switch-logger.js\"",
-            "timeout": 5
           }
         ]
       }

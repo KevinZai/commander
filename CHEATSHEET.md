@@ -8,7 +8,7 @@
 
 ## Desktop Plugin Commands (v8.2.1)
 
-CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 94 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
+CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 94 plugin skills total, plus 23 specialist agents, 24 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
 
 > **Cowork Desktop and Claude Code Desktop are the same app, two UI modes.** The plugin works identically in both.
 
@@ -20,7 +20,7 @@ CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plug
 | Commander HUD mod | Band above the prompt: Fable state · running agents · tool-call budget · update pill. `/ccc-hud`, `/ccc-hud on`, `/ccc-hud off`, `/ccc-hud status` — runs without a model turn. Claude Code 2.1.287+ (Desktop 2.1.286+) |
 | Plugin workflows | `/commander:ccc-audit` · `/commander:ccc-deep-review` · `/commander:ccc-fleet-run` · `/commander:ccc-migrate` · `/commander:ccc-prompt-audit` · `/commander:ccc-release-audit` |
 | Plugin evals | `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases that use Bash or Write need `--allow-tools Write Bash` (cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray) |
-| New hook events | PermissionDenied · PreModelSwitch · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
+| New hook events | PermissionDenied · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
 | Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.6) default · `sonnet` (Sonnet 5.6) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.3-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
 
 ### Plugin Installation
@@ -113,9 +113,9 @@ Brain/hands architecture — each persona has a distinct role, model alias and v
 | 21 | kotlin-reviewer | `opus` | Kotlin review: coroutines, null safety, sealed classes |
 | 22 | csharp-reviewer | `opus` | C# review: async/await, nullable references, LINQ, DI |
 
-### Lifecycle hook events (30)
+### Lifecycle hook events (24)
 
-28 events, 47 handlers — fire automatically every session (no configuration needed).
+24 events, 43 handlers — fire automatically every session (no configuration needed).
 
 | Event | Handlers |
 |-------|----------|
@@ -127,12 +127,12 @@ Brain/hands architecture — each persona has a distinct role, model alias and v
 | `PermissionRequest` | 2 (permission gate, Mission Control feed) |
 | `Stop` / `SubagentStop` | 3 / 2 |
 | `PermissionDenied` | 1 (denial logger → `/ccc-safety`) — new in v8 |
-| `PreModelSwitch` / `PostModelSwitch` | 1 each (model-switch logger) — new in v8 |
+| `PostModelSwitch` | 1 (model-switch logger) — new in v8 |
 | `TeammateIdle` | 1 (fleet telemetry) — new in v8 |
 | `CwdChanged` / `DirectoryAdded` | 1 each (session-state sync) — new in v8 |
 | `FileChanged` | 1 (stale `CLAUDE.md` nudge) — new in v8 |
-| 13 more | `UserPromptExpansion`, `PostToolUseFailure`, `StopFailure`, `Notification`, `PreCompact`, `PostCompact`, `SubagentStart`, `Elicitation`, `ElicitationResult`, `TaskCreated`, `TaskCompleted`, `ConfigChange`, `InstructionsLoaded` — one handler each |
-| **TOTAL** | **28 events** · **47 handlers** |
+| 10 more | `UserPromptExpansion`, `PostToolUseFailure`, `StopFailure`, `Notification`, `SubagentStart`, `Elicitation`, `ElicitationResult`, `TaskCreated`, `TaskCompleted`, `ConfigChange` — one handler each |
+| **TOTAL** | **24 events** · **43 handlers** |
 
 ### Plugin Workflows + Ultracode
 

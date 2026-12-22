@@ -245,20 +245,6 @@ describe('hook output contract — hookSpecificOutput allowlist (C)', () => {
     assert.equal(ok.hookSpecificOutput.hookEventName, 'SessionStart', 'valid events must pass through unchanged');
   });
 
-  it('post-compact-recovery prints silent JSON under its real event (PostCompact discards systemMessage)', () => {
-    const file = path.join(HOOKS_DIR, 'post-compact-recovery.js');
-    const r = spawnSync('node', [file], {
-      input: JSON.stringify({ session_id: 'contract-test', hook_event_name: 'PostCompact' }),
-      encoding: 'utf-8',
-      timeout: 15000,
-      env: { ...process.env, HOME: TMP_HOME, USERPROFILE: TMP_HOME, MCP_DISABLED: '1' },
-    });
-    assert.equal(r.status, 0);
-    const parsed = JSON.parse((r.stdout || '').trim().split('\n').filter(Boolean).pop());
-    assert.ok(!('hookSpecificOutput' in parsed), 'PostCompact accepts no hookSpecificOutput');
-    assert.ok(!('systemMessage' in parsed), 'PostCompact discards systemMessage; SessionStart(compact) re-orients instead');
-  });
-
   // Runtime sweep: every handler that CAN emit hookSpecificOutput, driven under
   // each event hooks.json actually registers it for. Handlers that never touch
   // hookSpecificOutput are already covered by suite A.

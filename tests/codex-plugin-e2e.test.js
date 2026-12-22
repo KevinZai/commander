@@ -49,10 +49,10 @@ const BASE_CODEX_HOOK_EVENTS = [
 const VALID_CODEX_HOOK_EVENTS = new Set([
   ...BASE_CODEX_HOOK_EVENTS,
   'PermissionRequest',
-  'SubagentStart',
-  'SubagentStop',
   'PreCompact',
   'PostCompact',
+  'SubagentStart',
+  'SubagentStop',
   'SessionEnd',
   'Interrupt',
   'PreModelRequest',
@@ -284,16 +284,6 @@ test('Hook event mapping correctness', () => {
   for (const eventName of DROPPED_CLAUDE_HOOK_EVENTS) {
     assert.ok(!eventNames.includes(eventName), `Claude-only hook event should be dropped: ${eventName}`);
   }
-
-  // PreCompact/PostCompact ARE supported (verified 2026-07-22 against
-  // learn.chatgpt.com/docs/hooks). This corrects a prior "W18 decision" that
-  // assumed Codex had no compaction-aware lifecycle event and dropped both
-  // events on translate -- that assumption was never verified against
-  // primary docs and was wrong.
-  assert.ok(
-    eventNames.includes('PreCompact'),
-    'PreCompact should be mapped through (Codex supports it)'
-  );
 });
 
 test('Agent TOML format', () => {

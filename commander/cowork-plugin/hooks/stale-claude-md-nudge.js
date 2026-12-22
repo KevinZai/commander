@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 /**
  * stale-claude-md-nudge.js
- * Hook: FileChanged + InstructionsLoaded (standalone CLI) + SessionStart (via orchestrator run() export)
+ * Hook: FileChanged (standalone CLI) + SessionStart (via orchestrator run() export)
  *
  * Dual-mode: exports run({input,env,cwd}) for the SessionStart orchestrator,
- * and runs standalone via CLI tail when invoked directly (InstructionsLoaded
- * and FileChanged hooks). Also exports claudeMdWatchPaths(cwd), which the
+ * and runs standalone via CLI tail when invoked directly (FileChanged hook). Also exports claudeMdWatchPaths(cwd), which the
  * orchestrator returns as SessionStart `watchPaths` so FileChanged fires for
  * the CLAUDE.md files this nudge checks.
  *
@@ -13,11 +12,10 @@
  * of the changed file (`file_path`). Prints nothing unless there is a nudge to
  * show — FileChanged reads only `systemMessage` and `watchPaths`.
  *
- * InstructionsLoaded mode: prints silent JSON and does not run the check.
- * Claude Code discards an InstructionsLoaded hook's systemMessage
- * (code.claude.com/docs/en/hooks#instructionsloaded, fetched 2026-11-30), and
- * the event fires at session start, so running the check there would spend the
- * once-a-day marker on a nudge nobody sees and hide the SessionStart one.
+ * Not registered on InstructionsLoaded: Claude Code discards that event's
+ * systemMessage (code.claude.com/docs/en/hooks#instructionsloaded, fetched
+ * 2026-11-30), and running the check there would spend the once-a-day marker on
+ * a nudge nobody sees (CC-2241).
  *
  * Two branches:
  *   1. Missing CLAUDE.md in a git repo that clearly contains code →
@@ -34,7 +32,7 @@ import { join, dirname, basename, isAbsolute } from 'node:path';
 import { hookDataDir, readableHookDataPath } from '../lib/lane-state.js';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { emitUser, emitSilent } from './lib/emit.mjs';
+import { emitUser } from './lib/emit.mjs';
 
 const STALE_DAYS = 30;
 const STALE_MS = STALE_DAYS * 24 * 60 * 60 * 1000;
@@ -118,10 +116,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const raw = Buffer.concat(chunks).toString('utf8').trim();
     let input = {}; try { if (raw) input = JSON.parse(raw); } catch {}
     if (!input || typeof input !== 'object') input = {};
-    if (input.hook_event_name === 'InstructionsLoaded') {
-      process.stdout.write(JSON.stringify(emitSilent()) + '\n');
-      return;
-    }
     if (input.hook_event_name === 'FileChanged') {
       const changed = typeof input.file_path === 'string' ? input.file_path : '';
       if (!isAbsolute(changed) || basename(changed) !== 'CLAUDE.md') return;
