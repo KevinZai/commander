@@ -210,7 +210,11 @@ test('checkEffortDefault: warns on a leftover top-level key and on an invalid sa
   assert.doesNotMatch(bad.message, /sonnet/);
   var both = check({ effortLevel: 'low', modelSettings: { 'claude-opus-5-6': { effortLevel: 'hihg' } } });
   assert.match(both.message, /hihg.*top-level effortLevel=low/);
-  assert.strictEqual(check({ modelSettings: { 'claude-opus-5-6': null } }).status, 'ok');
+  assert.strictEqual(check({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'max' } } }).status, 'warn', 'max is never saved');
+  assert.strictEqual(check({ effortLevel: '' }).status, 'warn', 'same as /ccc-tuneup');
+  for (const modelSettings of [{ 'claude-opus-5-6': null }, null, [{ effortLevel: 'low' }]]) {
+    assert.match(check({ modelSettings }).message, /No saved effort/);
+  }
 });
 
 // --- 1. license-cleanup -----------------------------------------------------

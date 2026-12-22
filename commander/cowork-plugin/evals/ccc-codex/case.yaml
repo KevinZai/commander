@@ -13,8 +13,8 @@ graders:
     pattern: 'codex'
     flags: i
   - type: regex
-    name: names-current-codex-family
-    pattern: 'gpt-6|not installed|not found'
+    name: names-current-models-or-missing-cli
+    pattern: 'gpt-6|Codex CLI not found' # the skill stops with that sentence when codex is missing
     flags: i
   - type: regex
     name: no-stale-model-names

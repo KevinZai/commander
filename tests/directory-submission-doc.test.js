@@ -15,7 +15,8 @@ const DOC = fs.readFileSync(path.join(ROOT, 'docs', 'distribution', 'plugin-dire
 
 test('the submission checklist states the real eval case count', () => {
   const evalsDir = path.join(ROOT, 'commander', 'cowork-plugin', 'evals');
-  const cases = fs.readdirSync(evalsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).length;
+  const cases = fs.readdirSync(evalsDir)
+    .filter((d) => fs.existsSync(path.join(evalsDir, d, 'case.yaml'))).length; // `claude plugin eval` leaves a results/ folder here
   const m = DOC.match(/(\d+) eval cases exist/);
   assert.ok(m, 'the checklist states the eval case count in digits');
   assert.strictEqual(Number(m[1]), cases);

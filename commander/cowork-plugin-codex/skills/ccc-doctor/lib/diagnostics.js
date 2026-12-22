@@ -142,7 +142,8 @@ function checkClaudeTeamsFlag(root, options) {
   );
 }
 
-var VALID_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
+// Levels Claude Code saves. `max` lasts for the session only.
+var VALID_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh'];
 
 // /effort saves a level per model under modelSettings. Claude Code ignores a top-level
 // effortLevel in user settings on current models, so one found there is a leftover.
@@ -156,7 +157,8 @@ function checkEffortDefault(root, options) {
       'Could not read ' + shown + '; saved effort levels not verified'
     );
   }
-  var perModel = settings.modelSettings && typeof settings.modelSettings === 'object' ? settings.modelSettings : {};
+  var ms = settings.modelSettings;
+  var perModel = ms && typeof ms === 'object' && !Array.isArray(ms) ? ms : {};
   var saved = Object.keys(perModel)
     .filter(function (m) { return perModel[m] && perModel[m].effortLevel; })
     .map(function (m) { return { model: m, level: perModel[m].effortLevel }; });
@@ -170,7 +172,7 @@ function checkEffortDefault(root, options) {
     problems.push('modelSettings has an effortLevel that is not a valid level (' + list(invalid) + ')');
     fixes.push('Valid levels are: ' + VALID_EFFORT_LEVELS.join(', ') + '. Run /effort <level> on that model.');
   }
-  if (settings.effortLevel) {
+  if (settings.effortLevel !== undefined && settings.effortLevel !== null) {
     problems.push('top-level effortLevel=' + settings.effortLevel + ' is a leftover that current models ignore');
     fixes.push('Remove the top-level effortLevel from ' + shown + ' and run /effort <level>, which saves per model.');
   }

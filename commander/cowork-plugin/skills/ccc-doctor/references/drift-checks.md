@@ -9,7 +9,7 @@ checkout), not against the user's `~/.claude/` state, except where noted.
 | Category | What it verifies |
 |---|---|
 | `claude-teams-flag` | `env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` is `"1"` in `~/.claude/settings.json` (needed for `/ccc-fleet` fan-out). Reads user settings. |
-| `effort-default` | Each `modelSettings.<model>.effortLevel` in `~/.claude/settings.json`, where `/effort` saves it, is a valid level (`low`, `medium`, `high`, `xhigh`, `max`) or unset. A top-level `effortLevel` there is a leftover that current models ignore, so it warns. Reads user settings. |
+| `effort-default` | Each `modelSettings.<model>.effortLevel` in `~/.claude/settings.json`, where `/effort` saves it, is a level Claude Code can save (`low`, `medium`, `high`, `xhigh`) or unset. A top-level `effortLevel` there is a leftover that current models ignore, so it warns. Reads user settings. |
 | `license-cleanup` | No `license.json`, `licenseFile`, `tier === 'free'` or `isPro()` residue in plugin hooks. The core is free; any residue is a red flag. |
 | `hook-chain` | Every script referenced from `hooks/hooks.json` exists and uses ESM `import`; orphan hook files are flagged. |
 | `mcp-availability` | `.mcp.json` lists exactly the bundled servers and `CONNECTORS.md` advertises the expected opt-in connector rows. |
