@@ -1,11 +1,11 @@
 ---
-title: "Upgrade to v8.2.1"
-description: "Upgrade an existing CC Commander plugin install to v8.2.1 in Claude Code Desktop, Claude Code CLI, or npm."
+title: "Upgrade to v8.2.2"
+description: "Upgrade an existing CC Commander plugin install to v8.2.2 in Claude Code Desktop, Claude Code CLI, or npm."
 ---
 
-# ⬆️ Upgrade to v8.2.1
+# ⬆️ Upgrade to v8.2.2
 
-You already have CC Commander installed? Here's how to pick up v8.2.1 with zero drama.
+You already have CC Commander installed? Here's how to pick up v8.2.2 with zero drama.
 
 <Warning>
   Third-party plugin marketplaces do **not** auto-refresh by default. If you
@@ -74,7 +74,7 @@ restart, and verifies the new version + hooks are actually live afterward.
 
 ```
 /plugin list | grep commander
-# should show the latest version (currently v8.2.1), Kevin Zicherman
+# should show the latest version (currently v8.2.2), Kevin Zicherman
 ```
 
 Or in a fresh Claude Code session:
@@ -91,11 +91,11 @@ The 8.1.7 release ships the safe installer to people installing from the latest 
 and cloud test/startup fixes. Every force-push form denied before is still denied.
 The table below includes the v8 platform changes for users upgrading from v7.
 
-| Surface | Before (v7.4.2) | Now (v8.2.1) |
+| Surface | Before (v7.4.2) | Now (v8.2.2) |
 |---------|-----------------|----------------------|
 | Plugin skills | 83 | 93 (new in v8.0: `/ccc-codex`; new in v8.1.5: nine tstack PR workflows) |
 | Agents | 22 specialist personas | 22, on model aliases (`fable`, `opus`, `sonnet`) |
-| Hooks | 23 lifecycle events / 44 handlers | 24 lifecycle events / 43 handlers on `main`; v8.2.1 has four more of each |
+| Hooks | 23 lifecycle events / 44 handlers | 24 lifecycle events / 43 handlers |
 | Plugin workflows | 4 | 6, runnable as `/commander:<name>` |
 | Plugin evals | — | 8 `claude plugin eval` cases |
 | Mods | — | Commander HUD (Claude Code 2.1.287+) |
@@ -110,8 +110,8 @@ Your `~/.claude/commander/` state files, knowledge base, and learned-skills dire
 ## CLI toolkit
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.1/install-remote.sh && bash install-remote.sh
-ccc --version   # should show the latest version (currently 8.2.1)
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.2/install-remote.sh && bash install-remote.sh
+ccc --version   # should show the latest version (currently 8.2.2)
 ```
 
 Re-run the post-install verify:
@@ -136,7 +136,7 @@ npm test
 Or the one-liner reinstall:
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.1/install-remote.sh && bash install-remote.sh
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.2/install-remote.sh && bash install-remote.sh
 ```
 
 ## Rollback

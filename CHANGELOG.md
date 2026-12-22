@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [8.2.2] - 2026-12-21
 
 ### Changed
 - **Four hook registrations removed (CC-2241).** The plugin no longer registers PreCompact, PostCompact, InstructionsLoaded or PreModelSwitch, so it now has 24 hook events and 43 handlers (was 28 and 47). The PostCompact and InstructionsLoaded handlers printed nothing and did nothing; the message after a compaction and the stale-CLAUDE.md nudge still come from SessionStart. The PreCompact handler wrote `handoff-<session>.json`, which nothing in Commander read; that file is no longer written, and copies already on disk are left alone. The PreModelSwitch logger could block `/model` when it timed out; completed switches are still logged on PostModelSwitch, but a switch that is requested and then refused no longer is.
