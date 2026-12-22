@@ -27,7 +27,7 @@ On Codex, AskUserQuestion becomes a plain-text question and `AGENTS.md` plays th
 
 ## The two tiers
 
-**Tier 1 — `CLAUDE.md` (always loaded).** Project type and stack, key paths and conventions, daily commands, cross-cutting style rules. Everything here costs context on every turn, so keep it tight. Use `$ccc-claudemd` to audit or restructure it.
+**Tier 1 — `CLAUDE.md` (always loaded).** What Claude cannot see from the code: the exact test and lint commands, decisions and their reasons, misleading patterns, corrections made twice. Not the stack, folder maps or script lists. Everything here costs context on every turn, so keep it under 200 lines. Use `$ccc-claudemd` to audit or restructure it.
 
 **Tier 2 — `memory/` (on demand).** Read only the file a task needs:
 

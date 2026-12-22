@@ -115,7 +115,7 @@ Examples:
 - "Use `/optimize` to improve performance (addresses N performance issues)"
 - "Use `/harden` to improve resilience (addresses N edge cases)"
 
-**IMPORTANT**: Be thorough but actionable. Too many low-priority issues creates noise. Focus on what actually matters.
+Report the issues that affect users first. A long list of low-priority issues hides them.
 
 **NEVER**:
 - Report issues without explaining impact (why does this matter?)

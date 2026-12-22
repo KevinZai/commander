@@ -2019,7 +2019,7 @@ skills:
     source: ecosystem
     domain: general
     tier: free
-    description: Analyze and refresh CLAUDE.md files against the latest CC Commander template
+    description: Refresh a CLAUDE.md against the latest CC Commander template, retiring old template text and keeping custom sections
   - id: claude-mem
     name: claude-mem
     path: skills/claude-mem/SKILL.md
@@ -2047,7 +2047,7 @@ skills:
     source: ecosystem
     domain: general
     tier: free
-    description: "Audit your CLAUDE.md against the actual codebase — find stale instructions, missing context, and optimization opportunities. Use when 'audit claude md', 'check claude md', 'is my claude md accurate', 'optimize instructions'."
+    description: "Audit your CLAUDE.md against the actual codebase — find stale lines, text Claude can already see in the code, and instructions written for older models. Use when 'audit claude md', 'check claude md', 'is my claude md accurate', 'optimize instructions'."
   - id: clickhouse-io
     name: clickhouse-io
     path: skills/clickhouse-io/SKILL.md
@@ -4077,7 +4077,7 @@ skills:
     source: plugin
     domain: ccc-claudemd
     tier: free
-    description: Audit a project CLAUDE.md against the real codebase for stale paths, dead commands, missing context and token waste, then apply fixes only after picker approval. Use when asking to audit, clean up or optimize CLAUDE.md or project instructions, or when the suggest engine flags it as stale.
+    description: Audit a project CLAUDE.md for stale paths, dead commands, lines Claude can read from the code and rules a hook should enforce, then apply fixes only after picker approval. Use when asking to audit, clean up or optimize CLAUDE.md or project instructions, or when the suggest engine flags it as stale.
   - id: ccc-code-review
     name: ccc-code-review
     path: commander/cowork-plugin/skills/ccc-code-review/SKILL.md

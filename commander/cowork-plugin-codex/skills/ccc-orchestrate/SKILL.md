@@ -62,11 +62,11 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
    # Goal: <one-line outcome>
 
    ## Context
-   <the minimum the executor needs>
+   <why this matters, and the minimum the executor needs>
 
    ## Steps
    0. Run `git rev-parse --show-toplevel`; it must print the worktree path above. Stop if it does not.
-   1. <concrete, ordered step>
+   1. <an ordered step, only where the order matters; otherwise the executor chooses the path>
 
    ## Files in scope
    - path/to/file — <what changes>
@@ -76,13 +76,13 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
 
    ## Done-when (acceptance criteria)
    - [ ] <checkable by reading the diff or running a command>
-   - [ ] Tests green: `<exact command>`
+   - [ ] Tests for the change green, run once at the end: `<exact command>`
 
    ## Explicitly NOT required
    - <tempting but out of scope>
 
    ## Report
-   End with: files changed, commands run with their exit codes, any criterion you could not meet and why.
+   End with: every file changed and why, commands run with their exit codes, assumptions made, what was not tested, any criterion you could not meet and why, and problems with the task or environment.
    ```
 
    Every criterion must be checkable by a diff read or a command. "Code is cleaner" is not a criterion.
@@ -137,9 +137,9 @@ Honor an executor the user already named. Otherwise pick from task difficulty. O
        --output-last-message /tmp/ccc-orchestrate/<slug>.result.md \
        "Criterion 3 is unmet: <exact failure>. Fix only that."
      ```
-     For the Sonnet path, send the gap to a fresh Agent call. Do not rewrite the goal file and do not let the executor decide what "close enough" means.
+     For the Sonnet path, send the gap to a fresh Agent call. Do not rewrite the goal file and do not let the executor decide what "close enough" means. Re-dispatch at most twice; after that, stop and report the unmet criteria with their output.
    - For a convergence loop with an iteration cap, run the verify cycle as a `/goal` loop (see `$ccc-loop`).
-   - For a load-bearing change, add an independent read-only review: `cd "<worktree>" && codex review --uncommitted`, or a fresh-context reviewer agent. A verifier is never the executor that produced the change.
+   - For a load-bearing change, add an independent read-only review: `cd "<worktree>" && codex review --uncommitted`, or a fresh-context reviewer agent. Check each finding against the diff before sending it back to the executor. A verifier is never the executor that produced the change.
 
 8. **Isolation check.** Compare the main checkout with the recorded state:
    ```bash

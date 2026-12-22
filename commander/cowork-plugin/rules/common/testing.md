@@ -2,6 +2,13 @@
 
 Verify the observable behavior the change affects and run the repository's required checks. Choose unit, integration, or end-to-end tests by the boundary and the failure risk; not every change needs all three.
 
+## How much to run
+
+- Run the tests for what changed, once. Run the full suite once at the end.
+- Do not benchmark, compare old and new, or re-run passing tests unless the user asks; with no change to the code, the result is already known.
+- Check as much as needed for a bug that is hard to reproduce or a risky change such as a migration.
+- A gate the repository or a skill requires (tests before a push, an independent verifier) still runs.
+
 ## Coverage
 
 Keep the project's own coverage threshold. Do not impose a universal percentage, and do not add tests that only mirror implementation details or reversible documentation and configuration edits.

@@ -9,6 +9,8 @@ Reference for `/ccc-fleet`. Route each agent by role. Aliases track the newest m
 | Lead / worker | `sonnet` or `opus` | `medium` | Implementation slices, multi-file features |
 | Specialist / bulk | `haiku` | `low` | Lint, formatting, docs, trivial single-file edits |
 
+Use `fable` as director when it leads a large team or a run that goes unattended for days; for most fleets `opus` is enough. Effort levels do not carry over between models, so retest a pinned level after a model change.
+
 ## Complexity scoring (Commander CLI checkout only)
 
 `commander/dispatcher.js` exports `scoreComplexity(task)` (returns `{ score, turns, budget, effort }`, score 0 to 100) and `selectModelForComplexity(score)`: 0–29 → `haiku`, 30–65 → `sonnet`, 66–85 → `opus`, 86+ → `fable`. In a checkout of the Commander repository, score each slice before routing:

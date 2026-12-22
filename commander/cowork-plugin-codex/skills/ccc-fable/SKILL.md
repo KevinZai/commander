@@ -100,9 +100,9 @@ Flag adjacent opportunities; never execute them inline.
 | About to delete or overwrite anything | "Archive, don't delete. Resolve symlinks first. If you did not create it, ask." |
 | Session ending | "Dense reloadable summary: worked (evidence), failed (why), untried, exact next step." |
 
-**Layer 4 — workflow-first posture.** The lead session is a control plane: decisions, delegations, verified conclusions. Route substantive work (multi-file, multi-step, research, audit, migration) through the Workflow tool or Agent-tool subagents with `isolation: worktree` for code writers; keep only trivial single-file work inline. Mechanics: [rules/workflow-first.md](../../rules/workflow-first.md). Codex: use `codex exec` or `codex cloud exec` for delegated lanes.
+**Layer 4 — workflow-first posture.** The lead session is a control plane: decisions, delegations, verified conclusions. Delegate a part when it is large, independent and needs its own context (an audit, a migration, a broad search), through the Workflow tool or Agent-tool subagents with `isolation: worktree` for code writers. Keep the rest inline; delegating by default costs more, because both agents end up reading the same files. Mechanics: [rules/workflow-first.md](../../rules/workflow-first.md). Codex: use `codex exec` or `codex cloud exec` for delegated lanes.
 
-**Layer 5 — verifier separation.** The maker of a finding, fix or claim never grades it. A subagent's self-report is a claim. Before reporting done, re-run the load-bearing check, or dispatch a fresh-context verifier through the Agent tool that is prompted to refute.
+**Layer 5 — verifier separation.** The maker of a finding, fix or claim never grades it. A subagent's self-report is a claim, and so is a verifier's finding: check it against the code before acting on it. Before reporting done, re-run the load-bearing check, or dispatch a fresh-context verifier through the Agent tool that is prompted to refute.
 
 Confirm in one line: "Commander Method armed: 12 gates · PM loop · workflow-first posture · verifier separation. `$ccc-fable audit` to self-check."
 

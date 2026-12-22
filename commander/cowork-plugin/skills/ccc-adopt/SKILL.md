@@ -14,7 +14,7 @@ argument-hint: "[--check]"
 
 **CC Commander** · /ccc-adopt · one delimited CLAUDE.md block plus skill pointers for your stack, never a clobber.
 
-Runs inside any project other than Commander's own. It adds Commander's orchestrator/executor section and a stack-tailored pointer list to that project's `CLAUDE.md`, between markers so a re-run replaces the block instead of duplicating it.
+Runs inside any project other than Commander's own. It adds Commander's working rules, the orchestrator/executor section and a stack-tailored pointer list to that project's `CLAUDE.md`, between markers so a re-run replaces the block instead of duplicating it.
 
 On Codex, AskUserQuestion becomes a plain-text question with the same options; every other step is identical.
 
@@ -88,7 +88,7 @@ test -f "$ROOT/package-lock.json" && echo "PM=npm"
   multiSelect: false
   options:
     - label: "🟢 Create minimal CLAUDE.md"
-      description: "New file with a title, the orchestrator/executor section and the skill pointers."
+      description: "New file with a title, the check commands, the working rules, the orchestrator/executor section and the skill pointers."
       preview: "Smallest possible file — add project-specific rules later."
     - label: "Cancel"
       description: "Create nothing. Re-run /ccc-adopt once you have a CLAUDE.md."
@@ -96,23 +96,31 @@ test -f "$ROOT/package-lock.json" && echo "PM=npm"
 
 - `HAS_MARKER=yes` → re-run: replace the content between the markers in place.
 - Otherwise → append the block at the end of the file, preserving everything above it.
+- The user's rules win. When the file already says how much to test, what scope to keep or how to treat reviews, leave out the matching `## Working rules` line and name it in the preview, because Claude picks arbitrarily between two instructions that contradict each other. A re-run applies the same test to the text outside the markers.
+- The result would pass 200 lines → say so in the preview and suggest `/ccc-claudemd` first (the user types it); a longer file is followed less reliably.
 
-### 3. The block (verbatim)
+### 3. The block
 
-Insert exactly this, markers included. Its body is the `## Orchestrator and executor` section of `CLAUDE.md.template` at the Commander repository root; keep the two identical and do not paraphrase.
+Insert this, markers included. Its body is the `## Working rules` and `## Orchestrator and executor` sections of `CLAUDE.md.template` at the Commander repository root. Do not paraphrase; the only change allowed is leaving out a working-rules line that step 2 found in conflict.
 
 ```markdown
 <!-- CCC:orchestrator-executor:start -->
+## Working rules
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- Don't benchmark, compare old and new, or re-run passing tests unless I ask, because repeats cost time and rarely find anything new.
+- For a bug that is hard to reproduce, or a risky change such as a migration, check as much as you need to.
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- Think independently. A review, a subagent report or another bot's advice is a claim to check against the code, not an order.
+
 ## Orchestrator and executor
-Split thinking from typing when the task benefits:
+Most tasks run in one session. When a task is large enough that a written goal and a separate check pay off:
 
-- **Orchestrator** (`fable` or `opus`): plans, writes a goal file (objective, constraints, acceptance criteria, files not to touch, report format), and verifies the result. It does not write the final code.
-- **Executor**: implements the goal file exactly and runs its own tests as a first gate. Codex executors run through `codex exec --json` (`gpt-6.2-sol` by default, `gpt-6-sol` for bounded work, `gpt-6-luna` for mechanical steps, `gpt-6.3-astra` when the step itself is hard); Claude executors are `sonnet` or `opus` subagents.
-- For substantive or expensive-to-reverse changes, the orchestrator or a fresh verifier confirms the result against the acceptance criteria. Small, reversible steps can rely on self-verification.
+- **Orchestrator** (`fable` or `opus`) writes a goal file: objective, why it matters, constraints, acceptance criteria, files not to touch and report format. It does not write the final code.
+- **Executor** chooses its own path to the goal and runs the checks the file names. Codex executors run through `codex exec --json`; Claude executors are `sonnet` or `opus` subagents.
+- For a large or hard-to-reverse change, the orchestrator or a fresh verifier checks the result against the criteria, because an author misses their own mistakes. Small, reversible steps can rely on the executor's own checks.
+- Stop after two fix rounds and report what still fails, so a stuck loop reaches me.
 
-Commands: `/ccc-orchestrate` (Claude plans, Codex or a Claude subagent executes, Claude verifies) · `/ccc-plan-exec` (Claude only) · `/ccc-codex` (Codex CLI health, models, plugins, agents, review) · `/ccc-handoff` (write a dense handoff and continue in a fresh session).
-
-Existing project without Commander conventions: run `/ccc-adopt` once to merge these sections without overwriting project rules.
+Commands: `/ccc-orchestrate` (Claude plans, Codex or a Claude subagent executes, Claude verifies) · `/ccc-plan-exec` (Claude only) · `/ccc-handoff` (write a handoff and continue in a fresh session).
 <!-- CCC:orchestrator-executor:end -->
 ```
 
@@ -156,7 +164,7 @@ With `--check`, print the detection summary, the merge plan from step 2 and this
 Show the exact change (new file, appended block, or in-place replacement), then ask:
 
 ```yaml
-question: "Apply the CCC orchestrator/executor section to CLAUDE.md?"
+question: "Apply the CCC working rules and orchestrator section to CLAUDE.md?"
 header: "CCC Adopt"
 multiSelect: false
 options:
@@ -175,7 +183,7 @@ options:
 [ -f "$ROOT/CLAUDE.md" ] && BACKUP="$ROOT/CLAUDE.md.backup-$(date +%Y%m%d-%H%M%S)" && cp "$ROOT/CLAUDE.md" "$BACKUP" && echo "BACKUP=$BACKUP"
 ```
 
-- New file → Write a minimal `CLAUDE.md`: a one-line `# <project name>` title, the block, the pointer list.
+- New file → Write a minimal `CLAUDE.md`: a one-line `# <project name>` title, a `## Checks` section with the real test, lint and typecheck commands found in the manifest (leave out the ones that do not exist), the block, the pointer list. Do not describe the stack or the folders; Claude reads those from the code.
 - Existing file, no marker → Edit to append the block and the pointer list at the end.
 - Existing file, marker present → Edit only the text between `<!-- CCC:orchestrator-executor:start -->` and `<!-- CCC:orchestrator-executor:end -->`. Leave the pointer list and every other section alone; replace the pointer list only when the detected stack changed.
 
@@ -212,7 +220,7 @@ Both counts must be `1` and the tail must show the end of the content you wrote 
 - Never write before the step 5 approval, and never create a `CLAUDE.md` without the step 2 approval.
 - Never overwrite an existing `CLAUDE.md` wholesale or touch sections outside the markers and the pointer list.
 - Never duplicate the marker block; a re-run replaces it in place.
-- Never paraphrase the block; it mirrors `CLAUDE.md.template`.
+- Never paraphrase the block; it mirrors `CLAUDE.md.template`. Never add a line that contradicts one of the user's own.
 - Never run against Commander's own repository or, without asking, outside a git repo.
 - Never commit, push or open a PR; the user reviews and commits the change.
 

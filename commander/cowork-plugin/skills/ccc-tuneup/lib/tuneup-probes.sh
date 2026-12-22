@@ -345,12 +345,16 @@ if [ -f "$SETTINGS" ]; then
       };
 
       // 1. effortLevel — lower effort = fewer thinking tokens on routine work.
-      //    Unset inherits Anthropic default; explicit 'high' is the documented sweet spot.
+      //    /effort saves a level per model under modelSettings. Claude Code ignores a
+      //    top-level effortLevel in user settings for every current model
+      //    (settings-reference, effortLevel), so a value there is a leftover. Unset means medium.
       {
+        const ms=s.modelSettings||{};
+        const high=Object.keys(ms).filter(m=>ms[m]&&ms[m].effortLevel==='xhigh');
         const v=s.effortLevel;
-        if(v===undefined) emit('effortLevel',undefined,'high','missing');
-        else if(v==='xhigh') emit('effortLevel',v,'high (xhigh burns ~2x on routine work)','suboptimal');
-        else emit('effortLevel',v,'high','ok');
+        if(high.length) emit('effortLevel','xhigh for '+high.join(', '),'medium (run /effort medium on that model)','suboptimal');
+        else if(v!==undefined&&v!==null) emit('effortLevel',v,'unset (user settings ignore it on current models; use /effort)','suboptimal');
+        else emit('effortLevel',undefined,'unset','ok');
       }
 
       // 2. autoCompactEnabled — auto-compaction caps runaway context growth.
@@ -361,12 +365,13 @@ if [ -f "$SETTINGS" ]; then
         else emit('autoCompactEnabled',v,'true','ok');
       }
 
-      // 3. MAX_THINKING_TOKENS — caps the per-turn thinking budget. Uncapped can
-      //    spend up to ~32k tokens/turn on reasoning. A cap (e.g. 10000) trims spend.
+      // 3. MAX_THINKING_TOKENS — a fixed budget only applies to models without adaptive
+      //    reasoning, so it does not cap current models. Never suggest it; flag a leftover.
+      //    '0' is left alone: it turns thinking off on models that allow it.
       {
         const v=env.MAX_THINKING_TOKENS;
-        if(v===undefined) emit('MAX_THINKING_TOKENS',undefined,'10000 (caps per-turn reasoning spend)','missing');
-        else emit('MAX_THINKING_TOKENS',v,'10000','ok');
+        if(v===undefined||v===null||v===''||String(v)==='0') emit('MAX_THINKING_TOKENS',v,'unset','ok');
+        else emit('MAX_THINKING_TOKENS',v,'unset (no cap on adaptive-reasoning models; use effort)','suboptimal');
       }
 
       // 4. ENABLE_TOOL_SEARCH / deferred tools — defers MCP tool schemas so they

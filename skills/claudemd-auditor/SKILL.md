@@ -1,6 +1,6 @@
 ---
 name: claudemd-auditor
-description: "Audit your CLAUDE.md against the actual codebase — find stale instructions, missing context, and optimization opportunities. Use when 'audit claude md', 'check claude md', 'is my claude md accurate', 'optimize instructions'."
+description: "Audit your CLAUDE.md against the actual codebase — find stale lines, text Claude can already see in the code, and instructions written for older models. Use when 'audit claude md', 'check claude md', 'is my claude md accurate', 'optimize instructions'."
 allowed-tools:
   - Read
   - Bash
@@ -12,7 +12,7 @@ allowed-tools:
 
 # CLAUDE.md Auditor
 
-Compares your CLAUDE.md instructions against the real state of the codebase and suggests concrete improvements.
+Compares your CLAUDE.md instructions against the real state of the codebase and suggests what to remove, move or add. The file loads on every turn, so the usual result is a shorter one.
 
 ## What It Checks
 
@@ -22,24 +22,28 @@ Compares your CLAUDE.md instructions against the real state of the codebase and 
 - Dependencies mentioned that aren't in package.json
 - Tool/framework references that don't match installed versions
 
-### 2. Missing Context
-- Key directories not documented (src/, lib/, tests/)
-- Package.json scripts not mentioned
-- Environment variables used in code but not documented
-- MCP servers configured but not referenced
-- Git hooks or CI workflows not mentioned
+### 2. Visible in the code (remove)
+- Directory maps, stack and dependency lists, full script listings, module descriptions
+- Duplicate, commented-out or TODO text
 
-### 3. Cache Optimization
-- Is static content first, dynamic last? (cache-friendly ordering)
-- Are frequently-referenced paths at the top?
-- Is the file under 500 lines? (diminishing returns above this)
-- Are there duplicate instructions that waste tokens?
+### 3. Belongs elsewhere (move)
+- A multi-step procedure: move it to a skill
+- A rule for one part of the tree: move it to `.claude/rules/` with `paths:`
+- A rule that must never be broken: add a deny rule, hook or CI check, and keep one sentence here
+- Anything a linter or formatter already checks: remove it
 
-### 4. Token Efficiency
-- Verbose instructions that could be condensed
-- Commented-out or TODO sections wasting context
-- Redundant path listings that could use glob patterns
-- Long example blocks that could be shortened
+### 4. Written for older models (remove or rewrite)
+- `think hard`, `be thorough`, capital-letter emphasis, workarounds for fixed bugs
+- "Run the full suite after every change": run the tests for the change once, and the full suite once at the end
+- Rules that drop grammar to save words
+- Rules with no reason: ask the user for it, or propose removal
+
+### 5. Missing and not visible (add)
+- The exact command for one test file and for the full suite, if it is not obvious
+- A misleading pattern, a decision with its reason, or a correction the user had to make twice
+
+### 6. Size
+- Under 200 lines, with no two lines that contradict each other
 
 ## Process
 
@@ -64,6 +68,7 @@ For each instruction in CLAUDE.md:
 - Does the referenced file/path exist?
 - Does the referenced command work?
 - Is the information current?
+- Would Claude get this wrong without the line? If the code already shows it, propose removing it.
 
 ### Step 4: Report
 Present findings via AskUserQuestion:
@@ -79,20 +84,23 @@ Stale References: 3
   X "npm run deploy" — no deploy script in package.json
   X "Uses Prisma" — prisma not in dependencies
 
-Missing Context: 4
-  ! tests/ directory not documented (14 test files)
-  ! .github/workflows/ not mentioned (CI exists)
-  ! Environment: NEXT_PUBLIC_API_URL used but not documented
-  ! MCP server "context7" configured but not referenced
+Visible in the code: 2
+  - Remove "Directory structure" (41 lines)
+  - Remove "Tech stack" (12 lines, matches package.json)
 
-Cache Optimization: 2
-  > Move "Coding Standards" section above "API Reference" (more frequently needed)
-  > Remove 45 lines of commented-out old instructions
+Belongs elsewhere: 1
+  > "Release steps" (30 lines) is a procedure: move it to a skill
 
-Token Savings Estimate: ~2,100 tokens/session
+Written for older models: 1
+  > "ALWAYS run ALL tests after EVERY change": run the tests for the change once
+
+Missing: 1
+  + Command for a single test file
+
+Result: 342 -> 168 lines
 
 Apply fixes?
-> Yes, fix all automatically
-  Show me each fix first
+> Show me each fix first
+  Yes, fix all
   Export report only
 ```

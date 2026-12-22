@@ -2,85 +2,56 @@
 
 // CC Commander — CLAUDE.md Staleness Check
 // Type: PreToolUse (SessionStart equivalent — fires on first tool use)
-// Checks if CLAUDE.md exists, is current, and has key sections.
+// Reports a user-level CLAUDE.md that is missing, too long or old. It does not check for
+// template sections: a short file with only project facts is healthy.
 
 var fs = require('fs');
 var path = require('path');
 var os = require('os');
 
-var CLAUDE_MD_PATH = path.join(os.homedir(), '.claude', 'CLAUDE.md');
 var MAX_AGE_DAYS = 30;
-var CCC_VERSION = '2.0.0';
+var MAX_LINES = 200;
 
-// Key sections that should exist in a v2.0 CLAUDE.md
-var KEY_SECTIONS = [
-  'Session Startup',
-  'Coding Standards',
-  'Workflow',
-  'Core Principles',
-];
-
-function compareVersions(a, b) {
-  var partsA = a.split('.').map(Number);
-  var partsB = b.split('.').map(Number);
-  for (var i = 0; i < 3; i++) {
-    var va = partsA[i] || 0;
-    var vb = partsB[i] || 0;
-    if (va < vb) return -1;
-    if (va > vb) return 1;
-  }
-  return 0;
+function defaultPath() {
+  var dir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+  return path.join(dir, 'CLAUDE.md');
 }
 
-function checkStaleness() {
-  var issues = [];
-
-  // Check existence
-  if (!fs.existsSync(CLAUDE_MD_PATH)) {
+function checkStaleness(file, now) {
+  var target = file || defaultPath();
+  var stat = null;
+  try { stat = fs.statSync(target); } catch (_) { /* missing or unreadable */ }
+  if (!stat || !stat.isFile()) {
     return {
       stale: true,
-      issues: ['CLAUDE.md not found at ' + CLAUDE_MD_PATH],
-      suggestion: 'Run /claude-md:refresh to create one from the CC Commander template.',
+      issues: ['CLAUDE.md not found at ' + target],
+      suggestion: 'Start one from CLAUDE.md.template in your CC Commander install.',
     };
   }
 
-  var content = fs.readFileSync(CLAUDE_MD_PATH, 'utf8');
-  var stat = fs.statSync(CLAUDE_MD_PATH);
-
-  // Check template version
-  var versionMatch = content.match(/CC Commander.*?v(\d+\.\d+\.\d+)/);
-  var templateVersion = versionMatch ? versionMatch[1] : '1.0.0';
-  if (compareVersions(templateVersion, CCC_VERSION) < 0) {
-    issues.push('Template version ' + templateVersion + ' is behind CC Commander ' + CCC_VERSION);
+  var issues = [];
+  var content = fs.readFileSync(target, 'utf8');
+  var lines = content.replace(/\n$/, '').split('\n').length;
+  if (lines > MAX_LINES) {
+    issues.push('CLAUDE.md is ' + lines + ' lines (target: under ' + MAX_LINES + ')');
   }
 
-  // Check age
-  var ageDays = Math.floor((Date.now() - stat.mtimeMs) / (1000 * 60 * 60 * 24));
+  var ageMs = (now || Date.now()) - stat.mtimeMs;
+  var ageDays = Math.floor(ageMs / (1000 * 60 * 60 * 24));
   if (ageDays > MAX_AGE_DAYS) {
     issues.push('CLAUDE.md is ' + ageDays + ' days old (threshold: ' + MAX_AGE_DAYS + ')');
   }
 
-  // Check key sections
-  KEY_SECTIONS.forEach(function(section) {
-    if (content.indexOf('## ' + section) === -1) {
-      issues.push('Missing section: ## ' + section);
-    }
-  });
-
-  if (issues.length > 0) {
-    return {
-      stale: true,
-      issues: issues,
-      suggestion: 'Run /claude-md:refresh to update your CLAUDE.md with the latest CC Commander best practices.',
-    };
-  }
-
-  return { stale: false, issues: [], suggestion: null };
+  return {
+    stale: issues.length > 0,
+    issues: issues,
+    suggestion: issues.length > 0 ? 'Ask Claude to prune ' + target + ', or run /doctor prompt-audit.' : null,
+  };
 }
 
-// Hook entry point
-var result = checkStaleness();
-if (result.stale) {
+function main() {
+  var result = checkStaleness();
+  if (!result.stale) return;
   var msg = '\n  CC Commander: Your CLAUDE.md may need a refresh:\n';
   result.issues.forEach(function(issue) {
     msg += '    - ' + issue + '\n';
@@ -88,3 +59,7 @@ if (result.stale) {
   msg += '\n  ' + result.suggestion + '\n';
   process.stdout.write(msg);
 }
+
+if (require.main === module) main();
+
+module.exports = { checkStaleness: checkStaleness, MAX_LINES: MAX_LINES, MAX_AGE_DAYS: MAX_AGE_DAYS };

@@ -38,9 +38,9 @@ option, and never edited by `--fix` or `--aggressive`.
 
 | Key | Why it cuts spend | Suggested |
 |---|---|---|
-| `effortLevel` | Lower effort means fewer thinking tokens on routine turns; `xhigh` roughly doubles spend. The user can still raise effort per session with `/effort` | `high` |
+| `effortLevel` | Lower effort means fewer thinking tokens on routine turns. `/effort` saves a level per model under `modelSettings`; the probe flags a model saved at `xhigh`. A top-level `effortLevel` in user settings is ignored on current models, so it is flagged as a leftover. Unset means the Claude Code default, `medium` | unset, or `/effort medium` |
 | `autoCompactEnabled` | Caps runaway context growth, so fewer overflow re-reads | `true` |
-| `env.MAX_THINKING_TOKENS` | Bounds the per-turn reasoning budget | `10000` |
+| `env.MAX_THINKING_TOKENS` | A leftover value only: it does not cap models with adaptive reasoning, which is every current one. Lower the effort level instead | unset |
 | `env.ENABLE_TOOL_SEARCH` | Defers MCP tool schemas; a large saving with many connected servers | `1` |
 | `showThinkingSummaries` | Summaries cost fewer output tokens than full thinking | `true` |
 | `cleanupPeriodDays` | Bounds transcript retention, so a smaller resume and search surface | `30` |
@@ -55,14 +55,13 @@ Example detail block printed under the scorecard when `COST_FLAGGED` is above 0:
 
 ```
 ### 💰 Cost settings — suggestions (not applied)
-- effortLevel: xhigh → high  (xhigh roughly doubles routine spend)
-- env.MAX_THINKING_TOKENS: unset → 10000  (caps per-turn reasoning spend)
+- effortLevel: xhigh for claude-opus-5-6 → medium  (run /effort medium on that model)
+- env.MAX_THINKING_TOKENS: 10000 → remove  (no effect on current models)
 - env.ENABLE_TOOL_SEARCH: unset → 1  (defers MCP tool schemas)
 
 # To apply, paste into ~/.claude/settings.json after reviewing (these are your trade-offs):
-"effortLevel": "high",
 "showThinkingSummaries": true,
-"env": { "MAX_THINKING_TOKENS": "10000", "ENABLE_TOOL_SEARCH": "1" }
+"env": { "ENABLE_TOOL_SEARCH": "1" }
 ```
 
 ### Skill listing budget (inform only)

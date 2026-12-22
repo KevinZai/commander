@@ -583,9 +583,8 @@ Write `DESIGN.md` to the repo root with this structure:
 
 ```markdown
 ## Design System
-Always read DESIGN.md before making any visual or UI decisions.
-All font choices, colors, spacing, and aesthetic direction are defined there.
-Do not deviate without explicit user approval.
+Read DESIGN.md before a visual or UI change. It defines the fonts, colors, spacing and
+aesthetic direction, and the user approved it, so ask before deviating from it.
 In QA mode, flag any code that doesn't match DESIGN.md.
 ```
 

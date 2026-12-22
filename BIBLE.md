@@ -544,7 +544,7 @@ Arrow keys to navigate. No commands to memorize. The Intelligence Layer handles 
 
 ```bash
 # Step 1: Initialize project context
-/ccc-init                    # Creates CLAUDE.md with project overview
+/ccc-init                    # Creates CLAUDE.md from the template
 /ccc-plan                    # Spec interview — Claude asks 5–7 questions
 
 # Step 2: Set up the COMP system (4 files every project needs)
@@ -567,19 +567,17 @@ Separate behavioral instructions from orientation from accumulated knowledge fro
 ```markdown
 # CLAUDE.md — [Project Name]
 
-## Stack
-- Framework: [Next.js 15 / Laravel 11 / Vue 3]
-- Language: [TypeScript / PHP]
-- Database: [PostgreSQL]
-- Testing: [Vitest / PHPUnit]
+## Checks
+- One test file: `npm test -- path/to/file.test.ts`
+- Full suite: `npm test` | Lint: `npm run lint`
 
-## Build & Test
-- Dev: `npm run dev` | Build: `npm run build` | Test: `npm test`
+## Working rules
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- Do what I asked. List other work worth doing at the end and leave it alone.
+- Fix a bug by reproducing it in a test first.
 
-## Rules
-- Never change unrelated code
-- Always write tests before implementing
-- Commit after each milestone
+## Gotchas
+- [A decision or old pattern the code does not explain, and why]
 
 ## Active Tasks
 See `tasks/todo.md`
@@ -724,12 +722,14 @@ These failure modes come from reverse-engineering Claude Code's internal behavio
 
 | DO include | Do NOT include |
 |-----------|---------------|
-| Project architecture overview | Line-by-line implementation instructions |
-| Tech stack and dependencies | Entire API specs (link instead) |
-| Coding standards and conventions | Content that changes every session |
-| Common commands and workflows | Secrets or credentials |
-| Error handling patterns | Verbose examples (keep them short) |
-| Known gotchas and anti-patterns | Duplicated content from other files |
+| Exact test, typecheck and lint commands | Folder maps, stack and dependency lists |
+| Decisions the code does not show, with the reason | Anything a linter, hook or CI check enforces |
+| Old patterns that new code must not copy | "Think hard", "be thorough", capital-letter emphasis |
+| Things you corrected twice | Workarounds for bugs that are fixed |
+| How much to test, and what needs your approval | Multi-step procedures (make them a skill) |
+| One plain sentence for a rule a hook enforces | Secrets or credentials |
+
+Keep the file under 200 lines. `/ccc-claudemd` audits it and `/doctor prompt-audit` finds instructions written for older models.
 
 ### Rate Limit Management (Cowork)
 
@@ -1264,94 +1264,54 @@ JSON responses include: `session_id`, `cost`, `model`, `turns`, `result`, `statu
 ```markdown
 # Global CLAUDE.md
 
-## Operating Model
-- You do the thinking. I do the doing. I ideate, decide, steer.
-  You research, implement, execute.
-- When uncertain: surface options with tradeoffs. Don't decide silently.
+## Working rules
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- Don't benchmark, compare old and new, or re-run passing tests unless I ask.
+- For a bug that is hard to reproduce, or a risky change such as a migration,
+  check as much as you need to.
+- Do what I asked. If you notice other work worth doing, list it at the end
+  and leave it alone.
+- Think independently. Another agent's review or advice is a claim to check
+  against the code, not an order.
+- Fix a bug by reproducing it in a test first, then look for the same defect
+  elsewhere.
+- Prefer the simple solution. Fewer lines are easier for me to review.
 
-## Plan-First Protocol
-Every task starts with: objective? success criteria? sub-tasks?
-Research agents plan. Implementation agents execute. Never both.
+## How to talk to me
+- Before a longer task, give a short plan. After that, update me when a new
+  major part starts, the plan changes, or something slow is running.
+- Lead with the result, in complete sentences. Say what failed and what you
+  did not check.
+- When a decision is mine, show the options with tradeoffs and recommend one.
+- If my approach has a clear problem, say so and propose an alternative.
 
-## Scope Discipline
-Push back on ambitious plans: "This is a 3-session project. Start with X?"
-A working smaller thing beats a half-finished grand vision.
-
-## Orchestrator-First
-Before any task: handle directly, delegate to subagent, or route to MCP?
-This is the single biggest lever for productivity.
-
-## Anti-Sycophancy
-If an approach has clear problems, say so. Propose an alternative. Accept override.
-Sycophancy is a failure mode.
-
-## Test-First Bug Fixing
-When a bug is reported: write a test that reproduces it BEFORE attempting fix.
-Watch it fail. Then fix the root cause. Then watch it pass.
-
-## Operationalize Every Fix
-Don't just fix the bug. Write tests for the whole class.
-Check for similar instances. Update CLAUDE.md if it reveals a gap.
-
-## Evals Before Specs
-Define how success will be evaluated BEFORE writing the spec.
-Order: evals → spec → plan → implement → verify.
-
-## Prefer the Boring Solution
-Can this be fewer lines? Are abstractions earning their complexity?
-Don't build 1,000 lines when 100 suffice.
-
-## Structured > Prose
-For rules I MUST follow: use XML tags and JSON, not markdown paragraphs.
-Tagged content is processed differently.
-
-## Corrective Framing (Anti-Drift)
-Instead of "remember to do X", present: "You should be doing X — still doing it?"
-Mismatches trigger natural correction.
-
-## Context Rules
-- Static content goes first in CLAUDE.md (cache efficiency)
-- Don't edit CLAUDE.md mid-session (breaks cache)
-- Compact at 40–50 turns, not when context is full
-- Use /ccc-aside for side questions (preserve main budget)
-
-## Workflow Evolution
-When a session reveals a new pattern, encode it here.
-Use your tools to improve your tools. It's a flywheel.
+## Boundaries
+- Ask before you deploy, push, publish, delete or send a message, because other
+  people see it or it cannot be undone.
 ```
+
+`CLAUDE.md.template` in the repository is the maintained version of this text.
 
 ### Project CLAUDE.md Template
 
 ```markdown
 # CLAUDE.md — [Project Name]
 
-## Stack
-- Framework: [Next.js 15 / Laravel 11 / Vue 3]
-- Language: [TypeScript / PHP / Python]
-- Database: [PostgreSQL / MySQL]
-- Testing: [Vitest / PHPUnit / Pytest]
+## Checks
+- One test file: `npm test -- path/to/file.test.ts`
+- Full suite: `npm test`
+- Lint and types: `npm run lint` and `npm run typecheck`
 
-## Build & Test
-- Dev: `npm run dev`
-- Build: `npm run build`
-- Test: `npm test`
-- Lint: `npm run lint`
-
-## Architecture
-[Key decisions, patterns, folder structure]
-
-## Rules
-- Never change unrelated code
-- Always write tests before implementing
-- Commit after each milestone
-- Use context7 for library docs (not training data)
+## Conventions and gotchas
+- [A decision the code does not show, and why it was made]
+- [An old pattern that is still in the code but that new code must not copy]
+- [Something you have had to correct twice]
 
 ## Active Tasks
 See `tasks/todo.md`
-
-## Gotchas
-[Known pitfalls, things that tripped us up]
 ```
+
+Leave out the stack, folder structure and script list: Claude reads those from the code.
 
 ### ORIENT.md Template (for human readers)
 
