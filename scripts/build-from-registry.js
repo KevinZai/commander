@@ -371,7 +371,7 @@ function generateRegistry(root) {
     { id: 'vendor:gstack', name: 'gstack', license: 'MIT', path: 'vendor/gstack', status: 'map', router: '/ccc-learn', note: '[C:vendor:gstack] PDF generation (make-pdf/SKILL.md) + browser sidebar REPL (open-gstack-browser/SKILL.md) + cookie mgmt (setup-browser-cookies/SKILL.md). Route via /ccc-learn > Browser & PDF tools.' },
     // [C:vendor:ecc] — MIT — Multi-agent observability dashboard (ecc2 Rust board + Python dashboard + hook collection)
     { id: 'vendor:ecc', name: 'everything-claude-code', license: 'MIT', path: 'vendor/everything-claude-code', status: 'map', router: '/ccc-learn', note: '[C:vendor:ecc] Observability: ecc_dashboard.py (Python), ecc2/ (Rust board), hooks/ (PreToolUse/PostToolUse/Stop collection). Route via /ccc-learn > Observability & hooks.' },
-    // [C:vendor:ohmy] — MIT — Team-aware git worktree orchestration (v5.8.9, team/autoresearch skills)
+    // [C:vendor:ohmy] — MIT — Team-aware git worktree orchestration (v5.29.1, team/autoresearch skills)
     { id: 'vendor:ohmy', name: 'oh-my-claudecode', license: 'MIT', path: 'vendor/oh-my-claudecode', status: 'map', router: '/ccc-fleet', note: '[C:vendor:ohmy] Team worktrees: skills/team + skills/autoresearch; team runtime in src/team/ (bridge/team.js and skills/omc-teams were removed upstream). Route via /ccc-fleet > Team worktree management.' },
     // REFERENCE-ONLY — vendor present but no user-facing skill mapping (consider drop in v4.2)
     { id: 'vendor:acpx', name: 'acpx', license: 'MIT', path: 'vendor/acpx', status: 'reference-only', note: 'ACP protocol patterns; 2 skills already mapped (acpx, acpx-patterns). Consider drop in v4.2.' },

@@ -5,6 +5,9 @@
 ### Fixed
 - **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
 
+### Changed
+- **Vendor packages updated.** Eleven moved in #384. `oh-my-claudecode`, `everything-claude-code` and `gstack` follow after a licence review: the changes add MIT notices, plus a notice in `oh-my-claudecode` for `elkjs` (EPL-2.0), whose code is not in the pinned commit.
+
 ## [8.2.2] - 2026-12-21
 
 ### Changed
