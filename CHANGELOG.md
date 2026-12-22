@@ -10,6 +10,9 @@
 - **`ccc --status` counts registered vendors only.** A removed vendor's leftover folder, such as `vendor/rtk` after an update, no longer adds to the count.
 - **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
 
+### Changed
+- **Vendor packages updated.** Eleven moved in #384. `oh-my-claudecode`, `everything-claude-code` and `gstack` follow after a licence review: the changes add MIT notices, plus a notice in `oh-my-claudecode` for `elkjs` (EPL-2.0), whose code is not in the pinned commit.
+
 ### Removed
 - **`rtk` is no longer a vendor package (17 to 16).** Its `engine/`, `proxy/` and `plugin/` folders are under the Business Source License 1.1, which does not fit the MIT-or-permissive rule. Nothing in Commander ran the vendored copy. The optional RTK hook still works if you install `rtk` yourself. After an update, `install.sh` names a leftover `vendor/rtk` folder.
 
