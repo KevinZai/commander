@@ -15,7 +15,7 @@ Bring an existing CLAUDE.md in line with the current CC Commander template witho
 1. Split the existing CLAUDE.md and the template into sections on their `## ` headers. Match headers without regard to case. "Coding Standards" equals "Code Style"; "Workflow" equals "Development Workflow".
 2. Classify each section:
    - **UPDATE**: in both, and the bodies differ.
-   - **REMOVE**: text an older Commander template wrote that Claude can read from the code (directory map, stack list, script list) or that current models do not need (model routing table, startup checklist). A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file.
+   - **REMOVE**: text an older Commander template wrote that Claude can read from the code (directory map, stack list, script list) or that current models do not need (model routing table, startup checklist). A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file. When a section to be removed holds a rule that the template now states elsewhere (asking before a deploy, push or delete; keeping secrets out of code; how much to test), that template section replaces it: it is UPDATE, not OPTIONAL, because a refresh must not drop a safety rule.
    - **OPTIONAL**: in the template only. List it; add it only if the user picks it.
    - **KEEP**: the user's own section. When it is unclear whether a section is KEEP or REMOVE, it is KEEP.
 3. Show the plan as a table, then the full diff:

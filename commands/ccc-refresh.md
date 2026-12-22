@@ -23,7 +23,7 @@ If CLAUDE.md does not exist, stop and point to `/ccc-init`, which scaffolds it.
 3. **Classify each section** (header match is case-insensitive):
    - **MATCH** — in both files. Compare content; when the bodies differ, mark it **UPDATE**.
    - **MISSING** — in the template only; list it as **OPTIONAL** and leave it out unless the user picks it.
-   - **RETIRED** — written by an older Commander template (directory map, stack list, script list, model routing table, startup checklist); mark it **REMOVE**. Print the exact text to be removed. A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file. When unsure, treat the section as CUSTOM.
+   - **RETIRED** — written by an older Commander template (directory map, stack list, script list, model routing table, startup checklist); mark it **REMOVE**. Print the exact text to be removed. A line the user added inside such a section is kept: move it under a `## Kept rules` section at the end of the file. When a section to be removed holds a rule that the template now states elsewhere (asking before a deploy, push or delete; keeping secrets out of code; how much to test), that template section replaces it: mark it **UPDATE**, not OPTIONAL, because a refresh must not drop a safety rule. When unsure, treat the section as CUSTOM.
    - **CUSTOM** — in the user's file only; mark it **KEEP** and never touch it.
 4. **Present the merge plan:**
 
