@@ -10,7 +10,8 @@
  * Checks (per file): frontmatter parses and `name` matches the directory for
  * SKILL.md; line limits (skill 400, agent 120, router 200, command 400,
  * prompt 300); stale model names; count/version literals; typed-letter menus;
- * private names and personal paths; relative markdown links that do not
+ * private names and personal paths; section 0 boosters, rituals, scaffolds and
+ * mandatory delegation (outside code); relative markdown links that do not
  * resolve; the Fable contract footer on plugin skills (exactly one). The
  * stale-model pattern is built from parts so this file never matches itself.
  */
@@ -72,8 +73,8 @@ var STALE = new RegExp([
   'gpt-5\\' + '.[0-9]',
   'GPT-5\\' + '.[0-9]',
   '\\bTerra\\b',
-  // "Sol" is stale only as the GPT-5.6 flagship; GPT-6 Sol and GPT-6.1 Sol are current.
-  '(?<!6 |6\\.1 |6-|6\\.1-|GPT-6 )\\bSol\\b',
+  // "Sol" is stale only as the GPT-5.6 flagship; GPT-6 Sol and later GPT-6.x Sol are current.
+  '(?<!\\b6[ -]|\\b6\\.\\d+[ -])\\bSol\\b',
 ].join('|'));
 var COUNTS = /\b\d{2,3}\+? (plugin )?(skills|agents|handlers|hooks|hook events|lifecycle hooks|vendors?)\b/i;
 var VERSION = /\bv?[5-8]\.\d+\.\d+\b/;
@@ -81,7 +82,18 @@ var MENU = /\b(Reply|Type|Answer|Respond with) (A|B|1)\b|^\s*\(?[A-D]\)\s+\S|Rep
 // Built from parts so the CI PII scan does not match this file itself.
 var PRIVATE = new RegExp('\\b(' + ['openclaw', 'hermes', 'k3v' + '80', 'paperclip'].join('|') + ')\\b|\\/Users\\/[a-z]+\\/', 'i');
 var ALLOW_PRIVATE = /ccc-(hermes|openclaw-coordination|openclaw-manage|openclaw|paperclip|claw)\b|openclaw-bridge/;
-var FOOTER = /^> ⚙️ \*\*Fable contract:\*\*/m;
+// ccc-init names the services its opt-in probe looks for; personal paths are still rejected there.
+var NAMES_SERVICES = /^commands\/ccc-init\.md$/;
+// Section 0: boosters, rituals, scaffolds and mandatory delegation. CRITICAL is left out because it is a
+// severity label in review output; "MUST, SHOULD or COULD" is a priority scale, not emphasis.
+var SECTION0 = [
+  ['booster', /(?<![A-Za-z0-9])(IMPORTANT|ALWAYS|NEVER|MUST(?!(, ?|\/)SHOULD))(?![A-Za-z0-9])/],
+  ['verification ritual', /double[- ]check|re-read (each|every) (edit|change|file you (edit|change)d?)/i],
+  ['reasoning scaffold', /think step[- ]by[- ]step|<brainstorm>|<thinking>/i],
+  ['mandatory delegation', /(?<!\b(not|don't|never) )\balways (spawn|delegate)\b|\bmust (spawn|delegate)\b/i],
+];
+// Fences may be indented (inside lists) or quoted.
+function prose(text) { return text.replace(/^[ \t>]*(`{3,}|~{3,})[\s\S]*?^[ \t>]*\1/gm, '').replace(/`[^`\n]*`/g, ''); }
 
 function frontmatter(text) {
   if (!text.startsWith('---')) return null;
@@ -112,7 +124,6 @@ function lint(file) {
     if (!fm.description) err('description missing');
     if (fm.description && fm.description.length > 300) err('description ' + fm.description.length + ' chars (max 300)');
     if (kind === 'skill' && fm.model && !/^(haiku|sonnet|opus|fable|inherit)$/.test(fm.model)) err('model "' + fm.model + '" is not an alias');
-    if (kind === 'skill' && !fm.effort) warn('effort missing');
   }
   if (lines.length > LIMITS[kind]) err(lines.length + ' lines (limit ' + LIMITS[kind] + ' for ' + kind + ')');
 
@@ -123,11 +134,16 @@ function lint(file) {
   if (count && kind !== 'prompt') err('count literal: "' + count[0] + '"');
   var ver = body.match(VERSION);
   if (ver && !/(shipped|since|added|removed|introduced|changelog|history) /i.test(body.slice(Math.max(0, ver.index - 40), ver.index))) warn('version literal: "' + ver[0] + '"');
+  SECTION0.forEach(function (rule) {
+    var hit = prose(body).match(rule[1]);
+    if (hit) err(rule[0] + ': "' + hit[0] + '"');
+  });
   var menu = body.match(MENU);
   if (menu) err('typed-letter menu: "' + menu[0].trim() + '"');
   // Public command and skill names that happen to contain a runtime name are
   // not private references (e.g. /ccc-openclaw-manage, skills/openclaw-bridge).
   var scrubbed = body.replace(/\/?ccc-(openclaw|hermes|paperclip|claw)[a-z-]*|openclaw-bridge/g, '');
+  if (NAMES_SERVICES.test(rel)) scrubbed = scrubbed.replace(/\b(openclaw|hermes|paperclip)\b/gi, '');
   var priv = scrubbed.match(PRIVATE);
   if (priv && !ALLOW_PRIVATE.test(rel)) err('private name or personal path: "' + priv[0] + '"');
   if (kind === 'skill') {
