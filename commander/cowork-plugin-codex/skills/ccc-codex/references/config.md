@@ -35,7 +35,7 @@ A profile is `$CODEX_HOME/<name>.config.toml`, layered on top of the base config
 
 ```toml
 # $CODEX_HOME/review.config.toml
-model = "gpt-6.2-astra"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 ```

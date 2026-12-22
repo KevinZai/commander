@@ -9,8 +9,11 @@
 #      (one initial commit, e.g. a placeholder README).
 #   2. Add a repository secret MIRROR_PUSH_TOKEN to KevinZai/commander: a
 #      fine-grained token with Contents: read/write on cc-commander-plugin only.
-# Until the secret exists the publish job FAILS (a skipped distribution must be
-# visible, not a green run).
+#   3. Set the repository variable DIRECTORY_MIRROR_ENABLED to `true`.
+#
+# PAUSED until the plugin is submitted to the directory: without that variable a
+# release skips the publish job. Once it is set (or on a manual run), a missing
+# secret FAILS the job, so a skipped distribution is visible.
 #
 # History policy: the mirror is updated with a normal fast-forward commit per
 # tag. No force-push, no orphan commits.
@@ -51,7 +54,8 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.gate.result != 'failure' && (
         github.event_name == 'workflow_dispatch' ||
-        (github.event.workflow_run.conclusion == 'success' &&
+        (vars.DIRECTORY_MIRROR_ENABLED == 'true' &&
+         github.event.workflow_run.conclusion == 'success' &&
          github.event.workflow_run.event == 'push' &&
          startsWith(github.event.workflow_run.head_branch, 'v'))) }}
     runs-on: ubuntu-latest

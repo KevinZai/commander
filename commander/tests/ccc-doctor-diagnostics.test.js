@@ -116,7 +116,7 @@ function buildGoodFixture() {
   agent('security-auditor', 'claude-fable-5-2');
   agent('debugger', 'opus');
   agent('product-manager', 'opus');
-  agent('designer', 'claude-opus-5-5');
+  agent('designer', 'claude-opus-5-6');
   agent('researcher', 'opus');
   agent('reviewer', 'opus');
   agent('builder', 'opus');
@@ -503,6 +503,33 @@ test('checkAgentModels: warn when a fable agent is still pinned to claude-fable-
   var r = diag.checkAgentModels(root);
   assert.strictEqual(r.status, 'warn', r.message);
   assert.ok(r.message.includes('security-auditor'));
+});
+
+test('checkAgentModels: warn when an agent is still pinned to the 5.5 Opus or Sonnet', function () {
+  ['claude-opus-5-5', 'claude-sonnet-5-5'].forEach(function (model) {
+    var root = buildGoodFixture();
+    writeFile(
+      root,
+      'commander/cowork-plugin/agents/builder.md',
+      ['---', 'name: builder', 'description: Test', 'model: ' + model, '---'].join('\n')
+    );
+    var r = diag.checkAgentModels(root);
+    assert.strictEqual(r.status, 'warn', model + ': ' + r.message);
+    assert.ok(r.message.includes('builder'));
+  });
+});
+
+test('checkAgentModels: ok for the current 5.6 pins', function () {
+  [['builder', 'claude-opus-5-6'], ['technical-writer', 'claude-sonnet-5-6']].forEach(function (pin) {
+    var root = buildGoodFixture();
+    writeFile(
+      root,
+      'commander/cowork-plugin/agents/' + pin[0] + '.md',
+      ['---', 'name: ' + pin[0], 'description: Test', 'model: ' + pin[1], '---'].join('\n')
+    );
+    var r = diag.checkAgentModels(root);
+    assert.strictEqual(r.status, 'ok', pin[1] + ': ' + r.message);
+  });
 });
 
 // --- 5. test-suite health ---------------------------------------------------

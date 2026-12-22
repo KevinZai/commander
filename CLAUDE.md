@@ -4,7 +4,7 @@ CC Commander is a PM and orchestration layer over Claude's agent capabilities. T
 
 ## Sources of truth
 - Version: `package.json`. History: `CHANGELOG.md`. Current skills, agents, hooks and connectors: the source directories, the plugin manifest, `commander/contract.json` and `commander/cowork-plugin/CONNECTORS.md`. Do not copy counts into prose, because the parity, contract and doc-sync checks fail when a count in the docs they scan drifts.
-- Release-check marker: **8.2.1**; **17 vendor** packages; the ecosystem catalog under `skills/` holds 568 skills (`ecosystem_skills` in `commander/contract.json`). `scripts/audit-counts.js --check` and `bin/doc-sync.js` require these literals here, so update them through release validation.
+- Release-check marker: **8.2.2**; **17 vendor** packages; the ecosystem catalog under `skills/` holds 568 skills (`ecosystem_skills` in `commander/contract.json`). `scripts/audit-counts.js --check` and `bin/doc-sync.js` require these literals here, so update them through release validation.
 - Platform facts (model ids, hook events, frontmatter keys, Codex CLI surface) live in `docs/reference/platform-facts-2026-10.md`; do not introduce one that is not there. Every prompt surface follows `docs/PROMPT-STANDARD.md`.
 
 ## Checks

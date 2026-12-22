@@ -354,7 +354,7 @@ cc_next_steps() {
   fi
   echo -e "${M_MID}│${NC}                                                     ${M_MID}│${NC}"
   echo -e "${M_MID}│${NC}  ${M_DIM}450+ skills  │  80+ commands  │  11 CCC domains${NC}      ${M_MID}│${NC}"
-  echo -e "${M_MID}│${NC}  ${M_DIM}28 hooks     │  3 templates  │  CC Commander${NC}    ${M_MID}│${NC}"
+  echo -e "${M_MID}│${NC}  ${M_DIM}24 hooks     │  3 templates  │  CC Commander${NC}    ${M_MID}│${NC}"
   echo -e "${M_MID}└─────────────────────────────────────────────────────┘${NC}"
   echo ""
 }

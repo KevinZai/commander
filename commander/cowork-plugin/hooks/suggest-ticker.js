@@ -70,7 +70,7 @@ const VIOLATIONS_SEEN_FILE = path.join(PRIVATE_DIR, 'clickability-last-seen.json
 // Migration: legacy flat files are NEVER read as a fallback (would silently
 // mix data from whichever repo wrote them last) and NEVER deleted (no-deletes
 // rule) — they just go frozen/stale in place. Known remaining readers of the
-// legacy path (pre-compact.js, ccc-suggest/SKILL.md, ccc-claudemd/SKILL.md)
+// legacy path (ccc-suggest/SKILL.md, ccc-claudemd/SKILL.md)
 // are outside this hook's ownership — flagged separately, not fixed here.
 //
 // Test/lint/audit outcomes are per workspace and git revision too

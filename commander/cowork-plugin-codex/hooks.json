@@ -17,12 +17,14 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/update-nudge.js\"",
-            "timeout": 6
+            "timeout": 6,
+            "async": true
           },
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/console-autopen.js\"",
-            "timeout": 5
+            "timeout": 5,
+            "async": true
           }
         ]
       }
@@ -71,7 +73,8 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/skill-runs-logger.js\"",
-            "timeout": 3
+            "timeout": 3,
+            "async": true
           }
         ]
       }
@@ -130,7 +133,8 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PostToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/mission-control-feed.js\"",
-            "timeout": 3
+            "timeout": 3,
+            "async": true
           }
         ]
       },
@@ -150,7 +154,8 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PostToolUse \"${CLAUDE_PLUGIN_ROOT}/hooks/pr-link-notify.js\"",
-            "timeout": 3
+            "timeout": 3,
+            "async": true
           }
         ]
       }
@@ -176,37 +181,14 @@
         ]
       }
     ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-compact.js\"",
-            "timeout": 5,
-            "statusMessage": "Commander: checkpointing before compaction"
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact-recovery.js\"",
-            "timeout": 5,
-            "statusMessage": "Commander: restoring context after compaction"
-          }
-        ]
-      }
-    ],
     "SubagentStart": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start-tracker.js\"",
-            "timeout": 3
+            "timeout": 3,
+            "async": true
           },
           {
             "type": "command",
@@ -228,7 +210,8 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-run-logger.js\"",
-            "timeout": 5
+            "timeout": 5,
+            "async": true
           }
         ]
       }
@@ -244,7 +227,8 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/lib/codex-output.mjs\" PermissionRequest \"${CLAUDE_PLUGIN_ROOT}/hooks/mission-control-feed.js\"",
-            "timeout": 3
+            "timeout": 3,
+            "async": true
           }
         ]
       }

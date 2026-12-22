@@ -3,7 +3,7 @@
 Instructions for Codex and any agent that reads `AGENTS.md`. Claude Code reads `CLAUDE.md`; both describe the same project and rules, and the product, architecture and check rules there apply here too.
 
 ## Codex facts
-- **Models by role:** `gpt-6.2-astra` deep work and verification; `gpt-6.2-sol` default executor; `gpt-6-sol` bounded implementation; `gpt-6-luna` mechanical or bulk steps. Fallback chains live in `commander/adapters/codex/models.js`; read them there rather than hardcoding.
+- **Models by role:** `gpt-6.3-astra` deep work and verification; `gpt-6.2-sol` default executor; `gpt-6-sol` bounded implementation; `gpt-6-luna` mechanical or bulk steps. Fallback chains live in `commander/adapters/codex/models.js`; read them there rather than hardcoding.
 - **Headless runs:** `codex exec --json -m <model> --sandbox workspace-write "<goal>"`; add `--output-last-message <file>` to capture the final report. `codex exec resume --last` continues a run. Since 0.169.0 an untrusted directory runs without its project `.codex/config.toml`, MCP servers and hooks; trust the project once (interactive `codex`, or `--trust`, which persists).
 - **Review:** `codex review --uncommitted` for the working tree, `codex review --base <branch>` for a branch.
 - **Health:** `codex doctor --json`; plugins `codex plugin list --json`; MCP `codex mcp list`; cloud tasks `codex cloud exec|status|list|apply|diff`.

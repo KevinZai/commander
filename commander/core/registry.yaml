@@ -2,7 +2,7 @@
 # DO NOT edit by hand. Run: node scripts/build-from-registry.js --generate
 
 generated: 2026-12-09
-version: 8.2.1
+version: 8.2.2
 skills:
   - id: acpx
     name: acpx
@@ -4996,8 +4996,6 @@ hooks:
     path: commander/cowork-plugin/hooks/post-tool-failure-logger.js
   - id: pr-link-notify
     path: commander/cowork-plugin/hooks/pr-link-notify.js
-  - id: pre-compact
-    path: commander/cowork-plugin/hooks/pre-compact.js
   - id: prompt-expansion-guard
     path: commander/cowork-plugin/hooks/prompt-expansion-guard.js
   - id: secret-leak-guard

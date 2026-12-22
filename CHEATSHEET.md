@@ -1,14 +1,14 @@
 # CC Commander Cheatsheet
-> CC Commander v8.2.1 — by Kevin Zicherman — commands, workflows, and power user tips
+> CC Commander v8.2.2 — by Kevin Zicherman — commands, workflows, and power user tips
 > Last updated: 2026-11-03 · See CHANGELOG.md for version history
 
 > **Which document?** BIBLE.md = learning guide (read once). **CHEATSHEET.md = daily reference (you are here).** SKILLS-INDEX.md = skill discovery (search by keyword/category).
 
 ---
 
-## Desktop Plugin Commands (v8.2.1)
+## Desktop Plugin Commands (v8.2.2)
 
-CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 94 plugin skills total, plus 23 specialist agents, 28 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
+CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 94 plugin skills total, plus 23 specialist agents, 24 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
 
 > **Cowork Desktop and Claude Code Desktop are the same app, two UI modes.** The plugin works identically in both.
 
@@ -20,8 +20,8 @@ CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plug
 | Commander HUD mod | Band above the prompt: Fable state · running agents · tool-call budget · update pill. `/ccc-hud`, `/ccc-hud on`, `/ccc-hud off`, `/ccc-hud status` — runs without a model turn. Claude Code 2.1.287+ (Desktop 2.1.286+) |
 | Plugin workflows | `/commander:ccc-audit` · `/commander:ccc-deep-review` · `/commander:ccc-fleet-run` · `/commander:ccc-migrate` · `/commander:ccc-prompt-audit` · `/commander:ccc-release-audit` |
 | Plugin evals | `claude plugin eval ./commander/cowork-plugin --case ccc-plan --runs 3`; cases that use Bash or Write need `--allow-tools Write Bash` (cases: hub, plan, plan-contract, review, doctor, fable, update, suggest, codex, build, ship, start, xray) |
-| New hook events | PermissionDenied · PreModelSwitch · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
-| Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.5) default · `sonnet` (Sonnet 5.5) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.2-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
+| New hook events | PermissionDenied · PostModelSwitch · TeammateIdle · CwdChanged · DirectoryAdded · FileChanged (`CLAUDE.md`). WorktreeCreate/WorktreeRemove deliberately unregistered — a hook there replaces git worktree handling |
+| Routing | `fable` (Fable 5.2) deep · `opus` (Opus 5.6) default · `sonnet` (Sonnet 5.6) fast · `haiku` (Haiku 5.5) bulk; Codex: `gpt-6.3-astra` · `gpt-6.2-sol` · `gpt-6-sol` · `gpt-6-luna` |
 
 ### Plugin Installation
 
@@ -55,7 +55,7 @@ codex plugin add commander@commander-hub
 | `/ccc-ship` | Pre-flight → release → deploy → rollback |
 | `/ccc-xray` | Project health scorecard (runs `ccc-audit`) |
 | `/ccc-codex` | Codex CLI management from Claude |
-| `/ccc-orchestrate` | Fable/Opus goal file → Codex (`gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-luna`), Codex Cloud or a Sonnet subagent executes → orchestrator verifies |
+| `/ccc-orchestrate` | Fable/Opus goal file → Codex (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6-luna`), Codex Cloud or a Sonnet subagent executes → orchestrator verifies |
 | `/ccc-ultracode` | Explains `/effort ultracode` and launches a bundled workflow |
 | `/ccc-fleet` | Parallel agents in git worktrees — fan-out, pipeline, judge, debate |
 | `/ccc-console` | Inline console — Overview · Usage · Safety · Memory · History · Launch |
@@ -113,9 +113,9 @@ Brain/hands architecture — each persona has a distinct role, model alias and v
 | 21 | kotlin-reviewer | `opus` | Kotlin review: coroutines, null safety, sealed classes |
 | 22 | csharp-reviewer | `opus` | C# review: async/await, nullable references, LINQ, DI |
 
-### Lifecycle hook events (30)
+### Lifecycle hook events (24)
 
-28 events, 47 handlers — fire automatically every session (no configuration needed).
+24 events, 43 handlers — fire automatically every session (no configuration needed).
 
 | Event | Handlers |
 |-------|----------|
@@ -127,12 +127,12 @@ Brain/hands architecture — each persona has a distinct role, model alias and v
 | `PermissionRequest` | 2 (permission gate, Mission Control feed) |
 | `Stop` / `SubagentStop` | 3 / 2 |
 | `PermissionDenied` | 1 (denial logger → `/ccc-safety`) — new in v8 |
-| `PreModelSwitch` / `PostModelSwitch` | 1 each (model-switch logger) — new in v8 |
+| `PostModelSwitch` | 1 (model-switch logger) — new in v8 |
 | `TeammateIdle` | 1 (fleet telemetry) — new in v8 |
 | `CwdChanged` / `DirectoryAdded` | 1 each (session-state sync) — new in v8 |
 | `FileChanged` | 1 (stale `CLAUDE.md` nudge) — new in v8 |
-| 13 more | `UserPromptExpansion`, `PostToolUseFailure`, `StopFailure`, `Notification`, `PreCompact`, `PostCompact`, `SubagentStart`, `Elicitation`, `ElicitationResult`, `TaskCreated`, `TaskCompleted`, `ConfigChange`, `InstructionsLoaded` — one handler each |
-| **TOTAL** | **28 events** · **47 handlers** |
+| 10 more | `UserPromptExpansion`, `PostToolUseFailure`, `StopFailure`, `Notification`, `SubagentStart`, `Elicitation`, `ElicitationResult`, `TaskCreated`, `TaskCompleted`, `ConfigChange` — one handler each |
+| **TOTAL** | **24 events** · **43 handlers** |
 
 ### Plugin Workflows + Ultracode
 
@@ -774,8 +774,8 @@ You can always load an on-demand skill mid-session: `"use the skill-name skill"`
 | Model | Best for | Cost |
 |-------|---------|------|
 | `fable` (`claude-fable-5-2`) | Architecture, migrations, threat models, verification | $$$$ |
-| `opus` (`claude-opus-5-5`) | Implementation, review, orchestration — the default | $$$ |
-| `sonnet` (`claude-sonnet-5-5`) | Bounded edits, docs, routers, focused reviews | $$ |
+| `opus` (`claude-opus-5-6`) | Implementation, review, orchestration — the default | $$$ |
+| `sonnet` (`claude-sonnet-5-6`) | Bounded edits, docs, routers, focused reviews | $$ |
 | `haiku` (`claude-haiku-5-5`) | Classification, routing, extraction, bulk ops | $ |
 | `/model <alias>` | Switch mid-session | `/model haiku` |
 
@@ -924,7 +924,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
 const response = await client.messages.create({
-  model: "claude-opus-5-5",
+  model: "claude-opus-5-6",
   max_tokens: 1024,
   messages: [{ role: "user", content: "Hello!" }],
 });
@@ -963,8 +963,8 @@ See `claude-api` skill for full patterns including tool use, streaming, vision.
 | Model | Role | Input | Output | Use |
 |-------|------|-------|--------|-----|
 | **Fable 5.2** (`fable`) | Deep reasoning escalation | $8/MTok | $40/MTok | `/model fable` for architecture, migrations, threat models; architect + security-auditor agents |
-| **Opus 5.5** (`opus`) | Everyday session default | $4/MTok | $20/MTok | Main thread, implementation, review, most specialist agents |
-| **Sonnet 5.5** (`sonnet`) | Fast tier | $2/MTok | $10/MTok | Writers, fleet workers, routers, bounded edits |
+| **Opus 5.6** (`opus`) | Everyday session default | $4/MTok | $20/MTok | Main thread, implementation, review, most specialist agents |
+| **Sonnet 5.6** (`sonnet`) | Fast tier | $2/MTok | $10/MTok | Writers, fleet workers, routers, bounded edits |
 | **Haiku 5.5** (`haiku`) | Bulk tier | from $0.10/MTok | $0.50/MTok | Classification, extraction, hook-side summaries |
 
 **Savings tracking:** `ccc --savings` shows estimated cost vs all-Opus baseline (±30%). Smart routing via `selectModelForComplexity(0-100)`: 0-29→haiku, 30-65→sonnet, 66-85→opus, 86-100→fable.
@@ -997,8 +997,8 @@ See `claude-api` skill for full patterns including tool use, streaming, vision.
 | Model | Input (per 1M) | Output (per 1M) | Best Use |
 |-------|---------------|-----------------|---------|
 | claude-fable-5-2 | $8 | $40 | Architecture, deep reasoning |
-| claude-opus-5-5 | $4 | $20 | Default — implementation, review |
-| claude-sonnet-5-5 | $2 | $10 | Fast tier — bounded edits, docs |
+| claude-opus-5-6 | $4 | $20 | Default — implementation, review |
+| claude-sonnet-5-6 | $2 | $10 | Fast tier — bounded edits, docs |
 | claude-haiku-5-5 | from $0.10 | $0.50 | Bulk — classification, extraction |
 
 ### Context Budget Rules
@@ -1070,7 +1070,7 @@ See `claude-api` skill for full patterns including tool use, streaming, vision.
 
 ## 📖 /ccc Command Center (Desktop plugin)
 
-CC Commander v8.2.1 — the Desktop plugin is the primary surface. Invoke the interactive hub with plain `/ccc` in Claude Desktop:
+CC Commander v8.2.2 — the Desktop plugin is the primary surface. Invoke the interactive hub with plain `/ccc` in Claude Desktop:
 
 | Command | What it does |
 |---------|-------------|
@@ -1146,7 +1146,7 @@ OLED black background + bright green text + cyan accents. Color values for other
 
 ---
 
-## CC Commander v8.2.1 Quick Reference (CLI)
+## CC Commander v8.2.2 Quick Reference (CLI)
 
 ```bash
 # Launch

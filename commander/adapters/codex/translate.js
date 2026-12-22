@@ -34,11 +34,8 @@ const HOOK_MAP = JSON.parse(
 const DEFAULT_TELEMETRY_MODULE = '${CLAUDE_PLUGIN_ROOT}/adapters/codex/telemetry.js';
 const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 // Codex hook `timeout` is in SECONDS, like Claude Code (platform facts §3.3;
-// the Codex app-server reports it as `timeoutSec`). Handlers that were
-// "async": true in the Claude source run synchronously on Codex (Codex skips
-// async command handlers), so their timeout is capped. SessionEnd and
-// Interrupt handlers are capped at Codex's 3-second maximum.
-const MAX_SYNC_HANDLER_TIMEOUT_SEC = 8;
+// the Codex app-server reports it as `timeoutSec`). SessionEnd and Interrupt
+// handlers are capped at Codex's 3-second maximum.
 const SHORT_EVENT_TIMEOUT_CAP_SEC =
   hooksDetector.CODEX_SHORT_TIMEOUT_EVENTS ?? { SessionEnd: 3, Interrupt: 3 };
 // Claude-only handler fields Codex does not accept (facts §3.3).
@@ -59,8 +56,9 @@ function escapeTomlString(value) {
 // Hook commands keep ${CLAUDE_PLUGIN_ROOT} verbatim -- Codex documents it as
 // a compatibility alias for its native PLUGIN_ROOT (platform facts §3.3), and
 // the quoted-path form used throughout hooks.json is already correct for it.
-// Translation strips "async": true (Codex parses it but skips the handler) and
-// normalizes timeouts to seconds within the Codex caps.
+// Translation keeps "async": true (Codex runs those handlers in the background
+// from hooksDetector.CODEX_ASYNC_HOOKS_MIN_VERSION on; older releases skip them
+// with a startup warning) and normalizes timeouts to seconds within the Codex caps.
 // Codex fails a PreToolUse, PermissionRequest or PostToolUse hook run whose
 // JSON carries `suppressOutput: true`, so every silent pass showed as a hook
 // error. No deny carries `suppressOutput: true` (a PreToolUse deny sets it to
@@ -116,14 +114,6 @@ function translateHookHandlers(handlers, log, codexEvent) {
         const seconds = Math.max(1, Math.ceil(hook.timeout / 1000));
         log(`hook ${hook.command || '(no command)'}: timeout ${hook.timeout} read as ms -> ${seconds}s`);
         hook.timeout = seconds;
-      }
-      if (hook.async === true) {
-        log(`hook ${hook.command || '(no command)'}: stripped async (Codex skips async command hooks; now runs synchronously)`);
-        delete hook.async;
-        if (typeof hook.timeout === 'number' && hook.timeout > MAX_SYNC_HANDLER_TIMEOUT_SEC) {
-          log(`hook ${hook.command}: clamped timeout ${hook.timeout}s -> ${MAX_SYNC_HANDLER_TIMEOUT_SEC}s`);
-          hook.timeout = MAX_SYNC_HANDLER_TIMEOUT_SEC;
-        }
       }
       if (eventCap && (typeof hook.timeout !== 'number' || hook.timeout > eventCap)) {
         log(`hook ${hook.command}: ${codexEvent} timeout capped at ${eventCap}s`);
@@ -265,7 +255,7 @@ function translateMatcherGroups(groups, event, log) {
 // The Claude manifest description counts Claude-only surfaces (hook events,
 // the HUD mod, plugin workflows, evals). The Codex manifest describes what the
 // mirror actually ships and keeps only the skill count from the Claude text.
-// gpt-6.2-astra -> GPT-6.2 Astra: the description names the models the registry routes to.
+// gpt-6.3-astra -> GPT-6.3 Astra: the description names the models the registry routes to.
 function modelLabel(id) {
   return String(id).replace(/^gpt-/i, 'GPT-').replace(/-([a-z])([a-z]*)$/, (_m, a, rest) => ` ${a.toUpperCase()}${rest}`);
 }

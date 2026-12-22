@@ -77,9 +77,8 @@
  * Core free forever — no license check, no tier gating.
  */
 import fsp from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { readableStateDir, stateDir } from './lane-state.js';
+import { activityMetricsPath, activityStateDir, stateDir } from './lane-state.js';
 
 import { aggregateDaily } from './charts.js';
 import { buildDeckHtml } from './console-render.js';
@@ -92,18 +91,13 @@ const COST_DAYS_CAP = 30;
 const SAVINGS_STALE_MS = 7 * 24 * 60 * 60 * 1000; // savings-source honesty note threshold (W2+/codex 6)
 
 function defaultBaseDir() {
-  return readableStateDir();
+  return activityStateDir();
 }
 
-// The CLI writes savings.json per lane (<config dir>/commander, commander/lib/lane.js:
-// CCC_CONFIG_DIR > CLAUDE_CONFIG_DIR). Prefer that copy; fall back to the shared one.
-function defaultSavingsFile(root) {
-  const configDir = process.env.CCC_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR;
-  if (configDir) {
-    const laneFile = path.join(path.resolve(configDir), 'commander', 'savings.json');
-    if (existsSync(laneFile)) return laneFile;
-  }
-  return path.join(root, 'savings.json');
+// The CLI writes savings.json per lane (<config dir>/commander, commander/lib/lane.js).
+// It counts as activity here, so it is found even when it is the only file.
+function defaultSavingsFile() {
+  return path.join(activityStateDir(undefined, ['savings.json']), 'savings.json');
 }
 
 function toMs(value) {
@@ -230,8 +224,8 @@ async function readUsageModel({ baseDir, now, recompute = true, metricsRunner } 
   }
 
   const [savingsRaw, metricsRawRows] = await Promise.all([
-    readSavingsJson(baseDir ? path.join(root, 'savings.json') : defaultSavingsFile(root)),
-    readJsonl(path.join(recompute ? metricsDir : root, 'mission-control', 'metrics.jsonl')),
+    readSavingsJson(baseDir ? path.join(root, 'savings.json') : defaultSavingsFile()),
+    readJsonl(baseDir || recompute ? path.join(metricsDir, 'mission-control', 'metrics.jsonl') : activityMetricsPath(root)),
   ]);
   const metricsRows = latestByDateSource(metricsRawRows);
 

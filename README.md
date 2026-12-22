@@ -6,13 +6,13 @@
 
 A guided AI project manager for Claude Code. `/ccc` reads your project, recommends one next step and offers the alternatives as a click-first menu. Specialist agents do the work; lifecycle hooks keep state, guard secrets and check results.
 
-[![v8.2.1](https://img.shields.io/badge/v8.2.1-4F46E5?style=for-the-badge)](./CHANGELOG.md) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![v8.2.2](https://img.shields.io/badge/v8.2.2-4F46E5?style=for-the-badge)](./CHANGELOG.md) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-| What ships in v8.2.1 | Count |
+| What ships in v8.2.2 | Count |
 |---|---|
 | Plugin skills (`/ccc-*`) | 94: 29 model-visible, 65 on demand |
 | Specialist agents | 23 |
-| Lifecycle hooks | 28 hook events, 47 handlers |
+| Lifecycle hooks | 24 hook events, 43 handlers |
 | Bundled MCP servers | 2 bundled MCP (`context7`, `sequential-thinking`), +19 opt-in via `/ccc-connect` |
 | Plugin workflows / evals | 6 / 8 |
 | Ecosystem catalog | 568 skills across 11 CCC domains |

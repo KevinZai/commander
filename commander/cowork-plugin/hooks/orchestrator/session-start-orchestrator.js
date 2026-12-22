@@ -118,9 +118,8 @@ async function main() {
 
   // Sequence: session-start (state init must run first) → stale-claude-md → post-compact
   // NOTE: session-start remains in _archive/ (orchestrator-compatible, no live twin).
-  // stale-claude-md-nudge and post-compact-recovery are dual-mode files that live in
-  // hooks/ — they export run() for the orchestrator AND run standalone via CLI tail
-  // (InstructionsLoaded and PostCompact hooks respectively).
+  // stale-claude-md-nudge and post-compact-recovery live in hooks/ and export run();
+  // stale-claude-md-nudge also runs standalone, from the FileChanged hook.
   const handlers = [
     { name: 'session-start', file: '../_archive/session-start.js' },
     { name: 'stale-claude-md-nudge', file: '../stale-claude-md-nudge.js' },

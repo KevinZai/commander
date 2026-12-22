@@ -42,7 +42,7 @@
  */
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { readableStateDir } from './lane-state.js';
+import { activityMetricsPath, activityStateDir } from './lane-state.js';
 import { withoutInternalRuns } from './agent-runs.js';
 
 import { redactedSample } from './safety-snapshot.js';
@@ -60,7 +60,7 @@ const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const SESSION_FILE = /^(\d{4}-\d{2}-\d{2})-[^/]+\.json$/;
 
 function defaultBaseDir() {
-  return readableStateDir();
+  return activityStateDir();
 }
 
 function toMs(value) {
@@ -189,9 +189,11 @@ async function readHistoryModel({ baseDir, now, windowDays = DEFAULT_WINDOW_DAYS
 
   const root = baseDir || defaultBaseDir();
   const filePath = (...parts) => path.join(root, ...parts);
+  const metricsPath = () =>
+    baseDir ? filePath('mission-control', 'metrics.jsonl') : activityMetricsPath(root);
 
   const [metricsRows, skillRows, taskRows, agentRows, subagentRows, sessionNames] = await Promise.all([
-    source('metrics', () => readJsonl(filePath('mission-control', 'metrics.jsonl')), errors),
+    source('metrics', () => readJsonl(metricsPath()), errors),
     source('skill-runs', () => readJsonl(filePath('skill-runs.jsonl')), errors),
     source('tasks', () => readJsonl(filePath('tasks.jsonl')), errors),
     source('agent-runs', () => readJsonl(filePath('agent-runs.jsonl')), errors),

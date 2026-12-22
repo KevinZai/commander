@@ -1,6 +1,6 @@
 ---
 title: "Codex Compatibility"
-description: "Use CC Commander in the OpenAI Codex CLI and Codex Desktop through a generated plugin mirror: the same skills, the 23 agents as TOML subagents, hooks on Codex's 12 events, and /ccc-codex to manage Codex from Claude."
+description: "Use CC Commander in the OpenAI Codex CLI and Codex Desktop through a generated plugin mirror: the same skills, the 23 agents as TOML subagents, hooks on nine of Codex's 14 events, and /ccc-codex to manage Codex from Claude."
 ---
 
 CC Commander's plugin is built on Anthropic's **Agent Skills spec**, which OpenAI adopted for Codex. SKILL.md files — the core of the plugin — port to Codex with almost no changes.
@@ -18,7 +18,7 @@ CC Commander's plugin is built on Anthropic's **Agent Skills spec**, which OpenA
 - **Twelve Codex events.** Codex now supports `SessionEnd` and `Interrupt`, so the mirror keeps Commander's `SessionEnd` handlers. The event map (`commander/adapters/codex/hook-event-map.json`) drives which Claude events are dropped.
 - **Timeouts in seconds,** with Codex's 3-second cap on `SessionEnd`.
 - **TOML subagents.** `scripts/build-codex.js` emits valid TOML agents from the plugin's agent files, with models resolved through the registry. `/ccc-codex` installs them into `~/.codex/agents/`.
-- **Current models.** Deep and verification work routes to `gpt-6.2-astra`, the default executor is `gpt-6.2-sol`, bounded implementation is `gpt-6-sol`, and mechanical work is `gpt-6-luna` (registry: `commander/adapters/codex/models.js`).
+- **Current models.** Deep and verification work routes to `gpt-6.3-astra`, the default executor is `gpt-6.2-sol`, bounded implementation is `gpt-6-sol`, and mechanical work is `gpt-6-luna` (registry: `commander/adapters/codex/models.js`).
 - **Manifest.** The plugin carries the `com.openai` interface extension and the marketplace entry uses the current source, policy and category schema. `mods/`, `evals/` and `workflows/` are never copied into the mirror.
 
 `${CLAUDE_PLUGIN_ROOT}` is left verbatim: Codex exposes its native `PLUGIN_ROOT` / `PLUGIN_DATA` env vars plus `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` as documented compatibility aliases.
@@ -32,8 +32,7 @@ CC Commander's plugin is built on Anthropic's **Agent Skills spec**, which OpenA
 | `PreToolUse` | ✅ |
 | `PermissionRequest` | ✅ |
 | `PostToolUse` | ✅ |
-| `PreCompact` | ✅ |
-| `PostCompact` | ✅ |
+| `PreCompact`, `PostCompact` | — Commander no longer registers either; the message after a compaction comes from `SessionStart` |
 | `SubagentStart` | ✅ |
 | `SubagentStop` | ✅ |
 | `Stop` | ✅ |
@@ -51,7 +50,7 @@ Claude Code has hook events, and two capabilities referenced from skill prose, w
 | `Elicitation`, `ElicitationResult`, `TaskCreated`, `TaskCompleted`, `TeammateIdle`, `ConfigChange`, `UserPromptExpansion`, `InstructionsLoaded`, `Setup`, `PermissionDenied`, `PreModelSwitch`, `PostModelSwitch`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `PreSkillShellCommand` hooks | ❌ Claude-only events | dropped on translate |
 | Claude Mods (the Commander HUD) | ❌ Claude Code only | `mods/` is not copied |
 | Plugin workflows and evals | ❌ Claude Code only | `workflows/` and `evals/` are not copied |
-| Hook handlers with `"async": true` | current Codex docs run them in the background (checked 2026-11-30); earlier releases parsed and skipped them | `async` flag is stripped on every Codex version; the handler runs synchronously, with its timeout in seconds and capped at 8 s |
+| Hook handlers with `"async": true` | ✅ Codex 0.148.0 and later run them in the background; 0.147.0 and older skip them with a startup warning (both run 2026-12-21) | `async` is kept. Use Codex 0.148.0 or later to get these handlers: activity logging, the update nudge, console auto-open and the PR link |
 | `AskUserQuestion` (chip picker) | ❌ no Codex equivalent | every skill that references it gets one appended note: *"On Codex, present these options as a numbered list and ask the user to reply with a number — AskUserQuestion is Claude-only."* |
 | `Workflow(...)` tool | ❌ not packaged for Codex | every skill that references it gets one appended note: *"The Workflow(...) tool is not available on Codex — run the steps sequentially."* |
 

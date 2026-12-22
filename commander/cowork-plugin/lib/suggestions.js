@@ -23,7 +23,7 @@
  */
 import { access, appendFile, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { readableStateDir, stateDir } from './lane-state.js';
+import { activityStateDir, stateDir } from './lane-state.js';
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const IDEA_MAX = 200;
@@ -50,7 +50,7 @@ function detectSourceApp() {
 const SOURCE_APP = detectSourceApp();
 
 function defaultBaseDir() {
-  return readableStateDir();
+  return activityStateDir();
 }
 
 function suggestionsDir(baseDir) {

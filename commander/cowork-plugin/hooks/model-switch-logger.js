@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 /**
  * model-switch-logger.js
- * Hooks: PreModelSwitch + PostModelSwitch
+ * Hook: PostModelSwitch
  *
  * Appends { timestamp, sessionId, event, from, to, requested, source } to
  * ~/.claude/commander/model-switches.jsonl.
  *
- * PreModelSwitch: never decides. Returning no permissionDecision leaves the
- *   switch allowed and lets any user or managed policy (deny > ask > allow)
- *   win. Kept fast because a PreModelSwitch hook that times out BLOCKS the
- *   switch.
- * PostModelSwitch: adds one line of additionalContext naming the Commander
- *   routing tiers (docs/reference/platform-facts-2026-10.md §1) so the model
- *   delegates by role after the change. The user's selected model is kept.
+ * Adds one line of additionalContext naming the Commander routing tiers
+ * (docs/reference/platform-facts-2026-10.md §1) so the model delegates by role
+ * after the change. The user's selected model is kept.
+ *
+ * Not registered on PreModelSwitch: a hook that times out there BLOCKS the
+ * switch, and the completed switch is logged here anyway (CC-2241).
  *
  * Fail-open: always exits 0, writes only under ~/.claude/commander/.
  */
@@ -45,7 +44,7 @@ async function readInput() {
 async function main() {
   const input = await readInput();
   const event = input.hook_event_name;
-  if (event === 'PreModelSwitch' || event === 'PostModelSwitch') {
+  if (event === 'PostModelSwitch') {
     try {
       const dir = stateDir();
       await mkdir(dir, { recursive: true });
@@ -62,8 +61,6 @@ async function main() {
     } catch {
       // Logging failure must never affect the switch.
     }
-  }
-  if (event === 'PostModelSwitch') {
     const to = clip(input.to_model, 80);
     const lead = to ? `Session model is now ${to}. ` : '';
     process.stdout.write(JSON.stringify(emitModel('PostModelSwitch', lead + ROUTING_TIERS)) + '\n');

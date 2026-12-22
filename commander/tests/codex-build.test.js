@@ -297,9 +297,15 @@ test('codex plugin build artifact', async (t) => {
     }
   });
 
-  await t.test('never emits async:true and never emits CODEX_PLUGIN_ROOT', async () => {
+  await t.test('carries async handlers over and never emits CODEX_PLUGIN_ROOT', async () => {
     const hooksText = await readFile(path.join(OUTPUT_DIR, 'hooks.json'), 'utf8');
-    assert.ok(!hooksText.includes('"async"'), 'translated hooks.json must not contain an async field');
+    const handlers = (config, events) => events.flatMap((e) => (config.hooks[e] ?? []).flatMap((g) => g.hooks))
+      .filter((h) => h.async === true).map((h) => /hooks\/([\w-]+\.js)"?$/.exec(h.command)[1]).sort();
+    const mirror = JSON.parse(hooksText);
+    const source = await readJson(path.join(ROOT_DIR, 'commander', 'cowork-plugin', 'hooks', 'hooks.json'));
+    const mirrored = handlers(mirror, Object.keys(mirror.hooks));
+    assert.ok(mirrored.length > 0, 'the mirror has background handlers');
+    assert.deepEqual(mirrored, handlers(source, Object.keys(mirror.hooks)), 'the same handlers run in the background as on Claude Code');
     assert.ok(!hooksText.includes('CODEX_PLUGIN_ROOT'), 'translated hooks.json must not reference CODEX_PLUGIN_ROOT');
     assert.ok(
       hooksText.includes('${CLAUDE_PLUGIN_ROOT}'),

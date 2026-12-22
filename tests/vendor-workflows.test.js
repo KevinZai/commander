@@ -37,6 +37,10 @@ fs.writeFileSync(path.join(fakeBin, 'git'), [
   'if [ -n "${FAKE_GIT_FAIL:-}" ] && [[ " $* " == *" $FAKE_GIT_FAIL "* ]]; then',
   '  echo "injected git failure: $*" >&2; exit 128',
   'fi',
+  'if [ -n "${FAKE_GIT_RACE:-}" ] && [ "$1" = push ]; then',
+  '  read -r repo ref sha <<< "$FAKE_GIT_RACE"',
+  `  "${realGit}" -C "$repo" update-ref "$ref" "$sha"`,
+  'fi',
   `exec "${realGit}" "$@"`,
   '',
 ].join('\n'), { mode: 0o755 });
@@ -105,7 +109,7 @@ function fixture({ advance = true, extra } = {}) {
 // The shipped hold list is empty; the tests hold vendor/held unless a test passes hold: ''.
 const TEST_HOLD = 'vendor/held';
 
-function run(fx, workflow, stepId, failOn, { hold = TEST_HOLD } = {}) {
+function run(fx, workflow, stepId, failOn, { hold = TEST_HOLD, extraEnv = {} } = {}) {
   const script = path.join(fx.dir, `${stepId}.sh`);
   fs.writeFileSync(script, stepScript(workflow, stepId));
   const runnerTemp = path.join(fx.dir, 'runner-temp');
@@ -121,6 +125,7 @@ function run(fx, workflow, stepId, failOn, { hold = TEST_HOLD } = {}) {
     RUNNER_TEMP: runnerTemp,
     BODY_FILE: path.join(runnerTemp, 'body.md'),
     VENDOR_HOLD: hold,
+    ...extraEnv,
   };
   if (failOn) env.FAKE_GIT_FAIL = failOn;
   // GitHub runs `run:` steps as `bash --noprofile --norc -eo pipefail {0}`.
@@ -284,6 +289,244 @@ test('vendor-update: no upstream change is a clean no-op', () => {
   assert.strictEqual(r.outputs.flagged, '0');
   assert.strictEqual(r.outputs.errors, '0');
   assert.deepStrictEqual(committedSince(fx), []);
+});
+
+// The organization does not let Actions open pull requests: the job pushes a branch and keeps an issue.
+const BRANCH = 'vendor/weekly-update';
+const BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
+
+function withOrigin(fx) {
+  const origin = path.join(fx.dir, 'origin.git');
+  git(fx.dir, 'init', '-q', '--bare', 'origin.git');
+  git(fx.sup, 'remote', 'add', 'origin', origin);
+  git(fx.sup, 'push', '-q', 'origin', 'main');
+  return origin;
+}
+function commitWith(fx, committer, ...args) {
+  execFileSync(realGit, args, { cwd: fx.sup, env: { ...gitEnv, GIT_COMMITTER_EMAIL: committer } });
+  return git(fx.sup, 'rev-parse', 'HEAD');
+}
+function commitAs(fx, email, message) {
+  return commitWith(fx, email, 'commit', '-q', '--allow-empty', `--author=x <${email}>`, '-m', message);
+}
+const push = (fx, failOn) => run(fx, 'vendor-update.yml', 'push', failOn, {
+  extraEnv: { BRANCH, BOT_EMAIL, START_SHA: fx.startSha },
+});
+const remoteTip = (origin) => git(origin, 'for-each-ref', '--format=%(objectname)', `refs/heads/${BRANCH}`);
+
+test('vendor-update: nothing asks for a pull request to be created', () => {
+  const wf = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/vendor-update.yml'), 'utf8'));
+  const { permissions, steps } = wf.jobs.update;
+  assert.deepStrictEqual(permissions, { contents: 'write', issues: 'write', 'pull-requests': 'read' });
+  assert.ok(!steps.some((s) => /create-pull-request/.test(s.uses || '')));
+});
+
+test('vendor-update: runs only on main, and each step runs only when it applies', () => {
+  const wf = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/vendor-update.yml'), 'utf8'));
+  const { steps } = wf.jobs.update;
+  assert.strictEqual(wf.jobs.update.if, "github.ref == 'refs/heads/main'");
+  const cond = (id) => steps.find((s) => s.id === id).if;
+  assert.strictEqual(cond('push'), "steps.audit.outputs.updated_count != '0'");
+  assert.strictEqual(cond('notice'), "steps.audit.outputs.updated_count != '0'");
+  assert.strictEqual(cond('close-notice'), "steps.audit.outputs.updated_count == '0'");
+  assert.strictEqual(steps.at(-1).if, "steps.audit.outputs.flagged != '0'");
+});
+
+test('vendor-update: an upstream file name cannot add Markdown or a mention to the report', () => {
+  const fx = fixture({ extra: ({ up }) => {
+    const r = path.join(up, 'ff');
+    fs.writeFileSync(path.join(r, 'LICENSE.@someone|`x`'), 'x\n');
+    git(r, 'add', '-A');
+    git(r, 'commit', '-qm', 'odd name');
+  } });
+  const { body } = run(fx, ...VU);
+  assert.match(body, /licence files changed \(LICENSE\.\?someone\?\?x\?\)/);
+  assert.doesNotMatch(body, /@someone/);
+});
+
+test('vendor-update: an unusual upstream branch name is an error and stays out of the report', () => {
+  const fx = fixture({ extra: ({ up }) => git(path.join(up, 'ff'), 'branch', '-q', '-m', 'main', 'x`@someone') });
+  const r = run(fx, ...VU);
+  assert.notStrictEqual(r.status, 0);
+  assert.doesNotMatch(r.body, /@someone/);
+});
+
+test('vendor-update: the branch is created, then replaced by the next run', () => {
+  const fx = fixture({ advance: false });
+  const origin = withOrigin(fx);
+  const first = commitAs(fx, BOT_EMAIL, 'week 1');
+  assert.strictEqual(push(fx).status, 0);
+  assert.strictEqual(remoteTip(origin), first);
+  git(fx.sup, 'reset', '-q', '--hard', fx.startSha);
+  const second = commitAs(fx, BOT_EMAIL, 'week 2');
+  const r = push(fx);
+  assert.strictEqual(r.status, 0, r.log);
+  assert.strictEqual(remoteTip(origin), second);
+});
+
+test("vendor-update: someone else's commit on the branch is never overwritten", () => {
+  const fx = fixture({ advance: false });
+  const origin = withOrigin(fx);
+  commitAs(fx, BOT_EMAIL, 'week 1');
+  const theirs = commitAs(fx, 'person@example.invalid', 'manual fix');
+  git(fx.sup, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
+  git(fx.sup, 'reset', '-q', '--hard', fx.startSha);
+  commitAs(fx, BOT_EMAIL, 'week 2');
+  const r = push(fx);
+  assert.notStrictEqual(r.status, 0);
+  assert.match(r.log, /did not make/);
+  assert.strictEqual(remoteTip(origin), theirs);
+});
+
+test("vendor-update: a person's work inside a merge or an amended bot commit is never overwritten", () => {
+  const person = 'person@example.invalid';
+  const cases = {
+    'merge by a person': (fx) => {
+      git(fx.sup, 'checkout', '-q', '-b', 'side', fx.startSha);
+      commitAs(fx, BOT_EMAIL, 'side');
+      git(fx.sup, 'checkout', '-q', 'main');
+      git(fx.sup, 'merge', '-q', '--no-ff', '--no-commit', 'side');
+      fs.writeFileSync(path.join(fx.sup, 'by-hand.txt'), 'fix\n');
+      git(fx.sup, 'add', 'by-hand.txt');
+      return commitWith(fx, person, 'commit', '-q', `--author=x <${person}>`, '-m', 'merge with a fix');
+    },
+    'amended bot commit': (fx) => {
+      fs.writeFileSync(path.join(fx.sup, 'by-hand.txt'), 'fix\n');
+      git(fx.sup, 'add', 'by-hand.txt');
+      return commitWith(fx, person, 'commit', '-q', '--amend', '--no-edit');
+    },
+  };
+  for (const [name, change] of Object.entries(cases)) {
+    const fx = fixture({ advance: false });
+    const origin = withOrigin(fx);
+    commitAs(fx, BOT_EMAIL, 'week 1');
+    const theirs = change(fx);
+    git(fx.sup, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
+    git(fx.sup, 'reset', '-q', '--hard', fx.startSha);
+    commitAs(fx, BOT_EMAIL, 'week 2');
+    const r = push(fx);
+    assert.notStrictEqual(r.status, 0, name);
+    assert.match(r.log, /did not make/, name);
+    assert.strictEqual(remoteTip(origin), theirs, name);
+  }
+});
+
+test('vendor-update: a branch that appears or moves between the read and the push is kept', () => {
+  for (const existing of [false, true]) {
+    const fx = fixture({ advance: false });
+    const origin = withOrigin(fx);
+    const week1 = commitAs(fx, BOT_EMAIL, 'week 1');
+    if (existing) git(fx.sup, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
+    const theirs = commitAs(fx, 'person@example.invalid', 'arrives late');
+    git(fx.sup, 'push', '-q', 'origin', 'HEAD:refs/heads/late');
+    git(fx.sup, 'reset', '-q', '--hard', fx.startSha);
+    commitAs(fx, BOT_EMAIL, 'week 2');
+    // The first push call moves the remote branch, then runs the real push.
+    const r = run(fx, 'vendor-update.yml', 'push', undefined, {
+      extraEnv: { BRANCH, BOT_EMAIL, START_SHA: fx.startSha, FAKE_GIT_RACE: `${origin} refs/heads/${BRANCH} ${theirs}` },
+    });
+    assert.notStrictEqual(r.status, 0, r.log);
+    assert.strictEqual(remoteTip(origin), theirs, existing ? `moved from ${week1}` : 'created');
+  }
+});
+
+test('vendor-update: a failed branch read or push fails the step', () => {
+  for (const failOn of ['ls-remote', 'push']) {
+    const fx = fixture({ advance: false });
+    const origin = withOrigin(fx);
+    commitAs(fx, BOT_EMAIL, 'week 1');
+    assert.notStrictEqual(push(fx, failOn).status, 0, failOn);
+    assert.strictEqual(remoteTip(origin), '');
+  }
+});
+
+// Fake gh: serves $FAKE_GH/{pulls,issues}.json through the caller's --jq and logs every write with its body.
+fs.writeFileSync(path.join(fakeBin, 'gh'), `#!/usr/bin/env node
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+const dir = process.env.FAKE_GH;
+const a = process.argv.slice(3);
+let method, url, jq; const fields = {};
+for (let i = 0; i < a.length; i++) {
+  if (a[i] === '-X') method = a[++i];
+  else if (a[i] === '--jq') jq = a[++i];
+  else if (a[i] === '-f' || a[i] === '-F') {
+    const raw = a[i] === '-F'; const [, k, v] = a[++i].match(/^([^=]*)=([\\s\\S]*)$/);
+    fields[k] = raw && v[0] === '@' ? fs.readFileSync(v.slice(1), 'utf8') : v;
+  } else if (a[i] !== '--silent') url = a[i];
+}
+method = method || (Object.keys(fields).length ? 'POST' : 'GET');
+if (process.env.FAKE_GH_FAIL === method) { console.error('injected gh failure'); process.exit(1); }
+let out = { number: 7 };
+if (method === 'GET') out = JSON.parse(fs.readFileSync(dir + (url.includes('/pulls?') ? '/pulls.json' : '/issues.json'), 'utf8'));
+if (method === 'GET') fs.appendFileSync(dir + '/reads.txt', url + '\\n');
+else fs.appendFileSync(dir + '/writes.jsonl', JSON.stringify({ method, url, fields }) + '\\n');
+if (jq) {
+  const r = spawnSync('jq', ['-r', jq], { input: JSON.stringify(out), encoding: 'utf8' });
+  process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.status);
+}
+`, { mode: 0o755 });
+
+const wfEnv = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/vendor-update.yml'), 'utf8'))
+  .jobs.update.steps.find((s) => s.id === 'notice').env;
+
+function notice(stepId, { pulls = [], issues = [], fail } = {}) {
+  const dir = path.join(tmp, `n${++fixtureCount}`);
+  fs.mkdirSync(path.join(dir, 'runner-temp'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'pulls.json'), JSON.stringify(pulls));
+  fs.writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(issues));
+  fs.writeFileSync(path.join(dir, 'runner-temp', 'body.md'), 'REPORT | `vendor/ff` |\n');
+  const r = run({ dir, sup: dir }, 'vendor-update.yml', stepId, undefined, {
+    extraEnv: {
+      FAKE_GH: dir, FAKE_GH_FAIL: fail || '', REPO: 'Org/repo', SERVER: 'https://github.test',
+      BASE: 'main', BRANCH, DATE_STR: '2026-12-28', TITLE: wfEnv.TITLE,
+    },
+  });
+  const log = path.join(dir, 'writes.jsonl');
+  const writes = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+  const readLog = path.join(dir, 'reads.txt');
+  const reads = fs.existsSync(readLog) ? fs.readFileSync(readLog, 'utf8').trim().split('\n') : [];
+  return { ...r, writes, reads, summary: path.join(dir, 'summary.md') };
+}
+const open = { number: 4, title: wfEnv.TITLE };
+
+test('vendor-update: the first notice is an issue with the report and a link that opens the PR', () => {
+  // Same title on a pull request, and another issue: neither is the notice.
+  const r = notice('notice', { issues: [{ ...open, number: 3, pull_request: {} }, { number: 2, title: 'other' }] });
+  assert.strictEqual(r.status, 0, r.log);
+  assert.deepStrictEqual(r.writes.map((w) => `${w.method} ${w.url}`), ['POST repos/Org/repo/issues', 'PATCH repos/Org/repo/issues/7']);
+  assert.strictEqual(r.writes[0].fields.title, wfEnv.TITLE);
+  const { body } = r.writes[1].fields;
+  assert.match(body, /REPORT/);
+  const link = new URL(body.match(/\]\((https:[^)]*(?:\([^)]*\)[^)]*)*)\)\*\*/)[1]);
+  assert.strictEqual(link.pathname, `/Org/repo/compare/main...${BRANCH}`);
+  assert.strictEqual(link.searchParams.get('title'), 'chore(vendor): weekly submodule update 2026-12-28');
+  assert.match(link.searchParams.get('body'), /^Closes #7\./);
+  assert.match(fs.readFileSync(r.summary, 'utf8'), /issues\/7/);
+});
+
+test('vendor-update: a later run refreshes the same issue and points at an open PR', () => {
+  const r = notice('notice', { issues: [open], pulls: [{ html_url: 'https://github.test/Org/repo/pull/9' }] });
+  assert.strictEqual(r.status, 0, r.log);
+  assert.deepStrictEqual(r.writes.map((w) => `${w.method} ${w.url}`), ['PATCH repos/Org/repo/issues/4', 'POST repos/Org/repo/issues/4/comments']);
+  assert.match(r.writes[0].fields.body, /pull\/9/);
+  // Only an open PR from this branch and open issues this workflow created count.
+  assert.deepStrictEqual(r.reads, [
+    `repos/Org/repo/pulls?state=open&head=Org:${BRANCH}&per_page=1`,
+    'repos/Org/repo/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100',
+  ]);
+  assert.doesNotMatch(r.writes[0].fields.body, /compare\//);
+});
+
+test('vendor-update: a failed notice fails the step', () => {
+  for (const fail of ['GET', 'POST', 'PATCH']) assert.notStrictEqual(notice('notice', { fail }).status, 0, fail);
+});
+
+test('vendor-update: the notice is closed once every pin is current', () => {
+  const r = notice('close-notice', { issues: [open] });
+  assert.strictEqual(r.status, 0, r.log);
+  assert.strictEqual(r.writes.at(-1).fields.state, 'closed');
+  assert.deepStrictEqual(notice('close-notice').writes, []);
 });
 
 // ---------- upstream-sync.yml ----------

@@ -213,7 +213,7 @@ test('translateHooks drops Claude-only events and preserves supported Codex even
   );
 });
 
-test('translateHooks strips async:true and clamps the timeout so the handler still runs', async () => {
+test('translateHooks keeps async:true and the source timeout, whatever Codex version is installed', async () => {
   const translate = await import(adapterUrl('translate.js'));
   const translated = translate.translateHooks(
     {
@@ -248,11 +248,11 @@ test('translateHooks strips async:true and clamps the timeout so the handler sti
   );
 
   const [normalTimeout, longTimeout] = translated.hooks.PostToolUse[0].hooks;
-  assert.equal(normalTimeout.async, undefined, 'async flag must be stripped');
+  assert.equal(normalTimeout.async, true, 'async flag is kept');
   // Codex timeouts are seconds; ms-scale source values are converted.
   assert.equal(normalTimeout.timeout, 3, 'a millisecond-scale 3000 becomes 3 seconds');
-  assert.equal(longTimeout.async, undefined, 'async flag must be stripped');
-  assert.equal(longTimeout.timeout, 8, 'a long async timeout is clamped once synchronous');
+  assert.equal(longTimeout.async, true, 'async flag is kept');
+  assert.equal(longTimeout.timeout, 30, 'a background handler keeps its own timeout');
 });
 
 test('translateHooks caps SessionEnd handlers at the Codex 3-second maximum', async () => {
@@ -382,7 +382,7 @@ test('translate.js --agent --verbose emits TOML and decision log', () => {
     `---
 name: reviewer
 description: Reviews code.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 ---
 

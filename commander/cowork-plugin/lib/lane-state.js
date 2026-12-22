@@ -150,25 +150,41 @@ var ACTIVITY_LOGS = [
   'tool-failures.jsonl',
 ];
 
+var METRICS_FILE = 'mission-control/metrics.jsonl';
+
 /**
  * One state dir to read activity logs from, never a mix: the lane's once it
  * has any activity log of its own, else the legacy dir while that has one,
  * else the lane's. Unlike readableStateDir(), a lane dir that holds only
  * generated files does not end the fallback.
+ *
+ * `ownLogs` names further files the caller reads that also count as activity
+ * (the permission-gate log for Safety, savings.json for Usage).
  */
-function activityStateDir(env) {
+function activityStateDir(env, ownLogs) {
+  var logs = ACTIVITY_LOGS.concat(ownLogs || []);
   var lane = stateDir(env);
   var legacy = legacyStateDir(env);
   if (lane === legacy) return lane;
   try {
-    if (ACTIVITY_LOGS.some(function(log) { return fs.lstatSync(path.join(lane, log), { throwIfNoEntry: false }); })) {
+    if (logs.some(function(log) { return fs.lstatSync(path.join(lane, log), { throwIfNoEntry: false }); })) {
       return lane;
     }
   } catch (_e) {
     return lane; // An inaccessible lane is not an absent one.
   }
+  // Legacy metrics are worth reading on their own, though a lane copy never ends the fallback.
   // readablePath() also refuses fallback through a dangling profile link.
-  return ACTIVITY_LOGS.some(function(log) { return readablePath(log, env) === path.join(legacy, log); }) ? legacy : lane;
+  return logs.concat(METRICS_FILE).some(function(log) { return readablePath(log, env) === path.join(legacy, log); }) ? legacy : lane;
+}
+
+/**
+ * metrics.jsonl to read beside the activity in `root` (from activityStateDir()).
+ * Polls write it to the lane even while the activity is legacy, so the lane
+ * copy is the fresh one; a lane with its own activity never borrows legacy's.
+ */
+function activityMetricsPath(root, env) {
+  return root === stateDir(env) ? path.join(root, METRICS_FILE) : readablePath(METRICS_FILE, env);
 }
 
 /**
@@ -216,6 +232,7 @@ exports.legacyStateDir = legacyStateDir;
 exports.readablePath = readablePath;
 exports.readableStateDir = readableStateDir;
 exports.activityStateDir = activityStateDir;
+exports.activityMetricsPath = activityMetricsPath;
 exports.pluginDataDir = pluginDataDir;
 exports.hookDataDir = hookDataDir;
 exports.readableHookDataPath = readableHookDataPath;

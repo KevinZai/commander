@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": "8.2.1",
-  "tag": "v8.2.1",
+  "version": "8.2.2",
+  "tag": "v8.2.2",
   "package_name": "cc-commander",
   "plugin_name": "commander",
   "marketplace_name": "commander-hub",
@@ -11,8 +11,8 @@
   "counts": {
     "plugin_skills": 94,
     "specialist_agents": 23,
-    "lifecycle_hooks": 28,
-    "hook_handlers": 47,
+    "lifecycle_hooks": 24,
+    "hook_handlers": 43,
     "bundled_mcp_servers": 2,
     "opt_in_mcp_servers": 19,
     "ecosystem_skills": 568,

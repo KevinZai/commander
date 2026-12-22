@@ -1,30 +1,27 @@
 #!/usr/bin/env node
 /**
  * post-compact-recovery.js
- * Hook: PostCompact (standalone CLI) + SessionStart (via orchestrator run() export)
- *
- * Dual-mode: exports run({input,env,cwd}) for the SessionStart orchestrator,
- * and runs standalone via CLI tail when invoked directly (PostCompact hook).
+ * Hook: SessionStart (via orchestrator run() export; the CLI tail is for running it by hand and in tests)
  *
  * Reads this session's live record (sessions/active-session-<session_id>.json,
  * hooks/lib/active-session.mjs) and session-state.json.
  * On the SessionStart(compact) path it returns an orientation message so the
  * model and the user know the session came back from compaction; the
  * orchestrator's mergeResponses() mirrors it into the SessionStart
- * additionalContext. Always exits 0. Keep output ≤3 lines to avoid wasting tokens.
+ * additionalContext. Keep output ≤3 lines to avoid wasting tokens.
  *
- * The standalone PostCompact path prints silent JSON only. Claude Code discards
- * a PostCompact hook's `systemMessage` and `continue`, and PostCompact accepts
- * no hookSpecificOutput (code.claude.com/docs/en/hooks#postcompact, fetched
- * 2026-11-30), so nothing this path could print reaches the user or the model.
+ * Not registered on PostCompact (CC-2241): Claude Code discards a PostCompact
+ * hook's `systemMessage` and `continue`, and the event accepts no
+ * hookSpecificOutput (code.claude.com/docs/en/hooks#postcompact, fetched
+ * 2026-11-30), so nothing printed there reaches the user or the model.
  * SessionStart fires with source "compact" after every compaction and carries
  * the re-orientation instead.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { stateDir } from '../lib/lane-state.js';
 import { fileURLToPath } from 'node:url';
-import { emitUser, emitSilent } from './lib/emit.mjs';
+import { stateDir } from '../lib/lane-state.js';
+import { emitUser } from './lib/emit.mjs';
 import { sessionKey } from './lib/session-key.mjs';
 import { readActiveSession } from './lib/active-session.mjs';
 
@@ -36,13 +33,9 @@ export async function run({ input: _input, env = process.env, cwd: _cwd } = {}) 
   // On the SessionStart path the orchestrator passes the SessionStart payload,
   // whose `source` is startup | resume | clear | compact. Only `compact` means
   // we are actually coming back from a compaction; a fresh startup must not
-  // print "Context compacted" (#209). The standalone PostCompact hook has no
-  // SessionStart source, so it always emits.
+  // print "Context compacted" (#209).
   const input = _input && typeof _input === 'object' ? _input : {};
-  // PostCompact discards systemMessage (see header): stay silent there.
-  if (input.hook_event_name === 'PostCompact') return emitSilent();
-  const isSessionStart = input.hook_event_name === 'SessionStart' || typeof input.source === 'string';
-  if (isSessionStart && input.source !== 'compact') {
+  if (input.source !== 'compact') {
     return { continue: true, suppressOutput: true };
   }
   const cccDir = stateDir(env);

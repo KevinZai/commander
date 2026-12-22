@@ -41,7 +41,7 @@ function run(f, payload) {
 }
 
 const SAMPLE = {
-  model: { id: 'claude-opus', display_name: 'Opus 5.5' },
+  model: { id: 'claude-opus', display_name: 'Opus 5.6' },
   workspace: { current_dir: '/work/my proj', project_dir: '/work/my proj' },
   cost: { total_cost_usd: 1.23, total_duration_ms: 3_723_000 },
   context_window: { used_percentage: 42, total_input_tokens: 84_000, total_output_tokens: 9_000 },

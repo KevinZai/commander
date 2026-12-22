@@ -19,7 +19,7 @@ CC Commander is a configuration toolkit that makes Claude Code dramatically more
 - **70+ commands** — slash commands for common workflows (`/plan`, `/verify`, `/tdd`)
 - **9 workflow modes** — switch Claude's behavior to match your task (design, SaaS, marketing, etc.)
 - **36+ prompt templates** — battle-tested starting points for common tasks
-- **30 lifecycle hooks (49 handlers)** — automatic behaviors (secret guards, tool-call budget, context monitoring, session saves)
+- **24 lifecycle hooks (43 handlers)** — automatic behaviors (secret guards, tool-call budget, context monitoring, session saves)
 
 Without CC Commander, Claude Code is a general-purpose assistant. With CC Commander, it becomes a structured development environment with best practices baked in.
 
@@ -38,7 +38,7 @@ Without CC Commander, Claude Code is a general-purpose assistant. With CC Comman
 Open your terminal and download the installer from a release tag, read it, then run it:
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.1/install-remote.sh
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.2.2/install-remote.sh
 less install-remote.sh        # read what it will do
 bash install-remote.sh
 ```
@@ -197,7 +197,7 @@ A: Yes, Claude Code requires an Anthropic API key or a Claude Pro/Max subscripti
 A: No. The installer backs up your existing files before making changes. You can restore from backup at any time with the uninstaller.
 
 **Q: Which model should I use?**
-A: Start with **Opus** (Opus 5.5, the default). Switch to **Fable** (Fable 5.2) for hard architecture and migration decisions. Use **Sonnet** for fast, bounded edits and **Haiku** for simple, repetitive tasks to save cost. Commander routes its own agents to the right tier by alias.
+A: Start with **Opus** (Opus 5.6, the default). Switch to **Fable** (Fable 5.2) for hard architecture and migration decisions. Use **Sonnet** for fast, bounded edits and **Haiku** for simple, repetitive tasks to save cost. Commander routes its own agents to the right tier by alias.
 
 **Q: How do I update CC Commander?**
 A: Re-run the installer. It detects the existing installation and updates only changed files.
@@ -375,7 +375,7 @@ New to AI-assisted development? Here are the key terms you will encounter:
 | **MCP (Model Context Protocol)** | A standard for connecting Claude Code to external tools and data sources. MCP servers provide capabilities like GitHub access, database queries, or browser automation. |
 | **MCP Server** | A service that implements MCP to give Claude Code a specific capability. Example: `github` MCP lets Claude read/write GitHub repos. |
 | **Subagent** | A separate Claude Code instance spawned to handle a specific subtask. Subagents run in parallel and report back. Used for large features. |
-| **Context Compaction** | When the context window fills up, Claude Code automatically summarizes older content to make room. CC Commander's pre-compact hook saves state before this happens. |
+| **Context Compaction** | When the context window fills up, Claude Code automatically summarizes older content to make room. CC Commander re-orients the session afterwards; run `/ccc-handoff` first to keep a full record. |
 | **Conventional Commits** | A commit message format: `type: description` (e.g., `feat: add login page`, `fix: resolve null pointer`). CC Commander enforces this standard. |
 | **TDD (Test-Driven Development)** | Writing tests before implementation. CC Commander's `/tdd` command follows the red-green-refactor cycle. |
 | **DAG (Directed Acyclic Graph)** | A workflow where tasks have dependencies but no circular references. Used by task-commander to parallelize work. |

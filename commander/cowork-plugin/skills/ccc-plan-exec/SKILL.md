@@ -136,7 +136,7 @@ Run-it picker (step 4): 🟢 Run as planned / Edit the plan first (describe the 
 - Never switch the lead session's model; delegate capable work with an explicit `model`.
 - Never advance past a step whose command check failed or whose required refuting agent (step 7) refuted it. Reading-only steps without such a check advance, and the final verifier checks each of them by name.
 - Never run a code-writing loop outside its worktree, and never merge, push or delete the loop branch or worktree; those need the user's explicit go-ahead.
-- On Codex: ask the tier question in plain text, and run steps with `codex exec -m <model> --cd <worktree>` (`gpt-6-luna` for guided, `gpt-6.2-sol` for assisted, `gpt-6.2-astra` for power) instead of `Agent`/`Workflow`.
+- On Codex: ask the tier question in plain text, and run steps with `codex exec -m <model> --cd <worktree>` (`gpt-6-luna` for guided, `gpt-6.2-sol` for assisted, `gpt-6.3-astra` for power) instead of `Agent`/`Workflow`.
 
 ## See also
 

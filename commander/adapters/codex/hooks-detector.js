@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 // hook-event-map.json).
 //
 // Handler fields Codex understands: type (command | mcp_tool), command,
-// commandWindows, timeout, async (background hooks in the current docs;
-// Commander still strips it, see hook-event-map.json schema_compat), matcher,
+// commandWindows, timeout, async (background hooks; Commander keeps
+// it, and Codex runs it from CODEX_ASYNC_HOOKS_MIN_VERSION on), matcher,
 // statusMessage, additionalContextLimit, server/tool/input. Codex has no
 // args, onFailure, if or once.
 export const CODEX_HOOK_EVENTS_VERIFIED_20261130 = Object.freeze([
@@ -189,6 +189,12 @@ export const CODEX_EVENT_MIN_VERSION = Object.freeze({
   PreModelRequest: '0.164.0',
   PostModelRequest: '0.164.0',
 });
+
+// First Codex release that runs a command handler with "async": true in the
+// background. 0.147.0 skips it ("async hooks are not supported yet"); 0.148.0
+// runs it (both run against a local mock model on 2026-12-21). The mirror is
+// built once for every Codex version, so this documents a minimum; it gates nothing.
+export const CODEX_ASYNC_HOOKS_MIN_VERSION = '0.148.0';
 
 function eventAvailable(event, codexVersion) {
   const min = CODEX_EVENT_MIN_VERSION[event];
