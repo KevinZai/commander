@@ -24,7 +24,7 @@ On Codex, AskUserQuestion becomes a plain-text question with the same options, s
 - Use on first install, when `/ccc` routes here because onboarding is not complete, or when the user asks how to start.
 - Use `/ccc` for the main hub once onboarding is done, `$ccc-onboard` to onboard a contributor to a repository, and `$ccc-adopt` to merge Commander conventions into an existing project's CLAUDE.md.
 - Use `$ccc-beginner` for someone new to Claude Code itself: a six-step beginner mode that builds a first agent.
-- Pairs with Anthropic's `claude-code-setup`: `/plugin install claude-code-setup@claude-plugins-official` gives a read-only list of what to install in a repo (Claude Code only). Mention it when the user asks which hooks, skills or MCP servers to add; Commander then applies conventions with a backup and diff (`$ccc-adopt`), verifies and runs the work. The user installs it, not this skill.
+- Pairs with Anthropic's `claude-code-setup`: `/plugin install claude-code-setup@claude-plugins-official` gives a read-only list of what to install in a repo (Claude Code only). Mention it when the user asks which hooks, skills or MCP servers to add; Commander then applies conventions with a backup and diff (`$ccc-adopt`), enforces them (gates plus a separate verifier) and runs the work (`$ccc-fleet`, or the Codex version). The user installs it, not this skill.
 
 ## What happens
 

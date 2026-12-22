@@ -25,10 +25,10 @@ Commander's current counts are in the [README table](../../README.md), which `no
 
 ## Other agents
 
-Two other agents document that they can load Claude Code plugins. Commander has not been tested on either.
+Claude Code plugins can also be loaded in two other agents, according to the docs of Antigravity and of a third-party Pi package. Commander has not been tested on either.
 
 - **Antigravity:** `agy plugin import claude` converts a plugin's skills, commands and MCP servers, and translates only the hook events Antigravity supports.
-- **Pi:** the third-party [`pi-code`](https://github.com/ilovepixelart/pi-code) package (MIT) loads installed Claude Code plugins, including skills and agents.
+- **Pi:** the third-party [`pi-code`](https://github.com/ilovepixelart/pi-code) package (MIT) loads installed Claude Code plugins, including skills, agents and hooks, so Commander's hooks may run there untested.
 
 Commander's hooks and gates are supported on Claude Code and Codex only. Do not rely on them elsewhere.
 

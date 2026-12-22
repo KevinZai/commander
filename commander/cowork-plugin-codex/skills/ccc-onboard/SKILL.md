@@ -22,7 +22,7 @@ On Codex, AskUserQuestion becomes a plain-text question with the same options, a
 
 - Use when a contributor is new to a repository (any repository, including Commander's own) and needs a practical first hour.
 - Use `$ccc-start` for first-run Commander onboarding, `$ccc-adopt` to add Commander conventions to a project's CLAUDE.md, and `$ccc-xray` for a project health scorecard.
-- Pairs with Anthropic's `claude-code-setup`: `/plugin install claude-code-setup@claude-plugins-official` gives a read-only list of what to install in a repo (Claude Code only). Name it when the contributor asks which hooks, skills or MCP servers the repo should have; `$ccc-adopt` then applies Commander conventions with a backup and diff. The user installs it, not this skill.
+- Pairs with Anthropic's `claude-code-setup`: `/plugin install claude-code-setup@claude-plugins-official` gives a read-only list of what to install in a repo (Claude Code only). Name it when the contributor asks which hooks, skills or MCP servers the repo should have; Commander then applies conventions with a backup and diff (`$ccc-adopt`), enforces them (gates plus a separate verifier) and runs the work (`$ccc-fleet`, or the Codex version). The user installs it, not this skill.
 
 ## What happens
 
