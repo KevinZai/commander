@@ -297,7 +297,7 @@ class KitCommander {
       // Build cockpit data from state
       var skillCount = 0; try { skillCount = getSkillBrowser().listSkills().length; } catch(_e) {}
 
-      var vendorCount = 0; try { var fs = require('fs'); vendorCount = fs.readdirSync(require('path').join(__dirname, '..', 'vendor')).length; } catch(_e) {}
+      var vendorCount = require('./vendor-scanner').countVendors();
       var activeLinear = currentState.activeSession ? (currentState.activeSession.linearIssueIdentifier || null) : null;
       var cockpitData = {
         model: process.env.ANTHROPIC_MODEL || undefined,

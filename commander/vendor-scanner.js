@@ -28,6 +28,22 @@ function registeredVendorNames(vendorDir) {
 }
 
 /**
+ * How many vendor folders are registered submodules, checked out or not. vendor/LICENSE and a removed vendor's leftover
+ * folder do not count.
+ */
+function countVendors(vendorDir) {
+  vendorDir = vendorDir || VENDOR_DIR;
+  var registered = registeredVendorNames(vendorDir);
+  try {
+    return fs.readdirSync(vendorDir, { withFileTypes: true }).filter(function(entry) {
+      return entry.isDirectory() && (!registered || registered.has(entry.name));
+    }).length;
+  } catch (_e) {
+    return 0;
+  }
+}
+
+/**
  * Scan vendor/ directory for initialized submodules.
  * Returns array of {name, path, hasSkills, hasCommands, hasHooks, hasAgents, packageJson}
  */
@@ -366,6 +382,7 @@ function getCachedIndex() {
 
 module.exports = {
   registeredVendorNames: registeredVendorNames,
+  countVendors: countVendors,
   scanVendorDir: scanVendorDir,
   detectSkills: detectSkills,
   detectCommands: detectCommands,

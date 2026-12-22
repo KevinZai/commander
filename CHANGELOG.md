@@ -11,6 +11,7 @@
 
 ### Fixed
 - **`ccc --status` counts registered vendors only.** A removed vendor's leftover folder, such as `vendor/rtk` after an update, no longer adds to the count.
+- **The interactive menu shows the right vendor count.** It counted `vendor/LICENSE` as a vendor and showed 17 instead of 16. It now uses the same count as `ccc --status` (`countVendors` in `commander/vendor-scanner.js`).
 - **`/ccc-tuneup` no longer recommends `MAX_THINKING_TOKENS=10000`.** Current Claude models use adaptive reasoning, where that budget has no effect; the probe now flags a leftover value. The effort row now reads the levels saved per model in `modelSettings` and suggests `/effort medium` for one saved at `xhigh`, because Claude Code ignores a top-level `effortLevel` in user settings for current models. `/ccc-settings` points to `/effort` for the same reason instead of writing that key.
 - **`hooks/claude-md-staleness.js` checks real problems.** It looked for sections no current template has and suggested a command that does not exist. It now reports a missing user-level file, more than 200 lines, or 30 days without a change, and reads `CLAUDE_CONFIG_DIR`. The hook is still not registered by default.
 - **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
