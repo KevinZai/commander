@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+- **Docs: Commander pairs with Anthropic's `claude-code-setup` (CC-2208).** The README, `/ccc-start` and `/ccc-onboard` say when to use each, and `docs/compat/claude-code-setup.md` compares them.
+- **Full local gate `scripts/cp-gate.sh` and `paseo.json` (CP-GIT-007).** `scripts/cp-gate.sh` runs `scripts/release-gate.js --require-plugin-validate`, the checks only `ci.yml` runs (shell and JS syntax, JSON, Code Mode smoke, secret and PII scans of tracked files, skill structure, `release.json`) and the `apps/mcp-server-cloud` typecheck, tests and build; it reports every step as PASS or FAIL and exits nonzero if any failed. Because the repo now tracks the script, the control plane's pre-push refuses a push without a green `cp-gate-run` receipt for that commit. `paseo.json` installs both lockfiles in a new worktree (falling back to a temp npm cache when the default one is unusable, e.g. a dangling `~/.npm` symlink) and runs the gate as its `test` script. The secret and PII scans pass only when `git grep` finds nothing (exit 1); a match or a scan that could not run fails, and they print file names, never the matched text (`tests/cp-gate.test.js`). The step functions live in `scripts/cp-gate-lib.sh`, which defines functions only, so no environment setting can make the gate exit before its steps. Tooling only; no product change.
+
 ### Fixed
 - **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
 
 ### Changed
 - **Vendor packages updated.** Eleven moved in #384. `oh-my-claudecode`, `everything-claude-code` and `gstack` follow after a licence review: the changes add MIT notices, plus a notice in `oh-my-claudecode` for `elkjs` (EPL-2.0), whose code is not in the pinned commit.
+
+### Removed
+- **`rtk` is no longer a vendor package (17 to 16).** Its `engine/`, `proxy/` and `plugin/` folders are under the Business Source License 1.1, which does not fit the MIT-or-permissive rule. Nothing in Commander ran the vendored copy. The optional RTK hook still works if you install `rtk` yourself. After an update, `install.sh` names a leftover `vendor/rtk` folder.
 
 ## [8.2.2] - 2026-12-21
 
