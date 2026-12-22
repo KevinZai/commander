@@ -229,3 +229,21 @@ test('a lane with its own activity log is read alone, not mixed with legacy', as
   await fs.writeFile(path.join(lane, 'tasks.jsonl'), '');
   assert.ok(!isNudge(await run({ input: INPUT, env, now: NOW })), 'an empty lane borrowed legacy telemetry');
 });
+
+// These files are telemetry but not activity logs, so on their own they used to
+// leave a non-default profile without its nudge.
+for (const only of ['savings.json', 'analytics/permission-gate.jsonl', 'mission-control/metrics.jsonl']) {
+  test(`nudges a non-default profile when the legacy dir holds only ${only}`, async () => {
+    const HOME = await emptyHome();
+    const file = path.join(HOME, '.claude', 'commander', only);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, '{"date":"2026-07-28"}\n');
+    const env = { HOME, CLAUDE_CONFIG_DIR: path.join(HOME, '.claude-work') };
+    for (const session_id of ['sess-1', 'sess-2']) {
+      assert.ok(isNudge(await run({ input: { ...INPUT, session_id }, env, now: NOW })), session_id);
+    }
+    await fs.writeFile(path.join(HOME, '.claude-work', 'commander', 'tasks.jsonl'), '');
+    const own = await run({ input: { ...INPUT, session_id: 'sess-3' }, env, now: NOW });
+    assert.ok(!isNudge(own), 'a lane with its own activity log borrowed legacy telemetry');
+  });
+}
