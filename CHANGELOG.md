@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Docs: Commander pairs with Anthropic's `claude-code-setup` (CC-2208).** The README, `/ccc-start` and `/ccc-onboard` say when to use each, and `docs/compat/claude-code-setup.md` compares them.
+
 ### Fixed
 - **Weekly vendor update works without the blocked setting.** The organization does not let GitHub Actions open pull requests, so each run failed. It now pushes one rolling branch and keeps one issue with the report and a link that opens the pull request.
 
