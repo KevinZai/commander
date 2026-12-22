@@ -55,7 +55,7 @@ test('every Codex hook uses the quoted command form and points at a file in the 
   }
 });
 
-test('Claude-only handler fields (onFailure, args, if, once, async) never reach the Codex mirror', () => {
+test('Claude-only handler fields (onFailure, args, if, once) never reach the Codex mirror', () => {
   const claude = JSON.parse(fs.readFileSync(CLAUDE_HOOKS, 'utf8'));
   assert.ok(
     Object.values(claude.hooks).flat().flatMap((g) => g.hooks).some((h) => h.onFailure === 'continue'),
@@ -64,11 +64,25 @@ test('Claude-only handler fields (onFailure, args, if, once, async) never reach 
   const config = JSON.parse(fs.readFileSync(CODEX_HOOKS, 'utf8'));
   for (const [event, groups] of Object.entries(config.hooks)) {
     for (const h of groups.flatMap((g) => g.hooks)) {
-      for (const field of ['onFailure', 'args', 'if', 'once', 'async']) {
+      for (const field of ['onFailure', 'args', 'if', 'once']) {
         assert.ok(!(field in h), `${event}: ${h.command} carries ${field}`);
       }
     }
   }
+});
+
+test('the Codex mirror runs the same handlers in the background as the Claude source (CC-2242)', () => {
+  // The Codex build may route a handler through hooks/lib/codex-output.mjs, so compare by hook script, not by command.
+  const background = (file) => {
+    const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Object.entries(config.hooks).flatMap(([event, groups]) => groups.flatMap((g) => g.hooks)
+      .filter((h) => h.async === true)
+      .map((h) => `${event}: ${h.command.match(/hooks\/[\w-]+\.m?js/g).pop()}`)).sort();
+  };
+  const codexEvents = Object.keys(JSON.parse(fs.readFileSync(CODEX_HOOKS, 'utf8')).hooks);
+  const expected = background(CLAUDE_HOOKS).filter((entry) => codexEvents.includes(entry.split(':')[0]));
+  assert.ok(expected.length > 0, 'the Claude source has background handlers on events Codex also fires');
+  assert.deepStrictEqual(background(CODEX_HOOKS), expected);
 });
 
 test('the Codex manifest declares hooks.json and the file exists', () => {
