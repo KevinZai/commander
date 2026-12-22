@@ -176,6 +176,14 @@ test('buildReviewArgs: refuses a review target combined with custom instructions
 // M3: Codex workspace-write always comes with a shell, so an agent that may write files but has Bash
 // removed cannot be mirrored faithfully. The build fails unless the gap is on the adapter's
 // acknowledged list, and the generated TOML says so.
+test('agents-toml: an agent lowered on Claude only keeps its Codex effort', async () => {
+  const { agentMarkdownToToml, CODEX_EFFORT } = await import('../adapters/codex/agents-toml.js');
+  const agent = (name) => `---\nname: ${name}\ndescription: d\nmodel: opus\neffort: medium\n---\nBody\n`;
+  assert.deepEqual(CODEX_EFFORT, { builder: 'high', reviewer: 'high' });
+  assert.equal(agentMarkdownToToml(agent('reviewer')).effort, 'high');
+  assert.equal(agentMarkdownToToml(agent('other')).effort, 'medium');
+});
+
 test('agents-toml: a writer without Bash fails the build unless its shell gap is acknowledged', async () => {
   const { agentMarkdownToToml, ACKNOWLEDGED_SHELL_GAPS } = await import('../adapters/codex/agents-toml.js');
   const md = (name) => `---\nname: ${name}\ndescription: d\ntools:\n  - Read\n  - Write\ndisallowedTools:\n  - Bash\n---\n\nbody\n`;

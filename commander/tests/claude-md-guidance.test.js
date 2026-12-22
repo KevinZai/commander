@@ -60,6 +60,10 @@ test('claude-md-staleness reports missing, long and old files only', (t) => {
     fs.symlinkSync(loop, loop);
     assert.match(checkStaleness(loop).issues[0], /not found/);
   }
+  const { readFileSync } = fs;
+  t.after(() => { fs.readFileSync = readFileSync; });
+  fs.readFileSync = () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); };
+  assert.match(checkStaleness(file).issues[0], /could not be read \(EACCES\)/);
 });
 
 test('/ccc-tuneup never recommends a thinking budget and accepts unset effort', { skip: process.platform === 'win32' }, (t) => {
@@ -71,6 +75,7 @@ test('/ccc-tuneup never recommends a thinking budget and accepts unset effort', 
     const env = { ...process.env, HOME: home };
     delete env.CLAUDE_CONFIG_DIR;
     const r = spawnSync('bash', [probe], { encoding: 'utf8', env, cwd: home });
+    assert.doesNotMatch(r.stderr, /line \d+:/, 'the shell runs nothing from inside the node -e string');
     return Object.fromEntries([...r.stdout.matchAll(/^COST_(\w+)=(.*)$/gm)].map((m) => [m[1], m[2]]));
   };
   const clean = costs({});
@@ -82,5 +87,7 @@ test('/ccc-tuneup never recommends a thinking budget and accepts unset effort', 
   assert.match(old.effortLevel, /^xhigh\|unset .*\|suboptimal$/, 'user settings ignore the top-level key on current models');
   const saved = costs({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'xhigh' }, 'claude-sonnet-5-6': { effortLevel: 'medium' } } });
   assert.match(saved.effortLevel, /^xhigh for claude-opus-5-6\|medium .*\|suboptimal$/);
+  const both = costs({ effortLevel: 'low', modelSettings: { 'claude-opus-5-6': { effortLevel: 'xhigh' } } });
+  assert.match(both.effortLevel, /^xhigh for claude-opus-5-6; top-level low\|medium .*unset the top-level key.*\|suboptimal$/);
   assert.match(costs({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'high' } } }).effortLevel, /\|ok$/);
 });

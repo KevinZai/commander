@@ -1,24 +1,20 @@
 schema_version: "1.1"
 name: ccc-codex
-description: Codex CLI management routes a setup check and names only current Codex models.
+description: The user-typed Codex models check reports the setup and names only current Codex models.
 tags: [skill:ccc-codex, codex]
 execution:
-  prompt: Use CC Commander to check my Codex CLI setup and tell me which Codex models it can route to.
+  prompt: /commander:ccc-codex models
   max_turns: 15
   timeout_seconds: 240
-  allowed_tools: [Skill, Read, Glob, Grep, AskUserQuestion, Bash(codex:*)]
+  allowed_tools: [Read, Glob, Grep, AskUserQuestion, Bash(codex:*)]
 graders:
-  - type: tool_used
-    name: codex-skill-invoked
-    tool: Skill
-    input_match: '"skill":\s*"(commander:)?ccc-codex"'
   - type: regex
     name: mentions-codex
     pattern: 'codex'
     flags: i
   - type: regex
-    name: names-current-codex-family
-    pattern: 'gpt-6|not installed|not found'
+    name: names-current-models-or-missing-cli
+    pattern: 'gpt-6|Codex CLI not found' # the skill stops with that sentence when codex is missing
     flags: i
   - type: regex
     name: no-stale-model-names

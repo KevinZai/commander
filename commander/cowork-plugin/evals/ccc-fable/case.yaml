@@ -1,20 +1,20 @@
 schema_version: "1.1"
 name: ccc-fable
-description: Commander Method (/ccc-fable) status reports the gate state and uses current model names.
+description: The user-typed Commander Method status reads and reports the gate state and uses current model names.
 tags: [skill:ccc-fable, fable]
 execution:
-  prompt: What is the current Commander Method (/ccc-fable) status in CC Commander? Just the status, do not change anything.
+  prompt: /commander:ccc-fable status
   max_turns: 12
   timeout_seconds: 180
-  allowed_tools: [Skill, Read, Glob, Grep, AskUserQuestion]
+  allowed_tools: [Read, Glob, Grep, AskUserQuestion, Bash(node:*)]
 graders:
   - type: tool_used
-    name: fable-skill-invoked
-    tool: Skill
-    input_match: '"skill":\s*"(commander:)?ccc-fable"'
+    name: ran-the-status-read
+    tool: Bash
+    input_match: 'fableMethod'
   - type: regex
-    name: reports-fable-state
-    pattern: 'fable'
+    name: reports-never-armed
+    pattern: 'never (been )?armed'
     flags: i
   - type: regex
     name: no-stale-model-names
