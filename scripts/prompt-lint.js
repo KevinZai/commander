@@ -74,23 +74,26 @@ var STALE = new RegExp([
   'GPT-5\\' + '.[0-9]',
   '\\bTerra\\b',
   // "Sol" is stale only as the GPT-5.6 flagship; GPT-6 Sol and later GPT-6.x Sol are current.
-  '(?<!6[ -]|6\\.\\d[ -])\\bSol\\b',
+  '(?<!\\b6[ -]|\\b6\\.\\d+[ -])\\bSol\\b',
 ].join('|'));
 var COUNTS = /\b\d{2,3}\+? (plugin )?(skills|agents|handlers|hooks|hook events|lifecycle hooks|vendors?)\b/i;
 var VERSION = /\bv?[5-8]\.\d+\.\d+\b/;
 var MENU = /\b(Reply|Type|Answer|Respond with) (A|B|1)\b|^\s*\(?[A-D]\)\s+\S|Reply [A-D]\/[A-D]/m;
 // Built from parts so the CI PII scan does not match this file itself.
 var PRIVATE = new RegExp('\\b(' + ['openclaw', 'hermes', 'k3v' + '80', 'paperclip'].join('|') + ')\\b|\\/Users\\/[a-z]+\\/', 'i');
-var ALLOW_PRIVATE = /ccc-(hermes|openclaw-coordination|openclaw-manage|openclaw|paperclip|claw)\b|openclaw-bridge|^commands\/ccc-init\.md$/;
+var ALLOW_PRIVATE = /ccc-(hermes|openclaw-coordination|openclaw-manage|openclaw|paperclip|claw)\b|openclaw-bridge/;
+// ccc-init names the services its opt-in probe looks for; personal paths are still rejected there.
+var NAMES_SERVICES = /^commands\/ccc-init\.md$/;
 // Section 0: boosters, rituals, scaffolds and mandatory delegation. CRITICAL is left out because it is a
 // severity label in review output; "MUST, SHOULD or COULD" is a priority scale, not emphasis.
 var SECTION0 = [
-  ['booster', /\b(IMPORTANT|ALWAYS|NEVER|MUST(?!, SHOULD))\b/],
-  ['verification ritual', /double-check|re-read (each|every) edit/i],
-  ['reasoning scaffold', /think step by step|<brainstorm>|<thinking>/i],
-  ['mandatory delegation', /\balways (spawn|delegate)\b|\bmust (spawn|delegate)\b/i],
+  ['booster', /(?<![A-Za-z0-9])(IMPORTANT|ALWAYS|NEVER|MUST(?!(, ?|\/)SHOULD))(?![A-Za-z0-9])/],
+  ['verification ritual', /double[- ]check|re-read (each|every) (edit|change|file you (edit|change)d?)/i],
+  ['reasoning scaffold', /think step[- ]by[- ]step|<brainstorm>|<thinking>/i],
+  ['mandatory delegation', /(?<!\b(not|don't|never) )\balways (spawn|delegate)\b|\bmust (spawn|delegate)\b/i],
 ];
-function prose(text) { return text.replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, ''); }
+// Fences may be indented (inside lists) or quoted.
+function prose(text) { return text.replace(/^[ \t>]*(`{3,}|~{3,})[\s\S]*?^[ \t>]*\1/gm, '').replace(/`[^`\n]*`/g, ''); }
 
 function frontmatter(text) {
   if (!text.startsWith('---')) return null;
@@ -138,8 +141,9 @@ function lint(file) {
   var menu = body.match(MENU);
   if (menu) err('typed-letter menu: "' + menu[0].trim() + '"');
   // Public command and skill names that happen to contain a runtime name are
-  // not private references (e.g. /ccc-openclaw-manage, skills/openclaw-bridge). ccc-init names the services its opt-in probe looks for.
+  // not private references (e.g. /ccc-openclaw-manage, skills/openclaw-bridge).
   var scrubbed = body.replace(/\/?ccc-(openclaw|hermes|paperclip|claw)[a-z-]*|openclaw-bridge/g, '');
+  if (NAMES_SERVICES.test(rel)) scrubbed = scrubbed.replace(/\b(openclaw|hermes|paperclip)\b/gi, '');
   var priv = scrubbed.match(PRIVATE);
   if (priv && !ALLOW_PRIVATE.test(rel)) err('private name or personal path: "' + priv[0] + '"');
   if (kind === 'skill') {
