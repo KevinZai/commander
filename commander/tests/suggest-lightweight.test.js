@@ -259,6 +259,23 @@ describe('suggest-lightweight hook', () => {
     assert.equal(r2.parsed.suppressOutput, true, 'second run in same window should suppress');
   });
 
+  it('idempotency: the window is elapsed time, not a clock minute', () => {
+    // A fresh home each time: a suggestion shown twice is dropped by the anti-nag rule.
+    const suppressedAfter = (ms) => {
+      const home = tmpHome(`t7b-${ms}`);
+      writeState(home, HIGH_CONFIDENCE_STATE);
+      runHook(home, { CCC_SUGGEST_MODE: 'always' });
+      const saved = JSON.parse(fs.readFileSync(lastSuggestionFile(home), 'utf8'));
+      writeLastSuggestion(home, { ...saved, timestamp: Date.now() - ms });
+      return runHook(home, { CCC_SUGGEST_MODE: 'always' }).parsed.suppressOutput;
+    };
+    assert.equal(suppressedAfter(45_000), true, 'silent 45s later, whatever the clock says');
+    assert.equal(suppressedAfter(61_000), false, 'renders again once 60s have passed');
+    const kept = JSON.parse(fs.readFileSync(lastSuggestionFile(tmpHome('t7b-45000')), 'utf8'));
+    assert.ok(Date.now() - kept.timestamp >= 45_000, 'a silent run does not restart the window');
+    assert.equal(suppressedAfter(-3_600_000), false, 'a timestamp in the future does not silence the hook');
+  });
+
   // 8. Missing project-state.json → graceful no-op
   it('missing project-state.json → graceful no-op, no crash', () => {
     const home = tmpHome('t8');

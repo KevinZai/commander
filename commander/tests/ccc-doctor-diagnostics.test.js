@@ -96,7 +96,7 @@ function buildGoodFixture() {
     'home/.claude/settings.json',
     JSON.stringify({
       env: { CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1' },
-      effortLevel: 'high',
+      modelSettings: { 'claude-opus-5-6': { effortLevel: 'high' } },
     })
   );
   writeFile(
@@ -179,11 +179,11 @@ test('checkClaudeTeamsFlag: warn when Agent Teams env flag is missing', function
   assert.ok(r.message.includes('CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS'));
 });
 
-test('checkEffortDefault: reports configured effortLevel', function () {
+test('checkEffortDefault: reports the effort saved per model', function () {
   var root = buildGoodFixture();
   var r = diag.checkEffortDefault(root, diagnosticsOptions(root));
   assert.strictEqual(r.status, 'ok', r.message);
-  assert.ok(r.message.includes('effortLevel=high'));
+  assert.ok(r.message.includes('claude-opus-5-6=high'));
 });
 
 test('checkEffortDefault: notes inherited default when absent', function () {
@@ -191,7 +191,30 @@ test('checkEffortDefault: notes inherited default when absent', function () {
   writeFile(root, 'home/.claude/settings.json', JSON.stringify({ env: { CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1' } }));
   var r = diag.checkEffortDefault(root, diagnosticsOptions(root));
   assert.strictEqual(r.status, 'ok');
-  assert.ok(r.message.includes('inherits harness default'));
+  assert.ok(r.message.includes('No saved effort'));
+});
+
+test('checkEffortDefault: warns on a leftover top-level key and on an invalid saved level', function () {
+  var root = buildGoodFixture();
+  var check = function (settings) {
+    writeFile(root, 'home/.claude/settings.json', JSON.stringify(settings));
+    return diag.checkEffortDefault(root, diagnosticsOptions(root));
+  };
+  var left = check({ effortLevel: 'high' });
+  assert.strictEqual(left.status, 'warn');
+  assert.match(left.message, /top-level effortLevel=high is a leftover/);
+  assert.match(left.remediation, /Remove the top-level effortLevel/);
+  var bad = check({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'hihg' }, 'claude-sonnet-5-6': { effortLevel: 'low' } } });
+  assert.strictEqual(bad.status, 'warn');
+  assert.match(bad.message, /claude-opus-5-6=hihg/);
+  assert.doesNotMatch(bad.message, /sonnet/);
+  var both = check({ effortLevel: 'low', modelSettings: { 'claude-opus-5-6': { effortLevel: 'hihg' } } });
+  assert.match(both.message, /hihg.*top-level effortLevel=low/);
+  assert.strictEqual(check({ modelSettings: { 'claude-opus-5-6': { effortLevel: 'max' } } }).status, 'warn', 'max is never saved');
+  assert.strictEqual(check({ effortLevel: '' }).status, 'warn', 'same as /ccc-tuneup');
+  for (const modelSettings of [{ 'claude-opus-5-6': null }, null, [{ effortLevel: 'low' }]]) {
+    assert.match(check({ modelSettings }).message, /No saved effort/);
+  }
 });
 
 // --- 1. license-cleanup -----------------------------------------------------
@@ -688,20 +711,20 @@ test('settings checks read the running lane (CLAUDE_CONFIG_DIR), not ~/.claude',
   var root = mkTmp();
   var home = path.join(root, 'home');
   var lane = path.join(root, 'fake lane', '.claude-ai3');
-  writeFile(home, '.claude/settings.json', JSON.stringify({ effortLevel: 'xhigh', env: { CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1' } }));
-  writeFile(lane, 'settings.json', JSON.stringify({ effortLevel: 'low' }));
+  writeFile(home, '.claude/settings.json', JSON.stringify({ modelSettings: { m1: { effortLevel: 'xhigh' } }, env: { CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1' } }));
+  writeFile(lane, 'settings.json', JSON.stringify({ modelSettings: { m2: { effortLevel: 'low' } } }));
   var opts = { homeDir: home, env: { CLAUDE_CONFIG_DIR: lane } };
   var effort = diag.checkEffortDefault(root, opts);
   assert.strictEqual(effort.status, 'ok');
-  assert.ok(effort.message.indexOf('effortLevel=low') === 0, effort.message);
+  assert.match(effort.message, /: m2=low$/);
   assert.ok(effort.message.indexOf(path.join(lane, 'settings.json')) !== -1, effort.message);
   var teams = diag.checkClaudeTeamsFlag(root, opts);
   assert.strictEqual(teams.status, 'warn', 'lane has no teams flag even though ~/.claude does');
   assert.ok(teams.message.indexOf(path.join(lane, 'settings.json')) !== -1, teams.message);
   // CCC_CONFIG_DIR wins; no lane env falls back to ~/.claude
-  assert.match(diag.checkEffortDefault(root, { homeDir: home, env: { CLAUDE_CONFIG_DIR: path.join(root, 'x'), CCC_CONFIG_DIR: lane } }).message, /effortLevel=low/);
+  assert.match(diag.checkEffortDefault(root, { homeDir: home, env: { CLAUDE_CONFIG_DIR: path.join(root, 'x'), CCC_CONFIG_DIR: lane } }).message, /m2=low/);
   var dflt = diag.checkEffortDefault(root, { homeDir: home, env: {} });
-  assert.strictEqual(dflt.message, 'effortLevel=xhigh in ~/.claude/settings.json');
+  assert.strictEqual(dflt.message, 'Saved effort in ~/.claude/settings.json: m1=xhigh');
 });
 
 // --- secret guard patterns (Fable audit P2: the guard fails open) -----------

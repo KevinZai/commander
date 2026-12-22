@@ -24,7 +24,7 @@
     "@supabase/supabase-js": "^2.120.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
-    "hono": "^4.13.24",
+    "hono": "^4.13.28",
     "jose": "^6.3.1",
     "jsonwebtoken": "^9.0.3",
     "pino": "^10.4.0",

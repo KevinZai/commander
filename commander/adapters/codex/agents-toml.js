@@ -13,6 +13,12 @@
 import * as models from './models.js';
 
 const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+
+/**
+ * Agents whose Claude effort was lowered after a test on Claude only. The GPT
+ * models were not in that test, so these keep the level they had on Codex.
+ */
+export const CODEX_EFFORT = { builder: 'high', reviewer: 'high' };
 const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 
 /**
@@ -175,7 +181,7 @@ export function agentMarkdownToToml(mdSource, options = {}) {
   if (!instructions) throw new Error(`Agent ${name} has an empty body`);
 
   const model = resolveAgentModel(fields.model);
-  const effort = resolveAgentEffort(fields.effort);
+  const effort = resolveAgentEffort(Object.hasOwn(CODEX_EFFORT, name) ? CODEX_EFFORT[name] : fields.effort);
   const sandboxMode = resolveSandboxMode(fields);
   const shellGap = sandboxMode === 'workspace-write' && lacksShell(fields);
   if (shellGap && !Object.hasOwn(ACKNOWLEDGED_SHELL_GAPS, name)) {

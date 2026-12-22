@@ -2,7 +2,7 @@
 name: builder
 description: "Implements a scoped feature or fix test-first with the smallest passing change, verified by the project's checks. Use when the design is settled and code needs writing."
 model: opus
-effort: high
+effort: medium
 persona: personas/builder
 color: green
 tools:

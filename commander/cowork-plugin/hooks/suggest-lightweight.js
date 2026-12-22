@@ -24,8 +24,8 @@
  *
  * Legacy: CCC_SUGGEST_DISABLE=1 → same as mode=off
  *
- * Idempotency: hash of (project-state.json mtime + last 60s) stored in
- *   ~/.claude/commander/last-suggestion.json
+ * Idempotency: the hash of project-state.json's mtime and the time it was stored, in
+ *   last-suggestion.json. The same hash less than 60s later stays silent.
  *
  * Hard timeout: 2000ms — process.exit(0) if exceeded.
  */
@@ -107,10 +107,10 @@ function stateMtime(stateFile) {
   }
 }
 
-function makeHash(mtime, turnCount) {
+function makeHash(mtime) {
   return crypto
     .createHash('sha256')
-    .update(`${mtime}:${turnCount}`)
+    .update(String(mtime))
     .digest('hex')
     .slice(0, 16);
 }
@@ -339,10 +339,11 @@ function main(payload = {}) {
 
   // Idempotency check (smart + always modes)
   const mtime = stateMtime(stateFile);
-  const hash = makeHash(mtime, Math.floor(Date.now() / IDEMPOTENCY_WINDOW_MS));
+  const hash = makeHash(mtime);
+  const sinceLast = Date.now() - Number(lastSuggestion?.timestamp);
 
-  if (lastSuggestion && lastSuggestion.hash === hash) {
-    // Same hash within the 60s window — skip
+  if (lastSuggestion?.hash === hash && sinceLast >= 0 && sinceLast < IDEMPOTENCY_WINDOW_MS) {
+    // Same state, evaluated less than 60s ago: skip. The stored timestamp stays, so the window ends.
     writeJson(lastSuggestionFile, {
       ...lastSuggestion,
       turnCount: newTurnCount,
