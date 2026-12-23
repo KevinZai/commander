@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **The database migration no longer lets users change their own tier (CC-2204).** `20260417000000_beta_v4.sql` created `users_update_own`, which let a signed-in user write their own `tier` and `license_key`. It is removed, and a test fails if SQL under `supabase/` or the cloud server's `src/db/` adds an UPDATE or ALL policy on `users`. Databases that already ran the old file are not changed by this.
+- **The database migration no longer lets users change their own tier (CC-2204).** `20260417000000_beta_v4.sql` created `users_update_own`, which let a signed-in user write their own `tier` and `license_key`. It is removed, and a test scans the SQL under `supabase/` and the cloud server's `src/db/` for policies that would let users write `users`. The test does not cover views or functions. Databases that already ran the old file are not changed by this.
 - **The interactive menu shows the right vendor count.** It counted `vendor/LICENSE` as a vendor and showed 17 instead of 16. It now uses the same count as `ccc --status` (`countVendors` in `commander/vendor-scanner.js`).
 - **The licence gate looks inside vendor subfolders.** `audit-licenses.js --check` read one licence file at the top of each vendor and did not fail on it, so `rtk`'s Business Source folders passed. It now reads every licence file in each checked-out vendor and fails on Business Source, EPL, GPL, AGPL, LGPL or MPL terms. It names vendors that are not checked out, because it cannot scan those.
 
