@@ -149,6 +149,91 @@
       ]
     }
   },
+  "redirects": [
+    {
+      "source": "/installation",
+      "destination": "/plugin/install"
+    },
+    {
+      "source": "/concepts/intelligence-layer",
+      "destination": "/features/intelligence-layer"
+    },
+    {
+      "source": "/concepts/skills",
+      "destination": "/plugin/skills"
+    },
+    {
+      "source": "/concepts/domains",
+      "destination": "/domains/overview"
+    },
+    {
+      "source": "/concepts/hooks",
+      "destination": "/plugin/hooks"
+    },
+    {
+      "source": "/guides/slash-commands",
+      "destination": "/plugin/skills"
+    },
+    {
+      "source": "/guides/xray-makeover",
+      "destination": "/domains/makeover"
+    },
+    {
+      "source": "/integrations/claude-desktop",
+      "destination": "/plugin/install"
+    },
+    {
+      "source": "/reference/skills-index",
+      "destination": "/plugin/skills"
+    },
+    {
+      "source": "/reference/hooks-reference",
+      "destination": "/plugin/hooks"
+    },
+    {
+      "source": "/reference/themes",
+      "destination": "/features/rainbow-branding"
+    },
+    {
+      "source": "/reference/troubleshooting",
+      "destination": "/troubleshooting"
+    },
+    {
+      "source": "/guides/interactive-menu",
+      "destination": "/quickstart",
+      "permanent": false
+    },
+    {
+      "source": "/guides/split-mode",
+      "destination": "/methodology/cheatsheet",
+      "permanent": false
+    },
+    {
+      "source": "/guides/night-mode",
+      "destination": "/methodology/cheatsheet",
+      "permanent": false
+    },
+    {
+      "source": "/guides/daemon-mode",
+      "destination": "/quickstart",
+      "permanent": false
+    },
+    {
+      "source": "/integrations/vendor-packages",
+      "destination": "/why-ccc",
+      "permanent": false
+    },
+    {
+      "source": "/integrations/openclaw",
+      "destination": "/features/compatibility",
+      "permanent": false
+    },
+    {
+      "source": "/reference/cli",
+      "destination": "/methodology/cheatsheet",
+      "permanent": false
+    }
+  ],
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"

@@ -58,3 +58,26 @@ test('.claude/launch.json entries do not need a POSIX shell (Windows)', function
     assert.ok(!/&&|\bcd\s/.test(args), c.name + ' must not chain shell commands in runtimeArgs: ' + args);
   }
 });
+
+const DOCS = path.join(ROOT, 'mintlify-docs');
+
+test('no docs page uses \\" inside a JSX attribute (MDX cannot parse it)', function () {
+  const pages = fs.readdirSync(DOCS, { recursive: true }).filter(function (f) { return String(f).endsWith('.mdx'); });
+  assert.ok(pages.length > 0, 'expected docs pages');
+  for (const f of pages) {
+    const s = fs.readFileSync(path.join(DOCS, String(f)), 'utf8').replace(/^```[\s\S]*?^```/gm, '');
+    assert.doesNotMatch(s, /<[A-Z]\w*[^>\n]*="[^"\n]*\\"/, f + ' has \\" inside a JSX attribute; use single quotes around the value');
+  }
+});
+
+test('docs redirects start at retired addresses and end at real pages', function () {
+  const cfg = JSON.parse(fs.readFileSync(path.join(DOCS, 'docs.json'), 'utf8'));
+  const page = function (url) { return path.join(DOCS, url.split('#')[0] + '.mdx'); };
+  const sources = (cfg.redirects || []).map(function (r) { return r.source; });
+  assert.ok(sources.length > 0, 'expected redirects');
+  assert.strictEqual(new Set(sources).size, sources.length, 'each source appears once');
+  for (const r of cfg.redirects) {
+    assert.ok(!fs.existsSync(page(r.source)), r.source + ' is a live page, so its redirect would hide it');
+    assert.ok(fs.existsSync(page(r.destination)), r.source + ' redirects to a missing page: ' + r.destination);
+  }
+});
