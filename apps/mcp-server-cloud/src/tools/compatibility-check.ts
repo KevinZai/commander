@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { getRepoRoot, resolveSkillSource } from "./skill-source.js";
+import { contentRoot } from "../lib/content-root.js";
+import { resolveSkillSource } from "./skill-source.js";
 import type { TargetEnv } from "./install-skill.js";
 import { TARGET_ENVS } from "./install-skill.js";
 
@@ -233,7 +234,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 async function loadCodexHookMap(): Promise<CodexHookMap | null> {
-  const mapPath = path.join(getRepoRoot(), "commander/adapters/codex/hook-event-map.json");
+  const mapPath = path.join(contentRoot(), "commander/adapters/codex/hook-event-map.json");
   try {
     const raw = await readFile(mapPath, "utf8");
     const parsed = asRecord(JSON.parse(raw));

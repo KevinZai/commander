@@ -89,13 +89,13 @@ git tag rollback/<name> <current-prod-sha> && git push origin refs/tags/rollback
 
 ### The catalog ships inside the image
 
-The Fly build context is `apps/mcp-server-cloud/`, so the repo's `skills/` are not visible to the Dockerfile. `node scripts/bundle-catalog.mjs` copies `commander/core/registry.yaml` and every file it references into `data/` (git-ignored), with a `catalog-manifest.json` of SHA-256 hashes. Both deploy workflows and `scripts/deploy.sh` run it before `flyctl deploy`. For a manual deploy, run it yourself first:
+The Fly build context is `apps/mcp-server-cloud/`, so the repo's `skills/` are not visible to the Dockerfile. `node scripts/bundle-catalog.mjs` copies `commander/core/registry.yaml`, every file it references, the licence and notice files that cover them, and the Codex hook map into `data/` (git-ignored), with a `catalog-manifest.json` of SHA-256 hashes. Both deploy workflows and `scripts/deploy.sh` run it before `flyctl deploy`. For a manual deploy, run it yourself first:
 
 ```bash
 node scripts/bundle-catalog.mjs && fly deploy --app commander-mcp
 ```
 
-The image build fails when `data/` is missing, incomplete or changed since bundling, and its last step (`scripts/check-image-catalog.mjs`) fails unless the built server returns a known skill with `fetch` disabled. To run the same acceptance check on a local build with networking off:
+The image build fails when `data/` is missing, incomplete or changed since bundling, and its last step (`scripts/check-image-catalog.mjs`) fails unless the built server gets, invokes, installs and checks a known skill with `fetch` disabled. To run the same acceptance check on a local build with networking off:
 
 ```bash
 bash scripts/verify-image.sh   # bundle, docker build, docker run --network none

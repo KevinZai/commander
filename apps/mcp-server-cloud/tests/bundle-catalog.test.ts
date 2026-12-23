@@ -14,12 +14,13 @@
 
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const { bundleCatalog, verifyCatalog, registryEntries, DEFAULT_REPO_ROOT, REGISTRY_REL, MANIFEST_NAME } =
+const { bundleCatalog, verifyCatalog, registryEntries, DEFAULT_REPO_ROOT, REGISTRY_REL, MANIFEST_NAME, HOOK_MAP_REL } =
   await import("../scripts/bundle-catalog.mjs");
 const { readRegistryFile } = await import("../src/lib/registry-path.js");
 
@@ -27,7 +28,7 @@ const sha256 = (buf: Buffer | string) => createHash("sha256").update(buf).digest
 
 let sandbox: string;
 let bundled: string;
-let manifest: { files: Record<string, string>; probe: { id: string; path: string }; skipped: string[] };
+let manifest: { files: Record<string, string>; extras: Record<string, string>; probe: { id: string; path: string }; skipped: string[] };
 
 before(async () => {
   sandbox = await realpath(await mkdtemp(path.join(tmpdir(), "ccc-bundle-catalog-")));
@@ -39,11 +40,15 @@ after(async () => {
   await rm(sandbox, { recursive: true, force: true });
 });
 
-// A throwaway repo: a registry plus whatever files the test puts beside it.
+// Every repo must have these; the bundler refuses one without them.
+const REQUIRED = { LICENSE: "MIT\n", "NOTICE.md": "# Notices\n", "vendor/LICENSE": "table\n", [HOOK_MAP_REL]: "{}\n" };
+const REQUIRED_PATHS = Object.keys(REQUIRED);
+
+// A throwaway repo: a registry and the required files plus whatever the test puts beside them.
 async function fixtureRepo(name: string, registryPaths: string[], files: Record<string, string>) {
   const repo = path.join(sandbox, name);
   await writeRegistry(repo, registryPaths);
-  for (const [rel, content] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries({ ...REQUIRED, ...files })) {
     await mkdir(path.dirname(path.join(repo, rel)), { recursive: true });
     await writeFile(path.join(repo, rel), content);
   }
@@ -88,7 +93,7 @@ describe("AC-4 catalog bundle from the real registry", () => {
   });
 
   it("holds no file the manifest does not list", async () => {
-    const expected = [...Object.keys(manifest.files), "registry.yaml", MANIFEST_NAME].sort();
+    const expected = [...Object.keys(manifest.files), ...Object.keys(manifest.extras), "registry.yaml", MANIFEST_NAME].sort();
     assert.deepEqual(await listFiles(bundled), expected);
   });
 
@@ -97,6 +102,53 @@ describe("AC-4 catalog bundle from the real registry", () => {
     assert.match(manifest.probe.path, /\/SKILL\.md$/);
     const served = await readRegistryFile(bundled, manifest.probe.path);
     assert.equal(sha256(served ?? ""), sha256(await readFile(path.join(DEFAULT_REPO_ROOT, manifest.probe.path))));
+  });
+});
+
+describe("CC-2206 licence and notice files", () => {
+  it("bundles the repo notices and every licence file beside or above a bundled file", async () => {
+    for (const rel of ["LICENSE", "NOTICE.md", "vendor/LICENSE", "skills/brand-guidelines/LICENSE.txt", "skills/science-pack/LICENSE.txt", "skills/specialist-pack/licenses/wshobson_agents-LICENSE.txt"]) {
+      const source = await readFile(path.join(DEFAULT_REPO_ROOT, rel));
+      assert.equal(manifest.extras[rel], sha256(source), rel);
+      assert.deepEqual(await readFile(path.join(bundled, rel)), source, rel);
+    }
+    // Every skill folder with a licence file in the repo keeps it in the bundle.
+    for (const rel of Object.keys(manifest.files)) {
+      const dir = path.posix.dirname(rel);
+      const names = await readdir(path.join(DEFAULT_REPO_ROOT, dir));
+      if (names.includes("LICENSE.txt")) assert.ok(manifest.extras[`${dir}/LICENSE.txt`], `${dir}/LICENSE.txt`);
+    }
+  });
+
+  it("refuses a repo without NOTICE.md, and a bundle whose licence file is gone", async () => {
+    const repo = await fixtureRepo("repo-no-notice", ["skills/ok/SKILL.md"], {
+      "skills/ok/SKILL.md": "# ok\n",
+      "skills/ok/LICENSE.txt": "Apache-2.0\n",
+    });
+    const out = path.join(sandbox, "out-no-notice");
+    await bundleCatalog({ repoRoot: repo, outDir: out });
+    await rm(path.join(out, "skills/ok/LICENSE.txt"));
+    await assert.rejects(verifyCatalog({ outDir: out }), /missing: skills\/ok\/LICENSE\.txt/);
+    await rm(path.join(repo, "NOTICE.md"));
+    await assert.rejects(bundleCatalog({ repoRoot: repo, outDir: out }), /NOTICE\.md is not a file in the repo/);
+  });
+});
+
+describe("CC-2206 the image layout, without Docker", () => {
+  // Same tree as the Dockerfile's runner stage: dist/, data/, scripts/ and node_modules/, no repo around it.
+  it("passes the image check: get, invoke, install and compatibility check, offline", async () => {
+    const app = path.join(sandbox, "image", "app");
+    const appRoot = path.join(DEFAULT_REPO_ROOT, "apps", "mcp-server-cloud");
+    await mkdir(app, { recursive: true });
+    await cp(path.join(appRoot, "scripts"), path.join(app, "scripts"), { recursive: true });
+    await cp(path.join(appRoot, "package.json"), path.join(app, "package.json"));
+    await cp(bundled, path.join(app, "data"), { recursive: true });
+    await symlink(path.join(appRoot, "node_modules"), path.join(app, "node_modules"));
+    const tsc = path.join(appRoot, "node_modules", "typescript", "bin", "tsc");
+    execFileSync(process.execPath, [tsc, "-p", appRoot, "--outDir", path.join(app, "dist")], { stdio: "pipe" });
+
+    const out = execFileSync(process.execPath, ["scripts/check-image-catalog.mjs"], { cwd: app, encoding: "utf8" });
+    assert.match(out, /get, invoke, install and compatibility check of \S+ work/);
   });
 });
 
@@ -180,6 +232,7 @@ describe("AC-4 bundling refuses a bad registry", () => {
       ...ok,
       "vendor/thing/README.md": "vendor\n",
     });
+    await rm(path.join(repo, "LICENSE"));
     await assert.rejects(
       bundleCatalog({ repoRoot: repo, outDir: path.join(sandbox, "out-no-license") }),
       /entry-1: LICENSE is missing from the repo/
@@ -239,12 +292,12 @@ describe("AC-4 rebundling replaces the data dir", () => {
     const repo = await fixtureRepo("repo-retire", Object.keys(files), files);
     const out = path.join(sandbox, "out-retire");
     await bundleCatalog({ repoRoot: repo, outDir: out });
-    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", ...Object.keys(files)].sort());
+    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", ...REQUIRED_PATHS, ...Object.keys(files)].sort());
 
     await writeRegistry(repo, ["skills/keep/SKILL.md"]);
     const m = await bundleCatalog({ repoRoot: repo, outDir: out });
     assert.deepEqual(Object.keys(m.files), ["skills/keep/SKILL.md"]);
-    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", "skills/keep/SKILL.md"].sort());
+    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", ...REQUIRED_PATHS, "skills/keep/SKILL.md"].sort());
     await verifyCatalog({ outDir: out });
     assert.deepEqual(await readdir(sandbox).then((names) => names.filter((n) => n.startsWith("out-retire"))), [
       "out-retire",
@@ -259,7 +312,7 @@ describe("AC-4 rebundling replaces the data dir", () => {
     const m = await bundleCatalog({ repoRoot: repo, outDir: out });
     assert.deepEqual(Object.keys(m.files), ["./skills/example/SKILL.md"]);
     await verifyCatalog({ outDir: out });
-    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", "skills/example/SKILL.md"].sort());
+    assert.deepEqual(await listFiles(out), [MANIFEST_NAME, "registry.yaml", ...REQUIRED_PATHS, "skills/example/SKILL.md"].sort());
   });
 
   it("leaves the previous data dir untouched when bundling is refused", async () => {
