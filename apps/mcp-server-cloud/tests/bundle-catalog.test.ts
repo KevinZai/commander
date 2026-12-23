@@ -41,7 +41,7 @@ after(async () => {
 });
 
 // Every repo must have these; the bundler refuses one without them.
-const REQUIRED = { LICENSE: "MIT\n", "NOTICE.md": "# Notices\n", [HOOK_MAP_REL]: "{}\n" };
+const REQUIRED = { LICENSE: "MIT\n", "NOTICE.md": "# Notices\n", "vendor/LICENSE": "table\n", [HOOK_MAP_REL]: "{}\n" };
 const REQUIRED_PATHS = Object.keys(REQUIRED);
 
 // A throwaway repo: a registry and the required files plus whatever the test puts beside them.
@@ -107,7 +107,7 @@ describe("AC-4 catalog bundle from the real registry", () => {
 
 describe("CC-2206 licence and notice files", () => {
   it("bundles the repo notices and every licence file beside or above a bundled file", async () => {
-    for (const rel of ["LICENSE", "NOTICE.md", "skills/brand-guidelines/LICENSE.txt", "skills/science-pack/LICENSE.txt"]) {
+    for (const rel of ["LICENSE", "NOTICE.md", "vendor/LICENSE", "skills/brand-guidelines/LICENSE.txt", "skills/science-pack/LICENSE.txt", "skills/specialist-pack/licenses/wshobson_agents-LICENSE.txt"]) {
       const source = await readFile(path.join(DEFAULT_REPO_ROOT, rel));
       assert.equal(manifest.extras[rel], sha256(source), rel);
       assert.deepEqual(await readFile(path.join(bundled, rel)), source, rel);

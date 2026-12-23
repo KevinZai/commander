@@ -28,9 +28,11 @@ export const DEFAULT_DATA_DIR = path.join(APP_ROOT, "data");
 export const REGISTRY_REL = "commander/core/registry.yaml";
 export const MANIFEST_NAME = "catalog-manifest.json";
 export const HOOK_MAP_REL = "commander/adapters/codex/hook-event-map.json";
-// Notices the repo root must have, so an image is never built without them.
-export const ROOT_NOTICES = ["LICENSE", "NOTICE.md"];
+// Notices the repo must have, so an image is never built without them. NOTICE.md refers to vendor/LICENSE.
+export const ROOT_NOTICES = ["LICENSE", "NOTICE.md", "vendor/LICENSE"];
 const NOTICE_FILE = /^(licen[cs]e|notice|copying)(\.(txt|md))?$/i;
+// A pack can keep the licences of its upstreams in one folder, such as skills/specialist-pack/licenses/.
+const NOTICE_DIR = /^licen[cs]es$/i;
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
@@ -85,7 +87,8 @@ const namesAFile = (relPath) => path.posix.extname(relPath) !== "";
 
 /**
  * Licence and notice files that cover the bundled files: those in each file's
- * own folder and in every folder above it, up to the repo root.
+ * own folder and in every folder above it, up to the repo root, and everything
+ * in a licenses/ folder there.
  */
 async function noticePaths(repoRoot, bundledPaths) {
   const dirs = new Set(["."]);
@@ -95,7 +98,9 @@ async function noticePaths(repoRoot, bundledPaths) {
   const found = [];
   for (const dir of [...dirs].sort()) {
     for (const name of (await readdir(path.join(repoRoot, dir))).sort()) {
-      if (NOTICE_FILE.test(name)) found.push(path.posix.join(dir, name));
+      const rel = path.posix.join(dir, name);
+      if (NOTICE_FILE.test(name)) found.push(rel);
+      else if (NOTICE_DIR.test(name)) found.push(...(await walk(path.join(repoRoot, rel))).files.map((f) => path.posix.join(rel, f)));
     }
   }
   return found;

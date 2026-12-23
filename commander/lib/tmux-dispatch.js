@@ -122,13 +122,14 @@ function tmuxArg(value) {
   return v.charAt(v.length - 1) === ';' ? v.slice(0, -1) + '\\;' : v;
 }
 
-// tmux refuses the split, before it starts anything, when the target pane is gone.
+// tmux refuses the split, before it starts anything, when the target pane is gone. The same words can also come
+// from a user's after-split-window hook once the pane is running; tmux has then already printed the new pane id.
 var PANE_GONE = /can't find pane/i;
 var SPLIT_ATTEMPTS = 3;
 
 // Open the pane beside the last one and return what tmux printed (the new pane id).
-// The last pane can close between the count and the split; then nothing was started, so count again and retry
-// (CC-2268). Any other failure is thrown: it does not prove that no pane was started. Only
+// The last pane can close between the count and the split; then nothing was started, so count again and try
+// again (CC-2268). A failed call that printed a pane id did start the command, so that id is the result. Any other failure is thrown: it does not prove that no pane was started. Only
 // stderr is read, because the error message also holds the task text.
 function splitPane(exec, sessionName, cwd, command) {
   for (var attempt = 1; ; attempt++) {
@@ -145,6 +146,8 @@ function splitPane(exec, sessionName, cwd, command) {
     try {
       return String(exec('tmux', splitArgs.concat(command.map(tmuxArg)))).trim();
     } catch (err) {
+      var printed = String((err && err.stdout) || '').trim();
+      if (printed) return printed;
       if (attempt >= SPLIT_ATTEMPTS || !PANE_GONE.test(String((err && err.stderr) || ''))) throw err;
     }
   }
