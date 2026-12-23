@@ -19,6 +19,16 @@ describe("commander_install_skill", () => {
     assert.match(result.command!, /commander\/cowork-plugin\/skills\/build|skills\/build/);
   });
 
+  it("gives no command for a catalog entry that is not a skill folder", () => {
+    // An agent file and a vendor package.
+    for (const skill_name of ["architect", "gstack"]) {
+      const result = installSkill({ skill_name, target_env: "claude-cli" });
+      assert.equal(result.status, "error", skill_name);
+      assert.equal(result.command, undefined, skill_name);
+      assert.match(result.message, /not an installable skill folder/, skill_name);
+    }
+  });
+
   it("returns an error for an unknown skill", () => {
     const result = installSkill({
       skill_name: "not-a-real-skill",

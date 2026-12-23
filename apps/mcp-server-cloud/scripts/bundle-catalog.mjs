@@ -4,7 +4,9 @@
  *
  * The Docker build context is apps/mcp-server-cloud/, so the registry and the
  * files it references are copied here first, keeping their registry-relative
- * paths: data/registry.yaml, data/skills/<name>/SKILL.md, and so on.
+ * paths: data/registry.yaml, data/skills/<name>/SKILL.md, and so on. The
+ * licence and notice files that cover them are copied too, with the Codex hook
+ * map that commander_compatibility_check reads.
  *
  *   node scripts/bundle-catalog.mjs            in a checkout: write data/
  *   node scripts/bundle-catalog.mjs --verify   check data/ against its manifest
@@ -25,6 +27,10 @@ export const DEFAULT_REPO_ROOT = path.resolve(APP_ROOT, "../..");
 export const DEFAULT_DATA_DIR = path.join(APP_ROOT, "data");
 export const REGISTRY_REL = "commander/core/registry.yaml";
 export const MANIFEST_NAME = "catalog-manifest.json";
+export const HOOK_MAP_REL = "commander/adapters/codex/hook-event-map.json";
+// Notices the repo root must have, so an image is never built without them.
+export const ROOT_NOTICES = ["LICENSE", "NOTICE.md"];
+const NOTICE_FILE = /^(licen[cs]e|notice|copying)(\.(txt|md))?$/i;
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
@@ -76,6 +82,24 @@ export async function submodulePaths(repoRoot) {
 // checked out). Any other entry that is not a file is an error: a missing
 // extensionless file such as LICENSE must not pass as a directory.
 const namesAFile = (relPath) => path.posix.extname(relPath) !== "";
+
+/**
+ * Licence and notice files that cover the bundled files: those in each file's
+ * own folder and in every folder above it, up to the repo root.
+ */
+async function noticePaths(repoRoot, bundledPaths) {
+  const dirs = new Set(["."]);
+  for (const relPath of bundledPaths) {
+    for (let dir = path.posix.dirname(path.posix.normalize(relPath)); dir !== "."; dir = path.posix.dirname(dir)) dirs.add(dir);
+  }
+  const found = [];
+  for (const dir of [...dirs].sort()) {
+    for (const name of (await readdir(path.join(repoRoot, dir))).sort()) {
+      if (NOTICE_FILE.test(name)) found.push(path.posix.join(dir, name));
+    }
+  }
+  return found;
+}
 
 /** Every file under `dir`, as forward-slash paths relative to it; anything else is reported in `other`. */
 async function walk(dir) {
@@ -136,8 +160,17 @@ async function writeBundle({ repoRoot, outDir }) {
   const entries = registryEntries(registryRaw.toString("utf8"));
   const submodules = await submodulePaths(repoRoot);
   const files = {};
+  const extras = {};
   const skipped = [];
   const problems = [];
+
+  const copyInto = async (record, relPath, real) => {
+    const content = await readFile(real);
+    const dest = path.join(outDir, relPath);
+    await mkdir(path.dirname(dest), { recursive: true });
+    await writeFile(dest, content);
+    record[relPath] = sha256(content);
+  };
 
   for (const entry of entries) {
     if (!isSafeRegistryPath(entry.path)) {
@@ -158,15 +191,21 @@ async function writeBundle({ repoRoot, outDir }) {
       else problems.push(`${entry.id}: ${entry.path} is missing from the repo (not a file, directory or submodule)`);
       continue;
     }
-    const content = await readFile(real);
-    const dest = path.join(outDir, entry.path);
-    await mkdir(path.dirname(dest), { recursive: true });
-    await writeFile(dest, content);
-    files[entry.path] = sha256(content);
+    await copyInto(files, entry.path, real);
+  }
+
+  const bundled = new Set(Object.keys(files).map((p) => path.posix.normalize(p)));
+  const extraPaths = new Set([...ROOT_NOTICES, HOOK_MAP_REL, ...(await noticePaths(repoRoot, bundled))]);
+  for (const relPath of extraPaths) {
+    if (bundled.has(relPath)) continue;
+    const real = await realpath(path.join(repoRoot, relPath)).catch(() => null);
+    if (!real || !(await lstat(real)).isFile()) problems.push(`${relPath} is not a file in the repo`);
+    else if (!isInside(realRepo, real)) problems.push(`${relPath} resolves outside the repo`);
+    else await copyInto(extras, relPath, real);
   }
 
   if (problems.length > 0) {
-    throw new Error(`catalog bundle refused, ${problems.length} bad registry entries:\n  ${problems.join("\n  ")}`);
+    throw new Error(`catalog bundle refused, ${problems.length} problems:\n  ${problems.join("\n  ")}`);
   }
 
   await mkdir(outDir, { recursive: true });
@@ -180,6 +219,8 @@ async function writeBundle({ repoRoot, outDir }) {
     probe: { id: probe.id, path: probe.path },
     skipped,
     files,
+    // Licence and notice files and the hook map: bundled, but not registry entries.
+    extras,
   };
   await writeFile(path.join(outDir, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
@@ -188,7 +229,8 @@ async function writeBundle({ repoRoot, outDir }) {
 /**
  * Check a bundled data dir: the registry matches the manifest, every file the
  * manifest lists is present with the recorded hash, every registry entry is
- * either bundled or recorded as skipped, and the dir holds nothing else.
+ * either bundled or recorded as skipped, the repo's licence and notice are
+ * there, and the dir holds nothing else.
  * Throws with the full list of problems.
  */
 export async function verifyCatalog({ outDir = DEFAULT_DATA_DIR } = {}) {
@@ -203,7 +245,11 @@ export async function verifyCatalog({ outDir = DEFAULT_DATA_DIR } = {}) {
   const problems = [];
   if (sha256(registryRaw) !== manifest.registry_sha256) problems.push("registry.yaml does not match the manifest");
 
-  for (const [relPath, expected] of Object.entries(manifest.files)) {
+  const listed = { ...manifest.files, ...manifest.extras };
+  for (const relPath of [...ROOT_NOTICES, HOOK_MAP_REL]) {
+    if (!(relPath in listed)) problems.push(`not bundled: ${relPath}`);
+  }
+  for (const [relPath, expected] of Object.entries(listed)) {
     if (!isSafeRegistryPath(relPath)) {
       problems.push(`unsafe path in manifest: ${JSON.stringify(relPath)}`);
       continue;
@@ -223,7 +269,7 @@ export async function verifyCatalog({ outDir = DEFAULT_DATA_DIR } = {}) {
   // `skills/x/SKILL.md`. Compare normalized forms of the paths that passed the
   // safety check above (unsafe ones are already reported).
   const known = new Set(["registry.yaml", MANIFEST_NAME]);
-  for (const relPath of Object.keys(manifest.files)) {
+  for (const relPath of Object.keys(listed)) {
     if (isSafeRegistryPath(relPath)) known.add(path.posix.normalize(relPath));
   }
   const { files: present, other } = await walk(outDir);
@@ -248,7 +294,8 @@ async function main() {
   }
   const manifest = await bundleCatalog();
   console.log(
-    `✓ Catalog bundled into ${DEFAULT_DATA_DIR}: registry.yaml + ${Object.keys(manifest.files).length} files` +
+    `✓ Catalog bundled into ${DEFAULT_DATA_DIR}: registry.yaml + ${Object.keys(manifest.files).length} files, ` +
+      `${Object.keys(manifest.extras).length} licence and support files` +
       (manifest.skipped.length > 0 ? ` (${manifest.skipped.length} directory entries skipped)` : "")
   );
 }

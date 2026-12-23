@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { REPO_ROOT, contentRegistryPath, contentRoot } from "../lib/content-root.js";
 import { SKILLS_CATALOG } from "../lib/skills-catalog.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../");
 const SAFE_SKILL_LOOKUP = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,160}$/;
 
 export type ResolvedSkillSource = {
@@ -24,7 +23,7 @@ type RegistrySkillRef = {
 let cachedRegistryRefs: RegistrySkillRef[] | null = null;
 
 export function getRepoRoot(): string {
-  return ROOT;
+  return REPO_ROOT;
 }
 
 export function isSafeSkillLookup(skillName: string): boolean {
@@ -43,11 +42,10 @@ function stripSkillMd(relPath: string): string {
 
 function loadRegistryRefs(): RegistrySkillRef[] {
   if (cachedRegistryRefs) return cachedRegistryRefs;
-  const registryPath = path.join(ROOT, "commander/core/registry.yaml");
   const refs: RegistrySkillRef[] = [];
 
   try {
-    const raw = readFileSync(registryPath, "utf8");
+    const raw = readFileSync(contentRegistryPath(), "utf8");
     const lines = raw.split("\n");
     let current: Partial<RegistrySkillRef> | null = null;
     for (const line of lines) {
@@ -61,8 +59,7 @@ function loadRegistryRefs(): RegistrySkillRef[] {
     }
     if (current?.id && current.path) refs.push(current as RegistrySkillRef);
   } catch {
-    // Hosted images may omit the full source tree. Static catalog and direct
-    // path candidates still allow command generation for known skills.
+    // No registry on disk: only the static catalog and direct path candidates are left.
   }
 
   cachedRegistryRefs = refs;
@@ -107,8 +104,9 @@ function skillRefMatches(skillName: string, skill: { id?: string; name: string; 
 }
 
 function safeResolve(relPath: string): string | null {
-  const resolved = path.resolve(ROOT, relPath);
-  if (!resolved.startsWith(ROOT + path.sep)) return null;
+  const root = contentRoot();
+  const resolved = path.resolve(root, relPath);
+  if (!resolved.startsWith(root + path.sep)) return null;
   return resolved;
 }
 
