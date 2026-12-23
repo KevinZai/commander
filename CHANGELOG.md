@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- **The interactive menu shows the right vendor count.** It counted `vendor/LICENSE` as a vendor and showed 17 instead of 16. It now uses the same count as `ccc --status` (`countVendors` in `commander/vendor-scanner.js`).
 - **The licence gate looks inside vendor subfolders.** `audit-licenses.js --check` read one licence file at the top of each vendor and did not fail on it, so `rtk`'s Business Source folders passed. It now reads every licence file in each checked-out vendor and fails on Business Source, EPL, GPL, AGPL, LGPL or MPL terms. It names vendors that are not checked out, because it cannot scan those.
 
 ## [8.3.0] - 2026-12-22
