@@ -99,6 +99,17 @@ export function installSkill(args: InstallSkillArgs): InstallSkillResult {
     };
   }
 
+  // Registry entries can also be agents, commands or vendor packages, and the
+  // static catalog can name a path that is gone. The command copies a skill
+  // folder, so it is only offered for a SKILL.md that is really there.
+  if (!source.exists || !source.path.endsWith("/SKILL.md")) {
+    return {
+      status: "error",
+      install_path: "",
+      message: `'${args.skill_name}' is in the Commander catalog but is not an installable skill folder.`,
+    };
+  }
+
   const skillDirName = source.name;
   const installPath = targetInstallPath(skillDirName, args.target_env);
   const command = buildInstallCommand(source.sourceDir, targetShellPath(skillDirName, args.target_env));

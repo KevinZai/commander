@@ -281,3 +281,97 @@ test('a real tmux passes tasks ending in ";" to the pane process unchanged', { s
     assert.deepStrictEqual(argv.slice(-2), ['--', task]);
   });
 });
+
+// CC-2268: the last pane can close between the pane count and the split. tmux then refuses the split without
+// starting anything, so the split is tried again on a fresh count.
+function closingPanes(counts, message) {
+  var fake = fakeTmux(['claude', 'claude']);
+  var asked = 0;
+  var failures = counts.length - 1;
+  return {
+    calls: fake.calls,
+    exec: function(cmd, args) {
+      var out = fake.exec(cmd, args);
+      if (args.indexOf('#{window_panes}') !== -1) return counts[Math.min(asked++, counts.length - 1)] + '\n';
+      if (args[0] === 'split-window' && failures-- > 0) {
+        throw Object.assign(new Error('Command failed: tmux split-window'), { stderr: message || "can't find pane: 2\n" });
+      }
+      return out;
+    }
+  };
+}
+
+function splits(fake) {
+  return fake.calls.filter(function(c) { return c[1] === 'split-window'; });
+}
+
+test('a pane that closes before the split does not lose the task', function() {
+  var fake = closingPanes([3, 2]);
+  var id = run(fake, 'write the release notes', null);
+  assert.ok(id, 'the task was started');
+  var tried = splits(fake);
+  assert.deepStrictEqual(tried.map(function(c) { return c[c.indexOf('-t') + 1]; }), ['ccc:.2', 'ccc:.1']);
+  assert.deepStrictEqual(tried[1].slice(-4), ['--session-id', id, '--', 'write the release notes']);
+});
+
+test('the split is retried only for a missing pane, and at most three times', function() {
+  var other = closingPanes([3, 2], 'no space for new pane\n');
+  assert.strictEqual(run(other, 't', null), null);
+  assert.strictEqual(splits(other).length, 1);
+  var always = closingPanes([5, 4, 3, 2, 1]);
+  assert.strictEqual(run(always, 't', null), null);
+  assert.strictEqual(splits(always).length, 3);
+});
+
+// Starts a private tmux server with a stand-in for Claude Code that stays open and does nothing.
+function realTmux(t) {
+  var cp = require('child_process');
+  var fs = require('fs');
+  var path = require('path');
+  var dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ccc-tmux-race-'));
+  function tmux(args) {
+    return cp.execFileSync('tmux', ['-S', path.join(dir, 's'), '-f', '/dev/null'].concat(args), { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  }
+  t.after(function() {
+    try { tmux(['kill-server']); } catch (_e) { /* already gone */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  var bin = path.join(dir, 'fake-claude');
+  fs.writeFileSync(bin, '#!/bin/sh\nexec sleep 60\n', { mode: 0o755 });
+  tmux(['new-session', '-d', '-s', 'ccc', '-x', '200', '-y', '50', 'sleep 60']);
+  return {
+    tmux: tmux,
+    bin: bin,
+    starts: function() {
+      return tmux(['list-panes', '-t', 'ccc', '-F', '#{pane_start_command}']).split('\n').filter(function(l) { return l.indexOf('--session-id') !== -1; }).length;
+    }
+  };
+}
+
+test('a real tmux: a hook that fails after the split does not start the task again', { skip: !hasTmux }, function(t) {
+  var real = realTmux(t);
+  real.tmux(['set-hook', '-g', 'after-split-window', 'select-pane -t :.99']);
+  var r = tmuxDispatch.launch('t', null, {
+    exec: function(_cmd, args) { return real.tmux(args); },
+    sleep: function() {}, claudeBin: real.bin, authCheck: false, maxPolls: 1, write: function() {}
+  });
+  assert.strictEqual(real.starts(), 1, 'exactly one pane runs the task');
+  assert.ok(r && /^%\d+$/.test(r.paneId), 'the started pane is reported');
+});
+
+test('a real tmux: a pane closed between the count and the split still starts the task once', { skip: !hasTmux }, function(t) {
+  var real = realTmux(t);
+  real.tmux(['split-window', '-h', '-t', 'ccc', 'sleep 60']);
+  var last = real.tmux(['split-window', '-h', '-t', 'ccc', '-P', '-F', '#{pane_id}', 'sleep 60']).trim();
+  var closed = false;
+  var id = tmuxDispatch.dispatch('t', null, {
+    exec: function(_cmd, args) {
+      var out = real.tmux(args);
+      if (!closed && args.indexOf('#{window_panes}') !== -1) { closed = true; real.tmux(['kill-pane', '-t', last]); }
+      return out;
+    },
+    sleep: function() {}, claudeBin: real.bin, authCheck: false, maxPolls: 1, write: function() {}
+  });
+  assert.ok(id, 'the task was started');
+  assert.strictEqual(real.starts(), 1, 'exactly one pane runs the task');
+});

@@ -5,26 +5,17 @@
 import { readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  BUNDLED_REGISTRY_PATH,
+  REPO_REGISTRY_PATH as REGISTRY_PATH,
+  REPO_ROOT as ROOT,
+  contentRoot as registryContentRoot,
+} from "./content-root.js";
 import { logger } from "./logger.js";
 import { isSafeRegistryPath, readRegistryFile } from "./registry-path.js";
 
-// Walk up from apps/mcp-server-cloud/src/lib/ → repo root
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../");
-const REGISTRY_PATH = path.join(ROOT, "commander/core/registry.yaml");
 const SKILLS_DIR = path.join(ROOT, "skills");
 const AGENTS_DIR = path.join(ROOT, "commander/cowork-plugin/agents");
-
-// Fallback for containerized deployment: bundled data/ dir
-const BUNDLED_DATA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../data");
-const BUNDLED_REGISTRY_PATH = path.join(BUNDLED_DATA_DIR, "registry.yaml");
-
-// The directory registry `path:` entries are relative to. In a checkout that is
-// the repo root. The container image has no repo and ROOT resolves to "/" there,
-// so the only directory it may serve registry files from is the bundled data dir.
-function registryContentRoot(): string {
-  return existsSync(REGISTRY_PATH) ? ROOT : BUNDLED_DATA_DIR;
-}
 
 export type SkillEntry = {
   id: string;

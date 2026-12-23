@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
+- **The hosted `commander_install_skill` and `commander_compatibility_check` find catalog skills (CC-2206).** In the container image both looked for the catalog outside the bundle and answered "not found". They now read the bundled copy. The image also carries the licence and notice files that cover the bundled skills, and its build fails unless get, invoke, install and the compatibility check work on a known skill. `commander_install_skill` no longer returns a command for a catalog entry that is not a skill folder, such as an agent.
+- **A split-mode task is no longer lost when a pane closes during launch (CC-2268).** If the last tmux pane closed between counting the panes and opening the new one, the launch failed without starting the task. It now counts again and retries, three attempts in all, only when tmux says the pane is gone and has not already opened the new one.
 - **The interactive menu shows the right vendor count.** It counted `vendor/LICENSE` as a vendor and showed 17 instead of 16. It now uses the same count as `ccc --status` (`countVendors` in `commander/vendor-scanner.js`).
 - **The licence gate looks inside vendor subfolders.** `audit-licenses.js --check` read one licence file at the top of each vendor and did not fail on it, so `rtk`'s Business Source folders passed. It now reads every licence file in each checked-out vendor and fails on Business Source, EPL, GPL, AGPL, LGPL or MPL terms. It names vendors that are not checked out, because it cannot scan those.
 
