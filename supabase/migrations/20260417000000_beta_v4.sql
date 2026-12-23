@@ -25,8 +25,8 @@ ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "users_select_own" ON users
   FOR SELECT USING (auth.uid()::text = user_id OR auth.role() = 'service_role');
 
-CREATE POLICY "users_update_own" ON users
-  FOR UPDATE USING (auth.uid()::text = user_id OR auth.role() = 'service_role');
+-- No UPDATE policy on purpose (CC-2204). An own-row UPDATE policy lets a signed-in user write every column of
+-- their row, including tier and license_key. The server uses the service role, which bypasses RLS.
 
 CREATE POLICY "users_insert_service" ON users
   FOR INSERT WITH CHECK (auth.role() = 'service_role');
