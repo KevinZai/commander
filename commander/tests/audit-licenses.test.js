@@ -269,6 +269,103 @@ test('--copies and --packlist reject a missing value and unknown flags', functio
   assert.strictEqual(spawnSync(process.execPath, [SCRIPT, '--nope'], { encoding: 'utf8' }).status, 2);
 });
 
+// ─── Restricted license files inside a vendor ────────────────────────────────
+
+const { LICENSE_FILE_RE, restrictedLicense } = require('../scripts/audit-licenses.js');
+
+const MIT_TEXT = 'MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, to any person\n';
+// Opening lines as published; the BSL one is what rtk shipped as engine/LICENSE.
+const BSL_TEXT = 'Business Source License 1.1\n\nLicense text copyright (c) 2020 MariaDB Corporation Ab, All Rights Reserved.\n"Business Source License" is a trademark of MariaDB Corporation Ab.\n';
+const EPL_TEXT = 'Eclipse Public License - v 2.0\n\n    THE ACCOMPANYING PROGRAM IS PROVIDED UNDER THE TERMS OF THIS ECLIPSE\n    PUBLIC LICENSE ("AGREEMENT").\n';
+const GPL_TEXT = '                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007\n';
+
+// Runs --check on a vendor/ fixture: files maps "<vendor>/<path>" to text, gitmodules is optional.
+function auditVendors(t, files, gitmodules) {
+  const { spawnSync } = require('node:child_process');
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'audit-vendors-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const [rel, text] of Object.entries(files)) {
+    const file = path.join(root, 'vendor', rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
+  if (gitmodules) fs.writeFileSync(path.join(root, '.gitmodules'), gitmodules);
+  const copies = path.join(root, 'copies.json');
+  fs.writeFileSync(copies, JSON.stringify({ copies: [] }));
+  const run = (flag) => spawnSync(process.execPath, [SCRIPT, '--copies', copies, '--vendor-dir', path.join(root, 'vendor'), flag], { encoding: 'utf8' });
+  return { check: run('--check'), json: run('--json') };
+}
+
+test('a Business Source license file in a vendor subfolder fails --check', function (t) {
+  const { check, json } = auditVendors(t, { 'tool/LICENSE': MIT_TEXT, 'tool/engine/LICENSE': BSL_TEXT });
+  assert.strictEqual(check.status, 1);
+  assert.ok(check.stdout.includes('HARD FAIL'));
+  assert.ok(check.stdout.includes('vendor/tool/engine/LICENSE (BUSL-1.1)'), 'the report names the file');
+  assert.ok(!check.stdout.includes('ALL CLEAR'));
+  assert.strictEqual(json.status, 1);
+  assert.deepStrictEqual(JSON.parse(json.stdout).vendorLicenseFiles.hits, [{ file: 'vendor/tool/engine/LICENSE', spdx: 'BUSL-1.1' }]);
+});
+
+test('EPL and GPL license files fail at any depth and under other license file names', function (t) {
+  const { check } = auditVendors(t, {
+    'tool/LICENSE': MIT_TEXT,
+    'tool/a/b/c/LICENSE.md': EPL_TEXT,
+    'tool/lib/COPYING': GPL_TEXT,
+    'tool/licenses/engine.txt': BSL_TEXT,
+    'other/LICENSE': BSL_TEXT,
+  });
+  assert.strictEqual(check.status, 1);
+  for (const hit of ['vendor/tool/a/b/c/LICENSE.md (EPL)', 'vendor/tool/lib/COPYING (GPL)', 'vendor/tool/licenses/engine.txt (BUSL-1.1)', 'vendor/other/LICENSE (BUSL-1.1)']) {
+    assert.ok(check.stdout.includes(hit), hit);
+  }
+  assert.ok(check.stdout.includes('4 ❌ FAIL'));
+});
+
+test('permissive vendor license files pass, and a mention of a restricted license is not one', function (t) {
+  const { check } = auditVendors(t, {
+    'tool/LICENSE': MIT_TEXT + '\n- elkjs 0.11.1, licensed under the Eclipse Public License 2.0 (https://www.eclipse.org/legal/epl-2.0/).\n',
+    'tool/sub/LICENSE': '                                 Apache License\n                           Version 2.0, January 2004\n',
+    'tool/boost/LICENSE_1_0.txt': 'Boost Software License - Version 1.0 - August 17th, 2003\n',
+    'tool/docs/bsl.md': BSL_TEXT, // prose about licenses, not a license file
+  });
+  assert.strictEqual(check.status, 0, check.stdout);
+  assert.ok(check.stdout.includes('1 vendor(s) scanned at every depth · 0 restricted license file(s)'));
+});
+
+test('a vendor that is not checked out or no longer registered is named as not scanned', function (t) {
+  const { check } = auditVendors(t, { 'gone/LICENSE': BSL_TEXT, 'kept/.git': 'gitdir: elsewhere\n' }, '[submodule "vendor/kept"]\n\tpath = vendor/kept\n');
+  assert.strictEqual(check.status, 0);
+  assert.match(check.stdout, /Not checked out, so NOT scanned: kept\n/);
+  assert.match(check.stdout, /Not in \.gitmodules .*NOT scanned: gone\n/);
+});
+
+test('restrictedLicense reads titles in the shapes license files use', function () {
+  const cases = {
+    '# Business Source License 1.1': 'BUSL-1.1',
+    'BUSINESS SOURCE LICENSE': 'BUSL-1.1',
+    'Eclipse Public License - v 1.0': 'EPL',
+    'Eclipse Public License, Version 2.0 (EPL-2.0)': 'EPL',
+    '<html><head><title>Eclipse Public License - Version 2.0</title></head></html>': 'EPL',
+    'Parameters\n\n"Business Source License" is a trademark of MariaDB Corporation Ab.': 'BUSL-1.1',
+    'GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007': 'GPL',
+    '\tGNU AFFERO GENERAL PUBLIC LICENSE': 'AGPL-3.0',
+    'GNU LESSER GENERAL PUBLIC LICENSE': 'LGPL',
+    'GNU LIBRARY GENERAL PUBLIC LICENSE\r\nVersion 2, June 1991\r\n': 'LGPL',
+    'Mozilla Public License Version 2.0\n====': 'MPL-2.0',
+    'it under the terms of the GNU General Public License as published by': 'GPL',
+    'under the terms of the GNU\nLesser General Public License': 'LGPL',
+  };
+  for (const [text, spdx] of Object.entries(cases)) assert.strictEqual(restrictedLicense(MIT_TEXT + text), spdx, text);
+  for (const text of [MIT_TEXT, 'Compatible with the GNU General Public License.', 'Parts use the Eclipse Public License 2.0.', 'Boost Software License - Version 1.0', '']) {
+    assert.strictEqual(restrictedLicense(text), null, text);
+  }
+});
+
+test('the license file names match the vendor update gate', function () {
+  const gates = fs.readFileSync(path.join(__dirname, '..', '..', 'scripts', 'vendor-gates.sh'), 'utf8');
+  assert.strictEqual(new RegExp(/^VENDOR_LICENCE_RE='(.+)'$/m.exec(gates)[1]).source, LICENSE_FILE_RE.source);
+});
+
 test('every license in copied-content.json is in CLASSIFICATION map', function () {
   const jsonPath = path.join(__dirname, '..', 'scripts', 'copied-content.json');
   const { copies } = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));

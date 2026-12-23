@@ -4,8 +4,9 @@
 //
 // Exit codes:
 //   0 = all clear (all MIT) or only compatible-but-flagged (allowed list)
-//   1 = HARD FAIL: GPL/AGPL/MPL/proprietary copy found (or unknown), or a copy
-//       whose license is unverified ships in the npm package
+//   1 = HARD FAIL: GPL/AGPL/MPL/proprietary copy found (or unknown), a copy
+//       whose license is unverified ships in the npm package, or a license file
+//       anywhere inside a vendor carries restricted terms (BSL, EPL, GPL, ...)
 //
 // Usage:
 //   node commander/scripts/audit-licenses.js           # print report
@@ -13,6 +14,7 @@
 //   --copies <file>     read this provenance map instead of copied-content.json
 //   --packlist <file>   read `npm pack --dry-run --json` output from a file
 //                       instead of running npm pack (fixtures, offline runs)
+//   --vendor-dir <dir>  scan this folder instead of vendor/ (fixtures)
 //
 // An unverified (LicenseRef-Unverified) or UNKNOWN copy that appears in the
 // package file list FAILS: it would be redistributed. An unverified copy that
@@ -23,6 +25,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { registeredVendorNames } = require('../vendor-scanner');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const VENDOR_DIR = path.join(REPO_ROOT, 'vendor');
@@ -47,6 +50,8 @@ const CLASSIFICATION = {
   'GPL-3.0': { verdict: 'FAIL', label: '❌ GPL-3.0' },
   'LGPL-2.1': { verdict: 'FAIL', label: '❌ LGPL-2.1' },
   'MPL-2.0': { verdict: 'FAIL', label: '❌ MPL-2.0' },
+  'EPL': { verdict: 'FAIL', label: '❌ EPL (Eclipse Public License)' },
+  'BUSL-1.1': { verdict: 'FAIL', label: '❌ BUSL-1.1 (Business Source License)' },
   'LicenseRef-Anthropic-Proprietary': { verdict: 'FAIL', label: '❌ Anthropic-Proprietary (no redistribution)' },
   'LicenseRef-Informational-Wrapper': { verdict: 'OK', label: '✅ Informational wrapper (no code copy)' },
   'LicenseRef-Unverified': { verdict: 'WARN', label: '⚠️  Unverified (upstream unreachable, no license text shipped)' },
@@ -80,16 +85,87 @@ function detectLicenseFromContent(content) {
   return 'UNKNOWN';
 }
 
+// ─── Restricted license files inside vendors ─────────────────────────────────
+// A vendor's own LICENSE can be permissive while a subfolder is not: rtk was Apache-2.0 with
+// engine/ and proxy/ under the Business Source License, and the installer checks out whole vendors.
+
+// Same names as VENDOR_LICENCE_RE in scripts/vendor-gates.sh, which is not in the npm package
+// (commander/tests/audit-licenses.test.js keeps the two equal). Font licenses match but are not restricted here.
+const LICENSE_FILE_RE = new RegExp(
+  '(^|/)licen[cs]es?/|(^|/)(licen[cs]e|copying|notice)s?([._-][^/]*)?$|(^|/)[^/]*[-_](licen[cs]e|copying|notice)s?(\\.[a-z0-9]+)?$|(^|/)([^/]*[-_])?ofl(-1\\.1)?(\\.[a-z0-9]+)?$',
+  'i'
+);
+
+// A file is under one of these when the license's title is a line of its own (a version, date or short name may
+// follow), or it carries that license's standard notice. A mention inside a sentence does not count:
+// oh-my-claudecode's MIT LICENSE names the EPL for a dependency that is not in its tree.
+const TITLE_END = String.raw`[^a-z0-9\n]*(?:v(?:ersion)?)?[^a-z\n]*(?:[a-z]+ \d{4})?[^a-z0-9\n]*(?:\([^)\n]*\))?[^a-z0-9\n]*$`;
+const GNU_NOTICE = String.raw`under\s+the\s+terms\s+of\s+(?:the\s+)?`;
+const RESTRICTED_LICENSES = [
+  ['BUSL-1.1', 'Business Source License', String.raw`"Business Source License"\s+is\s+a\s+trademark`],
+  ['EPL', 'Eclipse Public License'],
+  ['AGPL-3.0', 'GNU Affero General Public License', GNU_NOTICE],
+  ['LGPL', 'GNU (?:Lesser|Library) General Public License', GNU_NOTICE],
+  ['GPL', 'GNU General Public License', GNU_NOTICE],
+  ['MPL-2.0', 'Mozilla Public License'],
+].map(([spdx, title, notice]) => ({
+  spdx,
+  title: new RegExp(String.raw`^[^a-z0-9\n]*(?:the )?` + title + TITLE_END, 'im'),
+  notice: notice && new RegExp(notice === GNU_NOTICE ? notice + title.replace(/ /g, String.raw`\s+`) : notice, 'i'),
+}));
+
+function restrictedLicense(content) {
+  const text = content.replace(/\r/g, '').replace(/<[^>\n]*>/g, '\n'); // LICENSE.html: each heading on its own line
+  const hit = RESTRICTED_LICENSES.find((r) => r.title.test(text) || (r.notice && r.notice.test(text)));
+  return hit ? hit.spdx : null;
+}
+
+// Every license-like file under dir, at any depth, as POSIX paths relative to dir. An unreadable folder throws, so
+// the audit fails instead of passing on files it did not see.
+function licenseFilesIn(dir, prefix = '') {
+  const found = [];
+  for (const entry of fs.readdirSync(path.join(dir, prefix), { withFileTypes: true })) {
+    if (entry.name === '.git') continue;
+    const rel = prefix + entry.name;
+    if (entry.isDirectory()) found.push(...licenseFilesIn(dir, rel + '/'));
+    else if (LICENSE_FILE_RE.test(rel)) {
+      const stat = fs.statSync(path.join(dir, rel), { throwIfNoEntry: false }); // a dangling link has no text
+      if (stat && stat.isFile()) found.push(rel);
+    }
+  }
+  return found;
+}
+
+// Returns { hits: [{ file, spdx }], scanned, empty: [names], unregistered: [names] }. A folder that .gitmodules does
+// not list is a removed vendor git left on disk; it is named, not scanned, as in commander/vendor-scanner.js.
+function scanVendorLicenses(vendorDir) {
+  const result = { hits: [], scanned: 0, empty: [], unregistered: [] };
+  if (!fs.existsSync(vendorDir)) return result;
+  const registered = registeredVendorNames(vendorDir);
+  for (const entry of fs.readdirSync(vendorDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (registered && !registered.has(entry.name)) { result.unregistered.push(entry.name); continue; }
+    const dir = path.join(vendorDir, entry.name);
+    if (!fs.readdirSync(dir).some((name) => name !== '.git')) { result.empty.push(entry.name); continue; }
+    result.scanned++;
+    for (const rel of licenseFilesIn(dir)) {
+      const spdx = restrictedLicense(fs.readFileSync(path.join(dir, rel), 'utf8'));
+      if (spdx) result.hits.push({ file: 'vendor/' + entry.name + '/' + rel, spdx });
+    }
+  }
+  return result;
+}
+
 // ─── Read vendor license files ────────────────────────────────────────────────
 
-function classifyVendors() {
+function classifyVendors(vendorDir) {
   const vendors = {};
 
   // Real submodule vendors
-  if (!fs.existsSync(VENDOR_DIR)) return vendors;
+  if (!fs.existsSync(vendorDir)) return vendors;
 
-  for (const name of fs.readdirSync(VENDOR_DIR)) {
-    const dir = path.join(VENDOR_DIR, name);
+  for (const name of fs.readdirSync(vendorDir)) {
+    const dir = path.join(vendorDir, name);
     if (!fs.statSync(dir).isDirectory()) continue;
 
     let licenseContent = null;
@@ -140,15 +216,15 @@ function resolveVendorLicense(copy, vendors) {
 const UNVERIFIED_SPDX = new Set(['LicenseRef-Unverified', 'UNKNOWN']);
 
 function parseArgs(argv) {
-  const opts = { check: false, json: false, copies: COPIES_JSON, packlist: null };
+  const opts = { check: false, json: false, copies: COPIES_JSON, packlist: null, vendorDir: VENDOR_DIR };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--check') opts.check = true;
     else if (a === '--json') opts.json = true;
-    else if (a === '--copies' || a === '--packlist') {
+    else if (a === '--copies' || a === '--packlist' || a === '--vendor-dir') {
       const value = argv[++i];
-      if (!value || value.startsWith('--')) throw new Error(a + ' needs a file path');
-      opts[a.slice(2)] = path.resolve(value);
+      if (!value || value.startsWith('--')) throw new Error(a + ' needs a path');
+      opts[a === '--vendor-dir' ? 'vendorDir' : a.slice(2)] = path.resolve(value);
     } else throw new Error('unknown argument: ' + a);
   }
   return opts;
@@ -222,7 +298,8 @@ function main() {
   const jsonMode = opts.json;
 
   // 1. Classify vendors
-  const vendors = classifyVendors();
+  const vendors = classifyVendors(opts.vendorDir);
+  const nested = scanVendorLicenses(opts.vendorDir);
 
   // 2. Load copies provenance map
   if (!fs.existsSync(opts.copies)) {
@@ -273,8 +350,8 @@ function main() {
   const vendorFail = vendorTable.filter(v => v.verdict === 'FAIL').length;
 
   if (jsonMode) {
-    console.log(JSON.stringify({ vendors: vendorTable, copies: results, summary: { ok: ok.length, warn: warn.length, fail: fail.length } }, null, 2));
-    process.exit(fail.length > 0 ? 1 : 0);
+    console.log(JSON.stringify({ vendors: vendorTable, copies: results, vendorLicenseFiles: nested, summary: { ok: ok.length, warn: warn.length, fail: fail.length + nested.hits.length } }, null, 2));
+    process.exit(fail.length + nested.hits.length > 0 ? 1 : 0);
   }
 
   // 6. Print report
@@ -288,6 +365,13 @@ function main() {
     console.log(`  ${v.label.padEnd(50)} ${v.name}`);
   }
   console.log(`\n  Summary: ${vendorMIT} MIT/OK · ${vendorWarn} compatible-but-flagged · ${vendorFail} FAIL\n`);
+
+  console.log('── License files inside vendors ───────────────────────────\n');
+  console.log(`  ${nested.scanned} vendor(s) scanned at every depth · ${nested.hits.length} restricted license file(s)`);
+  if (nested.empty.length > 0) console.log('  Not checked out, so NOT scanned: ' + nested.empty.join(', '));
+  if (nested.unregistered.length > 0) console.log('  Not in .gitmodules (left over from a removed vendor), so NOT scanned: ' + nested.unregistered.join(', '));
+  for (const hit of nested.hits) console.log(`  ❌ ${hit.file} (${hit.spdx})`);
+  console.log('');
 
   console.log('── Copied content provenance (' + copies.length + ' files) ──────────────────\n');
   for (const r of results) {
@@ -307,7 +391,7 @@ function main() {
     }
     console.log('\n  ACTION REQUIRED: Kevin must remove, relicense, or convert to submodule reference.');
     console.log('  DO NOT commit until resolved.\n');
-  } else if (warn.length > 0) {
+  } else if (nested.hits.length === 0 && warn.length > 0) {
     const unverified = warn.filter(r => r.spdx === 'LicenseRef-Unverified');
     const permissive = warn.filter(r => r.spdx !== 'LicenseRef-Unverified');
     if (permissive.length > 0) {
@@ -324,16 +408,25 @@ function main() {
       for (const r of unverified) console.log(`     • ${r.file} (${r.spdx})`);
       console.log('');
     }
-  } else {
+  } else if (nested.hits.length === 0) {
     console.log('  ✅ ALL CLEAR — every copied file traces to an MIT-licensed source.\n');
   }
 
-  console.log(`  Totals: ${ok.length} ✅ OK · ${warn.length} ⚠️  WARN · ${fail.length} ❌ FAIL\n`);
+  if (nested.hits.length > 0) {
+    console.log('  ❌ HARD FAIL — ' + nested.hits.length + ' restricted license file(s) inside vendor/:\n');
+    for (const hit of nested.hits) console.log(`     • ${hit.file} (${hit.spdx})`);
+    console.log('\n  The installer checks out whole vendors, so these files reach users.');
+    console.log('  ACTION REQUIRED: Kevin must remove the vendor or pin a commit without them.\n');
+  }
+
+  console.log(`  Totals: ${ok.length} ✅ OK · ${warn.length} ⚠️  WARN · ${fail.length + nested.hits.length} ❌ FAIL\n`);
   console.log('═══════════════════════════════════════════════════════════\n');
 
-  if (checkMode && fail.length > 0) {
+  if (checkMode && fail.length + nested.hits.length > 0) {
     process.exit(1);
   }
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { LICENSE_FILE_RE, restrictedLicense, scanVendorLicenses };
