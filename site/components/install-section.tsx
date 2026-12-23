@@ -13,7 +13,7 @@ const DESKTOP_CMDS = [
 // is rewritten by scripts/bump-version.js and checked by
 // tests/install-remote-pin.test.js; never pipe the main branch into bash.
 const CLI_CMDS = [
-  "curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.3.0/install-remote.sh",
+  "curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.3.1/install-remote.sh",
   "less install-remote.sh",
   "bash install-remote.sh",
 ];
