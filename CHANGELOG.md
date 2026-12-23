@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [8.3.1] - 2026-12-23
+
+Fixes only. The Desktop plugin's skills, agents and hooks are the same as in 8.3.0.
 
 ### Fixed
 - **The docs FAQ page builds again, and old docs addresses redirect.** A quoted question title used `\"`, which MDX rejects, so Mintlify skipped the page. The 19 page addresses that stopped working when the docs site moved to `mintlify-docs/` now redirect to the matching or closest page.
