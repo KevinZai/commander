@@ -122,6 +122,34 @@ function tmuxArg(value) {
   return v.charAt(v.length - 1) === ';' ? v.slice(0, -1) + '\\;' : v;
 }
 
+// tmux refuses the split, before it starts anything, when the target pane is gone.
+var PANE_GONE = /can't find pane/i;
+var SPLIT_ATTEMPTS = 3;
+
+// Open the pane beside the last one and return what tmux printed (the new pane id).
+// The last pane can close between the count and the split; then nothing was started, so count again and retry
+// (CC-2268). Any other failure is thrown: it does not prove that no pane was started. Only
+// stderr is read, because the error message also holds the task text.
+function splitPane(exec, sessionName, cwd, command) {
+  for (var attempt = 1; ; attempt++) {
+    var paneCount = 1;
+    try {
+      paneCount = parseInt(String(exec('tmux', ['display-message', '-p', '-t', sessionName, '#{window_panes}'])).trim(), 10) || 1;
+    } catch (_e) { /* single pane */ }
+
+    var splitArgs = paneCount === 1
+      ? ['split-window', '-h', '-t', sessionName, '-l', '75%', '-P', '-F', '#{pane_id}']
+      : ['split-window', '-h', '-t', sessionName + ':.' + (paneCount - 1), '-P', '-F', '#{pane_id}'];
+    // Start the pane in the imported project's directory, so Claude Code loads its CLAUDE.md.
+    if (cwd) splitArgs.push('-c', tmuxArg(cwd));
+    try {
+      return String(exec('tmux', splitArgs.concat(command.map(tmuxArg)))).trim();
+    } catch (err) {
+      if (attempt >= SPLIT_ATTEMPTS || !PANE_GONE.test(String((err && err.stderr) || ''))) throw err;
+    }
+  }
+}
+
 /**
  * Start Claude Code with a task (or resume a session) in a new tmux pane.
  * Returns { sessionId, paneId, ready } once the pane exists: ready is true when Claude Code was seen, false when
@@ -150,16 +178,6 @@ function launch(task, resumeSessionId, options) {
       sessionId = crypto.randomUUID();
     }
 
-    var paneCount = 1;
-    try {
-      paneCount = parseInt(String(exec('tmux', ['display-message', '-p', '-t', sessionName, '#{window_panes}'])).trim(), 10) || 1;
-    } catch (_e) { /* single pane */ }
-
-    var splitArgs = paneCount === 1
-      ? ['split-window', '-h', '-t', sessionName, '-l', '75%', '-P', '-F', '#{pane_id}']
-      : ['split-window', '-h', '-t', sessionName + ':.' + (paneCount - 1), '-P', '-F', '#{pane_id}'];
-    // Start the pane in the imported project's directory, so Claude Code loads its CLAUDE.md.
-    if (o.cwd) splitArgs.push('-c', tmuxArg(o.cwd));
     // The command, as separate arguments after every tmux option: tmux executes it directly. The task follows
     // "--", so Claude Code reads a task that starts with "-" as the prompt, not as an option.
     var claudeArgs = resumeSessionId
@@ -169,7 +187,7 @@ function launch(task, resumeSessionId, options) {
       var safeTask = String(task || '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 4000);
       if (safeTask.trim()) claudeArgs.push('--', safeTask);
     }
-    var paneId = String(exec('tmux', splitArgs.concat([claudeBin], claudeArgs).map(function(arg, i) { return i < splitArgs.length ? arg : tmuxArg(arg); }))).trim();
+    var paneId = splitPane(exec, sessionName, o.cwd, [claudeBin].concat(claudeArgs));
     if (!/^%\d+$/.test(paneId)) return null;
     launched = { sessionId: sessionId, paneId: paneId, ready: false };
 
