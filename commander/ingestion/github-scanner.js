@@ -22,15 +22,15 @@ function ensureInboxDir() {
 }
 
 function searchGitHub(query) {
+  // null means the search failed; [] means it found nothing.
   let raw = '';
   try {
     raw = execFileSync('gh', ['api', 'search/repositories?q=' + encodeURIComponent(query) + '&sort=stars&per_page=20'], { encoding: 'utf8', stdio: 'pipe', timeout: 30000 }).trim();
-  } catch { raw = ''; }
-  if (!raw) return [];
+  } catch { return null; }
 
   try {
     const data = JSON.parse(raw);
-    if (!data.items) return [];
+    if (!data.items) return null;
     return data.items.map((item) => ({
       name: item.full_name,
       url: item.html_url,
@@ -43,7 +43,7 @@ function searchGitHub(query) {
       query,
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -60,10 +60,12 @@ function scan() {
   ensureInboxDir();
 
   let allResults = [];
+  let failed = 0;
 
   for (const query of QUERIES) {
     const results = searchGitHub(query);
-    allResults = allResults.concat(results);
+    if (results) allResults = allResults.concat(results);
+    else failed++;
   }
 
   allResults = deduplicateResults(allResults);
@@ -86,6 +88,7 @@ function scan() {
   return {
     total: merged.length,
     new: newItems.length,
+    failed,
     file: PENDING_FILE,
   };
 }
