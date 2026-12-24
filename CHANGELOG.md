@@ -8,6 +8,8 @@
 - **Unattended sessions in `ask` mode check their skill list too.** With `CCC_HEADLESS=1` or under CI, a work request that matched no skill by keyword got no hint. It now gets one line: load a `/ccc-*` skill that clearly fits, say which and why, and don't ask. The line names the visible side-effect skills (such as `/ccc-fleet` and `/ccc-makeover`) and, in Claude Code, the bundled workflows (such as `/commander:ccc-migrate`), which start groups of agents, as ones never to load, along with any that deploy, push, publish, send messages or write to a tracker, and says to skip and report steps that need approval. Attended sessions are unchanged.
 
 ### Fixed
+- **`docs/stats.json` no longer reports 0 weekly installs as a measurement.** The hosted server discards opt-in events, so the daily refresh has nothing to count. The file now says `available: false` with the reason, and `weekly_active_installs` is null.
+- **The site's creator click route no longer logs a visitor's IP address, browser or referrer, and creator signup is closed by default.** Neither clicks nor signups were stored, so signup now answers 503 unless `CREATOR_PROGRAM_ENABLED=1`.
 - **The creators table is no longer publicly readable (CC-2203).** `creators-schema.sql` gave everyone read access to `public.creators`, including email, affiliate id and commission totals. It now drops that policy and revokes public access, and a test scans the repo's SQL for a policy or grant that opens the table again. An existing database is closed only when the SQL is run on it.
 - **Docs site: wrong commands, counts and settings corrected (CC-2271).** About 40 pages were corrected against the 8.3.1 plugin and CLI code.
 

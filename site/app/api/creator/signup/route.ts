@@ -11,6 +11,11 @@ function tierFromFollowers(followers: number): "affiliate" | "creator" | "influe
 }
 
 export async function POST() {
+  // Signups are not stored yet (CC-665 D), so an open form would lose them.
+  if (process.env.CREATOR_PROGRAM_ENABLED !== "1") {
+    return NextResponse.json({ error: "The creator program is not open yet." }, { status: 503 });
+  }
+
   const session = await auth();
 
   if (!session?.user) {
