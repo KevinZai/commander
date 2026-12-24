@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // scripts/build-bible-pdf.mjs
-// Convert docs/bible.html → docs/bible.pdf
-// Requires: playwright (already in devDeps). No other deps.
-// Run:      node scripts/build-bible-pdf.mjs
+// Print the guide (bible.html in the commanderplugin.com site repo) to docs/bible.pdf, which is not committed.
+// Requires: playwright with Chromium, and network access for the page's CDN scripts.
+// Run:      node scripts/build-bible-pdf.mjs <path to bible.html> [output.pdf]
 
 import { chromium } from 'playwright';
 import { stat, mkdir } from 'node:fs/promises';
@@ -13,8 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 const ROOT       = path.resolve(__dirname, '..');
-const SRC_HTML   = path.join(ROOT, 'docs/bible.html');
-const OUT_PDF    = path.join(ROOT, 'docs/bible.pdf');
+const SRC_HTML   = process.argv[2] ? path.resolve(process.argv[2]) : '';
+const OUT_PDF    = path.resolve(process.argv[3] || path.join(ROOT, 'docs/bible.pdf'));
 
 // ─── log helper ──────────────────────────────────────────────────────
 const t0 = Date.now();
@@ -23,173 +23,52 @@ const log = (msg) => console.log(`[build-bible-pdf ${elapsed()}] ${msg}`);
 const warn = (msg) => console.warn(`[build-bible-pdf ${elapsed()}] ⚠  ${msg}`);
 
 // ─── inject script (runs in page) ────────────────────────────────────
-// Prepends a full-bleed cover page that matches the HTML hero, then
-// adds CSS to bind the active chapter name into the running page header
-// via CSS string-set / string() — Chromium supports this in print mode.
+// Prepends a cover page built from the guide's own block letters and release label, so the name, version
+// and date cannot drift from the page.
 function injectPrintEnhancements() {
-  // 1. Build cover page DOM
+  const text = (sel) => (document.querySelector(sel)?.textContent || '').trim();
+  const art = document.querySelector('.hero-art');
+  const version = text('.hero [data-stat="version_label"]');
+  const updated = (text('.content').match(/Stats generated:\s*(\d{4}-\d{2}-\d{2})/) || [])[1];
+  if (!art || !version || !updated) throw new Error('bible.html has no block letters, version or date to build the cover from');
+
   const cover = document.createElement('section');
   cover.id = '__pdf_cover';
-  cover.setAttribute('aria-hidden', 'true');
   cover.innerHTML = `
-    <div class="__cover-inner">
-      <div class="__cover-eyebrow">— The Complete Guide —</div>
-      <pre class="__cover-banner" aria-label="CCC Commander">
- ██████╗ ██████╗ ██████╗
-██╔════╝██╔════╝██╔════╝
-██║     ██║     ██║
-██║     ██║     ██║
-╚██████╗╚██████╗╚██████╗
- ╚═════╝ ╚═════╝ ╚═════╝<small>C O M M A N D E R</small></pre>
-      <h1 class="__cover-title">
-        The Commander<br>
-        <span class="__accent">Bible</span>
-      </h1>
-      <p class="__cover-tag">
-        200+ best practices distilled into one reference.<br>
-        7 chapters. The map for solo devs, indie hackers, and AI-first teams who want to ship.
-      </p>
-      <div class="__cover-meta">
-        <span>v4.1.0-beta.2</span>
-        <span class="__sep">·</span>
-        <span>~30 min read</span>
-        <span class="__sep">·</span>
-        <span>Updated 2026-05-15</span>
-        <span class="__sep">·</span>
-        <span>Free forever</span>
-      </div>
-      <div class="__cover-foot">
-        <span>CC COMMANDER</span>
-        <span class="__sep">·</span>
-        <span>commanderplugin.com/bible</span>
-      </div>
-    </div>
+    <p class="__cover-title">The Commander</p>
+    <div class="__cover-art" aria-label="Bible" role="img">${art.innerHTML}</div>
+    <p class="__cover-tag">The complete guide to Claude Code, by Kevin Z.</p>
+    <p class="__cover-meta">CC Commander ${version} · ${updated} · commanderplugin.com/bible</p>
+    <p class="__cover-legal">An independent project, not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</p>
   `;
-  document.body.insertBefore(cover, document.body.firstChild);
+  document.body.prepend(cover);
 
-  // 2. Inject PDF-only CSS
   const style = document.createElement('style');
-  style.id = '__pdf_styles';
   style.textContent = `
-    /* Cover page — only visible in print */
-    #__pdf_cover { display: none; }
     @media print {
+      .hero { display: none !important; }
       #__pdf_cover {
-        display: block !important;
-        position: relative;
-        width: 100%;
-        min-height: 9in;
-        background:
-          radial-gradient(60% 60% at 20% 10%, rgba(255,107,71,0.18), transparent 60%),
-          radial-gradient(45% 35% at 80% 95%, rgba(212,165,116,0.08), transparent 70%),
-          #0F0F0F !important;
-        color: #F5F5F0 !important;
-        padding: 1.2in 0.6in 1in !important;
-        page-break-after: always;
         box-sizing: border-box;
+        height: 8.9in;
+        padding: 1.5in 0.6in 0.5in;
+        display: flex;
+        flex-direction: column;
+        break-after: page;
+        border-radius: 14pt;
+        color: #EEF3FB;
+        background: radial-gradient(90% 45% at 50% 0, rgba(0,200,255,.20), transparent 70%), #080B12;
       }
-      #__pdf_cover .__cover-inner { max-width: 6.5in; }
-      #__pdf_cover .__cover-eyebrow {
-        font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-        font-size: 11pt;
-        letter-spacing: .22em;
-        text-transform: uppercase;
-        color: #A8A8A0 !important;
-        margin-bottom: 0.45in;
-      }
-      #__pdf_cover .__cover-banner {
-        font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-        font-weight: 700;
-        font-size: 17pt;
-        line-height: 1.05;
-        white-space: pre;
-        color: #FF6B47 !important;
-        margin: 0 0 0.5in 0;
-        background: linear-gradient(180deg, #FF8B5C 0%, #FF6B47 45%, #C24E32 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-      }
-      #__pdf_cover .__cover-banner small {
-        display: block;
-        font-size: .45em;
-        margin-top: .4em;
-        letter-spacing: .04em;
-        background: linear-gradient(180deg, #D4A574, #8C6E48);
-        -webkit-background-clip: text;
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-      }
-      #__pdf_cover .__cover-title {
-        font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-        font-weight: 700;
-        font-size: 42pt;
-        line-height: 1.05;
-        letter-spacing: -0.025em;
-        color: #F5F5F0 !important;
-        margin: 0 0 0.35in;
-      }
-      #__pdf_cover .__cover-title .__accent { color: #FF6B47 !important; }
-      #__pdf_cover .__cover-tag {
-        font-family: "Inter", system-ui, sans-serif;
-        font-size: 14pt;
-        line-height: 1.55;
-        color: #A8A8A0 !important;
-        margin: 0 0 0.5in;
-      }
-      #__pdf_cover .__cover-meta {
-        font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-        font-size: 10pt;
-        color: #A8A8A0 !important;
-        display: block;
-        margin-bottom: 1.2in;
-      }
-      #__pdf_cover .__cover-meta .__sep { opacity: 0.5; margin: 0 8px; }
-      #__pdf_cover .__cover-foot {
-        font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
-        font-size: 10pt;
-        color: #FF6B47 !important;
-        letter-spacing: .12em;
-        position: absolute;
-        bottom: 0.9in;
-        left: 0.6in;
-      }
-      #__pdf_cover .__cover-foot .__sep { color: #6E6E68 !important; margin: 0 8px; }
-
-      /* Running chapter name in @top-right via string-set on H2s */
-      .content h2 {
-        string-set: chapter content(text);
-      }
-      @page {
-        /* margin boxes — Chromium ignores some but string() is honored */
-        @top-right {
-          content: string(chapter, first);
-          font-family: "JetBrains Mono", monospace;
-          font-size: 9pt;
-          color: #666;
-        }
-      }
-      @page :first {
-        /* Cover page — no header/footer */
-        @top-right { content: ""; }
-        @top-left { content: ""; }
-        @bottom-left { content: ""; }
-        @bottom-right { content: ""; }
-        margin: 0 !important;
-      }
-      /* Ensure cover bleed reaches the edge */
-      #__pdf_cover {
-        margin: -1in -0.75in 0 !important;
-        width: calc(100% + 1.5in) !important;
-        padding-top: 1.6in !important;
-        padding-left: 1.3in !important;
-        padding-right: 1.3in !important;
-      }
+      #__pdf_cover p { margin: 0; color: #A9B6CB; font-size: 12pt; }
+      #__pdf_cover .__cover-title { font: 700 36pt var(--mono); color: #EEF3FB; }
+      #__pdf_cover .__cover-art { margin: 0.25in 0 0.5in; }
+      #__pdf_cover .__cover-art svg { display: block; width: 100%; height: auto; }
+      #__pdf_cover .__cover-tag { font-size: 16pt; color: #EEF3FB; }
+      #__pdf_cover .__cover-meta { margin-top: 0.2in; font: 10pt var(--mono); color: #FFA629; }
+      #__pdf_cover .__cover-legal { margin-top: auto; font-size: 9pt; }
     }
   `;
   document.head.appendChild(style);
 
-  // 3. Count rendered chapters so the build script can report
   return {
     h2Count: document.querySelectorAll('.content h2[id]').length,
     h3Count: document.querySelectorAll('.content h3[id]').length,
@@ -209,7 +88,6 @@ const headerTemplate = `
   -webkit-print-color-adjust: exact;
 ">
   <span style="color: #6e6e68;">The Commander Bible</span>
-  <span class="title" style="color: #6e6e68;"></span>
 </div>
 `;
 
@@ -224,25 +102,19 @@ const footerTemplate = `
   justify-content: space-between;
   -webkit-print-color-adjust: exact;
 ">
-  <span style="color: #ff6b47;">commanderplugin.com/bible</span>
+  <span style="color: #9a4a00;">commanderplugin.com/bible</span>
   <span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
 </div>
 `;
 
 // ─── main ────────────────────────────────────────────────────────────
 async function main() {
-  log('Starting build');
-  log(`Source : ${path.relative(ROOT, SRC_HTML)}`);
-  log(`Output : ${path.relative(ROOT, OUT_PDF)}`);
-
-  // Verify source exists
-  try {
-    const s = await stat(SRC_HTML);
-    if (!s.isFile()) throw new Error('not a file');
-    log(`Found docs/bible.html (${(s.size / 1024).toFixed(1)} KB)`);
-  } catch (e) {
-    throw new Error(`docs/bible.html missing — run scripts/build-bible.mjs first (${e.message})`);
+  if (!SRC_HTML || !(await stat(SRC_HTML).catch(() => null))?.isFile()) {
+    throw new Error('usage: node scripts/build-bible-pdf.mjs <path to bible.html> [output.pdf]');
   }
+
+  log(`Source : ${SRC_HTML}`);
+  log(`Output : ${OUT_PDF}`);
 
   // Ensure output dir exists (it will, but idempotent)
   await mkdir(path.dirname(OUT_PDF), { recursive: true });
@@ -284,7 +156,7 @@ async function main() {
       { timeout: 20000 }
     );
   } catch {
-    warn('Content render timeout — proceeding anyway (HTML may be incomplete)');
+    throw new Error('the guide did not render: are its CDN scripts reachable?');
   }
 
   // Let webfonts settle
@@ -292,7 +164,7 @@ async function main() {
   await page.waitForTimeout(500);
 
   // Inject cover page + print CSS
-  log('Injecting cover page + chapter-string CSS…');
+  log('Adding the cover page…');
   const stats = await page.evaluate(injectPrintEnhancements);
   log(`Indexed ${stats.h2Count} chapters, ${stats.h3Count} sections`);
 
