@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [8.3.2] - 2026-12-24
+
+Fixes, mostly for the hosted server, whose billing stays off. In the Desktop plugin, only the skill hint for unattended sessions, the opt-in server lookup and the text that describes them changed.
 
 ### Changed
 - **Security patches for development dependencies.** `semver` 7.8.6, `fflate` 0.7.5 in the site, and overrides that give the coverage tool's `glob` and `minimatch` patched versions. `npm audit` and `pnpm audit` report nothing at moderate or above.

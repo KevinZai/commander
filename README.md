@@ -6,9 +6,9 @@
 
 A guided AI project manager for Claude Code. `/ccc` reads your project, recommends one next step and offers the alternatives as a click-first menu. Specialist agents do the work; lifecycle hooks keep state, guard secrets and check results.
 
-[![v8.3.1](https://img.shields.io/badge/v8.3.1-4F46E5?style=for-the-badge)](./CHANGELOG.md) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![v8.3.2](https://img.shields.io/badge/v8.3.2-4F46E5?style=for-the-badge)](./CHANGELOG.md) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-| What ships in v8.3.1 | Count |
+| What ships in v8.3.2 | Count |
 |---|---|
 | Plugin skills (`/ccc-*`) | 94: 29 model-visible, 65 on demand |
 | Specialist agents | 23 |
