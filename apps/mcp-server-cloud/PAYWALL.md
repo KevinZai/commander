@@ -26,9 +26,9 @@ raises a cap, only lowers it. `pro` and `founders` map to 100000/mo in the RPC
 |---|---|---|
 | `CCC_PAYWALL_ARMED` | `"1"` arms the free-tier 100/mo cap | dark — no enforcement change |
 | `CCC_STRIPE_WEBHOOK_SECRET` | webhook signature verification | `/webhooks/stripe` returns 503 |
-| `CCC_STRIPE_PRICE_PRO_MONTHLY` | Stripe price id → tier `pro` ($10/mo) | subscription events ignored |
-| `CCC_STRIPE_PRICE_PRO_YEARLY` | Stripe price id → tier `pro` ($96/yr) | subscription events ignored |
-| `CCC_STRIPE_PRICE_FOUNDERS` | one-time price id → tier `founders` ($199, cap 200 units) | founders checkouts ignored |
+| `CCC_STRIPE_PRICE_PRO_MONTHLY` | Stripe price id → tier `pro` ($10/mo) | that price is not recognised; with neither Pro price set, subscription events get a 500 |
+| `CCC_STRIPE_PRICE_PRO_YEARLY` | Stripe price id → tier `pro` ($96/yr) | same as monthly |
+| `CCC_STRIPE_PRICE_FOUNDERS` | one-time price id → tier `founders` ($199, cap 200 units) | a paid checkout marked `ccc_tier=founders` gets a 500, so Stripe keeps retrying it |
 | `CCC_STRIPE_API_KEY` | NOT required for signature verification; reserve for future API calls | placeholder used internally |
 | `OAUTH_ISSUER_URL` | external OAuth 2.1 authorization server for `/mcp` | `/mcp` license-JWT-only |
 | `OAUTH_JWKS_URL` | JWKS override | `${OAUTH_ISSUER_URL}/.well-known/jwks.json` |
@@ -44,6 +44,13 @@ Run `src/db/migrations/002_paywall_tiers.sql` in the Supabase SQL Editor
 `stripe_subscription_id` columns, and founders cap parity in
 `get_effective_cap`.
 
+Two more migrations are **not applied**; merging or deploying does not run them:
+
+| File | Needed before | Without it |
+|---|---|---|
+| `003_stripe_subscriptions.sql` | setting `CCC_STRIPE_WEBHOOK_SECRET` | the webhook answers 500 to subscription events and writes nothing; Founders still works |
+| `004_oauth_identities.sql` | setting `OAUTH_ISSUER_URL` | `/mcp` refuses every OAuth token; license keys are not affected |
+
 ### 2. Stripe (Dashboard — this code never creates Stripe objects)
 
 1. Create product **CCC Pro** with two prices: $10/month recurring and
@@ -53,13 +60,17 @@ Run `src/db/migrations/002_paywall_tiers.sql` in the Supabase SQL Editor
    there is no code-side counter).
 3. Developers → Webhooks → Add endpoint:
    `https://mcp.commanderplugin.com/webhooks/stripe`
-   Events: `checkout.session.completed`, `customer.subscription.created`,
-   `customer.subscription.deleted`. Note the signing secret (`whsec_…`).
+   Events: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted`. Note the
+   signing secret (`whsec_…`).
 4. Checkout links MUST carry user identity so the webhook can map the
    payment to a key record:
    - set `client_reference_id` to the CC Commander `user_id` (payment links
-     accept `?client_reference_id=…`), or rely on checkout email matching
-     `users.email`;
+     accept `?client_reference_id=…`). The checkout email is never used;
+   - on subscriptions, also set `subscription_data.metadata.ccc_user_id` where
+     you can. Without it, a subscription event that arrives before its checkout
+     is refused, and Pro starts only when Stripe retries it;
    - the **founders** payment link/Checkout Session MUST set metadata
      `ccc_price_id=<founders price id>` (or `ccc_tier=founders`) — one-time
      payment webhooks don't embed line items, so metadata is the marker.
@@ -74,9 +85,21 @@ fly secrets set \
   --app commander-mcp
 ```
 
-Tier flip behavior: `subscription.created` with a pro price → `pro`;
-`subscription.deleted` → `free` (founders never downgraded — lifetime);
-payment-mode `checkout.session.completed` with founders metadata → `founders`.
+Tier behavior:
+
+- `pro` while any of the user's Pro subscriptions is active, trialing or past
+  due; `free` once the last one is unpaid, paused or cancelled. Late and
+  repeated events do not change that.
+- `founders` when a payment-mode checkout with founders metadata has
+  `payment_status` `paid`. No subscription event removes it. A checkout with a
+  100% coupon (`no_payment_required`) does not grant it.
+- A known subscription that moves to a price id not in the env keeps its access
+  until it ends, and the server logs a warning.
+- A Pro subscription or paid Founders checkout that matches no user gets a 500,
+  so it shows as failing in the Stripe dashboard. So does a subscription
+  checkout whose reference matches no user. Use an endpoint whose Stripe account
+  sells only CC Commander, or unrelated subscription checkouts may fail too.
+- Refunds and disputes change nothing; handle them by hand.
 
 ### 3. OAuth issuer (required for the ChatGPT Work connector flow)
 
@@ -88,9 +111,12 @@ mint them. Kevin must stand up or designate an OAuth 2.1 authorization server
   client registration strongly recommended),
 - publishes JWKS (asymmetric signing — RS256/ES256/EdDSA),
 - mints access tokens with `iss` = `OAUTH_ISSUER_URL`, `aud` =
-  `OAUTH_RESOURCE_URL`, and a `sub` equal to the CC Commander `user_id`
-  (UUID) **or** an `email` claim matching `users.email` — that is how tokens
-  map to the same key records as `/v1` Bearer license keys.
+  `OAUTH_RESOURCE_URL`, and a stable `sub`.
+
+A token maps to an account only through a row in `oauth_identities` (migration
+004) that holds its `iss` and `sub`. An `email` claim or a `sub` that equals a
+`user_id` is not enough. Nothing writes those rows yet: add one by hand after
+confirming that the person owns both the identity and the account.
 
 ```bash
 fly secrets set \
@@ -133,7 +159,8 @@ curl -s https://mcp.commanderplugin.com/.well-known/oauth-protected-resource | j
 ```
 
 Unit tests: `npm test` (see `tests/paywall.test.ts`,
-`tests/stripe-webhook.test.ts`, `tests/mcp-transport.test.ts`).
+`tests/stripe-webhook.test.ts`, `tests/oauth-subject.test.ts`,
+`tests/mcp-transport.test.ts`).
 
 ## Explicitly out of scope (per the approved plan)
 

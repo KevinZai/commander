@@ -14,7 +14,8 @@
 --
 -- This file is the FRESH-INSTALL end-state. Existing databases upgrade via
 -- migrations/002_paywall_tiers.sql (tier domain + stripe columns + founders
--- cap parity). The armed 100-call/mo free cap is app-side (lib/paywall.ts),
+-- cap parity). Migrations 003 and 004 are not applied and not included here.
+-- The armed 100-call/mo free cap is app-side (lib/paywall.ts),
 -- gated by env CCC_PAYWALL_ARMED — no schema dependency.
 
 create extension if not exists "pgcrypto";
