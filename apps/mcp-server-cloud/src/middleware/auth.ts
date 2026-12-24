@@ -40,7 +40,7 @@ export async function resolveLicenseToken(token: string): Promise<ResolveTokenRe
   // Verify JWT
   let payload: jwt.JwtPayload;
   try {
-    const decoded = jwt.verify(token, env.jwtSecret);
+    const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
     if (typeof decoded === "string") {
       return { ok: false, status: 401, error: "Invalid token payload" };
     }
@@ -55,10 +55,11 @@ export async function resolveLicenseToken(token: string): Promise<ResolveTokenRe
     return { ok: false, status: 401, error: "Token missing subject claim" };
   }
 
-  // Lookup user in DB
+  // Lookup user in DB. "*" and not a column list: a database without migration
+  // 005 has no key_version, and naming it would fail every sign-in there.
   const { data: user, error } = await db
     .from("users")
-    .select("user_id, tier, license_key")
+    .select("*")
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -70,6 +71,14 @@ export async function resolveLicenseToken(token: string): Promise<ResolveTokenRe
   if (!user) {
     logger.warn({ userId }, "User not found in DB");
     return { ok: false, status: 401, error: "User not found" };
+  }
+
+  // Revocation: raising users.key_version ends every key issued before it. A key
+  // carries its version in the `kv` claim; one without the claim is version 1.
+  const keyVersion = payload.kv === undefined ? 1 : payload.kv;
+  if (keyVersion !== (user.key_version ?? 1)) {
+    logger.warn({ userId }, "Revoked license key used");
+    return { ok: false, status: 401, error: "This license key was revoked" };
   }
 
   const tier = normalizeTier(user.tier);

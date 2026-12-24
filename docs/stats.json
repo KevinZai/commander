@@ -41,5 +41,5 @@
     }
   ],
   "sessions_last_7d": 0,
-  "note": "Last refresh from 2026-11-18. No usage is measured yet: the server discards opt-in events, so a 0 here means no data."
+  "note": "Last refresh from 2026-11-18. No usage is measured yet: the server discards opt-in events, so a 0 here means no data. The other counts are left from before that."
 }

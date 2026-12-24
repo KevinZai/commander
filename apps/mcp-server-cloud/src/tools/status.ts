@@ -2,6 +2,7 @@ import type { AuthContext } from "../middleware/auth.js";
 import { getCallsUsed, getEffectiveCap } from "../db/usage.js";
 import { SERVER_VERSION } from "../lib/version.js";
 import { applyPaywallCap, isPaidTier, isPaywallArmed } from "../lib/paywall.js";
+import { surveyUrl } from "../lib/survey.js";
 
 export type GetStatusArgs = Record<string, never>;
 
@@ -32,14 +33,16 @@ export async function getStatus(_args: GetStatusArgs, auth: AuthContext) {
       isPaywallArmed() && !isPaidTier(auth.tier)
         ? "Free tier includes 100 calls/month. Upgrade to Pro for unlimited fair use."
         : cap < 1000
-          ? "Your cap is reduced (survey skip streak). Answer one survey to restore 1,000 calls/month."
+          ? surveyUrl()
+            ? "Your cap is reduced (survey skip streak). Answer one survey to restore 1,000 calls/month."
+            : "Your cap is reduced (survey skip streak)."
           : cap > 1000
             ? "Gamification bonus active — 2,000 calls this month for answering 2+ surveys."
             : undefined,
     links: {
       dashboard: "https://commanderplugin.com/dashboard",
       pricing: "https://commanderplugin.com/pricing",
-      survey: "https://commanderplugin.com/beta/survey/pending",
+      survey: surveyUrl(),
     },
   };
 }

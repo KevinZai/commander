@@ -27,6 +27,8 @@ create table if not exists public.users (
   created_at              timestamptz not null default now(),
   tier                    text not null default 'free' check (tier in ('free','pro','founders')),
   license_key             text unique,
+  -- Raise to revoke every key issued so far (migration 005).
+  key_version             integer not null default 1 check (key_version >= 1),
   survey_skip_streak      integer not null default 0 check (survey_skip_streak >= 0),
   surveys_answered        integer not null default 0 check (surveys_answered >= 0),
   last_seen_at            timestamptz,
@@ -111,5 +113,9 @@ alter table public.usage_counters enable row level security;
 -- (Add user-scoped SELECT policies later if/when an OAuth user-facing UI ships.)
 
 -- ─── grants ─────────────────────────────────────────────────────────────────
+-- Postgres lets everyone run a new function, and Supabase grants anon and
+-- authenticated too. These run as their owner, so only the server may call them.
+revoke execute on function public.get_effective_cap(uuid)     from public, anon, authenticated;
+revoke execute on function public.increment_usage(uuid, text) from public, anon, authenticated;
 grant execute on function public.get_effective_cap(uuid)        to service_role;
 grant execute on function public.increment_usage(uuid, text)    to service_role;

@@ -422,13 +422,19 @@ async function listSkillsEnhanced(opts) {
     return local;
   }
 
-  const result = await passthrough.call('list_skills', {}, {
+  const { data: result, source, reason } = await passthrough.callWithSource('list_skills', {}, {
     timeout: 2000,
-    fallback: async () => ({ source: 'local', skills: [] }),
+    fallback: async () => null,
   });
 
+  // The server was asked and did not answer: say so once, on stderr. MCP being
+  // off or not set up is a choice, so that stays silent.
+  if (source === 'local' && reason !== 'disabled' && reason !== 'not-configured') {
+    console.error(`CC Commander: the MCP server did not answer (${reason}). Showing local skills only.`);
+  }
+
   // If MCP returned nothing useful, return local as-is
-  if (!result || result.source === 'local' || !Array.isArray(result.skills) || result.skills.length === 0) {
+  if (!result || !Array.isArray(result.skills) || result.skills.length === 0) {
     return local;
   }
 

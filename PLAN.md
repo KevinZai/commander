@@ -36,4 +36,4 @@ Core stays free and portable. Revenue is disclosed and opt-in: consulting (prima
 
 ## Not planned
 
-Gating core skills, agents, hooks or connectors; folding `claude-mem` (AGPL) into the MIT distribution; services that need personal paths or credentials.
+Gating core skills, agents, hooks or connectors; bundling `claude-mem` (it stays an external opt-in); services that need personal paths or credentials.

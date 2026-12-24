@@ -100,12 +100,21 @@ Compose a plan:
 
 All `/v1` routes require: `Authorization: Bearer <license-key>`
 
-License key is issued on beta signup at `commanderplugin.com/beta`.
+There is no public sign-up page, and no code in this repo issues keys. A key is
+an HS256 JWT signed with `JWT_SECRET`; `sub` is the `user_id` in `public.users`.
+
+**Revoke a user's keys:** raise `key_version` on the row. Every key issued before
+that is refused. A new key must carry the new number in its `kv` claim; a key
+without the claim counts as version 1. The column comes from migration
+`005_key_version_and_rpc_grants.sql`, which must be applied by hand. Until then
+no key can be revoked.
 
 ## Rate Limits
 
 - Burst: 60 requests/minute
 - Monthly: 1,000 calls (free tier), 2,000 if 2+ surveys answered, 500 if 3+ skips
+- Survey gate: off. It refuses every 20th call until a survey is answered, and works only with both
+  `SURVEY_GATE_ENABLED=1` and `SURVEY_URL`. There is no survey page yet, and nothing here records an answer.
 
 ## Local Dev
 

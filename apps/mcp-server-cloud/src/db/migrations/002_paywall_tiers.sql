@@ -61,3 +61,6 @@ begin
   return cap;
 end;
 $$;
+
+revoke execute on function public.get_effective_cap(uuid) from public, anon, authenticated;
+grant execute on function public.get_effective_cap(uuid) to service_role;
