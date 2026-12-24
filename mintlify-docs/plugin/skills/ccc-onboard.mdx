@@ -11,7 +11,7 @@ description: "Contributor onboarding wizard. Detects project conventions, builds
 /ccc-onboard
 ```
 
-Also activates on: "onboard", "new contributor setup", "help me get started on this project", "first-time setup"
+Type the command to run it. A matching phrase only makes Commander offer it as a choice.
 
 ## What it does
 
@@ -20,7 +20,7 @@ Also activates on: "onboard", "new contributor setup", "help me get started on t
     Scans `README.md`, `package.json`, `CLAUDE.md`, `.github/`, `Dockerfile`, and other signals to understand the project stack, conventions, and existing documentation.
   </Step>
   <Step title="Ask for role">
-    AskUserQuestion picker: frontend / backend / fullstack / DevOps / reviewer / other. Tailors the checklist to what you'll actually be touching.
+    AskUserQuestion picker: frontend / backend / full-stack / docs / first PR. Tailors the checklist to what you'll actually be touching.
   </Step>
   <Step title="Generate onboarding checklist">
     Produces a role-specific first-hour checklist covering: clone, install, local run, test, first PR, code style, and team communication channels.
@@ -28,14 +28,11 @@ Also activates on: "onboard", "new contributor setup", "help me get started on t
   <Step title="Validate tools">
     Runs version checks for required CLI tools (node, bun, docker, gh, etc.) and flags anything missing with install instructions.
   </Step>
-  <Step title="Generate CLAUDE.md if missing">
-    If no `CLAUDE.md` exists, offers to generate one from detected project signals (stack, test runner, package manager, team conventions).
-  </Step>
 </Steps>
 
 ## Output
 
-The skill writes a `ONBOARDING.md` to the project root (or a `docs/` subdirectory if one exists) with the full checklist — shareable with future contributors.
+The checklist is returned in chat. The skill is read-only and writes no files.
 
 ## Agent
 

@@ -13,7 +13,7 @@ These are non-negotiable. They apply to every session, every project, every buil
 
     Skipping planning is the #1 source of wasted tokens and context bloat. A 5-minute spec saves 50 minutes of back-and-forth mid-session.
 
-    CCC's `/ccc-init` wizard runs this automatically — it asks what you're building, selects the right domains, and generates a plan before dispatching.
+    With the CLI toolkit installed, the `/ccc-init` wizard runs this for you — it asks what you're building, selects the right domains, and generates a plan before dispatching.
 
     **When to invoke:** Any task with 3+ steps, architecture decisions, or unknown scope.
   </Accordion>
@@ -28,11 +28,11 @@ These are non-negotiable. They apply to every session, every project, every buil
 
     **Keep context condensed:**
     - caveman mode for iteration — strips markdown/emojis/prose for ~75% output token savings
-    - RTK for CLI output — 99.5% reduction before it hits context
+    - RTK (optional, install separately) for CLI output — 99.5% reduction before it hits context
   </Accordion>
 
   <Accordion title="3. Verify, don't trust" icon="circle-check">
-    Always run `/ccc-verify` before marking anything done. Never assume a tool call succeeded without checking the output.
+    Always run `/ccc-qa` before marking anything done. Never assume a tool call succeeded without checking the output.
 
     **The verification checklist:**
     - Feature works end-to-end
@@ -54,7 +54,7 @@ These are non-negotiable. They apply to every session, every project, every buil
 
     Subagents keep the orchestrator's context clean. The orchestrator plans and reviews. Subagents implement.
 
-    CCC automates this via the dispatcher — complex tasks (score 76-100) automatically get dispatched with higher turn budgets and the Opus model.
+    CCC automates this via the dispatcher — complex tasks (score 66 and up) automatically get dispatched with higher turn budgets and the Opus or Fable model.
   </Accordion>
 
   <Accordion title="5. CLAUDE.md = investment" icon="file-text">
@@ -109,8 +109,8 @@ Before touching any code, answer: **What kind of build is this?**
 | Build Type | Time | Approach | Model | Domains |
 |-----------|------|----------|-------|---------|
 | **QUICK** | &lt;4 hours | Direct execute, ship fast | Sonnet | Stack-specific only |
-| **DEEP** | 1-5 days | Spec-first, TDD, subagents | Opus | `mega-{domain}` + `ccc-testing` |
+| **DEEP** | 1-5 days | Spec-first, TDD, subagents | Opus | `ccc-{domain}` + `ccc-testing` |
 | **SAAS** | 1-4 weeks | Full lifecycle: scaffold→auth→billing→ship | Opus | `ccc-saas` + `ccc-seo` + `ccc-testing` + `ccc-devops` |
 | **OVERNIGHT** | 6-12h autonomous | Checkpoints, error recovery | Opus | `overnight-runner` + domain skills |
 
-Run `/ccc-init` to answer this question interactively and have CCC configure everything automatically.
+Run `/ccc-plan` to work through this interactively. With the CLI toolkit installed, `/ccc-init` also picks the domains for you.

@@ -37,7 +37,7 @@ All hook state lives in `~/.claude/commander/` (CCC's own namespace — never to
 ├── sessions/
 │   ├── active-session.json       # current session metadata (created on SessionStart)
 │   ├── active-cost.json          # incremented on each PreToolUse
-│   └── YYYY-MM-DD-{hash}.json    # archived on Stop
+│   └── YYYY-MM-DD-{hash}.json    # archived on SessionEnd
 ├── knowledge/
 │   ├── auto-captures.jsonl       # tail of Write/Edit events
 │   └── {timestamp}.json          # manual lessons via /ccc-knowledge
@@ -52,18 +52,7 @@ All hook state lives in `~/.claude/commander/` (CCC's own namespace — never to
 
 ## Disabling Individual Hooks
 
-To disable a single hook without uninstalling the plugin, add to `~/.claude/commander/config.json`:
-
-```json
-{
-  "hooks": {
-    "UserPromptSubmit": false,
-    "Notification": false
-  }
-}
-```
-
-The hook wrapper checks this flag before running each handler. Disabling a hook event disables all its handlers.
+Commander has no per-event switch. Set `CCC_SUGGEST_DISABLE=1` to turn off ambient suggestions. To stop every Commander hook, run `/plugin disable commander`.
 
 ## Hook Execution Model
 

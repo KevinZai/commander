@@ -14,7 +14,7 @@ Symptom → cause → fix → escalation. Every section follows the same shape s
   /ccc-doctor
   ```
 
-  It validates the plugin manifest, checks hook wiring, probes MCP servers, and reports drift between expected counts (94 skills / 23 agents / 24 hooks × 43 handlers / 2 bundled MCPs) and what's actually loaded.
+  It checks the plugin manifest, versions, settings and cache, and lists the bundled MCP servers. `/ccc-doctor full` also checks hook wiring and counts; that part needs a Commander repository or marketplace clone.
 </Tip>
 
 ## Install issues
@@ -67,13 +67,14 @@ Symptom → cause → fix → escalation. Every section follows the same shape s
 
 **Cause:** The local marketplace clone is pinned to a cached commit and isn't being refreshed.
 
-**Fix — force-pull the marketplace:**
+**Fix — refresh the marketplace, then update:**
 
 ```
-/plugin marketplace remove commander-hub
-/plugin marketplace add KevinZai/commander
+/plugin marketplace update commander-hub
 /plugin update commander
 ```
+
+Don't remove the marketplace to refresh it: that uninstalls Commander and deletes its saved options.
 
 **Permanent fix:** enable auto-update for the `commander-hub` marketplace.
 This is NOT a `settings.json` key — it's a per-marketplace flag in
@@ -116,20 +117,11 @@ you, with a backup taken first.
 2. If missing: `/plugin install commander`.
 3. If present: Cmd+Q + reopen.
 
-### `/ccc-ccc` namespace shows up
+### Autocomplete shows `/commander:ccc`
 
-**Symptom:** Autocomplete suggests `/ccc-ccc` or `/commander:ccc` instead of plain `/ccc`.
+That is normal. Claude Code lists plugin skills as `/<plugin>:<skill>`, so Commander appears as `/commander:ccc`, `/commander:ccc-plan` and so on. Pick the entry, or type the short form (`/ccc`); both run the same skill. Don't reinstall for this.
 
-**Cause:** Stale install from before v6.8.2. The plugin migrated from plugin commands (namespaced) to skills (plain `/ccc-*`).
-
-**Fix:**
-
-```
-/plugin uninstall commander
-/plugin marketplace remove commander-hub
-```
-
-Then Cmd+Q, reopen, and reinstall:
+If you see `/ccc-ccc` instead, you have an install from before v6.8.2. Run `/plugin uninstall commander`, quit and reopen the app, then:
 
 ```
 /plugin install commander --marketplace KevinZai/commander
@@ -178,7 +170,7 @@ Then Cmd+Q, reopen, and reinstall:
 **Fix:**
 
 1. `/ccc-save-session` to checkpoint state.
-2. Start a fresh session — the SessionStart hook restores active tasks from `tasks/todo.md`.
+2. Start a fresh session and run `/ccc-resume-session`.
 3. For very large repos, use `/ccc-recall` instead of re-reading files; it queries the local memory store.
 
 ## Hook issues
@@ -191,9 +183,9 @@ Then Cmd+Q, reopen, and reinstall:
 
 **Fix:**
 
-1. `/ccc-doctor` reports hook registration status for all 24 events × 43 handlers.
+1. `/ccc-doctor full` reports hook registration status for all 24 events × 43 handlers.
 2. Check `~/.claude/commander/state.json` exists. If missing, the SessionStart hook can't persist context.
-3. Confirm hooks aren't disabled: `echo $CCC_SUGGEST_DISABLE` and `echo $CC_COACH_DISABLE` should be empty for ambient suggestions to fire.
+3. Confirm hooks aren't disabled: `echo $CCC_SUGGEST_DISABLE` should be empty for ambient suggestions to fire.
 
 ### state.json missing
 
@@ -216,7 +208,7 @@ Restart the session. The SessionStart hook will populate the file on next launch
 
 **Cause:** The acknowledgment flag in `state.json` isn't persisting.
 
-**Fix:** Edit `~/.claude/commander/state.json` and set `"versionAcked": "8.3.1"`. Restart.
+**Fix:** Edit `~/.claude/commander/state.json` and set `"last_seen_version": "8.3.1"`. Restart.
 
 ## MCP issues
 
@@ -261,8 +253,7 @@ The full set of 19 opt-in connectors lives in the plugin's `CONNECTORS.md`.
 **Fix:**
 
 1. Trim MCP servers — remove opt-in connectors you don't use via `/ccc-connect`.
-2. Check `/ccc-doctor` startup timing report.
-3. Disable the session coach if it's the culprit: `export CC_COACH_DISABLE=1`.
+2. Turn off ambient suggestions if they're the culprit: `export CCC_SUGGEST_DISABLE=1`.
 
 ### Hooks adding latency
 
@@ -272,8 +263,8 @@ The full set of 19 opt-in connectors lives in the plugin's `CONNECTORS.md`.
 
 **Fix:**
 
-1. `/ccc-doctor` reports per-hook execution time over the last session.
-2. Disable noisy hooks via env var (see each hook's doc).
+1. Turn off ambient suggestions: `export CCC_SUGGEST_DISABLE=1`.
+2. To check whether Commander is the cause, run `/plugin disable commander` and compare.
 3. Report a regression — hooks should never exceed 200ms.
 
 ## Debug commands
@@ -281,7 +272,7 @@ The full set of 19 opt-in connectors lives in the plugin's `CONNECTORS.md`.
 When you escalate an issue, include the output of these commands. They're the canonical diagnostic surface:
 
 ```bash
-node scripts/audit-counts.js --check          # Verify 50/17/8x16/2+19 counts match
+node scripts/audit-counts.js --check          # Verify counts match the repo
 node scripts/check-version-parity.js --check  # Confirm version is consistent across files
 npm test                                      # Run the full test suite
 ```
@@ -292,7 +283,7 @@ In a Claude Code session:
 /ccc-doctor
 ```
 
-`/ccc-doctor` produces a structured report covering plugin manifest validity, hook registration, MCP probe results, agent allowlists, and skill counts.
+`/ccc-doctor` produces a structured report covering plugin manifest validity, versions, settings, cache state and the bundled MCP server list.
 
 ## Escalation
 

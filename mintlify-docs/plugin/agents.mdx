@@ -18,12 +18,12 @@ See [Architecture](/architecture) for how delegation works end-to-end.
     Leads with the decision, then the reasoning. Always names 2-3 alternatives. Calls out when a choice locks you in.
   </Card>
   <Card title="reviewer" icon="eye" color="#3b82f6">
-    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Code review across 4 dimensions: security, performance, correctness, maintainability
+    **Model:** Opus 5.6 (`opus`), effort `medium` · **Role:** Code review across 4 dimensions: security, performance, correctness, maintainability
 
     Severity-rated findings (🔴/🟠/🟡/🟢). Read-only by design — analyzes, never modifies.
   </Card>
   <Card title="builder" icon="hammer" color="#22c55e">
-    **Model:** Opus 5.6 (`opus`), effort `high` · **Role:** Feature implementation, TDD, scaffolding
+    **Model:** Opus 5.6 (`opus`), effort `medium` · **Role:** Feature implementation, TDD, scaffolding
 
     Ships the simplest thing that works. Extracts abstractions when seen twice, not once. Highest turn budget for multi-phase builds.
   </Card>
@@ -104,8 +104,8 @@ See [Architecture](/architecture) for how delegation works end-to-end.
 | # | Persona | Model | When it fires |
 |---|---------|-------|--------------|
 | 1 | `architect` | `fable` · xhigh | Architecture decisions, system design |
-| 2 | `reviewer` | `opus` · high | `/ccc-review` — diff + 4-dimension audit |
-| 3 | `builder` | `opus` · high | `/ccc-build` — after spec approval |
+| 2 | `reviewer` | `opus` · medium | `/ccc-review` — diff + 4-dimension audit |
+| 3 | `builder` | `opus` · medium | `/ccc-build` — after spec approval |
 | 4 | `security-auditor` | `fable` · xhigh | `/ccc-review` security pass, `/ccc-ship` gate |
 | 5 | `debugger` | `opus` · high | Root-cause investigation tasks |
 | 6 | `designer` | `opus` · high | `/ccc-design` — UI/UX workflows |
@@ -125,6 +125,7 @@ See [Architecture](/architecture) for how delegation works end-to-end.
 | 20 | `java-reviewer` | `opus` · high | Java PR review, Spring patterns and resource management |
 | 21 | `kotlin-reviewer` | `opus` · high | Kotlin PR review, coroutines and null safety |
 | 22 | `csharp-reviewer` | `opus` · high | C# PR review, async/await and IDisposable |
+| 23 | `verifier` | `fable` · high | Checks finished work against the sprint contract |
 
 ## How Delegation Works
 
@@ -143,20 +144,6 @@ Skills delegate to sub-agents automatically when the task matches their domain:
 
 ## Customizing Sub-Agents
 
-Tune behavior via `~/.claude/commander/config.json`:
-
-```json
-{
-  "agents": {
-    "debugger": {
-      "maxTurns": 60,
-      "fallbackModel": "sonnet"
-    },
-    "builder": {
-      "maxTurns": 80
-    }
-  }
-}
-```
+Each agent's model, effort and `maxTurns` are set in its frontmatter (`agents/<name>.md`). There is no config-file override.
 
 All 23 sub-agents are free — no license key, no tier check, no network call required.

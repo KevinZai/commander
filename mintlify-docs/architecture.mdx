@@ -32,7 +32,9 @@ Each agent declares a model **alias** and an effort level in its frontmatter, so
 | Tier | Agents |
 |---|---|
 | `fable` (Fable 5.2), effort `xhigh` | `architect`, `security-auditor` |
-| `opus` (Opus 5.6), effort `high` | `builder`, `reviewer`, `debugger`, `designer`, `qa-engineer`, `devops-engineer`, `data-analyst`, `product-manager`, `performance-engineer`, `researcher`, and the `typescript`, `python`, `go`, `rust`, `java`, `kotlin` and `csharp` reviewers |
+| `fable` (Fable 5.2), effort `high` | `verifier` |
+| `opus` (Opus 5.6), effort `medium` | `builder`, `reviewer` |
+| `opus` (Opus 5.6), effort `high` | `debugger`, `designer`, `qa-engineer`, `devops-engineer`, `data-analyst`, `product-manager`, `performance-engineer`, `researcher`, and the `typescript`, `python`, `go`, `rust`, `java`, `kotlin` and `csharp` reviewers |
 | `sonnet` (Sonnet 5.6), effort `medium` | `technical-writer`, `content-strategist`, `fleet-worker` |
 
 Read-only reviewers use `disallowedTools` so they cannot edit. Fable is reserved for work where a wrong call is expensive: architecture, threat models, and verification of load-bearing claims. See [Agents](/plugin/agents) for each persona.
@@ -63,7 +65,7 @@ Commander ships six, each runnable as `/commander:<name>`:
 | `ccc-audit` | `/ccc-xray` |
 | `ccc-deep-review` | `/ccc-review` |
 | `ccc-migrate` | `/ccc-ultracode` migrations |
-| `ccc-fleet` | `/ccc-fleet` |
+| `ccc-fleet-run` | `/ccc-fleet` |
 | `ccc-prompt-audit` | `/ccc-more` |
 | `ccc-release-audit` | `/ccc-more` |
 
@@ -119,6 +121,6 @@ Structured result returned to main session
 
 ## Offline-First
 
-The entire plugin works without any network connection. Skills, personas, and hooks are plain markdown + JavaScript files executed natively by Claude Code. The bundled `.mcp.json` adds 2 credential-free servers (`context7`, `sequential-thinking`); 16 more external integrations (Linear, GitHub, Slack, etc.) connect separately, opt-in via `/ccc-connect` — none of them are required, the plugin is fully functional without any of them.
+The entire plugin works without any network connection. Skills, personas, and hooks are plain markdown + JavaScript files executed natively by Claude Code. The bundled `.mcp.json` adds 2 credential-free servers (`context7`, `sequential-thinking`); 19 more external integrations (Linear, GitHub, Slack, etc.) connect separately, opt-in via `/ccc-connect` — none of them are required, the plugin is fully functional without any of them.
 
 See [vs aider.chat](/compare/vs-aider) for a direct positioning comparison.
