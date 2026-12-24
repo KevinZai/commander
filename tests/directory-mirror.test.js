@@ -328,9 +328,9 @@ test('no skill text names a Commander command or workflow the listing does not s
       if (!known.has(id)) dead.push(`${rel}: ${id}`);
     }
   }
-  // The CLI has a /spawn command; the plugin does not.
+  // Commands of the CLI toolkit that the plugin does not have.
   for (const { rel, text } of readTree(outDir)) {
-    if (/(?<![\w-])\/spawn (?:quick|expert|peer)/.test(text)) dead.push(`${rel}: /spawn`);
+    if (/(?<![\w-])\/spawn (?:quick|expert|peer)|`\/(?:investigate|careful|overdrive)`/.test(text)) dead.push(`${rel}: CLI-only command`);
   }
   assert.deepEqual(dead, []);
 });
