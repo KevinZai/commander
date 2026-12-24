@@ -659,19 +659,28 @@ export function renderAskBlock(candidates, host, opts = {}) {
 }
 
 /**
+ * Bundled workflows. The Claude host lists them beside the skills, but the
+ * route registry does not hold them; each starts a group of agents. A test
+ * compares this list with workflows/. The Codex plugin ships none.
+ */
+const WORKFLOWS = ['ccc-audit', 'ccc-deep-review', 'ccc-fleet-run', 'ccc-migrate', 'ccc-prompt-audit', 'ccc-release-audit'];
+
+/**
  * ask mode, nothing matched by keyword, and the prompt asks for work.
  * declined: routes the user turned down this session. Headless: nobody can
  * answer, so the model loads a clear fit itself. The hook does not see which
  * skill it picks, so the line names every visible skill in routes that
- * headlessUsable rejects (hidden ones are blocked by the host).
+ * headlessUsable rejects (hidden ones are blocked by the host), and every
+ * bundled workflow: nobody is there to stop a costly fan-out.
  */
 export function renderAskCheckContext(host, declined = [], { headless = false, routes = [] } = {}) {
   const skills = host === 'codex' ? '$ccc-* skill' : 'commander:ccc-* skill';
   // Every declined id is named: the model cannot exclude what it is not told.
   const skip = declined.length ? ` Do not propose ${declined.join(', ')} (declined this session).` : '';
   if (headless) {
-    const barred = routes.filter((r) => r.kind === 'skill' && !r.manual && !headlessUsable(r)).map((r) => r.id).join(', ');
-    return `<ccc-route tier="check">\nHeadless, no menu. No CCC skill matched by keyword. If a ${skills} in your list clearly fits the task, name it with a one-line reason, load it first and follow it; otherwise just do the task. Never load${barred ? ` ${barred}, or` : ''} one that deploys, pushes, publishes, sends messages or writes to a tracker.${skip.replace('Do not propose', 'Do not load')} Do not ask. Where a skill needs a person's approval, skip that step and report it.\n</ccc-route>`;
+    const barred = routes.filter((r) => r.kind === 'skill' && !r.manual && !headlessUsable(r)).map((r) => r.id);
+    if (host !== 'codex') barred.push(`a workflow (${WORKFLOWS.join(', ')})`);
+    return `<ccc-route tier="check">\nHeadless, no menu. No CCC skill matched by keyword. If a ${skills} in your list clearly fits the task, name it with a one-line reason, load it first and follow it; otherwise just do the task. Never load${barred.length ? ` ${barred.join(', ')}, or` : ''} one that deploys, pushes, publishes, sends messages or writes to a tracker.${skip.replace('Do not propose', 'Do not load')} Do not ask. Where a skill needs a person's approval, skip that step and report it.\n</ccc-route>`;
   }
   return `<ccc-route tier="check">\nNo CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and ask before using it ("${DECLINE_LABEL}" as the last option).${skip} For a quick answer, just answer.\n</ccc-route>`;
 }

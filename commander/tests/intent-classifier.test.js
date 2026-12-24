@@ -693,6 +693,18 @@ test('ask headless: a work request with no keyword match gets a check line that 
   assert.ok(!classify('what time is it in tokyo', { CCC_HEADLESS: '1' }).hookSpecificOutput);
 });
 
+test('ask headless: the check line bars every bundled workflow in Claude; Codex ships none', function () {
+  const shipped = fs.readdirSync(path.join(__dirname, '../cowork-plugin/workflows'))
+    .filter((f) => f.endsWith('.workflow.js')).map((f) => f.replace('.workflow.js', '')).sort();
+  const line = (env) => routeContext(runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'write a for loop in python' }, env).out);
+  const named = line({ CCC_HEADLESS: '1' }).match(/Never load [^.]*a workflow \(([^)]*)\), or one that/);
+  assert.deepStrictEqual(named[1].split(', '), shipped);
+  const codex = line({ CCC_HEADLESS: '1', CCC_SOURCE_APP: 'codex' });
+  assert.match(codex, /\$ccc-\* skill/);
+  assert.doesNotMatch(codex, /workflow/);
+  assert.doesNotMatch(line({}), /workflow/);
+});
+
 test('ask headless: the check line honours declines and needs a written record', function () {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
   const stateDir = path.join(home, '.claude', 'commander', 'route-state');
