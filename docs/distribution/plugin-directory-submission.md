@@ -1,10 +1,10 @@
 # Plugin directory submission
 
-Status (2026-12-24): not submitted. The listing build passes the local checks below. The public repository `KevinZai/cc-commander-plugin` was not visible on 2026-12-24 (404), and only the account owner can run the portal's Validate, answer its questions and submit. The rules move: re-read the [checklist](https://claude.com/docs/plugins/pre-submission-checklist) before submitting.
+Status (2026-12-24): not submitted. The listing build passes the local checks below. The public repository `KevinZai/cc-commander-plugin` was created on 2026-12-24 and holds only a placeholder README. Only the account owner can run the portal's Validate, answer its questions and submit. The rules move: re-read the [checklist](https://claude.com/docs/plugins/pre-submission-checklist) before submitting.
 
 ## Owner steps, in order
 
-1. Create the public repository `KevinZai/cc-commander-plugin` with one commit on `main` (a README is enough; the publish workflow clones `main` and fails on an empty repository).
+1. Done 2026-12-24: the public repository `KevinZai/cc-commander-plugin` exists with one commit on `main`, which the publish workflow needs.
 2. Add the secret `MIRROR_PUSH_TOKEN` to `KevinZai/commander`: a fine-grained token with contents read and write on the mirror repository only. Then set the repository variable `DIRECTORY_MIRROR_ENABLED` to `true`.
 3. Approve a release that contains this listing build. Do not publish from `v8.3.1` or earlier: those tags build the old listing. A green Release run publishes the mirror. <!-- parity-ignore -->
 4. Connect GitHub on claude.ai. Submitting needs a paid plan; on Team or Enterprise, an Owner or a role with the Directory permission.
