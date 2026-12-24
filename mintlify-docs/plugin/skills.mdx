@@ -3,7 +3,7 @@ title: "Plugin Skills"
 description: "94 skills shipped with the CC Commander plugin (v8.3.1): click-first /ccc-* workflows, 11 CCC domain routers, orchestrator/executor skills including /ccc-codex, diagnostics, session, memory, deploy, fleet and deck skills."
 ---
 
-CC Commander v8.3.1 ships **94 plugin skills** across ten groups. All skills are **core free forever** — no caps, no call limits, no tier gating. All skills appear as plain `/ccc-*` in autocomplete — no namespace prefix required. Run `/ccc-browse` in Desktop for the live filterable catalog.
+CC Commander v8.3.1 ships **94 plugin skills** across ten groups. All skills are **core free forever** — no caps, no call limits, no tier gating. Type the short form, such as `/ccc-plan`. Autocomplete lists each one as `/commander:ccc-plan`, which runs the same skill. Run `/ccc-browse` in Desktop for the live filterable catalog.
 
 ## Model-visible vs on demand
 
@@ -28,7 +28,7 @@ Click-first workflows. Each opens an interactive picker (AskUserQuestion native 
 | `/ccc-xray` | `/ccc-xray` or "audit my project" | Project health scorecard — surfaces issues as fix chips you can click to resolve |
 | `/ccc-linear` | `/ccc-linear` or "show my board" | Linear board integration — view issues, pick one to build, create new issues, sync status |
 | `/ccc-fleet` | `/ccc-fleet` or "run in parallel" | Multi-agent orchestration — launch, route, monitor, and kill parallel agent workers |
-| `/ccc-connect` | `/ccc-connect` or "connect my tools" | Opt-in MCP connector — Notion, Zapier, Supabase, Slack, Google Drive, Figma, and more |
+| `/ccc-connect` | `/ccc-connect` or "connect my tools" | Opt-in MCP connector — Notion, Zapier, Supabase, Slack, Figma, and more |
 
 ## Group 2 — 11 ccc-* Domain Routers
 
@@ -100,9 +100,9 @@ New skills added in v5.0.0. These skills extend the deploy, fleet, onboard, and 
 |-------|---------|--------------|
 | `/ccc-deploy` | `/ccc-deploy` or "deploy", "push to production" | End-to-end deploy workflow — pre-flight checks, Fly.io / Vercel / Docker targets, rollback gate |
 | `/ccc-rollback` | `/ccc-rollback` or "rollback", "revert deploy" | Safe deploy rollback — identifies last stable release, executes rollback, verifies health |
-| `/ccc-onboard` | `/ccc-onboard` or "onboard", "new project setup" | Project onboarding wizard — reads README, infers stack, generates CLAUDE.md, wires MCP servers |
-| `/ccc-fleet-viz` | `/ccc-fleet-viz` or "fleet status", "show agent tree" | Live fleet visualizer — renders running agents, spawn tree, cost per agent, and completion % |
-| `/ccc-upgrade` | `/ccc-upgrade` or "upgrade ccc", "update commander" | Guided upgrade flow — checks current version, shows changelog diff, runs upgrade safely |
+| `/ccc-onboard` | `/ccc-onboard` or "onboard", "new project setup" | Contributor onboarding — reads the project, infers the stack, returns a first-hour checklist (read-only) |
+| `/ccc-fleet-viz` | `/ccc-fleet-viz` or "fleet status", "show agent tree" | Live fleet visualizer — renders running agents, spawn tree, with status and branch per agent |
+| `/ccc-upgrade` | `/ccc-upgrade` | Maintainer-only: audits and updates vendor submodules. To update Commander, use `/ccc-update` |
 | `/ccc-tuneup` | `/ccc-tuneup` or "tune up ccc", "optimize my setup", "fix my install" | Local setup optimizer — companion to `/ccc-doctor`. Read-only audit by default; backup + archive before any fix. Covers version freshness, junk sweep, CLAUDE.md drift, superseded agents, hooks coverage, opt-in MCP staleness, settings keys (v5.1.0) |
 
 ## Group 8 — Orchestrator / Executor Skills

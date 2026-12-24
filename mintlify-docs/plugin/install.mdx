@@ -78,10 +78,10 @@ Expected: the hub opens with four chips (Build, Review, Ship, More). All 94 skil
   <Card title="/ccc build" icon="hammer">
     Start a guided build wizard — website, API, CLI, or custom.
   </Card>
-  <Card title="/ccc research" icon="magnifying-glass">
+  <Card title="/ccc-research" icon="magnifying-glass">
     Launch the research agent or skill for codebase + web analysis.
   </Card>
-  <Card title="/ccc settings" icon="gear">
+  <Card title="/ccc-settings" icon="gear">
     Configure your name, skill tier, cost limits, theme, and Linear integration.
   </Card>
 </CardGroup>
@@ -118,7 +118,7 @@ This removes the plugin. Your Claude Code settings and CLAUDE.md files are not a
     Try restarting your Claude Code session after install. The plugin registers commands at session start.
   </Accordion>
   <Accordion title="Skills not loading">
-    Run `/ccc-doctor` to check the plugin state. If it reports a failed check, or the skills still do not appear after a restart, run `/plugin reinstall commander`.
+    Run `/ccc-doctor` to check the plugin state. If it reports a failed check, or the skills still do not appear after a restart, run `/plugin uninstall commander`, then `/plugin install commander --marketplace KevinZai/commander`.
   </Accordion>
 </AccordionGroup>
 

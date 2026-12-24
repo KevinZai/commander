@@ -26,7 +26,7 @@ function walk(dir, relative = '') {
 }
 
 function countSkillFiles() {
-  return walk(path.join(SOURCE_PLUGIN, 'skills')).filter(
+  return walk(path.join(outDir, 'skills')).filter(
     (rel) => path.basename(rel) === 'SKILL.md'
   ).length;
 }
@@ -73,16 +73,20 @@ test('plugin.json keeps version, author, homepage, license and keywords', () => 
   assert.ok(!manifest.keywords.some((k) => /fable/i.test(k)));
 });
 
-test('description has no Fable wording and counts match disk', () => {
+test('description has no Fable wording, counts match what the listing holds, and it states no affiliation', () => {
   assert.doesNotMatch(manifest.description, /fable/i);
   const skills = countSkillFiles();
-  const agents = fs.readdirSync(path.join(SOURCE_PLUGIN, 'agents')).filter((f) => f.endsWith('.md')).length;
+  const agents = fs.readdirSync(path.join(outDir, 'agents')).filter((f) => f.endsWith('.md')).length;
   const hooks = Object.keys(
-    JSON.parse(fs.readFileSync(path.join(SOURCE_PLUGIN, 'hooks', 'hooks.json'), 'utf8')).hooks
+    JSON.parse(fs.readFileSync(path.join(outDir, 'hooks', 'hooks.json'), 'utf8')).hooks
   ).length;
   assert.match(manifest.description, new RegExp(`\\b${skills} \`/ccc-\\*\` workflows`));
   assert.match(manifest.description, new RegExp(`\\b${agents} specialist agents`));
   assert.match(manifest.description, new RegExp(`\\b${hooks} lifecycle hooks`));
+  assert.match(manifest.description, /not affiliated with or endorsed by Anthropic/);
+  // Savings and usage-limit claims are held for review in the directory.
+  assert.doesNotMatch(manifest.description, /token|usage limit|save/i);
+  assert.deepEqual(Object.keys(manifest.userConfig).sort(), ['cost_ceiling', 'offline', 'telemetry']);
 });
 
 test('LICENSE is the repo MIT license', () => {
@@ -97,20 +101,19 @@ test('nested mod manifest is removed but the rest of the mod stays', () => {
   assert.ok(fs.existsSync(path.join(outDir, 'mods', 'commander-hud', 'hooks', 'hooks.json')));
 });
 
-test('README gets the generated note and rewritten install string', () => {
-  const readme = fs.readFileSync(path.join(outDir, 'README.md'), 'utf8');
+test('README is the listing version: generated note, directory install, real counts, data disclosure', () => {
+  const readme = mirrorText('README.md');
   assert.ok(
     readme.startsWith(
       '<!-- Generated from KevinZai/commander by scripts/build-directory-mirror.js; do not edit here. -->\n'
     )
   );
-  const nonCodex = readme.split('\n').filter((line) => !/codex plugin/.test(line)).join('\n');
-  assert.doesNotMatch(nonCodex, /install commander|update commander|commander@commander-hub/);
-  assert.match(readme, /cc-commander@claude-community/);
-  assert.match(readme, /claude plugin update cc-commander/);
-  assert.doesNotMatch(readme, /enter `KevinZai\/commander`/);
-  assert.match(readme, /Install CC Commander from the Claude plugin directory \(search `cc-commander`\)/);
-  assert.match(readme, /codex plugin marketplace add KevinZai\/commander/);
+  assert.doesNotMatch(readme, /\{\{|commander-hub|marketplace/);
+  assert.match(readme, /Search for `cc-commander` and click \*\*Add\*\*/);
+  assert.match(readme, new RegExp(`\\| ${countSkillFiles()} skills \\|`));
+  assert.match(readme, /not affiliated with or endorsed by Anthropic/);
+  assert.match(readme, /## Data and network/);
+  for (const host of ['mcp.commanderplugin.com', 'commander-mcp.fly.dev']) assert.ok(readme.includes(host), host);
 });
 
 test('excluded paths are not copied', () => {
@@ -122,7 +125,7 @@ test('excluded paths are not copied', () => {
 test('build prints a summary and tolerates a missing claude binary', () => {
   assert.match(buildOutput, /files copied: \d+/);
   assert.match(buildOutput, /largest file: /);
-  assert.match(buildOutput, /skipped `claude plugin validate --strict`/);
+  assert.match(buildOutput, /skipped `claude plugin validate --profile directory --strict`/);
   assert.ok(buildOutput.includes(`out: ${fs.realpathSync(outDir)}`));
 });
 
@@ -233,20 +236,20 @@ function fakeClaude(exitCode) {
   return bin;
 }
 
-test('a failing `claude plugin validate --strict` fails the build; a passing one does not', () => {
+test('a failing `claude plugin validate --profile directory --strict` fails the build; a passing one does not', () => {
   const failBin = fakeClaude(3);
   const passBin = fakeClaude(0);
   try {
     const failed = runBuild([], { extraPath: failBin });
     removeBuiltOut(failed.stdout);
     assert.notEqual(failed.status, 0);
-    assert.match(failed.stderr, /claude plugin validate --strict failed \(exit 3\)/);
+    assert.match(failed.stderr, /claude plugin validate --profile directory --strict failed \(exit 3\)/);
     assert.match(failed.stdout, /fake validate output/);
 
     const passed = runBuild([], { extraPath: passBin });
     removeBuiltOut(passed.stdout);
     assert.equal(passed.status, 0, passed.stderr);
-    assert.match(passed.stdout, /claude plugin validate --strict -> exit 0/);
+    assert.match(passed.stdout, /claude plugin validate --profile directory --strict -> exit 0/);
   } finally {
     fs.rmSync(failBin, { recursive: true, force: true });
     fs.rmSync(passBin, { recursive: true, force: true });
@@ -265,8 +268,8 @@ function nonCodexLines({ rel, text }) {
   return text.split('\n').filter((line) => !/codex plugin|\.codex\b/i.test(line));
 }
 
-test('runtime install identity resolves to cc-commander@claude-community', () => {
-  const stale = /commander@commander-hub|commander-hub\/commander/;
+test('runtime install identity resolves to the synced directory install', () => {
+  const stale = /commander@commander-hub|commander-hub\/commander|claude-community|claude-plugins-community/;
   const hits = readTree(outDir).filter((file) => nonCodexLines(file).some((line) => stale.test(line)));
   assert.deepEqual(hits.map((f) => f.rel), []);
 
@@ -274,39 +277,58 @@ test('runtime install identity resolves to cc-commander@claude-community', () =>
   const addMonorepo = /(add from github|add marketplace|marketplace add)\W*`?KevinZai\/commander/i;
   const addHits = readTree(outDir).filter((file) => nonCodexLines(file).some((line) => addMonorepo.test(line)));
   assert.deepEqual(addHits.map((f) => f.rel), []);
-  for (const rel of ['skills/ccc-update/references/install-modes.md', 'skills/ccc-doctor/references/fixes.md']) {
-    assert.match(fs.readFileSync(path.join(outDir, rel), 'utf8'), /browse the directory for `cc-commander`/, rel);
-  }
+  assert.match(mirrorText('README.md'), /cc-commander@synced/);
+  assert.match(mirrorText('skills/ccc-doctor/SKILL.md'), /cc-commander/);
+});
 
-  const nudge = fs.readFileSync(path.join(outDir, 'hooks', 'update-nudge.js'), 'utf8');
-  assert.match(nudge, /const MARKETPLACE = 'claude-community';/);
-  assert.match(nudge, /const PLUGIN_ID = 'cc-commander';/);
-  assert.match(nudge, /KevinZai\/cc-commander-plugin\/main\/\.claude-plugin\/plugin\.json/);
-
-  const ticker = fs.readFileSync(path.join(outDir, 'hooks', 'suggest-ticker.js'), 'utf8');
-  assert.match(ticker, /marketplace update claude-community && claude plugin update cc-commander@claude-community/);
-
-  // The installed-plugin lookups in /ccc-update and /ccc-doctor must match the mirror's key.
-  const installedKey = 'cc-commander@claude-community';
-  const lookups = [
-    ['skills/ccc-update/SKILL.md', /find\(k => k\.startsWith\('([^']+)'\)\)/],
-    ['skills/ccc-doctor/SKILL.md', /find\(k=>k\.startsWith\("([^"]+)"\)\)/],
-    ['skills/ccc-tuneup/SKILL.md', /find\(k=>k\.startsWith\('([^']+)'\)\)/],
-  ];
-  for (const [rel, pattern] of lookups) {
-    const match = pattern.exec(fs.readFileSync(path.join(outDir, rel), 'utf8'));
-    assert.ok(match, `${rel}: installed-plugin lookup not found`);
-    assert.ok(installedKey.startsWith(match[1]), `${rel}: prefix ${match[1]} does not match ${installedKey}`);
+test('dropped files are gone, hooks.json names only files that ship, and no MCP server is bundled', async () => {
+  const { LISTING_DROPS } = await loadBuilder();
+  const overlay = path.join(REPO_ROOT, 'commander', 'adapters', 'directory');
+  for (const drop of LISTING_DROPS) {
+    assert.ok(fs.existsSync(path.join(SOURCE_PLUGIN, drop)), `source still has ${drop}`);
+    if (!fs.existsSync(path.join(overlay, drop))) assert.ok(!fs.existsSync(path.join(outDir, drop)), drop);
   }
-  for (const rel of ['skills/ccc-update/SKILL.md', 'skills/ccc-doctor/SKILL.md']) {
-    const text = fs.readFileSync(path.join(outDir, rel), 'utf8');
-    assert.match(text, /"name"\[\[:space:\]\]\*:\[\[:space:\]\]\*"cc-commander"/, rel);
-    assert.doesNotMatch(text, /marketplaces\/commander-hub|known_marketplaces\["commander-hub"\]/);
+  assert.ok(!fs.existsSync(path.join(outDir, '.mcp.json')));
+  const scripts = [...mirrorText('hooks/hooks.json').matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^"\\]+)/g)].map((m) => m[1]);
+  assert.ok(scripts.length > 30);
+  for (const rel of scripts) assert.ok(fs.existsSync(path.join(outDir, rel)), rel);
+  // Every relative import still resolves after the drops.
+  for (const { rel, text } of readTree(outDir).filter((f) => /\.(?:m|c)?js$/.test(f.rel))) {
+    for (const [, spec] of text.matchAll(/(?:from\s+|import\(|require\()'(\.{1,2}\/[^']+)'/g)) {
+      const target = path.join(outDir, path.dirname(rel), spec);
+      assert.ok([target, `${target}.js`, path.join(target, 'index.js')].some((t) => fs.existsSync(t)), `${rel} -> ${spec}`);
+    }
+    // Paths kept as plain strings and loaded later, such as the SessionStart orchestrator's handler list.
+    for (const [, spec] of text.matchAll(/['"](\.{1,2}\/[\w./-]+\.(?:m|c)?js)['"]/g)) {
+      assert.ok(fs.existsSync(path.join(outDir, path.dirname(rel), spec)), `${rel} -> ${spec}`);
+    }
   }
-  assert.match(
-    fs.readFileSync(path.join(outDir, 'skills', 'ccc-doctor', 'SKILL.md'), 'utf8'),
-    /CACHE_ROOT="\$P\/cache\/claude-community\/cc-commander"/
-  );
+});
+
+test('every route and menu command in the listing points at a skill it ships', () => {
+  const skills = new Set(fs.readdirSync(path.join(outDir, 'skills')));
+  const routes = JSON.parse(mirrorText('hooks/lib/ccc-routes.json')).routes;
+  const isSkill = (id) => /^ccc(-|$)/.test(id);
+  const dead = routes.filter((r) => isSkill(r.id) && !skills.has(r.id) && !fs.existsSync(path.join(outDir, 'workflows', `${r.id}.workflow.js`)));
+  assert.deepEqual(dead.map((r) => r.id), []);
+  for (const { rel, text } of readTree(path.join(outDir, 'menus'))) {
+    for (const [, id] of text.matchAll(/"command": "\/(ccc[a-z-]*)/g)) assert.ok(skills.has(id), `${rel}: /${id}`);
+  }
+});
+
+test('no skill text names a Commander command or workflow the listing does not ship', () => {
+  const known = new Set([
+    'ccc-hud', // registered by the HUD mod
+    ...fs.readdirSync(path.join(outDir, 'skills')),
+    ...fs.readdirSync(path.join(outDir, 'workflows')).map((name) => name.replace(/\.workflow\.js$/, '')),
+  ]);
+  const dead = [];
+  for (const { rel, text } of readTree(outDir).filter((f) => /\.(?:md|json)$/.test(f.rel))) {
+    for (const [, id] of text.matchAll(/(?<![\w./-])(?:\/(?:cc-commander:)?|cc-commander:)(ccc-[a-z]+(?:-[a-z]+)*)(?![\w*<./-])/g)) {
+      if (!known.has(id)) dead.push(`${rel}: ${id}`);
+    }
+  }
+  assert.deepEqual(dead, []);
 });
 
 test('Codex surfaces keep the monorepo identity', () => {
@@ -407,18 +429,16 @@ test('a missing listing anchor fails loudly instead of shipping half-stripped te
   assert.equal(applyListingRewrites('see https://a.io?utm_source=x', 'skills/other/SKILL.md'), 'see https://a.io');
 });
 
-test('beginner wizard keeps free lessons but drops the booking pitch in the listing', () => {
-  const text = fs.readFileSync(path.join(outDir, 'skills', 'ccc-beginner', 'SKILL.md'), 'utf8');
-  assert.doesNotMatch(text, /readyiq\.ai\/book|done-for-you|built for your business/i);
-  assert.match(text, /readyiq\.ai\/learn\/certificate\/claude-code/);
-  assert.match(text, /Use the Certificate link from the ReadyIQ table\./);
+test('beginner wizard ships without the lesson-site links', () => {
+  const text = mirrorText('skills/ccc-beginner/SKILL.md');
+  assert.doesNotMatch(text, /readyiq|done-for-you|built for your business|print the step's link/i);
+  assert.match(text, /then does the work together\./);
 });
 
-test('every listing rewrite target exists in the source plugin and still has an anchor to strip', async () => {
+test('every listing rewrite target exists in the source plugin', async () => {
   const { LISTING_REWRITES } = await loadBuilder();
   for (const rel of LISTING_REWRITES.keys()) {
     assert.ok(fs.existsSync(path.join(SOURCE_PLUGIN, rel)), rel);
-    assert.match(sourceText(rel), /affiliate|utm_|commission|\[aff\]|partner|disclosure|readyiq\.ai\/book/i, rel);
   }
 });
 
@@ -474,7 +494,7 @@ test('assertListingClean rejects a tree with affiliate text and accepts a clean 
 });
 
 test('the built mirror passes the listing gate; the source still carries the GitHub-install text', () => {
-  const gate = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|%5f|&[a-z]+;)/i;
+  const gate = /affiliate(?!d with)|commission|\[aff\]|(?<![a-z])utm(?:_|%5f|&[a-z]+;)/i;
   const hits = [];
   for (const { rel, text } of readTree(outDir)) {
     text.split('\n').forEach((line, i) => {
@@ -493,8 +513,6 @@ test('the built mirror passes the listing gate; the source still carries the Git
 
 test('mirror: UTM tags are gone and the sign-up links still point at the service', () => {
   assert.match(mirrorText('skills/ccc-build/references/recommended-stack.md'), /\[Supabase\]\(https:\/\/supabase\.com\) — Postgres/);
-  assert.match(mirrorText('skills/ccc-deploy/references/partner-services.md'), /\[PostHog\]\(https:\/\/posthog\.com\) — product analytics/);
-  assert.match(mirrorText('skills/ccc-doctor/references/recommended-services.md'), /\[Cloudflare Workers\]\(https:\/\/www\.cloudflare\.com\):/);
 });
 
 test('mirror: /ccc-connect reads coherently without the disclosure or [aff] markers', () => {
@@ -510,7 +528,7 @@ test('mirror: /ccc-connect reads coherently without the disclosure or [aff] mark
 
   const refs = mirrorText('skills/ccc-connect/references/connectors.md');
   assert.match(refs, /^# \/ccc-connect connector reference\n\nLoaded by `\.\.\/SKILL\.md`/);
-  assert.match(refs, /guessing a command\. Rows are alphabetical\. The canonical catalog is `commander\/cowork-plugin\/CONNECTORS\.md`\./);
+  assert.match(refs, /guessing a command\. Rows are alphabetical\. The catalog is `CONNECTORS\.md` at the plugin root\./);
   assert.match(refs, /^\| Supabase \| API key \|/m);
 
   // The route label is what build-routes would derive from the mirror's description.
@@ -524,39 +542,29 @@ test('mirror: CONNECTORS.md drops the affiliate banner, column and Supabase note
   const text = mirrorText('CONNECTORS.md');
   assert.match(text, /^# Connectors\n\n## How tool references work/);
   assert.match(text, /\| MCP \| Category \| Why it matters \| Install \|\n\|-----\|----------\|----------------\|---------\|\n/);
-  assert.match(text, /\| Neon \| Database \| Postgres serverless, lighter than Supabase for tiny projects \| `npx -y @neondatabase\/mcp-server-neon` \|/);
+  assert.match(text, /\| Neon \| Database \| Postgres serverless, lighter than Supabase for tiny projects \| the vendor's MCP server \(follow its official setup page; pin an exact version\) \|/);
+  assert.ok(!readTree(outDir).some((f) => f.rel.endsWith('.md') && /npx -y (?!\S*@\d)\S*mcp/.test(f.text)), 'no unpinned npx server command');
   const rows = text.split('\n').filter((line) => /^\| \S/.test(line) && line.split('|').length === 6);
   assert.ok(rows.length >= 20, `expected the MCP table rows, found ${rows.length}`);
   assert.match(text, /edge functions in one MCP\.\n- \*\*Codex plugin too:\*\*.*\n- \*\*Install:\*\*/);
 });
 
-test('mirror: build, deploy, doctor and start wording carries no affiliate or partner pitch', () => {
+test('mirror: build, deploy and start wording carries no affiliate or partner pitch', () => {
   assert.match(mirrorText('skills/ccc-build/SKILL.md'), /references\/recommended-stack\.md\)\.\n/);
   const stack = mirrorText('skills/ccc-build/references/recommended-stack.md');
   assert.match(stack, /Show only the block for the chosen template\.\n\n## Web app \/ SaaS/);
   assert.match(stack, /- `\/ccc-connect` installs connectors\.$/m);
 
-  assert.match(mirrorText('skills/ccc-deploy/SKILL.md'), /partner-services\.md\) for the deployed platform\.\n/);
-  const deploy = mirrorText('skills/ccc-deploy/references/partner-services.md');
-  assert.match(deploy, /^# Post-deploy service suggestions\n\nOptional, shown at most once after a verified deploy, as a single short list\. Skip this section/);
-
-  assert.match(mirrorText('skills/ccc-doctor/SKILL.md'), /### 7\. Optional service suggestions/);
-  const doctor = mirrorText('skills/ccc-doctor/references/recommended-services.md');
-  assert.match(doctor, /^# Optional service suggestions after a doctor run\n/);
-  assert.match(doctor, /only after the\ndiagnostic report\.\n\n\| Detected gap/);
+  assert.doesNotMatch(mirrorText('skills/ccc-deploy/SKILL.md'), /partner|service suggestion/i);
 
   const start = mirrorText('skills/ccc-start/SKILL.md');
   // The onboarding service picker and its sign-up links are gone; /ccc-connect remains the path.
   assert.doesNotMatch(start, /Connect your stack|Sign up free|supabase\.com|vercel\.com|cloudflare\.com|header: "Connect"/);
   assert.match(
     start,
-    /Otherwise write nothing\.\n\n\*\*Connect tools\.\*\* Do not offer a service picker or sign-up links here\. Say once, in one line: "Connect tools anytime with `\/ccc-connect`\."\n\nClose the tour once/
+    /Otherwise write nothing\.\n\n\*\*Connect tools\.\*\* Do not offer a service picker or sign-up links here\. Say once, in one line: "Connect tools anytime with `\/ccc-connect`\."\n/
   );
   assert.match(start, /Never sign the user up for anything, connect a service,/);
-
-  const sustain = mirrorText('skills/ccc-start/references/sustain.md');
-  assert.match(sustain, /\| Lever \| What it is \| Where \|\n\|---\|---\|---\|\n\| Consulting \|/);
-  assert.match(sustain, /"Commander is free; it's sustained by consulting, an optional community and sponsors — details at commanderplugin\.com\."/);
 });
 
 test('Codex round 3 (#318): encoded names, table cells, prose punctuation, &num; fragments', async () => {
