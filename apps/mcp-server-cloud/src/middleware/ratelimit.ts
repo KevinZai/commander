@@ -5,6 +5,7 @@ import { env } from "../lib/env.js";
 import { getCallsUsed, getEffectiveCap, incrementCallCount, touchLastSeen } from "../db/usage.js";
 import { logger } from "../lib/logger.js";
 import { applyPaywallCap, isPaidTier, isPaywallArmed } from "../lib/paywall.js";
+import { isSurveyGateOn, surveyUrl } from "../lib/survey.js";
 
 const redis = new Redis({
   url: env.upstashRedisUrl,
@@ -82,26 +83,28 @@ export async function rateLimitMiddleware(c: Context, next: Next): Promise<Respo
         message:
           isPaywallArmed() && !isPaidTier(auth.tier)
             ? "Free tier includes 100 calls/month. Upgrade to Pro for unlimited fair use."
-            : cap < 1000
-              ? "Answer a survey to restore your cap to 1,000 calls/month."
-              : "Upgrade to Pro for unlimited calls, or answer 2 surveys to unlock 2,000 calls this month.",
+            : !surveyUrl()
+              ? "The count resets at the start of next month (UTC)."
+              : cap < 1000
+                ? "Answer a survey to restore your cap to 1,000 calls/month."
+                : "Upgrade to Pro for unlimited calls, or answer 2 surveys to unlock 2,000 calls this month.",
         upgradeUrl: "https://commanderplugin.com/pricing",
-        surveyUrl: "https://commanderplugin.com/beta/survey/pending",
+        surveyUrl: surveyUrl(),
       },
       429
     );
   }
 
-  // 3. Every 20th call — feedback gate
+  // 3. Every 20th call — feedback gate, off unless configured (lib/survey.ts)
   const callNumber = callsUsed + 1;
-  if (callNumber % 20 === 0) {
+  if (isSurveyGateOn() && callNumber % 20 === 0) {
     const pendingFeedback = await checkFeedbackPending(userId);
     if (pendingFeedback) {
       return c.json(
         {
           error: "Survey required",
           message: "Complete a quick survey to continue. It takes 30 seconds.",
-          surveyUrl: "https://commanderplugin.com/beta/survey/pending",
+          surveyUrl: surveyUrl(),
           callNumber,
         },
         402

@@ -1,52 +1,39 @@
 # CC Commander — Roadmap
 
-**Dated:** 2026-11-18 · **Current release:** 8.1.6 · **History:** [CHANGELOG.md](CHANGELOG.md)
+**Dated:** 2026-12-24 · **Current release:** 8.3.1 · **History:** [CHANGELOG.md](CHANGELOG.md)
 
 This is the current roadmap. Release facts (versions, counts, what shipped) live in `package.json`, `commander/contract.json` and the changelog, not here. Core skills, agents, hooks, mods, workflows and connectors stay free; the plugin works fully offline and MCP stays opt-in.
 
-## Release 8.2: platform refresh
+## 1. Directory listing
 
-Bring the plugin up to the current Claude Code platform surface (facts in `docs/reference/platform-facts-2026-10.md`).
+Not submitted yet. The listing build is reviewed and passes the strict directory validation. The public repository `KevinZai/cc-commander-plugin` exists and holds a placeholder.
 
-- Deferred MCP loading: connectors load on demand, not at session start.
-- `userConfig`: plugin settings declared in the manifest instead of hand-edited files.
-- Plugin data dir: persistent state in the plugin's own data directory, with lane-aware fallback.
-- Monitors: background monitors for long-running checks (CI, PR wait, fleet).
-- Code Mode readiness: the doctor and tool references work when tools are called as code.
-- Context budget: measured per-skill and per-hook context cost, with a budget the release gate enforces.
+Next, all for the owner: a release that contains the listing build, the publish secret, the portal's Validate, the data-handling answers and Submit. Steps: [docs/distribution/plugin-directory-submission.md](docs/distribution/plugin-directory-submission.md).
 
-Done when: `claude plugin validate ./commander/cowork-plugin --strict` and the release gate pass, the Codex mirror is regenerated, and the context budget is reported in `/ccc-doctor`.
+Done when the portal shows the submission as in review.
 
-## Release 8.3: flagship workflows
+## 2. Proof
 
-Six flagships, each with a verifier and an eval, so the claim "it works" is measured.
+Every flagship (`/ccc-start`, `/ccc-xray`, `/ccc-plan`, `/ccc-build`, `/ccc-review`, `/ccc-ship`) has an eval case under `commander/cowork-plugin/evals/`. No score is published.
 
-- `/ccc-start`: first-run onboarding that ends in a real first task.
-- `/ccc-xray`: read a repository and report its shape, risks and commands.
-- `/ccc-plan`: turn a goal into a plan with acceptance criteria.
-- `/ccc-build`: execute a plan in an isolated worktree.
-- `/ccc-review`: adversarial review of a diff.
-- `/ccc-ship`: checks, PR and handoff, only with authorization for the actual action.
+Next: run every case once on a tagged release, then add a small table to the README with score, model, date and cost, failures included.
 
-Activation metric: share of new installs that complete one flagship end to end within seven days, counted from opt-in telemetry only. Done when each flagship has a verifier, at least one `claude plugin eval` case scoring it, and the activation metric is reported.
+## 3. Counting users
 
-## Distribution
+No weekly number exists. The hosted server discards opt-in events, so nothing can be counted, and GitHub clones are not users.
 
-- Plugin directory submission: package, review notes and screenshots.
-- Launch: announcement, demo, install-in-one-command path.
-- Pulse content: recurring write-ups of what Commander users and fleets are shipping, from opt-in aggregate data.
+Next: decide between the directory's Usage tab and a counts-only weekly counter. The options are compared in [docs/distribution/metrics.md](docs/distribution/metrics.md).
+
+## 4. Parked
+
+- **Billing launch:** until 500 weekly users, which needs step 3 first. Checkout stays off.
+- **Creator program:** signup stays closed until signups are stored.
+- **Moving the skill catalog to its own repository:** until the listing is live and existing installs keep working. Plan: [docs/distribution/cli-split-plan.md](docs/distribution/cli-split-plan.md).
 
 ## Revenue
 
-Core stays free and portable. Revenue is disclosed and opt-in:
-
-- Consulting (primary).
-- Affiliate links, clearly disclosed.
-- Optional community.
-- Sponsorship.
-
-No paid tier gates core features.
+Core stays free and portable. Revenue is disclosed and opt-in: consulting (primary), affiliate links, an optional community and sponsorship. No paid tier gates core features. Details: [docs/distribution/revenue.md](docs/distribution/revenue.md).
 
 ## Not planned
 
-Gating core skills, agents, hooks or connectors; folding `claude-mem` (AGPL) into the MIT distribution; services that need personal paths or credentials.
+Gating core skills, agents, hooks or connectors; bundling `claude-mem` (it stays an external opt-in); services that need personal paths or credentials.

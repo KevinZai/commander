@@ -128,7 +128,7 @@ CREATE POLICY "agent_messages_service_only" ON agent_messages
 -- Returns 500 if throttled, 2000 if gamification unlocked, 1000 otherwise.
 -- ─────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION get_effective_cap(p_user_id TEXT)
-RETURNS INT LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS INT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_skip_streak INT;
   v_month_answers INT;
@@ -151,3 +151,7 @@ BEGIN
   RETURN 1000;
 END;
 $$;
+
+-- It runs as its owner, so only the server may call it.
+REVOKE EXECUTE ON FUNCTION get_effective_cap(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION get_effective_cap(TEXT) TO service_role;

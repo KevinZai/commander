@@ -12,9 +12,14 @@
 // so the endpoint answers 400 "Invalid or disallowed event name". Nothing
 // reaches PostHog, so a query here would always read zero. activation carries
 // null figures and a reason until a retained, privacy-compatible aggregate
-// exists (an open decision for Kevin). The north-star figure,
-// weekly_active_installs, is distinct installs with any session start in the
-// last 7 days, computed from the session events the clients already send.
+// exists (an open decision for Kevin).
+//
+// The same holds for every plugin and CLI figure here, the north-star
+// weekly_active_installs included: the hosted endpoint discards the events it
+// accepts and forwards nothing, so PostHog holds no session event to count.
+// The file therefore says `available: false` with a reason, and
+// weekly_active_installs is null. The totals keep their shape for readers of
+// the file, but a 0 in them means "no data", not "no use".
 
 import fs from 'fs';
 import path from 'path';
@@ -25,9 +30,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const POSTHOG_PROJECT_ID = '386617';
 const STATS_FILE = path.join(__dirname, '../docs/stats.json');
 
-// A session start: the CLI and plugin session events, or a SessionStart hook fire.
-const SESSION_WHERE = "(event IN ('cli_session_started', 'plugin_session_started') OR (event = 'hook_fired' AND properties.hook = 'SessionStart'))";
-
 export const METRICS = {
   hook_fires: "SELECT count() FROM events WHERE event = 'hook_fired' AND timestamp >= now() - INTERVAL 30 DAY",
   sessions: "SELECT count(DISTINCT properties.session_id) FROM events WHERE event IN ('cli_session_started', 'plugin_session_started') AND timestamp >= now() - INTERVAL 30 DAY",
@@ -36,9 +38,8 @@ export const METRICS = {
   mcp_tool_calls: "SELECT count() FROM events WHERE event = 'mcp_tool_called' AND timestamp >= now() - INTERVAL 30 DAY",
 };
 
-export const ACTIVATION_METRICS = {
-  weekly_active_installs: `SELECT count(DISTINCT distinct_id) FROM events WHERE ${SESSION_WHERE} AND timestamp >= now() - INTERVAL 7 DAY`,
-};
+export const TELEMETRY_UNAVAILABLE_REASON =
+  'the hosted /v1/events endpoint discards the opt-in events it accepts and forwards them nowhere, so no figure in this file measures use of the plugin or the CLI.';
 
 export const ACTIVATION_UNAVAILABLE_REASON =
   'the hosted /v1/events endpoint does not accept first_result yet (its event allowlist rejects it), so the event is never stored; no retained aggregate exists for this report to read.';
@@ -125,8 +126,10 @@ export function buildActivation() {
 export function emptyStats(note) {
   return {
     generated_at: new Date().toISOString(),
+    available: false,
+    reason: TELEMETRY_UNAVAILABLE_REASON,
     totals: { hook_fires: 0, sessions: 0, agents_dispatched: 0, skill_invocations: 0, mcp_tool_calls: 0 },
-    weekly_active_installs: 0,
+    weekly_active_installs: null,
     activation: buildActivation(),
     top_skills: [],
     top_agents: [],
@@ -139,20 +142,20 @@ export function emptyStats(note) {
 /** Full stats object from a HogQL query function (injected for tests). */
 export async function collectStats(query) {
   const totals = await getCounts(query, METRICS);
-  const raw = {};
-  for (const [key, hql] of Object.entries(ACTIVATION_METRICS)) raw[key] = await scalar(query, hql);
   const topSkillsById = await getTopItems(query, ['skill_invoked', 'cli_skill_invoked'], 'properties.skill_id');
   const topSkillsByName = await getTopItems(query, ['skill_invoked', 'cli_skill_invoked'], 'properties.skill_name');
   return {
     generated_at: new Date().toISOString(),
+    available: false,
+    reason: TELEMETRY_UNAVAILABLE_REASON,
     totals,
-    weekly_active_installs: raw.weekly_active_installs === null ? 0 : Math.floor(raw.weekly_active_installs),
+    weekly_active_installs: null,
     activation: buildActivation(),
     top_skills: mergeTopItems(topSkillsById, topSkillsByName).slice(0, 5),
     top_agents: await getTopItems(query, ['agent_dispatched', 'cli_agent_dispatched'], 'properties.agent_id'),
     top_hooks: await getTopItems(query, 'hook_fired', 'properties.hook'),
     sessions_last_7d: totals.sessions, // For now, use 30d as proxy
-    note: 'Aggregate opt-in telemetry updated daily. Zero prompts, zero code, zero secrets — just event counts. Activation is not reported yet: no retained first_result aggregate exists.',
+    note: 'No usage is measured yet: the server discards opt-in events, so a 0 here means no data. Weekly active installs and activation are not reported.',
   };
 }
 
@@ -162,7 +165,8 @@ export function summarize(stats) {
   const activation = a && a.available !== false && a.rate !== null
     ? `${a.first_results}/${a.installs} installs (${(a.rate * 100).toFixed(1)}%)`
     : 'unavailable';
-  return `weekly active installs ${stats.weekly_active_installs} · activation ${activation} · hook fires ${stats.totals.hook_fires} · skill invocations ${stats.totals.skill_invocations}`;
+  const weekly = stats.weekly_active_installs === null ? 'unavailable' : stats.weekly_active_installs;
+  return `weekly active installs ${weekly} · activation ${activation} · hook fires ${stats.totals.hook_fires} · skill invocations ${stats.totals.skill_invocations}`;
 }
 
 async function main() {
@@ -170,7 +174,7 @@ async function main() {
   const apiKey = process.env.POSTHOG_PERSONAL_KEY;
   if (!apiKey) {
     console.error('POSTHOG_PERSONAL_KEY environment variable not set. Skipping stats refresh.');
-    fs.writeFileSync(STATS_FILE, JSON.stringify(emptyStats('Aggregating telemetry data. Numbers will start showing as plugin adoption grows.'), null, 2));
+    fs.writeFileSync(STATS_FILE, JSON.stringify(emptyStats('No usage is measured yet: the server discards opt-in events, so a 0 here means no data.'), null, 2));
     console.log('Wrote empty stats (API key not available)');
     return;
   }

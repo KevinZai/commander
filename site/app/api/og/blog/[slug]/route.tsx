@@ -3,13 +3,13 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-export function GET(
+export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const resolvedParams = params as unknown as { slug: string };
+  const { slug } = await params;
   const url = new URL(req.url);
-  const title = url.searchParams.get("title") ?? resolvedParams.slug.replace(/-/g, " ");
+  const title = url.searchParams.get("title") ?? slug.replace(/-/g, " ");
   const author = url.searchParams.get("author") ?? "Kevin Z";
   const readTime = url.searchParams.get("readTime") ?? "5 min read";
 

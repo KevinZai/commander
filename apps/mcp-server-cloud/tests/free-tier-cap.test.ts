@@ -9,7 +9,7 @@
  * Run:  node --import tsx --test tests/free-tier-cap.test.ts
  */
 
-import { describe, it, afterEach, type TestContext } from "node:test";
+import { describe, it, afterEach, beforeEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 
@@ -28,7 +28,15 @@ const { db } = await import("../src/db/client.js");
 const CAP = 100;
 const originalTz = process.env.TZ;
 
+// The feedback gate is off by default; these tests are about its month window.
+beforeEach(() => {
+  process.env.SURVEY_GATE_ENABLED = "1";
+  process.env.SURVEY_URL = "https://example.test/survey";
+});
+
 afterEach(() => {
+  delete process.env.SURVEY_GATE_ENABLED;
+  delete process.env.SURVEY_URL;
   if (originalTz === undefined) delete process.env.TZ;
   else process.env.TZ = originalTz;
 });

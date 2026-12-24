@@ -2,6 +2,26 @@
 
 PLAN ONLY. No files move in this change. Purpose: keep the plugin repository lean and reviewable (the Anthropic directory scans a plugin folder and its repository limits are 50 MiB archived and 10,000 entries) by moving the CLI toolkit and its ecosystem catalog into its own repository. Decision for Kevin at the end.
 
+## Status, 2026-12-24: not now
+
+Measured again on `main`. The sizes below this section are from November.
+
+| Path | Tracked size | Files |
+|---|---|---|
+| `skills/` | 20.4 MB | 2,081 |
+| `marketing/` | 17.5 MB | 21 (12 screenshots make up 17.4 MB) |
+| `commander/cowork-plugin/` | 2.7 MB | 399 |
+
+**Recommendation: leave `skills/` where it is until the listing is live and a working replacement exists.**
+
+- Directory reviewers see the separate mirror repository, not this one, so the move would not make the review easier.
+- Existing CLI installs would break. `bin/kc.js` links installed skills to the source folder, so moving the folder leaves dead links, and the npm package ships it.
+- The gain is small. The installer already fetches one commit only, so a move saves it about 20 MB; a full clone does not get smaller, because git history keeps the files.
+- The plugin needs nothing from `skills/` at run time, but the hosted server bundles it at build time (`apps/mcp-server-cloud/scripts/bundle-catalog.mjs`, its `Dockerfile` and two deploy workflows). The CLI, the installers, the npm package and the registry, contract, parity and count checks read it too.
+- When it is time, start with step 5 below: make the checks pass with the catalog absent. Then pin the catalog repository by commit for the hosted build.
+
+**`marketing/` can move on its own.** No code reads the tracked files; `assets/marketplace/README.md` names the screenshots, under a folder that no longer exists. `.gitignore` calls the folder internal and says never to push it, yet these 21 files are tracked and public. Removing them needs the owner's yes and a new home for the images; the old versions stay in git history.
+
 ## Why
 
 - The monorepo carries a lot that the plugin does not need. Measured sizes in this checkout: `skills/` 25 MB and about 1,440 files, `commander/` 11 MB and about 1,050 files (most of it `cowork-plugin/`, the Codex mirror and the CLI), `marketing/` 17 MB, `docs/` 4 MB, `site/` and `apps/`. The plugin itself, built as the directory mirror, is 3.8 MB and 376 files.

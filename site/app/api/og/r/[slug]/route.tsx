@@ -14,15 +14,14 @@ type Creator = {
 
 const creators = creatorsRaw as Creator[];
 
-export function GET(
+export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  // Edge runtime: params is sync in Next 16 but typed as Promise — unwrap safely
-  const resolvedParams = params as unknown as { slug: string };
-  const creator = creators.find((c) => c.slug === resolvedParams.slug);
+  const { slug } = await params;
+  const creator = creators.find((c) => c.slug === slug);
 
-  const name = creator?.display_name ?? resolvedParams.slug;
+  const name = creator?.display_name ?? slug;
   const avatarUrl = creator?.avatar_url ?? null;
   const followers = creator?.follower_count ?? 0;
 
@@ -71,11 +70,11 @@ export function GET(
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             <span style={{ color: "#FF6B47", fontSize: "28px", fontWeight: 700 }}>
-              {name}&apos;s pick
+              {`${name}'s pick`}
             </span>
             {followers > 0 && (
               <span style={{ color: "#71717A", fontSize: "22px" }}>
-                {followers.toLocaleString()} followers
+                {`${followers.toLocaleString()} followers`}
               </span>
             )}
           </div>
@@ -119,7 +118,7 @@ export function GET(
         </div>
 
         <div style={{ color: "#52525B", fontSize: "22px" }}>
-          commanderplugin.com/r/{resolvedParams.slug}
+          {`commanderplugin.com/r/${slug}`}
         </div>
       </div>
     ),

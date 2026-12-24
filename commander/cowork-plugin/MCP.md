@@ -130,7 +130,13 @@ passthrough.call('list_skills', args, { fallback: localLookup })
 - MCP not configured → local fallback (silent)
 - `MCP_DISABLED=1` env var → local fallback (silent)
 
-The plugin behaves identically with or without MCP. No errors are surfaced to the user.
+The plugin works the same with or without MCP, and `call()` never throws.
+
+A caller that needs to know where the answer came from uses
+`passthrough.callWithSource()`. It takes the same arguments and returns
+`{ data, source, reason }`: `source` is `mcp` or `local`, and `reason` says why
+the local answer was used. The skill browser uses it to print one line on
+stderr when a configured server did not answer.
 
 ## Testing airplane mode
 

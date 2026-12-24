@@ -14,7 +14,8 @@
 --
 -- This file is the FRESH-INSTALL end-state. Existing databases upgrade via
 -- migrations/002_paywall_tiers.sql (tier domain + stripe columns + founders
--- cap parity). The armed 100-call/mo free cap is app-side (lib/paywall.ts),
+-- cap parity). Migrations 003 and 004 are not applied and not included here.
+-- The armed 100-call/mo free cap is app-side (lib/paywall.ts),
 -- gated by env CCC_PAYWALL_ARMED — no schema dependency.
 
 create extension if not exists "pgcrypto";
@@ -26,6 +27,8 @@ create table if not exists public.users (
   created_at              timestamptz not null default now(),
   tier                    text not null default 'free' check (tier in ('free','pro','founders')),
   license_key             text unique,
+  -- Raise to revoke every key issued so far (migration 005).
+  key_version             integer not null default 1 check (key_version >= 1),
   survey_skip_streak      integer not null default 0 check (survey_skip_streak >= 0),
   surveys_answered        integer not null default 0 check (surveys_answered >= 0),
   last_seen_at            timestamptz,
@@ -110,5 +113,9 @@ alter table public.usage_counters enable row level security;
 -- (Add user-scoped SELECT policies later if/when an OAuth user-facing UI ships.)
 
 -- ─── grants ─────────────────────────────────────────────────────────────────
+-- Postgres lets everyone run a new function, and Supabase grants anon and
+-- authenticated too. These run as their owner, so only the server may call them.
+revoke execute on function public.get_effective_cap(uuid)     from public, anon, authenticated;
+revoke execute on function public.increment_usage(uuid, text) from public, anon, authenticated;
 grant execute on function public.get_effective_cap(uuid)        to service_role;
 grant execute on function public.increment_usage(uuid, text)    to service_role;
