@@ -61,7 +61,15 @@ const settle = () => new Promise((r) => setTimeout(r, 25)); // post-response sid
 
 afterEach(settle); // drain post-response side effects before the next test
 
+const SURVEY_PAGE = "https://example.test/survey";
+function surveyGateOn(): void {
+  process.env.SURVEY_GATE_ENABLED = "1";
+  process.env.SURVEY_URL = SURVEY_PAGE;
+}
+
 beforeEach(() => {
+  delete process.env.SURVEY_GATE_ENABLED;
+  delete process.env.SURVEY_URL;
   state = { callsUsed: 0, cap: 1000, surveysThisMonth: 1, capRpcFails: false, incrementCalls: 0 };
 });
 
@@ -101,6 +109,7 @@ describe("monthly cap enforcement", () => {
   });
 
   it("honours a lowered cap (skip-streak penalty tier)", async () => {
+    process.env.SURVEY_URL = SURVEY_PAGE;
     state.cap = 500;
     state.callsUsed = 500;
     const res = await call();
@@ -110,6 +119,7 @@ describe("monthly cap enforcement", () => {
   });
 
   it("offers upgrade copy instead of the survey restore at cap >= 1000", async () => {
+    process.env.SURVEY_URL = SURVEY_PAGE;
     state.callsUsed = 1000;
     const body = (await (await call()).json()) as { message: string; upgradeUrl: string };
     assert.match(body.message, /Upgrade to Pro/);
@@ -134,21 +144,51 @@ describe("monthly cap enforcement", () => {
 });
 
 describe("feedback gate (every 20th call)", () => {
-  it("returns 402 on call 20 when no survey was answered this month", async () => {
+  it("is off by default: calls 19 to 21 pass with no survey answered", async () => {
+    state.surveysThisMonth = 0;
+    for (const callsUsed of [18, 19, 20]) {
+      state.callsUsed = callsUsed;
+      assert.equal((await call()).status, 200, `call ${callsUsed + 1}`);
+    }
+  });
+
+  it("stays off when only one of the two settings is there", async () => {
+    state.callsUsed = 19;
+    state.surveysThisMonth = 0;
+    process.env.SURVEY_GATE_ENABLED = "1";
+    assert.equal((await call()).status, 200, "a gate with no page would only block");
+    delete process.env.SURVEY_GATE_ENABLED;
+    process.env.SURVEY_URL = SURVEY_PAGE;
+    assert.equal((await call()).status, 200);
+  });
+
+  it("the cap message offers no survey when there is no survey page", async () => {
+    state.callsUsed = 1000;
+    const body = (await (await call()).json()) as Record<string, unknown>;
+    assert.equal("surveyUrl" in body, false);
+    assert.doesNotMatch(String(body.message), /survey/i);
+  });
+
+  it("returns 402 with the survey page on call 20 when no survey was answered this month", async () => {
+    surveyGateOn();
     state.callsUsed = 19;
     state.surveysThisMonth = 0;
     const res = await call();
     assert.equal(res.status, 402);
-    assert.equal(((await res.json()) as { error: string }).error, "Survey required");
+    const body = (await res.json()) as { error: string; surveyUrl: string };
+    assert.equal(body.error, "Survey required");
+    assert.equal(body.surveyUrl, SURVEY_PAGE);
   });
 
   it("lets call 20 through when a survey was answered this month", async () => {
+    surveyGateOn();
     state.callsUsed = 19;
     state.surveysThisMonth = 1;
     assert.equal((await call()).status, 200);
   });
 
   it("does not gate non-20th calls", async () => {
+    surveyGateOn();
     state.callsUsed = 20;
     state.surveysThisMonth = 0;
     assert.equal((await call()).status, 200);

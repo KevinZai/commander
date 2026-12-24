@@ -26,7 +26,7 @@ raises a cap, only lowers it. `pro` and `founders` map to 100000/mo in the RPC
 |---|---|---|
 | `CCC_PAYWALL_ARMED` | `"1"` arms the free-tier 100/mo cap | dark — no enforcement change |
 | `CCC_STRIPE_WEBHOOK_SECRET` | webhook signature verification | `/webhooks/stripe` returns 503 |
-| `CCC_STRIPE_PRICE_PRO_MONTHLY` | Stripe price id → tier `pro` ($10/mo) | that price is not recognised; with neither Pro price set, subscription events get a 500 |
+| `CCC_STRIPE_PRICE_PRO_MONTHLY` | Stripe price id → tier `pro` ($10/mo) | that price is not recognised; with no Pro price set at all (retired ones included), subscription events get a 500 |
 | `CCC_STRIPE_PRICE_PRO_YEARLY` | Stripe price id → tier `pro` ($96/yr) | same as monthly |
 | `CCC_STRIPE_PRICE_PRO_RETIRED` | comma-separated Pro price ids that are no longer sold but still count as Pro, e.g. `price_a,price_b` | empty: no retired prices. A malformed list gives every subscription event a 500 |
 | `CCC_STRIPE_PRICE_FOUNDERS` | one-time price id → tier `founders` ($199, cap 200 units) | a paid checkout with `ccc_tier=founders` or any `ccc_price_id` gets a 500, so Stripe keeps retrying it |
@@ -45,12 +45,13 @@ Run `src/db/migrations/002_paywall_tiers.sql` in the Supabase SQL Editor
 `stripe_subscription_id` columns, and founders cap parity in
 `get_effective_cap`.
 
-Two more migrations are **not applied**; merging or deploying does not run them:
+Three more migrations are **not applied**; merging or deploying does not run them:
 
 | File | Needed before | Without it |
 |---|---|---|
 | `003_stripe_subscriptions.sql` | setting `CCC_STRIPE_WEBHOOK_SECRET` | the webhook answers 500 to subscription events and writes nothing; Founders still works |
 | `004_oauth_identities.sql` | setting `OAUTH_ISSUER_URL` | `/mcp` refuses every OAuth token; license keys are not affected |
+| `005_key_version_and_rpc_grants.sql` | revoking a license key; run it soon in any case | no key can be revoked, and with Supabase's default grants anyone with the project's public key can call `get_effective_cap` and `increment_usage` for any user id (the live grants were not checked) |
 
 ### 2. Stripe (Dashboard — this code never creates Stripe objects)
 

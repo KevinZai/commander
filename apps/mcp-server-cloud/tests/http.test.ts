@@ -530,7 +530,13 @@ describe("tool annotations and JSON-RPC discovery", () => {
     assert.match((await response.json()).error, /slow down/);
   });
 
-  it("tools/list still enforces the feedback gate", async (t) => {
+  it("tools/list still enforces the feedback gate when it is on", async (t) => {
+    process.env.SURVEY_GATE_ENABLED = "1";
+    process.env.SURVEY_URL = "https://example.test/survey";
+    t.after(() => {
+      delete process.env.SURVEY_GATE_ENABLED;
+      delete process.env.SURVEY_URL;
+    });
     const { tables } = mockCatalogBackends(t, 19);
     const response = await fetchApp("/v1/call", rpcRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
     assert.equal(response.status, 402);

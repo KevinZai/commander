@@ -8,9 +8,9 @@ Measured again on `main`. The sizes below this section are from November.
 
 | Path | Tracked size | Files |
 |---|---|---|
-| `skills/` | 19.9 MB | 2,081 |
-| `marketing/` | 17.1 MB | 21 (12 screenshots make up 17.0 MB) |
-| `commander/cowork-plugin/` | 2.6 MB | 399 |
+| `skills/` | 20.4 MB | 2,081 |
+| `marketing/` | 17.5 MB | 21 (12 screenshots make up 17.4 MB) |
+| `commander/cowork-plugin/` | 2.7 MB | 399 |
 
 **Recommendation: leave `skills/` where it is until the listing is live and a working replacement exists.**
 
@@ -20,7 +20,7 @@ Measured again on `main`. The sizes below this section are from November.
 - The plugin needs nothing from `skills/` at run time, but the hosted server bundles it at build time (`apps/mcp-server-cloud/scripts/bundle-catalog.mjs`, its `Dockerfile` and two deploy workflows). The CLI, the installers, the npm package and the registry, contract, parity and count checks read it too.
 - When it is time, start with step 5 below: make the checks pass with the catalog absent. Then pin the catalog repository by commit for the hosted build.
 
-**`marketing/` can move on its own.** No code reads it; `assets/marketplace/README.md` names the screenshots. `.gitignore` calls the folder internal and says never to push it, yet these 21 files are tracked and public. Removing them needs the owner's yes and a new home for the images; the old versions stay in git history.
+**`marketing/` can move on its own.** No code reads the tracked files; `assets/marketplace/README.md` names the screenshots, under a folder that no longer exists. `.gitignore` calls the folder internal and says never to push it, yet these 21 files are tracked and public. Removing them needs the owner's yes and a new home for the images; the old versions stay in git history.
 
 ## Why
 

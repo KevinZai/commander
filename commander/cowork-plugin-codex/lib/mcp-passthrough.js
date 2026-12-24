@@ -534,6 +534,19 @@ async function healthCheck() {
  * @returns {Promise<*>}
  */
 async function call(toolName, args, opts) {
+  return (await callWithSource(toolName, args, opts)).data;
+}
+
+/**
+ * Same contract as call(), but says where the answer came from, so a caller
+ * that asked for the server can tell its answer from the local fallback.
+ *
+ * reason is null for an MCP answer. Otherwise it is 'disabled' or
+ * 'not-configured' (MCP is off, the server was not asked), or the failure.
+ *
+ * @returns {Promise<{ data: *, source: 'mcp'|'local', reason: string|null }>}
+ */
+async function callWithSource(toolName, args, opts) {
   const fallback = opts && opts.fallback;
   const timeoutMs = (opts && opts.timeout) != null ? opts.timeout : DEFAULT_TIMEOUT_MS;
 
@@ -541,17 +554,19 @@ async function call(toolName, args, opts) {
     throw new Error('mcp-passthrough: opts.fallback is required');
   }
 
+  const local = async (reason) => ({ data: await fallback(args), source: 'local', reason });
+
   // Short-circuit: not enabled
   const off = disabledReason();
   if (off) {
     log({ event: 'call', tool: toolName, path: 'local', reason: off });
-    return fallback(args);
+    return local(off);
   }
 
   const target = resolveTarget();
   if (!target) {
     log({ event: 'call', tool: toolName, path: 'local', reason: 'no-endpoint' });
-    return fallback(args);
+    return local('no-endpoint');
   }
 
   const name = mcpToolName(toolName);
@@ -560,13 +575,13 @@ async function call(toolName, args, opts) {
     const { result } = await rpc(target, 'tools/call', { name, arguments: args || {} }, timeoutMs, session);
     const data = decodeToolResult(result);
     log({ event: 'call', tool: name, path: 'mcp' });
-    return data;
+    return { data, source: 'mcp', reason: null };
   } catch (err) {
     const reason = (err && err.reason) || 'error';
     // A failed handshake or auth error must not stick to the next call.
     if (reason !== 'tool-error') _session = null;
     log({ event: 'call', tool: name, path: 'local', reason });
-    return fallback(args);
+    return local(reason);
   }
 }
 
@@ -603,6 +618,7 @@ function resetHealthCache() {
 module.exports = {
   isEnabled,
   call,
+  callWithSource,
   listTools,
   healthCheck,
   resetHealthCache,

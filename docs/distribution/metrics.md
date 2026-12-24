@@ -21,7 +21,7 @@ Current state (2026-12-24): **no weekly number exists.** Telemetry is opt-in, an
 There is no authoritative install count for a plugin installed from a GitHub marketplace. Use three imperfect sources and report them separately, never summed:
 
 1. **Telemetry**: first-seen anonymous ids per week. Counts only opted-in users, so it understates; it is the only source that links an install to activity.
-2. **GitHub**: repository traffic (clones, unique visitors) and stars on `KevinZai/commander`; the mirror repo `KevinZai/cc-commander-plugin` once it exists. Clones include CI and update checks.
+2. **GitHub**: repository traffic (clones, unique visitors) and stars on `KevinZai/commander`; the mirror repo `KevinZai/cc-commander-plugin` once the listing is published there. Clones include CI and update checks.
 3. **Directory**: after listing, the plugin's **Usage** tab in the developer portal shows installs, versions, runs and error rates (documented in Anthropic's "Track published plugin usage" page). This becomes the best install source once live.
 
 Update-check traffic (the session-start GET of the public `plugin.json`) is not a metric: it is anonymous and cannot be separated from automation.
@@ -33,7 +33,7 @@ Update-check traffic (the session-start GET of the public `plugin.json`) is not 
 | Directory **Usage** tab, once listed ([docs](https://claude.com/docs/connectors/building/after-publishing#track-published-plugin-usage)) | Active accounts, installs and retention over a period we choose (set it to 7 days), with CSV export | The CLI and Codex; anything before the listing is live. Whether GitHub installs count is not documented. While the tab says **Preview** its numbers are samples | None: we collect nothing |
 | Opted-in weekly counter: each install sends at most one event per week, stored as a count per week with no device id | An estimate of opted-in active installs | Anyone not opted in; unique users. The once-a-week limit lives in the client, and the endpoint is unauthenticated, so the count can be inflated | A production table, and changes to `PRIVACY.html` and the directory answers before it ships |
 | Store the raw opt-in events | The same floor, plus activation and retention | The same gaps | Breaks the promise that event contents are not retained |
-| GitHub clones | Fetches of the repo | Users: clones are mostly automation and worktrees | None, but not a user count |
+| GitHub clones | Fetches of the repo | Users: GitHub does not separate people from CI and other automation | None, but not a user count |
 
 Recommendation: use 7-day active accounts from the directory Usage tab as the headline once the plugin is listed, and say next to it that the CLI and Codex are not included, and add the weekly counter only if Kevin approves the privacy change. Until one of them reports, the 500-user gate for billing cannot be met.
 

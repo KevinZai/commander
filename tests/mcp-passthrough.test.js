@@ -540,3 +540,67 @@ test('the local fallback log names why: not configured vs disabled', async () =>
   const reasons = fs.readFileSync(logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l).reason);
   assert.deepStrictEqual(reasons.slice(-2), ['not-configured', 'disabled']);
 });
+
+test('callWithSource() says whether the server or the local fallback answered', async () => {
+  const srv = await mockServer();
+  try {
+    writeConfig({ type: 'http', url: `${srv.origin}/mcp` });
+    const out = await fresh().callWithSource('list_skills', {}, { fallback: localFallback });
+    assert.strictEqual(out.source, 'mcp');
+    assert.strictEqual(out.reason, null);
+    assert.deepStrictEqual(out.data.skills, [{ name: 'remote-skill' }]);
+
+    // Switched off: the local answer, a reason, and no request.
+    const before = srv.requests.length;
+    process.env.CCC_OFFLINE = '1';
+    assert.deepStrictEqual(await fresh().callWithSource('list_skills', {}, { fallback: localFallback }), {
+      data: { source: 'local' }, source: 'local', reason: 'disabled',
+    });
+    assert.strictEqual(srv.requests.length, before);
+  } finally {
+    await srv.close();
+  }
+
+  // Nothing listens on the port any more.
+  delete process.env.CCC_OFFLINE;
+  const dead = await fresh().callWithSource('list_skills', {}, { fallback: localFallback });
+  assert.strictEqual(dead.source, 'local');
+  assert.deepStrictEqual(dead.data, { source: 'local' });
+  assert.ok(dead.reason && !['disabled', 'not-configured'].includes(dead.reason), `reason: ${dead.reason}`);
+});
+
+test('callWithSource(): not configured, a failed tool and a missing fallback', async () => {
+  assert.strictEqual((await fresh().callWithSource('list_skills', {}, { fallback: localFallback })).reason, 'not-configured');
+  const srv = await mockServer({ toolError: true });
+  try {
+    writeConfig({ type: 'http', url: `${srv.origin}/mcp` });
+    assert.strictEqual((await fresh().callWithSource('list_skills', {}, { fallback: localFallback })).reason, 'tool-error');
+  } finally {
+    await srv.close();
+  }
+  await assert.rejects(fresh().callWithSource('list_skills', {}, {}), /opts\.fallback is required/);
+});
+
+test('skill-browser: one stderr line when a configured server does not answer, none when MCP is off', async () => {
+  const srv = await mockServer();
+  writeConfig({ type: 'http', url: `${srv.origin}/mcp` });
+  await srv.close();
+  const lines = [];
+  const original = console.error;
+  console.error = (line) => lines.push(String(line));
+  try {
+    const browser = require('../commander/skill-browser');
+    fresh();
+    const emptyDir = fs.mkdtempSync(path.join(tmp, 'skills-'));
+    assert.deepStrictEqual(await browser.listSkillsEnhanced({ useMcp: true, dirs: [emptyDir] }), []);
+    assert.strictEqual(lines.length, 1, lines.join('\n'));
+    assert.match(lines[0], /no answer from the MCP server \(.+\)\. Showing local skills only\./);
+    assert.ok(!lines[0].includes(srv.origin), 'the server address stays out of the message');
+
+    process.env.CCC_OFFLINE = '1';
+    await browser.listSkillsEnhanced({ useMcp: true, dirs: [emptyDir] });
+    assert.strictEqual(lines.length, 1, 'offline is a choice and stays silent');
+  } finally {
+    console.error = original;
+  }
+});

@@ -4,8 +4,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({})) as { slug?: string };
-  const slug = typeof body.slug === "string" ? body.slug : null;
+  const body = await req.json().catch(() => null) as { slug?: unknown } | null;
+  const slug = typeof body?.slug === "string" ? body.slug : null;
 
   if (!slug) {
     return NextResponse.json({ error: "slug required" }, { status: 400 });
