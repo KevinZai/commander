@@ -44,7 +44,7 @@ Pre-launch teaser (Dec 1 to Dec 7): two or three short posts from the Pulse queu
 | Mon Dec 14 | Thank-you and what changed after feedback, with the fixes shipped as 8.3.x if any |
 | Tue Dec 15 | Second weekly review; set the 90-day WAU target from the measured baseline |
 
-If the directory approves during the window, post one announcement ("now installable as `cc-commander@claude-community`"), not before.
+If the directory approves during the window, post one announcement ("now in the Claude plugin directory: Customize → Plugins, search `cc-commander`"), not before.
 
 ## Channels and rules
 

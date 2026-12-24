@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, '..');
 const SOURCE_DIR = path.join(ROOT_DIR, 'commander', 'cowork-plugin');
+// Files written for the listing only; each one replaces (or adds) the same path in the mirror.
+const OVERLAY_DIR = path.join(ROOT_DIR, 'commander', 'adapters', 'directory');
 
 const MIRROR_REPOSITORY = 'https://github.com/KevinZai/cc-commander-plugin';
 const MIRROR_NAME = 'cc-commander';
@@ -31,6 +33,56 @@ const EXCLUDED_FILE = /^\.DS_Store$|\.bak/;
 
 // The nested mod manifest trips the directory validator (DIRECTORY.md gate 12).
 const NESTED_MANIFEST = path.join('mods', 'commander-hud', '.claude-plugin', 'plugin.json');
+
+// Left out of the listing (POSIX paths; a trailing "/" drops the whole folder). The
+// GitHub install keeps all of it. A path that no longer exists fails the build.
+export const LISTING_DROPS = [
+  // Bundled npx servers: the directory checklist (read 2026-12-24) ties running npm
+  // packages to Verified status. /ccc-connect offers both as optional setup.
+  '.mcp.json',
+  // The hosted-endpoint client: nothing in the plugin calls it, and it needs a token.
+  'MCP.md',
+  'lib/mcp-passthrough.js',
+  'lib/mcp-config.example.json',
+  '.claude-plugin/config-schema.json',
+  // Directory installs sync from the account, so there is no update check to make.
+  'hooks/update-nudge.js',
+  // Opt-in helper that changes the git credential setup.
+  'hooks/git-truth.js',
+  // Reads and quotes Claude's replies.
+  'hooks/clickability-watch.js',
+  // Can turn permission prompts off.
+  'skills/ccc-yolo-setup/',
+  // Send credentials from the environment to other services.
+  'skills/ccc-nightwatch/',
+  'skills/ccc-hermes/',
+  'skills/ccc-linear/references/linear-api.md',
+  // Work on a marketplace clone or on the Commander repository itself. The overlay
+  // carries directory versions of /ccc-doctor and /ccc-update.
+  'skills/ccc-doctor/',
+  'skills/ccc-update/',
+  'skills/ccc-tuneup/',
+  'skills/ccc-doc-sync/',
+  'workflows/ccc-release-audit.workflow.js',
+  'workflows/README.md',
+  'hooks/README.md',
+  'hooks/_archive/',
+  'hooks/orchestrator/README.md',
+  'evals/',
+  // Promotion (Directory Policy 4.C).
+  'lib/prompts-data/readyiq.json',
+  'skills/ccc-start/references/sustain.md',
+  'skills/ccc-deploy/references/partner-services.md',
+];
+
+function isDropped(rel) {
+  return LISTING_DROPS.some((drop) => (drop.endsWith('/') ? rel.startsWith(drop) : rel === drop));
+}
+
+// Skills that are gone from the listing: dropped and not replaced by the overlay.
+const DROPPED_SKILLS = LISTING_DROPS.map((drop) => /^skills\/([^/]+)\/$/.exec(drop)?.[1]).filter(
+  (id) => id && !existsSync(path.join(OVERLAY_DIR, 'skills', id))
+);
 
 // Marker written into every tree this builder produces. An --out directory is
 // only ever cleared when it carries this marker (house rule: never delete
@@ -95,22 +147,34 @@ export async function countFromDisk(pluginDir) {
     skills: await countSkills(path.join(pluginDir, 'skills')),
     agents: agentFiles.length,
     hooks: Object.keys(hooksJson.hooks ?? {}).length,
+    workflows: (await readdir(path.join(pluginDir, 'workflows'))).filter((f) => f.endsWith('.workflow.js')).length,
   };
 }
 
 // Listing copy from DIRECTORY.md ("Description"), counts substituted.
 export function buildDescription({ skills, agents, hooks }) {
   return (
-    `CC Commander adds a guided PM layer to Claude Code: ${skills} \`/ccc-*\` workflows, ` +
-    `${agents} specialist agents and ${hooks} lifecycle hooks that route each prompt to the right ` +
-    'skill or agent and end every step with a short multiple-choice next-step menu. ' +
-    'It loads most skills on demand (about 3k tokens at session start, down from 6.7k), shows 5-hour and 7-day usage limits ' +
-    'in the status line, and keeps a local knowledge base of lessons. MIT, free, source readable.'
+    `A guided way to plan, build, review and ship software with Claude: ${skills} \`/ccc-*\` workflows, ` +
+    `${agents} specialist agents and ${hooks} lifecycle hooks that suggest the right skill or agent and offer ` +
+    'the next step as a short multiple-choice menu. Start with `/ccc-start`: one question, one finished result. ' +
+    'No account or API key needed, and telemetry is off unless you turn it on. MIT, free, source readable. ' +
+    'Independent project, not affiliated with or endorsed by Anthropic.'
   );
 }
 
+// userConfig entries and hosts that belong to files in LISTING_DROPS.
+const DROPPED_OPTIONS = ['mcp_url', 'mcp_token'];
+const DROPPED_KEYWORDS = new Set(['context7', 'mcp', 'mcp-server', 'web-search', 'night-mode']);
+// Opt-in telemetry, and the user's own `gh` login for GitHub.
+const LISTING_HOSTS = ['mcp.commanderplugin.com', 'commander-mcp.fly.dev', 'api.github.com', 'github.com'];
+
 export function transformManifest(manifest, counts) {
-  const keywords = (manifest.keywords ?? []).filter((k) => !FABLE_WORDING.test(k));
+  const keywords = (manifest.keywords ?? []).filter(
+    (k) => !FABLE_WORDING.test(k) && !DROPPED_KEYWORDS.has(k)
+  );
+  const userConfig = Object.fromEntries(
+    Object.entries(manifest.userConfig ?? {}).filter(([key]) => !DROPPED_OPTIONS.includes(key))
+  );
   const next = {
     ...manifest,
     name: MIRROR_NAME,
@@ -118,72 +182,39 @@ export function transformManifest(manifest, counts) {
     description: buildDescription(counts),
     repository: MIRROR_REPOSITORY,
     keywords,
+    ...(manifest.userConfig && { userConfig }),
+    ...(manifest.network && { network: { ...manifest.network, hosts: LISTING_HOSTS } }),
   };
+  if (userConfig.telemetry) {
+    userConfig.telemetry = {
+      ...userConfig.telemetry,
+      description:
+        'Send anonymous usage events: a random install id, event, hook and skill names, suggestion scores, timings, host app, ' +
+        'Commander version, operating system and Node.js version. Off unless you turn it on.',
+    };
+  }
+  if (userConfig.offline) {
+    userConfig.offline = {
+      ...userConfig.offline,
+      description: 'Block every network call Commander makes itself (telemetry, CI status). Same as CCC_OFFLINE=1.',
+    };
+  }
   if (FABLE_WORDING.test(next.description)) {
     throw new Error('Mirror description still contains "Fable"');
   }
   return next;
 }
 
-// Install strings that name the monorepo plugin; rewritten to the directory listing.
-const README_REWRITES = [
-  [
-    '/plugin install commander --marketplace KevinZai/commander',
-    '/plugin install cc-commander@claude-community',
-  ],
-  [
-    'This adds the `commander-hub` marketplace from `KevinZai/commander` and installs the plugin. On older builds:',
-    'This installs the plugin from the `claude-community` marketplace. If that marketplace is not added yet:',
-  ],
-  [
-    '/plugin marketplace add KevinZai/commander\n/plugin install commander',
-    'claude plugin marketplace add anthropics/claude-plugins-community\nclaude plugin install cc-commander@claude-community',
-  ],
-  [
-    'claude plugin marketplace update commander-hub && claude plugin update commander',
-    'claude plugin marketplace update claude-community && claude plugin update cc-commander',
-  ],
-  [
-    '2. Click **Add → Add marketplace** → enter `KevinZai/commander`\n3. Find `commander` → click **Add**; Claude Code picks it up as `commander@synced` at the next session start',
-    '2. Install CC Commander from the Claude plugin directory (search `cc-commander`) on the **Discover** tab → click **Add**; Claude Code picks it up as `cc-commander@synced` at the next session start',
-  ],
-];
-
-const STALE_INSTALL_STRING =
-  /install commander|update commander|commander@commander-hub|enter `KevinZai\/commander`/;
-
 // Codex installs ship from the monorepo marketplace (commander@commander-hub), so
 // Codex command/path lines and the Codex skill keep the original identity.
 const CODEX_LINE = /codex plugin|\.codex\b/i;
 const CODEX_SKILL_DIR = `skills${path.sep}ccc-codex${path.sep}`;
 
-// Runtime identity: where the installed plugin is looked up and which update
-// command is shown. In the mirror these must resolve to cc-commander from the
-// claude-community marketplace. Applied line by line, after the README table.
+// Runtime identity: a directory install loads as cc-commander@synced. Applied line by line.
 const IDENTITY_REWRITES = [
-  [
-    /https:\/\/raw\.githubusercontent\.com\/KevinZai\/commander\/main\/commander\/cowork-plugin\/\.claude-plugin\/plugin\.json/g,
-    'https://raw.githubusercontent.com/KevinZai/cc-commander-plugin/main/.claude-plugin/plugin.json',
-  ],
-  // update-nudge.js builds the Claude manifest URL from REMOTE_BASE; the mirror publishes it at the repo root.
-  [
-    /`\$\{REMOTE_BASE\}\/cowork-plugin\/\.claude-plugin\/plugin\.json`/g,
-    "'https://raw.githubusercontent.com/KevinZai/cc-commander-plugin/main/.claude-plugin/plugin.json'",
-  ],
-  [/commander@commander-hub/g, 'cc-commander@claude-community'],
-  [/commander-hub\/commander(?!\/cowork-plugin)(?![\w-])/g, 'claude-community/cc-commander'],
-  [/\/plugin marketplace add KevinZai\/commander/g, '/plugin marketplace add anthropics/claude-plugins-community'],
-  // Desktop install steps: the listing is installed from the directory, not by adding the monorepo.
-  [/Add from GitHub → `KevinZai\/commander`/g, 'browse the directory for `cc-commander`'],
-  [/Add Marketplace → `KevinZai\/commander`/g, 'browse the directory for `cc-commander`'],
-  [/Add → Add marketplace → `KevinZai\/commander`/g, 'Discover → browse the directory for `cc-commander`'],
-  [/(?<![\w-])commander-hub(?![\w-])/g, 'claude-community'],
+  [/commander@commander-hub/g, 'cc-commander@synced'],
   [/(?<![\w-])commander@/g, 'cc-commander@'],
-  [/startsWith\((['"])commander\1\)/g, 'startsWith($1cc-commander$1)'],
-  [/(:\[\[:space:\]\]\*)"commander"/g, '$1"cc-commander"'],
-  [/plugins\[(['"])commander\1\]/g, 'plugins[$1cc-commander$1]'],
   [/(plugin (?:update|install) )commander(?![\w@-])/g, '$1cc-commander'],
-  [/PLUGIN_ID = 'commander'/g, "PLUGIN_ID = 'cc-commander'"],
 ];
 
 export function rewriteIdentity(text, relativePath = '') {
@@ -200,7 +231,7 @@ export function rewriteIdentity(text, relativePath = '') {
 
 // Listing strip (Directory Policy 4.C: no ads, sponsored content or paid product
 // placements). The listing build carries no UTM tags, affiliate disclosures or
-// commission wording; the GitHub install keeps them. Each rewrite is anchored to
+// commission wording and no pitches; the GitHub install keeps them. Each rewrite is anchored to
 // one file and fails the build when its anchor is missing, so source drift is
 // caught here instead of shipping half-stripped text. LISTING_GATE runs last.
 
@@ -323,6 +354,57 @@ function replaceSpan(startAnchor, endAnchor, replacement) {
   };
 }
 
+// Removes every line that contains `needle`; at least one must exist.
+function dropLinesWith(needle) {
+  return (text, rel) => {
+    const lines = text.split('\n');
+    const kept = lines.filter((line) => !line.includes(needle));
+    if (kept.length === lines.length) throw new Error(`Listing rewrite anchor missing in ${rel}: "${needle.slice(0, 100)}"`);
+    return kept.join('\n');
+  };
+}
+
+// Connector tables name vendor packages without a version. The listing does not tell
+// anyone to run an unpinned package: it points to the vendor's own setup page.
+function dropUnpinnedNpx(text, rel) {
+  const next = text.replace(/`npx (?:-y )?@?[\w./-]+`/g, "the vendor's MCP server (follow its official setup page; pin an exact version)");
+  if (next === text) throw new Error(`Listing rewrite anchor missing in ${rel}: unpinned npx command`);
+  return next;
+}
+
+// Removes the handlers of dropped hook files, and events left with no handler.
+function dropHookCommands(text, rel) {
+  const config = JSON.parse(text);
+  for (const drop of LISTING_DROPS.filter((entry) => /^hooks\/[^/]+\.js$/.test(entry))) {
+    let found = 0;
+    for (const [event, groups] of Object.entries(config.hooks)) {
+      for (const group of groups) {
+        const kept = group.hooks.filter((hook) => !hook.command.includes(`/${drop}"`));
+        found += group.hooks.length - kept.length;
+        group.hooks = kept;
+      }
+      config.hooks[event] = groups.filter((group) => group.hooks.length > 0);
+      if (config.hooks[event].length === 0) delete config.hooks[event];
+    }
+    if (found === 0) throw new Error(`Listing rewrite anchor missing in ${rel}: "${drop}"`);
+  }
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
+// Removes the prompt routes of dropped skills and any "next" step that points at one.
+function dropRoutes(text, rel) {
+  const config = JSON.parse(text);
+  for (const id of DROPPED_SKILLS) {
+    if (!config.routes.some((route) => route.id === id)) {
+      throw new Error(`Listing rewrite anchor missing in ${rel}: route "${id}"`);
+    }
+  }
+  config.routes = config.routes
+    .filter((route) => !DROPPED_SKILLS.includes(route.id))
+    .map((route) => (route.next ? { ...route, next: route.next.filter((id) => !DROPPED_SKILLS.includes(id)) } : route));
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
 const CONNECT_DISCLOSURE =
   '💰 Some links below are affiliate — CCC may earn a commission at no cost to you.\n' +
   '[Disclosure](https://docs.commanderplugin.com/affiliate-disclosure)\n';
@@ -363,14 +445,144 @@ export const LISTING_REWRITES = new Map([
       ],
       dropAffiliateColumn,
       [
+        ' The `.mcp.json` pre-configures specific MCP servers, but any MCP server in that category works.',
+        ' Any MCP server in that category works.',
+      ],
+      replaceSpan(
+        '**Bundled (2)**',
+        'so nothing fails silently on install day.',
+        'No MCP server is bundled. Every connector below is **opt-in** via `/ccc-connect`, with your own credentials where the service needs them.\n\n' +
+          'Two servers that need no account are useful to add first: Context7 (library documentation) and Sequential Thinking (structured multi-step reasoning). Follow their official setup pages.'
+      ),
+      ['Context7 (bundled)', 'Context7'],
+      replaceSpan(
+        '> CC Commander bundles **2 credential-free MCP servers**',
+        '"Data & network").',
+        '> Everything below is **opt-in** via `/ccc-connect`: you enable each one with your own credentials. See "Data and network" in the plugin README for what Commander itself sends.'
+      ),
+      ['| Discord | Comms | Pro community lives here |', '| Discord | Comms | Post updates to your own server |'],
+      dropUnpinnedNpx,
+      [
         '- **Affiliate (✅):** the Supabase row is an affiliate link. Signing up via `/ccc-connect` may earn CC Commander a commission at no cost to you. This funds maintenance of the MIT-licensed core and never changes the order or the default. A non-affiliate alternative (bring-your-own Postgres) is always surfaced alongside it.\n',
         '',
+      ],
+      replaceSpan(' It is wired through the `acpx`', '`.mcp.json` config.', ' You install and run it yourself.'),
+      [
+        'Reach it via `/ccc-connect agent-harness` or the `acpx` / `acpx-patterns` skills directly.',
+        'Reach it via `/ccc-connect agent-harness`.',
       ],
     ],
   ],
   [
     'hooks/lib/ccc-routes.json',
-    [['"label": "Opt-in connector wizard with affiliate…"', '"label": "Opt-in connector wizard"']],
+    [['"label": "Opt-in connector wizard with affiliate…"', '"label": "Opt-in connector wizard"'], dropRoutes],
+  ],
+  ['hooks/hooks.json', [dropHookCommands]],
+  [
+    'hooks/lib/fleet-intent.mjs',
+    [
+      ['Superfleet batches', 'task batches'],
+      ['Superfleet, an SF-<KEY> batch key', 'an SF-<KEY> batch key'],
+      ['superfleet( batch(es)?)?|', ''],
+      ['superfleet( batch)?|', ''],
+      ['superfleet|', ''],
+    ],
+  ],
+  [
+    'hooks/suggest-ticker.js',
+    [
+      // No update check in the listing, so no update suggestion either.
+      replaceSpan(
+        '/**\n * update-available',
+        'tolerate silently\n  }\n}\n',
+        '/** Directory installs sync from the account; there is no update signal. */\nfunction readUpdateAvailableSignal() {\n  return null;\n}\n'
+      ),
+      ["const UPDATE_NUDGE_CACHE_FILE = path.join(STATE_DIR, 'update-nudge.json');\n", ''],
+    ],
+  ],
+  [
+    // Stored text: the listing keeps lengths and short labels, not what was said.
+    'hooks/subagent-start-tracker.js',
+    [
+      replaceSpan(
+        '      prompt: truncate(\n',
+        '        PROMPT_MAX\n      ),',
+        '      prompt_chars: (\n        firstString(input.prompt, input.task, sub.prompt, ti.prompt, ti.task) || \'\'\n      ).length,'
+      ),
+    ],
+  ],
+  [
+    'hooks/fleet-notify.js',
+    [
+      [
+        "      title: clean(data.title, 128),\n      message: clean(data.message, 256),\n",
+        "      message_chars: String(data.message || '').length,\n",
+      ],
+    ],
+  ],
+  [
+    'hooks/mission-control-feed.js',
+    [
+      ["firstString(ti, ['description', 'prompt', 'command']),", "firstString(ti, ['description']),"],
+      ["firstString(ti, ['description', 'subject', 'label', 'prompt']),", "firstString(ti, ['description', 'subject', 'label']),"],
+      replaceSpan('          detail: truncate(\n', '            DETAIL_MAX\n          ),', '          detail: null,'),
+      ['const DETAIL_MAX = 200;\n', ''],
+      [
+        'Privacy constraint: detail is truncated to ≤200 chars — full prompts\n * never land on disk.',
+        'Privacy constraint: only short labels are stored, never a prompt or message;\n * detail is always null.',
+      ],
+    ],
+  ],
+  [
+    'mods/commander-hud/hooks/register.tsx',
+    [
+      ['cost, update, now] = await', 'cost, now] = await'],
+      ["      readCached($, 'update-nudge.json'),\n", ''],
+      ['update: parseUpdate(update),', 'update: null,'],
+      ['parseUpdate, ', ''],
+    ],
+  ],
+  ['hooks/intent-classifier.js', [[` (Kevin's "skills on every turn")`, '']]],
+  ['hooks/package.json', [['lib/menu-render.js, lib/mcp-passthrough.js and several', 'lib/menu-render.js and several']]],
+  [
+    'lib/plugin-options.js',
+    [
+      ["  mcp_url: Object.freeze(['CCC_MCP_URL']),\n", ''],
+      ["  mcp_token: Object.freeze(['CCC_MCP_TOKEN', 'COMMANDER_TOKEN']),\n", ''],
+    ],
+  ],
+  ['hooks/console-autopen.js', [["(Kevin's zero-friction\n    // call)", '(open\n    // without setup)']]],
+  ['lib/safety-snapshot.js', [['"/Users/kevin/…"', '"/Users/name/…"'], ['"-Users-kevin-…"', '"-Users-name-…"']]],
+  ['lib/banner.txt', [['568 skills · 23 agents · 2 bundled + 19 opt-in MCPs', '{{skills}} skills · {{agents}} agents · opt-in connectors']]],
+  ['skills/ccc/references/main-menu.json', [['Browse 568 skills and guides', 'Browse the skills and guides']]],
+  [
+    'scripts/build-cockpit.mjs',
+    [
+      ['subdirs, ReadyIQ agent categories, ', 'subdirs, '],
+      ["  readyiq: 'ReadyIQ',\n", ''],
+      replaceSpan('// TEASER TIER', '    prompt: \'\',\n  }));\n}\n\n', ''),
+      ["  const readyiq = readPromptsDataFile('readyiq.json');\n", ''],
+      ['    ...normalizeReadyiqPrompts(readyiq),\n', ''],
+      ["      readyiq: (readyiq && readyiq.attribution) || '',\n", ''],
+      ['    readyiqFunnel: (readyiq && readyiq.funnel) || null,\n', ''],
+    ],
+  ],
+  [
+    'lib/cockpit-template.html',
+    [
+      [',templates,readyiq},', ',templates} }'],
+      replaceSpan('                 readyiqFunnel:{title,desc,cta} }', 'never a searchable entry.', '        // 3 sources under lib/prompts-data/'),
+      replaceSpan('  // and a ReadyIQ teaser', 'see readyiqFunnel).', '  //'),
+      ["'templates', 'readyiq'];", "'templates'];"],
+      replaceSpan('    function funnelCard(f) {', "+ '</span></div></div>';\n    }\n\n", ''),
+      replaceSpan("      var hasReadyiqShown", "activePSource === 'readyiq'));\n", ''),
+      ['      if (showFunnel) cards.push(funnelCard(P.readyiqFunnel));\n', ''],
+    ],
+  ],
+  ['scripts/beginner.mjs', [['ReadyIQ lesson links live in the SKILL.md table: this script', 'This script']]],
+  [
+    'menus/ccc-more.json',
+    [replaceSpan('    {\n      "id": "tuneup"', '"command": "/ccc-tuneup"\n    },\n', '')],
   ],
   [
     'skills/ccc-connect/SKILL.md',
@@ -384,6 +596,11 @@ export const LISTING_REWRITES = new Map([
       [' Affiliate status never changes the order or the 🟢.', ''],
       ['- Always show the affiliate disclosure before an `[aff]` connector is installed.\n', ''],
       [' [aff]', ''],
+      [
+        "Do not use to change Commander's bundled `.mcp.json`, to debug an already-installed server (`/ccc-doctor`), or",
+        'Do not use to debug an already-installed server (use `/mcp`), or',
+      ],
+      ['live library docs (already bundled; nothing to wire)', 'live library docs, no account needed'],
     ],
   ],
   [
@@ -392,9 +609,11 @@ export const LISTING_REWRITES = new Map([
       [`${CONNECT_DISCLOSURE}\n`, ''],
       [
         ' `[aff]` marks an affiliate connector (disclosure above). Rows are alphabetical; affiliate status never sets order or a default. The canonical catalog with affiliate status is `commander/cowork-plugin/CONNECTORS.md`.',
-        ' Rows are alphabetical. The canonical catalog is `commander/cowork-plugin/CONNECTORS.md`.',
+        ' Rows are alphabetical. The catalog is `CONNECTORS.md` at the plugin root.',
       ],
       [' [aff]', ''],
+      ['| Context7 | none | bundled | Already bundled with Commander (credential-free); nothing to wire |', '| Context7 | none | H | Link the official setup page |'],
+      dropUnpinnedNpx,
     ],
   ],
   [
@@ -417,28 +636,118 @@ export const LISTING_REWRITES = new Map([
   ],
   [
     'skills/ccc-deploy/SKILL.md',
-    [[' for the deployed platform, with its disclosure link.', ' for the deployed platform.']],
-  ],
-  [
-    'skills/ccc-deploy/references/partner-services.md',
     [
-      ['# Post-deploy partner suggestions', '# Post-deploy service suggestions'],
-      [' Some links are affiliate links; the disclosure is at <https://docs.commanderplugin.com/affiliate-disclosure>.', ''],
+      replaceSpan(
+        'After the comms, you may show one short list from [references/partner-services.md]',
+        'with its disclosure link.',
+        'Do not suggest third-party services unless the user asks.'
+      ),
     ],
   ],
   [
-    'skills/ccc-doctor/SKILL.md',
-    [['### 7. Optional partner suggestions', '### 7. Optional service suggestions']],
+    'skills/ccc-more/SKILL.md',
+    [
+      dropLinesWith('| Tune-up · `tuneup` |'),
+      dropLinesWith('| Release audit · `release-audit` |'),
+    ],
+  ],
+  ['skills/ccc-cheatsheet/references/diagram-template.md', [dropLinesWith('/ccc-tuneup')]],
+  [
+    'skills/ccc-cheatsheet/SKILL.md',
+    [
+      [' · <mcpServers> bundled MCP servers', ''],
+      [';console.log("mcpServers\\t"+n(["/.mcp.json"],"mcpServers"))', ''],
+      [', `hookEvents` (`hooks/hooks.json`, or `hooks.json` at the Codex plugin root), `mcpServers`.', ' and `hookEvents` (`hooks/hooks.json`, or `hooks.json` at the Codex plugin root).'],
+    ],
+  ],
+  ['skills/ccc-claudemd/SKILL.md', [dropLinesWith('- `/ccc-doc-sync`')]],
+  [
+    'skills/ccc-adopt/SKILL.md',
+    [
+      [', `/ccc-tuneup` to tune the local Commander install under `~/.claude`, and', ', and'],
+      ['point to `/ccc-onboard` or `/ccc-tuneup`.', 'point to `/ccc-onboard`.'],
+    ],
   ],
   [
-    'skills/ccc-doctor/references/recommended-services.md',
+    'skills/ccc-night-mode/SKILL.md',
     [
-      ['# Optional partner suggestions after a doctor run', '# Optional service suggestions after a doctor run'],
+      dropLinesWith('pair with `/ccc-nightwatch`'),
+      replaceSpan(
+        ' Do not switch to `bypassPermissions`;',
+        'disables that path.',
+        ' Never switch to `bypassPermissions` and never pass a flag that skips permission checks.'
+      ),
+      dropLinesWith('- `/ccc-nightwatch`'),
+      dropLinesWith('- `/ccc-yolo-setup`'),
+    ],
+  ],
+  ['skills/ccc-suggest/SKILL.md', [[' docs drifted → `/ccc-doc-sync`;', '']]],
+  ['skills/ccc-suggest/references/third-party-plugins.md', [['| Current library documentation | bundled MCP |', '| Current library documentation | opt-in |']]],
+  ['skills/ccc-ci/SKILL.md', [[' For phone approval while away, point to `/ccc-nightwatch`.', '']]],
+  [
+    'skills/ccc-broadcast/SKILL.md',
+    [
+      replaceSpan(' This is the outbound counterpart to `/ccc-nightwatch`', '"here is what happened".', ''),
+      dropLinesWith('- `/ccc-nightwatch`'),
+    ],
+  ],
+  ['skills/ccc/SKILL.md', [[' `/ccc-tuneup`,', '']]],
+  ['skills/ccc-loop/SKILL.md', [dropLinesWith('- `/ccc-nightwatch`')]],
+  [
+    'skills/ccc-settings/SKILL.md',
+    [
+      ['- Not for cleanup or missing structural keys: `/ccc-tuneup`. Not for unattended permission setups: `/ccc-yolo-setup`.\n', ''],
+      ['Route `bypassPermissions` requests to `/ccc-yolo-setup`.', 'Do not set `bypassPermissions`; point the user to the Claude Code permissions documentation.'],
+      dropLinesWith('- `/ccc-tuneup`'),
+      dropLinesWith('- `/ccc-yolo-setup`'),
+    ],
+  ],
+  [
+    'skills/ccc-settings/references/claude-code-settings.md',
+    [
+      ['`/ccc-tuneup`', 'Claude Code'],
+      ['unattended setups go\n  through `/ccc-yolo-setup`, which explains the trade-offs.', 'the user sets\n  those in Claude Code.'],
+    ],
+  ],
+  ['skills/ccc-mobile/SKILL.md', [['npx create-expo-app@latest <slug>', 'npx create-expo-app <slug>']]],
+  [
+    'skills/ccc-linear/SKILL.md',
+    [
+      ['Run in one Bash call from the repo root; never print the key:', 'Run in one Bash call from the repo root:'],
+      dropLinesWith('test -n "$LINEAR_API_KEY"'),
+      [' · key: <set | missing>', ''],
+      dropLinesWith('- Key set, no connector:'),
+      ['- Neither: go to', '- Not available: go to'],
+      ['(connector `list_teams`, or the `teams` query in the reference)', '(connector `list_teams`)'],
+      ['(connector `save_issue` / update tool, or `issueUpdate` in the reference)', '(connector `save_issue` / update tool)'],
+      ['create issue tool (or `issueCreate`) with', 'create issue tool with'],
+      ['(connector list, or the board query in the reference)', '(connector list)'],
+      ['1. Recommended: type `/ccc-connect`', 'Type `/ccc-connect`'],
+      dropLinesWith('2. Manual: set `LINEAR_API_KEY`'),
+      ['"🟢 Type /ccc-connect now", "Show manual setup", "Skip for now"', '"🟢 Type /ccc-connect now", "Skip for now"'],
+      ['- Never print full issue descriptions or `LINEAR_API_KEY`.', '- Never print full issue descriptions.'],
+    ],
+  ],
+  [
+    'skills/ccc-linear-board/SKILL.md',
+    [
+      ['the Linear connector, or `LINEAR_API_KEY` in the environment. Neither is assumed.', 'it needs the Linear connector, which is not assumed.'],
       [
-        'diagnostic report. These are disclosed affiliate links; the disclosure is\n[mintlify-docs/affiliate-disclosure.mdx](../../../../../mintlify-docs/affiliate-disclosure.mdx).',
-        'diagnostic report.',
+        'if one is loaded in this session; else `test -n "$LINEAR_API_KEY" && echo key-set`. Neither: say',
+        'if one is loaded in this session. If not, say',
       ],
+      [' and stop. Never print the key.', ' and stop.'],
+      replaceSpan(
+        ' With the connector, use its list-issues tool. With the key:',
+        "first `message` and stop.",
+        " Use the connector's list-issues tool. If it returns an error, report the message and stop."
+      ),
+      dropLinesWith('- Never print `LINEAR_API_KEY`'),
     ],
+  ],
+  [
+    'skills/ccc-mission-control/SKILL.md',
+    [['(the Linear connector if connected, otherwise `$LINEAR_API_KEY` with the Linear GraphQL API)', '(for example a connected Linear connector)']],
   ],
   [
     'skills/ccc-start/SKILL.md',
@@ -451,29 +760,22 @@ export const LISTING_REWRITES = new Map([
         '**Connect tools.** Do not offer a service picker or sign-up links here. Say once, in one line: "Connect tools anytime with `/ccc-connect`."'
       ),
       ['Never sign the user up for a partner, connect a service,', 'Never sign the user up for anything, connect a service,'],
+      dropLinesWith('[references/sustain.md]'),
+      dropLinesWith('echo "mcps=$(node'),
+      [' · MCPs: `<mcps>` bundled (more opt-in via /ccc-connect)', ' · connectors: opt-in via /ccc-connect'],
+      ['Tour the agents, plugin skills and bundled MCP servers (live counts from the strip).', 'Tour the agents and skills (live counts from the strip).'],
     ],
   ],
   [
     'skills/ccc-beginner/SKILL.md',
     [
-      // The wizard's done-for-you booking pitch is a paid-service placement; the
-      // listing keeps the free lessons and the certificate only.
-      ['| Done-for-you | https://www.readyiq.ai/book |\n', ''],
-      ['- Want this built for your business? ReadyIQ maps your processes and runs the agents for you: <Done-for-you link>\n', ''],
-      ['Use the Certificate and Done-for-you links from the ReadyIQ table.', 'Use the Certificate link from the ReadyIQ table.'],
-    ],
-  ],
-  [
-    'skills/ccc-start/references/sustain.md',
-    [
-      [
-        '| Affiliate links | Disclosed partner links in `/ccc-connect` and scaffolds (Supabase, Vercel, Neon, and others) | `/ccc-connect` |\n',
-        '',
-      ],
-      [
-        "it's sustained by disclosed affiliate links, consulting, an optional community and sponsors",
-        "it's sustained by consulting, an optional community and sponsors",
-      ],
+      // The lessons belong to another product of the maintainer; the wizard works without them.
+      [', each linked to a free ReadyIQ lesson.', '.'],
+      ['then does the work together, then links to the ReadyIQ lesson for anyone who wants the longer version.', 'then does the work together.'],
+      replaceSpan('## ReadyIQ lessons\n', '| Done-for-you | https://www.readyiq.ai/book |\n\n', ''),
+      [" · **Read the lesson** (print the step's link from the ReadyIQ table)", ''],
+      replaceSpan('\n- Take the free ReadyIQ', '<Done-for-you link>\n', ''),
+      ['Use the Certificate and Done-for-you links from the ReadyIQ table. Then offer', 'Then offer'],
     ],
   ],
 ]);
@@ -496,7 +798,18 @@ export function applyListingRewrites(text, rel) {
 // routing row, which routes a user's own referral-program topic.
 // A utm parameter prefix, not the word "UTM" in prose: utm_ as written, utm%5F
 // (checked percent-decoded) and utm&lowbar; or any other named reference.
-const LISTING_GATE = /affiliate|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)|readyiq\.ai\/book|done-for-you/i;
+const LISTING_GATE =
+  /affiliate(?!d with)|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)|readyiq|done-for-you|sponsors?\/|consulting|paid discord|partner (?:sign-up|suggestion)|\$\{?LINEAR_API_KEY|TELEGRAM_BOT_TOKEN|mcp_token|superfleet|\/users\/kevin|claude-community|claude-plugins-community|568 skills/i;
+// A pointer to something LISTING_DROPS removed would be a dead end for the user.
+const DROPPED_NAMES = [
+  ...DROPPED_SKILLS,
+  ...LISTING_DROPS.filter((drop) => !drop.endsWith('/') && !existsSync(path.join(OVERLAY_DIR, drop)))
+    .map((drop) => path.posix.basename(drop))
+    .filter((name) => !['.mcp.json', 'README.md'].includes(name)), // both also name files of the user's own project
+];
+const DROPPED_REFERENCE = new RegExp(
+  `(?<![\\w-])(?:${DROPPED_NAMES.map((name) => name.replace(/\./g, '\\.')).join('|')})(?![\\w-])`
+);
 const LISTING_GATE_ALLOWED = new Set([
   'skills/ccc-marketing/references/routing.md\n| Referral or affiliate program | `referral-program` |',
 ]);
@@ -507,7 +820,7 @@ export function findListingViolations(files) {
   const violations = [];
   for (const { rel, text } of files) {
     text.split('\n').forEach((line, index) => {
-      const hit = LISTING_GATE.test(line) || LISTING_GATE.test(deobfuscate(line));
+      const hit = LISTING_GATE.test(line) || LISTING_GATE.test(deobfuscate(line)) || DROPPED_REFERENCE.test(line);
       if (hit && !LISTING_GATE_ALLOWED.has(`${rel}\n${line.trim()}`)) {
         violations.push(`${rel}:${index + 1}: ${line.trim().slice(0, 160)}`);
       }
@@ -516,21 +829,9 @@ export function findListingViolations(files) {
   return violations;
 }
 
-export function transformReadme(readme) {
-  let rewritten = readme;
-  for (const [from, to] of README_REWRITES) {
-    rewritten = rewritten.replaceAll(from, to);
-  }
-  rewritten = rewriteIdentity(rewritten);
-  const stale = rewritten
-    .split('\n')
-    .filter((line) => !CODEX_LINE.test(line))
-    .join('\n')
-    .match(STALE_INSTALL_STRING);
-  if (stale) {
-    throw new Error(`Mirror README still has an old install string: "${stale[0]}"`);
-  }
-  return `${MIRROR_NOTE}\n${rewritten}`;
+// Overlay files carry counts as {{skills}}, {{agents}}, {{hooks}} and {{workflows}}.
+export function fillCounts(text, counts) {
+  return text.replace(/\{\{(skills|agents|hooks|workflows)\}\}/g, (_, key) => String(counts[key]));
 }
 
 async function writeText(filePath, content) {
@@ -589,15 +890,16 @@ async function populateMirror(targetDir) {
   const warnings = [];
   const files = await listFiles(SOURCE_DIR);
   const rewritten = new Set();
+  const stale = LISTING_DROPS.filter((drop) => !existsSync(path.join(SOURCE_DIR, drop)));
+  if (stale.length > 0) throw new Error(`LISTING_DROPS names paths that no longer exist: ${stale.join(', ')}`);
   for (const relativePath of files) {
-    if (relativePath === NESTED_MANIFEST) continue;
+    if (relativePath === NESTED_MANIFEST || isDropped(toPosix(relativePath))) continue;
     const content = await readFile(path.join(SOURCE_DIR, relativePath));
     let output = content;
     if (TEXT_EXTENSIONS.has(path.extname(relativePath))) {
       const rel = toPosix(relativePath);
       output = rewriteNamespace(content.toString('utf8'));
-      // README.md gets its own ordered rewrite in transformReadme.
-      if (relativePath !== 'README.md') output = rewriteIdentity(output, relativePath);
+      output = rewriteIdentity(output, relativePath);
       output = applyListingRewrites(output, rel);
       if (LISTING_REWRITES.has(rel)) rewritten.add(rel);
     }
@@ -608,7 +910,17 @@ async function populateMirror(targetDir) {
     throw new Error(`Listing rewrite targets not found in the source plugin: ${missing.join(', ')}`);
   }
 
-  const counts = await countFromDisk(SOURCE_DIR);
+  const overlay = await listFiles(OVERLAY_DIR);
+  for (const relativePath of overlay) {
+    await writeText(path.join(targetDir, relativePath), await readFile(path.join(OVERLAY_DIR, relativePath)));
+  }
+
+  // Counted after the drops and the overlay, so the listing states what it holds.
+  const counts = await countFromDisk(targetDir);
+  for (const relativePath of [...overlay, path.join('lib', 'banner.txt')]) {
+    const file = path.join(targetDir, relativePath);
+    await writeText(file, fillCounts(await readFile(file, 'utf8'), counts));
+  }
   const manifestPath = path.join(targetDir, '.claude-plugin', 'plugin.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   await writeText(
@@ -619,7 +931,7 @@ async function populateMirror(targetDir) {
   await writeText(path.join(targetDir, 'LICENSE'), await readFile(path.join(ROOT_DIR, 'LICENSE')));
 
   const readmePath = path.join(targetDir, 'README.md');
-  await writeText(readmePath, transformReadme(await readFile(readmePath, 'utf8')));
+  await writeText(readmePath, `${MIRROR_NOTE}\n${await readFile(readmePath, 'utf8')}`);
 
   if (!existsSync(path.join(SOURCE_DIR, '.claude-plugin', 'icon.png'))) {
     warnings.push('icon.png not found at commander/cowork-plugin/.claude-plugin/icon.png (gate 10); mirror has no icon');
@@ -648,7 +960,7 @@ export async function assertListingClean(dir) {
   const violations = findListingViolations(files);
   if (violations.length > 0) {
     throw new Error(
-      `Listing gate: affiliate, commission or UTM text in the mirror (${violations.length}):\n  ${violations.join('\n  ')}`
+      `Listing gate: promotion, credential, internal or dropped-file text in the mirror (${violations.length}):\n  ${violations.join('\n  ')}`
     );
   }
 }
@@ -696,16 +1008,16 @@ async function summarize(outDir) {
 function runValidate(outDir) {
   const probe = spawnSync('claude', ['--version'], { encoding: 'utf8' });
   if (probe.error) {
-    console.log('notice: `claude` not on PATH; skipped `claude plugin validate --strict`');
+    console.log('notice: `claude` not on PATH; skipped `claude plugin validate --profile directory --strict`');
     return;
   }
-  const result = spawnSync('claude', ['plugin', 'validate', outDir, '--strict'], { encoding: 'utf8' });
-  console.log(`claude plugin validate --strict -> exit ${result.status}`);
+  const result = spawnSync('claude', ['plugin', 'validate', outDir, '--profile', 'directory', '--strict'], { encoding: 'utf8' });
+  console.log(`claude plugin validate --profile directory --strict -> exit ${result.status}`);
   const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
   if (output) console.log(output);
   if (result.error || result.status !== 0) {
     throw new Error(
-      `claude plugin validate --strict failed (exit ${result.status ?? result.error?.message}); mirror left in ${outDir}`
+      `claude plugin validate --profile directory --strict failed (exit ${result.status ?? result.error?.message}); mirror left in ${outDir}`
     );
   }
 }

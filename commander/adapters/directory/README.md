@@ -1,0 +1,90 @@
+# CC Commander
+
+CC Commander gives Claude a guided way to plan, build, review and ship software. You pick from short menus, specialist agents do the work, and a separate agent checks the result before anything is called done.
+
+Independent project, not affiliated with or endorsed by Anthropic.
+
+## Install
+
+1. In the Claude desktop app or on claude.ai, open **Customize → Plugins**.
+2. Search for `cc-commander` and click **Add**.
+3. Start a new session. In Claude Code the plugin loads as `cc-commander@synced`.
+
+It works in Claude Code and in Cowork in the Claude desktop app. The Commander HUD (a status band above the prompt) works in Claude Code only.
+
+## Start here
+
+Type `/ccc-start`. It asks one question and gives you one finished result: a health check of your project, or a plan for something new.
+
+Then try:
+
+```
+/ccc what should I do first in this project?
+/ccc-plan turn this idea into a plan with acceptance criteria
+/ccc-review review this branch before I open the pull request
+/ccc-xray score the health of this repo
+```
+
+New to Claude Code? `/ccc-beginner` teaches it in six short steps.
+
+## What's inside
+
+| Part | What it does |
+|---|---|
+| {{skills}} skills | `/ccc-*` workflows. Claude loads most of them only when you ask for them |
+| {{agents}} agents | Specialists: architect, builder, reviewers, debugger, verifier and more |
+| {{hooks}} lifecycle hooks | Small local scripts that suggest a next step and guard risky actions (below) |
+| {{workflows}} workflows | Multi-agent runs such as a repo audit or a deep branch review, `/cc-commander:<name>` |
+| Commander HUD | A read-only status band. `/ccc-hud` turns it on or off |
+
+No MCP server is bundled. `/ccc-connect` helps you add the ones you choose.
+
+## What the hooks do
+
+Every hook is a readable Node.js script in `hooks/`. They run on your machine and install nothing.
+
+- **Suggest:** match your prompt to a skill and offer a next step.
+- **Show:** once you have some activity, a new session asks Claude to show your local activity panel in the chat. `CCC_NO_AUTOCONSOLE=1` turns this off.
+- **Guard:** ask or refuse before force-pushes, before config files are weakened, and when a secret appears in a command or file.
+- **Record:** keep local logs of agent runs, tasks and tool counts, so `/ccc-console`, `/ccc-resume-session` and the HUD have something to show.
+
+To turn every hook off, set `"disableAllHooks": true` in your Claude Code settings.
+
+## Data and network
+
+**Stored on your machine only**, under `<Claude config folder>/commander/` (`~/.claude/commander/` by default) and the plugin's data folder:
+
+- session records, tool-call counts, skill and agent names, timings, token counts and model names
+- paths of files you edited and working folder names
+- short labels: task titles, agent task descriptions and permission request summaries, up to 200 characters, with key-shaped text removed
+- error messages from failed tool calls and failed requests, and the reason a permission was denied
+- notes, plans and sessions you ask Commander to save
+
+Commander's hooks do not store your prompts, Claude's replies or the text of notifications.
+
+**Read, not copied:** when Claude finishes a turn, one hook reads the end of the current session's transcript to see which skill ran and whether to offer a next step. `/ccc-recall`, `/ccc-console` and `/ccc-usage` read past session files when you run them.
+
+**Sent anywhere:** nothing by default. Two switches are off until you turn them on:
+
+| Switch | What it sends |
+|---|---|
+| `telemetry` setting, or `CCC_TELEMETRY=1` | To `mcp.commanderplugin.com` (backup `commander-mcp.fly.dev`): a random install id, event, hook and skill names, suggestion score and whether you took it, timings, host app, Commander version, operating system and Node.js version. The server adds up counts in memory and discards the events |
+| `CCC_CI_TICKER=1` | Runs `gh run list` with your own GitHub login to show the latest CI result |
+
+`CCC_OFFLINE=1`, or the `offline` setting, blocks both.
+
+**Credentials:** hooks do not read your credentials. `/ccc-connect` can help you add a service that needs a key: you type the key in your own terminal, and it is saved in a file that only your account can read.
+
+**Settings:** `claude plugin configure cc-commander` sets `telemetry`, `offline` and `cost_ceiling` (an optional limit on tool calls per session).
+
+Privacy policy: [commanderplugin.com/privacy](https://commanderplugin.com/privacy)
+
+## Help
+
+- `/ccc-doctor` checks the install and prints a report you can paste into an issue.
+- Report bugs in [GitHub issues](https://github.com/KevinZai/commander/issues).
+- Documentation: [docs.commanderplugin.com](https://docs.commanderplugin.com)
+
+## License
+
+MIT. By [Kevin Zicherman](https://kevinz.ai). Source: [github.com/KevinZai/commander](https://github.com/KevinZai/commander)
