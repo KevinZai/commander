@@ -693,14 +693,19 @@ test('ask headless: a work request with no keyword match gets a check line that 
   assert.ok(!classify('what time is it in tokyo', { CCC_HEADLESS: '1' }).hookSpecificOutput);
 });
 
-test('ask headless: the check line bars every bundled workflow in Claude; Codex ships none', function () {
+test('ask headless: the check line bars every workflow the install ships; the Codex build ships none', function () {
   const shipped = fs.readdirSync(path.join(__dirname, '../cowork-plugin/workflows'))
     .filter((f) => f.endsWith('.workflow.js')).map((f) => f.replace('.workflow.js', '')).sort();
   const line = (env) => routeContext(runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'write a for loop in python' }, env).out);
   const named = line({ CCC_HEADLESS: '1' }).match(/Never load [^.]*a workflow \(([^)]*)\), or one that/);
   assert.deepStrictEqual(named[1].split(', '), shipped);
-  const codex = line({ CCC_HEADLESS: '1', CCC_SOURCE_APP: 'codex' });
-  assert.match(codex, /\$ccc-\* skill/);
+  const built = spawnSync(process.execPath, [path.join(__dirname, '../cowork-plugin-codex/hooks/intent-classifier.js')], {
+    input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'write a for loop in python' }),
+    env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-route-')), CCC_SOURCE_APP: 'codex', CCC_HEADLESS: '1', CCC_ROUTE_MODE: 'ask' },
+    encoding: 'utf8',
+  });
+  const codex = routeContext(JSON.parse(built.stdout));
+  assert.match(codex, /\$ccc-\* skill.*Never load ccc-fleet/);
   assert.doesNotMatch(codex, /workflow/);
   assert.doesNotMatch(line({}), /workflow/);
 });

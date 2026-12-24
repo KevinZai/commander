@@ -23,7 +23,7 @@
  * included) is proposed with a one-line reason, and the model asks before
  * running it. Headless sessions record the pick and proceed instead.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -659,11 +659,17 @@ export function renderAskBlock(candidates, host, opts = {}) {
 }
 
 /**
- * Bundled workflows. The Claude host lists them beside the skills, but the
- * route registry does not hold them; each starts a group of agents. A test
- * compares this list with workflows/. The Codex plugin ships none.
+ * Names of the workflows this install ships. Claude lists them beside the
+ * skills, but the route registry does not hold them; each starts a group of
+ * agents. Read from disk because builds differ: the Codex plugin has none.
  */
-const WORKFLOWS = ['ccc-audit', 'ccc-deep-review', 'ccc-fleet-run', 'ccc-migrate', 'ccc-prompt-audit', 'ccc-release-audit'];
+function bundledWorkflows() {
+  try {
+    return readdirSync(join(PLUGIN_ROOT, 'workflows')).filter((f) => f.endsWith('.workflow.js')).map((f) => f.slice(0, -'.workflow.js'.length)).sort();
+  } catch {
+    return [];
+  }
+}
 
 /**
  * ask mode, nothing matched by keyword, and the prompt asks for work.
@@ -679,7 +685,8 @@ export function renderAskCheckContext(host, declined = [], { headless = false, r
   const skip = declined.length ? ` Do not propose ${declined.join(', ')} (declined this session).` : '';
   if (headless) {
     const barred = routes.filter((r) => r.kind === 'skill' && !r.manual && !headlessUsable(r)).map((r) => r.id);
-    if (host !== 'codex') barred.push(`a workflow (${WORKFLOWS.join(', ')})`);
+    const workflows = bundledWorkflows();
+    if (workflows.length) barred.push(`a workflow (${workflows.join(', ')})`);
     return `<ccc-route tier="check">\nHeadless, no menu. No CCC skill matched by keyword. If a ${skills} in your list clearly fits the task, name it with a one-line reason, load it first and follow it; otherwise just do the task. Never load${barred.length ? ` ${barred.join(', ')}, or` : ''} one that deploys, pushes, publishes, sends messages or writes to a tracker.${skip.replace('Do not propose', 'Do not load')} Do not ask. Where a skill needs a person's approval, skip that step and report it.\n</ccc-route>`;
   }
   return `<ccc-route tier="check">\nNo CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and ask before using it ("${DECLINE_LABEL}" as the last option).${skip} For a quick answer, just answer.\n</ccc-route>`;
