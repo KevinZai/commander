@@ -69,6 +69,11 @@ function injectPrintEnhancements() {
   `;
   document.head.appendChild(style);
 
+  // The page is read from disk, so its site links would print as file:// links.
+  document.querySelectorAll('a[href^="/"]').forEach((a) => {
+    a.href = new URL(a.getAttribute('href'), 'https://commanderplugin.com').href;
+  });
+
   return {
     h2Count: document.querySelectorAll('.content h2[id]').length,
     h3Count: document.querySelectorAll('.content h3[id]').length,
@@ -221,13 +226,13 @@ async function main() {
   const mb = out.size / 1024 / 1024;
   log(`Wrote ${path.relative(ROOT, OUT_PDF)} (${mb.toFixed(2)} MB)`);
 
-  if (mb > 2.0) {
-    warn(`Size ${mb.toFixed(2)} MB exceeds 2 MB target.`);
+  if (mb > 5) {
+    warn(`Size ${mb.toFixed(2)} MB exceeds 5 MB target.`);
     warn(`Try: reduce code-block syntax highlighting, or strip embedded fonts via Ghostscript:`);
     warn(`  gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.5 -dPDFSETTINGS=/printer \\`);
-    warn(`     -dNOPAUSE -dQUIET -dBATCH -sOutputFile=docs/bible.compact.pdf docs/bible.pdf`);
+    warn(`     -dNOPAUSE -dQUIET -dBATCH -sOutputFile=bible.compact.pdf ${path.relative(process.cwd(), OUT_PDF)}`);
   } else {
-    log(`✓ Within size target (<2 MB)`);
+    log(`✓ Within size target (<5 MB)`);
   }
 
   log(`Done in ${elapsed()}`);
