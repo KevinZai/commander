@@ -9,9 +9,12 @@
 // against it, and present the resulting Bearer token here.
 //
 // Token → key-record mapping: a verified external token resolves to the SAME
-// Supabase `users` row the /v1 license-key path uses — by `sub` claim
-// (users.user_id UUID) first, then by `email` claim (users.email). The issuer
-// Kevin configures MUST mint tokens carrying one of those claims.
+// Supabase `users` row the /v1 license-key path uses, only through a stored
+// link in public.oauth_identities keyed by the token's issuer and subject.
+// A `sub` that equals a user_id and an `email` claim, verified or not, never
+// select an account: an email match would hand over an account that its owner
+// never linked. Links come from migration 004 and are written by an operator;
+// without the table, every OAuth token is refused.
 //
 // Inert until OAUTH_ISSUER_URL is set. See PAYWALL.md for the full config.
 
@@ -20,8 +23,6 @@ import { env } from "../lib/env.js";
 import { db } from "../db/client.js";
 import { logger } from "../lib/logger.js";
 import { normalizeTier, type AuthContext } from "../middleware/auth.js";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Asymmetric JWS algorithms an external issuer would use. HS* tokens are
 // license JWTs (already tried before this path) — never sent to the JWKS
@@ -80,45 +81,43 @@ export async function verifyOAuthAccessToken(
 
 /**
  * Map a verified issuer token to a CC Commander user record — the same
- * records /v1 Bearer license keys resolve to.
+ * records /v1 Bearer license keys resolve to. Returns null (deny) when the
+ * identity is not linked or a lookup fails.
  */
 export async function resolveOAuthSubject(payload: JWTPayload): Promise<AuthContext | null> {
-  const sub = payload.sub;
-  if (sub && UUID_RE.test(sub)) {
-    const { data: user, error } = await db
-      .from("users")
-      .select("user_id, tier, license_key")
-      .eq("user_id", sub)
-      .maybeSingle();
-    if (error) {
-      logger.error({ err: error, sub }, "OAuth subject lookup by user_id failed");
-    } else if (user) {
-      return {
-        userId: user.user_id,
-        tier: normalizeTier(user.tier),
-        licenseKey: user.license_key ?? sub,
-      };
-    }
+  const { iss, sub } = payload;
+  if (!iss || !sub) {
+    logger.warn({ hasIss: Boolean(iss), hasSub: Boolean(sub) }, "OAuth token lacks an issuer or subject");
+    return null;
   }
 
-  const email = typeof payload.email === "string" ? payload.email : undefined;
-  if (email) {
-    const { data: user, error } = await db
-      .from("users")
-      .select("user_id, tier, license_key")
-      .eq("email", email)
-      .maybeSingle();
-    if (error) {
-      logger.error({ err: error }, "OAuth subject lookup by email failed");
-    } else if (user) {
-      return {
-        userId: user.user_id,
-        tier: normalizeTier(user.tier),
-        licenseKey: user.license_key ?? email,
-      };
-    }
+  const { data: identity, error: identityError } = await db
+    .from("oauth_identities")
+    .select("user_id")
+    .eq("issuer", iss)
+    .eq("subject", sub)
+    .maybeSingle();
+  if (identityError) {
+    logger.error({ err: identityError }, "OAuth identity lookup failed");
+    return null;
+  }
+  if (!identity) {
+    logger.warn("OAuth identity not linked to a user");
+    return null;
   }
 
-  logger.warn({ hasSub: Boolean(sub), hasEmail: Boolean(email) }, "OAuth token not linked to a user");
-  return null;
+  const { data: user, error } = await db
+    .from("users")
+    .select("user_id, tier, license_key")
+    .eq("user_id", identity.user_id)
+    .maybeSingle();
+  if (error || !user) {
+    logger.error({ err: error }, "OAuth identity's user lookup failed");
+    return null;
+  }
+  return {
+    userId: user.user_id,
+    tier: normalizeTier(user.tier),
+    licenseKey: user.license_key ?? user.user_id,
+  };
 }
