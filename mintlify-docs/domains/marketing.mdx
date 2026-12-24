@@ -20,45 +20,45 @@ ccc-marketing/
 ├── marketing-context/     ← Brand voice, audience, goals
 ├── marketing-ops/         ← Router: dispatches to the right pod
 │
-├── Content Pod (8)        ← Strategy → Production → Editing → Social
-├── SEO Pod (5)            ← Traditional + AI SEO + Schema + Architecture
-├── CRO Pod (6)            ← Pages, Forms, Signup, Onboarding, Popups, Paywall
-├── Channels Pod (5)       ← Email, Ads, Cold Email, Ad Creative, Social Mgmt
-├── Growth Pod (4)         ← A/B Testing, Referrals, Free Tools, Churn
-├── Intelligence Pod (4)   ← Competitors, Psychology, Analytics, Campaigns
-└── Sales & GTM Pod (2)    ← Pricing, Launch Strategy
+├── Content Pod            ← Strategy → Production → Editing → Social
+├── SEO Pod                ← Traditional + AI SEO + Schema + Architecture
+├── CRO Pod                ← Pages, Forms, Signup, Onboarding, Popups, Paywall
+├── Channels Pod           ← Email, Ads, Cold Email, Ad Creative, Social Mgmt
+├── Growth Pod             ← A/B Testing, Referrals, Free Tools, Churn
+├── Intelligence Pod       ← Competitors, Psychology, Analytics, Campaigns
+└── Sales & GTM Pod        ← Pricing, Launch Strategy
 ```
 
 ## Sub-Skills by Pod
 
 <AccordionGroup>
-  <Accordion title="Content Pod (8 skills)">
+  <Accordion title="Content Pod">
     | Skill | Focus |
     |-------|-------|
     | content-strategy | Editorial calendar, content pillars, distribution |
     | content-production | AI-assisted long-form and short-form content |
-    | content-editing | Tone, clarity, SEO alignment |
-    | social-posts | Platform-specific social content |
-    | blog-engine | SEO blog setup with MDX, RSS, structured data |
-    | seo-content-brief | Keyword targeting, search intent, content briefs |
-    | guest-blogger | Outreach templates, pitch optimization |
-    | product-hunt-launch | Product Hunt launch strategy and execution |
+    | copywriting | Persuasive page and campaign copy |
+    | copy-editing | Tone, clarity, consistency |
+    | content-humanizer | Makes AI-assisted drafts read naturally |
+    | social-content | Platform-specific social content |
+    | marketing-ideas | Campaign and channel ideas |
   </Accordion>
 
-  <Accordion title="SEO Pod (5 skills)">
+  <Accordion title="SEO Pod">
     | Skill | Focus |
     |-------|-------|
+    | seo-audit | Technical SEO, meta, sitemaps, Core Web Vitals |
     | ai-seo | LLM citations, AI crawler optimization |
-    | seo-optimizer | Technical SEO, meta, sitemaps, Core Web Vitals |
-    | serp-analyzer | Competitor ranking, featured snippet opportunities |
+    | schema-markup | Structured data |
     | site-architecture | URL structure, internal linking, breadcrumbs |
-    | bulk-page-generator | Programmatic SEO at scale |
+    | programmatic-seo | Programmatic SEO at scale |
+    | seo-content-production | Keyword targeting, search intent, content briefs |
   </Accordion>
 
-  <Accordion title="CRO Pod (6 skills)">
+  <Accordion title="CRO Pod">
     | Skill | Focus |
     |-------|-------|
-    | landing-page-builder | High-converting layouts with hero, features, pricing |
+    | page-cro | High-converting layouts with hero, features, pricing |
     | form-cro | Multi-step forms, validation UX, abandonment recovery |
     | signup-flow-cro | Friction reduction, social proof, onboarding |
     | onboarding-cro | User activation, time-to-value optimization |
@@ -66,29 +66,34 @@ ccc-marketing/
     | paywall-upgrade-cro | Trial-to-paid conversion, upsell triggers |
   </Accordion>
 
-  <Accordion title="Channels Pod (5 skills)">
+  <Accordion title="Channels Pod">
     | Skill | Focus |
     |-------|-------|
-    | email-marketing | Drip campaigns, segmentation, deliverability |
-    | ad-campaigns | Google Ads, Meta Ads copy and structure |
+    | email-sequence | Drip campaigns, segmentation, deliverability |
     | cold-email | Personalized outreach sequences |
+    | paid-ads | Google Ads, Meta Ads copy and structure |
     | ad-creative | Visual ad creative direction and copy |
-    | social-management | Content calendar, scheduling, engagement |
+    | social-media-manager | Content calendar, scheduling, engagement |
+    | influencer-outreach | Finding and contacting creators |
+    | marketing-demand-acquisition | Demand generation and paid acquisition |
   </Accordion>
 
-  <Accordion title="Growth + Intelligence + Sales (10 skills)">
+  <Accordion title="Growth, Intelligence, Sales and GTM Pods">
     | Skill | Focus |
     |-------|-------|
-    | ab-testing | Hypothesis design, statistical significance |
+    | ab-test-setup | Hypothesis design, statistical significance |
     | referral-program | Viral loop mechanics, incentive structures |
-    | free-tools | Lead magnet tool design and distribution |
-    | churn-reduction | Retention flows, cancellation saves |
-    | competitor-intel | Competitor feature and positioning analysis |
-    | psychology-marketing | Cognitive bias application in copy/UX |
+    | free-tool-strategy | Lead magnet tool design and distribution |
+    | churn-prevention | Retention flows, cancellation saves |
     | campaign-analytics | UTM tracking, attribution, funnel analysis |
-    | trend-analysis | Market and technology trend mapping |
+    | analytics-tracking | Event tracking setup |
+    | competitor-alternatives | Competitor comparison and alternative pages |
+    | marketing-psychology | Cognitive bias application in copy/UX |
+    | social-media-analyzer | Social performance analysis |
     | pricing-strategy | Pricing page design, anchoring, value communication |
-    | gtm-launch | Go-to-market launch orchestration |
+    | launch-strategy | Go-to-market launch orchestration |
+    | product-hunt-launch | Product Hunt launch strategy and execution |
+    | marketing-strategy-pmm | Positioning and product marketing |
   </Accordion>
 </AccordionGroup>
 
@@ -96,12 +101,12 @@ ccc-marketing/
 
 | Your Intent | Routes To |
 |------------|----------|
-| "Write a blog post about X" | `content-production` + `seo-content-brief` |
-| "Improve my landing page conversion" | `landing-page-builder` + `signup-flow-cro` |
+| "Write a blog post about X" | `content-production` + `seo-content-production` |
+| "Improve my landing page conversion" | `page-cro` + `signup-flow-cro` |
 | "Optimize for AI search" | `ai-seo` |
-| "Plan Product Hunt launch" | `product-hunt-launch` + `gtm-launch` |
-| "Write email sequence" | `email-marketing` |
-| "Analyze competitors" | `competitor-intel` + `serp-analyzer` |
+| "Plan Product Hunt launch" | `product-hunt-launch` + `launch-strategy` |
+| "Write email sequence" | `email-sequence` |
+| "Analyze competitors" | `competitor-alternatives` |
 
 ## Compatible With
 

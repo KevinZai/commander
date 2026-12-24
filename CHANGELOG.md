@@ -2,12 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+- **The Anthropic directory build is a trimmed version made for review (CC-2270).** `scripts/build-directory-mirror.js` now leaves out the bundled `npx` servers, seven skills and the promotion, uses its own README, `/ccc-doctor` and `/ccc-update`, and stores labels instead of prompt, reply or notification text in hook logs. New tests run every hook of that build, with prompts that make hooks react to their wording. Nothing is submitted yet, and the GitHub install does not change.
+
 ### Fixed
 - **The creators table is no longer publicly readable (CC-2203).** `creators-schema.sql` gave everyone read access to `public.creators`, including email, affiliate id and commission totals. It now drops that policy and revokes public access, and a test scans the repo's SQL for a policy or grant that opens the table again. An existing database is closed only when the SQL is run on it.
 - **The Stripe webhook acknowledges a purchase only once it is applied (CC-2200).** A failed database write, or a Pro subscription or paid Founders checkout that matches no user, now answers 500 so that Stripe retries it. Late and repeated subscription events no longer change the outcome, and buyers are matched by account or Stripe customer id, never by email. Subscription events need migration `003_stripe_subscriptions.sql`, which is not applied; until it is, they answer 500 and write nothing. The webhook stays off by default.
 - **Founders is granted only on a paid checkout, and no subscription event removes it (CC-2201).** Starting a subscription used to turn Founders into Pro, and cancelling it then left the owner on Free.
 - **The site's checkout route is off by default and no longer takes a price from the caller (CC-2202).** It needs `CCC_CHECKOUT_ENABLED=1`, a signed-in user with a linked CC Commander account and one of two Pro plans. No account link exists yet, so it refuses every request even when enabled. The page it returns to, `/thank-you`, now exists.
 - **An OAuth token no longer opens an account by email (CC-2205).** `/mcp` accepts a token only when its issuer and subject are stored as a link to the account. The links need migration `004_oauth_identities.sql`, which is not applied; until it is, every OAuth token is refused. OAuth stays off by default and license keys work as before.
+- **Docs site: wrong commands, counts and settings corrected (CC-2271).** About 40 pages were corrected against the 8.3.1 plugin and CLI code.
 
 ## [8.3.1] - 2026-12-23
 

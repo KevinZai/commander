@@ -1,6 +1,6 @@
 ---
 title: "Cheatsheet"
-description: "The most useful commands. Not all 83 — just the ones you'll reach for every day."
+description: "The most useful commands. Not all of them, just the ones you'll reach for every day."
 ---
 
 ## CCC CLI Commands
@@ -10,7 +10,7 @@ description: "The most useful commands. Not all 83 — just the ones you'll reac
 | `ccc` | Interactive mode — 14-option menu, arrow-key navigation |
 | `ccc --stats` | Sessions, streaks, level, cost summary |
 | `ccc --test` | Module self-test of your install |
-| `ccc --update` | Pull latest vendor package updates |
+| `ccc --update` | Update CC Commander itself and reinstall |
 | `ccc --repair` | Reset corrupt state files |
 | `ccc --simple` | Menu-only mode, no tmux |
 | `ccc --dispatch "task"` | Headless dispatch (for AI agents / scripts) |
@@ -23,12 +23,12 @@ description: "The most useful commands. Not all 83 — just the ones you'll reac
 
 | Command | Purpose |
 |---------|---------|
-| `/ccc-init` | Start a new project — wizard selects build type, domains, plan |
+| `/ccc-init` | Start a new project — wizard selects build type, domains, plan (CLI toolkit install only) |
 | `/ccc-plan` | Spec interview → planning doc → ready to implement |
 | `/ccc` | Open the main CCC menu in any session |
-| `/ccc-verify` | Multi-step verification before marking done |
-| `/ccc-checkpoint` | Git checkpoint — commit current state |
-| `/ccc-build-fix` | Auto-resolve build errors |
+| `/ccc-verify` | Multi-step verification before marking done (CLI toolkit install only) |
+| `/ccc-checkpoint` | Git checkpoint — commit current state (CLI toolkit install only) |
+| `/ccc-build-fix` | Auto-resolve build errors (CLI toolkit install only) |
 | `/ccc-usage` | Usage & Cost deck — burn, estimated savings, cost-by-app (v7.2.0) |
 | `/ccc-safety` | Safety deck — blocked/auto-fixed actions, tool-failure hotspots (v7.2.0) |
 
@@ -77,7 +77,7 @@ Switch your entire workflow persona:
 /cc mode design
 ```
 
-## Token Optimization Commands
+## Token Optimization Commands (requires RTK, installed separately)
 
 ```bash
 rtk gain              # Show token savings analytics

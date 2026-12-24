@@ -45,7 +45,7 @@ codex plugin add commander@commander-hub
 
 Codex treats plugin hooks as untrusted until you review them with `/hooks` inside Codex; the one-time steps are in [dual-host hooks](docs/reference/dual-host-hooks.md#codex-one-time-hook-trust).
 
-Once the Anthropic plugin directory lists it, the same plugin installs as `cc-commander@claude-community`.
+Once the Anthropic plugin directory lists it, a trimmed version installs from **Customize → Plugins** in Claude (search `cc-commander`) and loads as `cc-commander@synced`. See [DIRECTORY.md](docs/DIRECTORY.md) for what differs.
 
 Update with `claude plugin marketplace update commander-hub && claude plugin update commander`, then restart. `/ccc-update` walks through it and `/ccc-doctor` diagnoses stale installs.
 

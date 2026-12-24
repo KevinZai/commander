@@ -3,7 +3,7 @@ title: "/ccc-fleet-viz"
 description: "Live fleet visualizer. Renders running agents as ASCII spawn tree + Mermaid diagram. Added in v6.8.0."
 ---
 
-`/ccc-fleet-viz` renders the current CC Commander agent fleet as an ASCII spawn tree and a Mermaid diagram — showing which agents are running, their cost, completion percentage, and parent/child relationships.
+`/ccc-fleet-viz` renders the current CC Commander agent fleet as an ASCII spawn tree and a Mermaid diagram — showing which agents are running, their status and their branch.
 
 ## Trigger
 
@@ -11,18 +11,19 @@ description: "Live fleet visualizer. Renders running agents as ASCII spawn tree 
 /ccc-fleet-viz
 ```
 
-Also activates on: "fleet status", "show agent tree", "what agents are running", "fleet progress", after any `/ccc-fleet` run finishes
+Type the command to run it. A matching phrase only makes Commander offer it as a choice.
 
 ## What it does
 
-Reads `~/.claude/commander/fleet/notifications.jsonl` and the active session state to produce:
+Reads the run files in `<config dir>/commander/fleet/runs/<run-id>/` and `git worktree list` to produce:
 
 **ASCII spawn tree**
 ```
-┌─ orchestrator (main)          $0.34  ██████████ 100%
-├─ Wave-A: auth-audit           $0.12  ████████░░  80%  running
-├─ Wave-A: api-review           $0.08  ██████░░░░  60%  running
-└─ Wave-B: test-gen             $0.02  ██░░░░░░░░  20%  queued
+/ccc-fleet (orchestrator) — 4 workers, 2 done, 1 running, 1 failed
+├── ✅ W1 build        → fleet/w1-build @ 0019f10
+├── ✅ W2 docs         → fleet/w2-docs @ a0a3cb8
+├── 🔄 W3 tests        → 18 of 40 passing
+└── ❌ W4 migrate      → blocked: merge conflict
 ```
 
 **Mermaid diagram** (rendered in Claude's artifact panel if available)
@@ -37,12 +38,13 @@ graph TD
 
 | Source | What it reads |
 |--------|-------------|
-| `~/.claude/commander/fleet/notifications.jsonl` | Agent spawn/stop events with timestamps and cost |
-| `~/.claude/commander/sessions/active-session.json` | Current session cost and context usage |
+| `*-status.json` and `*-complete.json` in the run directory | Each worker's status and result |
+| `worker-progress.jsonl`, when present | Progress lines from running workers |
+| `git worktree list` | Each worker's worktree and branch |
 
 ## Refresh
 
-Run `/ccc-fleet-viz` again at any time to get an updated snapshot. The skill reads live state on each invocation — no background process required.
+Run `/ccc-fleet-viz` again at any time to get an updated snapshot. The skill reads live state on each invocation — no background process required. Use `--watch` to refresh every 2 seconds.
 
 ## Agent
 

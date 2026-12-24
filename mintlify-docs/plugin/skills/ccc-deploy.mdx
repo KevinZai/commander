@@ -11,7 +11,7 @@ description: "End-to-end deploy workflow. Detects Vercel, Fly.io, Cloudflare, Gi
 /ccc-deploy
 ```
 
-Also activates on: "deploy", "push to production", "ship to staging", "release to prod"
+Type the command to run it. A matching phrase only makes Commander offer it as a choice.
 
 ## What it does
 
@@ -31,10 +31,10 @@ Also activates on: "deploy", "push to production", "ship to staging", "release t
     - **npm:** `npm publish`
   </Step>
   <Step title="Watch and verify">
-    Polls health endpoint or deploy status until confirmed healthy. Times out at 5 minutes with a rollback prompt.
+    Watches the deploy, then checks the live URL. A zero exit code alone doesn't count: a pass needs a successful response with no platform error page.
   </Step>
   <Step title="Post-deploy comms">
-    Emits deploy summary (version, environment, duration) to `~~chat` if connected, and appends to session knowledge.
+    Drafts a deploy summary (version, URL, health check). If Slack or Discord is connected, it asks before posting.
   </Step>
 </Steps>
 

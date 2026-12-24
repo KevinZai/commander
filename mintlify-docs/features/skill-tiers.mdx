@@ -19,13 +19,7 @@ The tiers are `essential`, `recommended`, `domain` and `full`, as defined in `sk
 
     These are the skills you reach for on every project — quality gates, session management, core workflows.
 
-    | Category | Skills |
-    |---------|--------|
-    | Session | save-session, resume-session, checkpoint |
-    | Quality | code-review, verify, quality-gate |
-    | Planning | plan, spec, evals-before-specs |
-    | Core workflow | tdd, build, deploy, debug |
-    | CCC meta | ccc, init, caveman, context-budget |
+    All 11 domain routers, plus core workflow skills such as `spec-interviewer`, `writing-plans`, `executing-plans`, `evals-before-specs`, `systematic-debugging`, `review`, `ship`, `caveman` and `context-budget`.
 
     **Why no fixed count?** The essential tier is tuned to stay under 10K tokens of context overhead, so its size varies by version. `ccc --skills` prints the current count.
 
@@ -37,13 +31,9 @@ The tiers are `essential`, `recommended`, `domain` and `full`, as defined in `sk
   <Tab title="Recommended">
     **Install once, load per-project.**
 
-    Covers the most common project types — SaaS, APIs, frontend, DevOps, testing.
+    Covers code review, testing, agents and common patterns.
 
-    Includes everything in essential, plus:
-    - All CCC domain routers
-    - Stack-specific skills (nextjs-app-router, shadcn-ui, tailwind-v4, drizzle-neon)
-    - Infrastructure skills (docker-development, senior-devops, aws-solution-architect)
-    - Security (security-audit, secrets-scanner, owasp-top-10)
+    Includes everything in essential, plus the skills listed under `recommended` in `skills/_tiers.json`, such as `api-first-workflow`, `database-migrations`, `postgres-patterns`, `frontend-patterns` and `using-git-worktrees`. Run `ccc --skills` to see the list.
 
     ```bash
     ccc --skills tier recommended

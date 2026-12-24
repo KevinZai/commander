@@ -24,9 +24,18 @@ test('the submission checklist states the real eval case count', () => {
 
 test('the data-handling answer names every local store and the first_result event', () => {
   assert.match(DOC, /\$\{CLAUDE_PLUGIN_DATA\}/);
-  assert.match(DOC, /mcp_token/);
-  assert.match(DOC, /credential store/);
   assert.match(DOC, /first_result/);
+  // The listing ships no token setting (CC-2270), so the answer must not describe one.
+  assert.match(DOC, /`mcp_url` and `mcp_token` are removed/);
+});
+
+test('the answers and the listing README name the same hosts, switches and stored kinds of data', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'commander', 'adapters', 'directory', 'README.md'), 'utf8');
+  for (const term of ['mcp.commanderplugin.com', 'commander-mcp.fly.dev', 'CCC_CI_TICKER=1', 'random install id',
+    'task titles', 'permission request summaries', 'error messages', 'notification']) {
+    assert.ok(DOC.includes(term), `submission doc: ${term}`);
+    assert.ok(readme.includes(term), `listing README: ${term}`);
+  }
 });
 
 test('the todo summary drops the CHANGELOG line that already shipped', () => {

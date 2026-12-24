@@ -11,14 +11,14 @@ CC Commander is built to meet you where you already work. Whether you're a novic
 
 ### Claude Cowork Desktop ⭐ (Best for novices)
 
-**Why Cowork first?** It's Anthropic's newest app designed for users who want AI agents to *do* things, not just chat. CC Commander's 82 guided workflows are a perfect match — beginners can type `/ccc-build` and get a complete app scaffold without touching config.
+**Why Cowork first?** It's Anthropic's newest app designed for users who want AI agents to *do* things, not just chat. CC Commander's 94 guided workflows are a perfect match — beginners can type `/ccc-build` and get a complete app scaffold without touching config.
 
 ```
 /plugin install commander --marketplace KevinZai/commander
 ```
 
 **What you get:**
-- 84 `/ccc-*` plugin skills with autocomplete
+- 94 `/ccc-*` plugin skills with autocomplete
 - 23 specialist agents (architect, designer, builder, reviewer, etc.) with persona voices
 - 24 lifecycle hooks (cost warnings, context alerts, auto-save, secret guards)
 - 2 credential-free bundled MCP servers (`context7`, `sequential-thinking`) + 19 opt-in via `/ccc-connect` (Linear, Supabase, Slack, Notion and more)
@@ -42,7 +42,7 @@ curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/command
 
 **What you get beyond the plugin:**
 - `ccc` interactive TUI with 10 themes
-- 83 slash commands at the shell level
+- 74 slash commands at the shell level
 - Tabbed tmux mode for parallel agent work
 - Headless dispatch for CI/cron automation
 
@@ -79,14 +79,14 @@ VS Code command palette → `Cline: Open MCP Servers Config`
 `~/.continue/config.json` → add to `mcpServers` key
 
 ### Codex
-`~/.config/codex/mcp.json`
+`~/.codex/config.toml`, under `[mcp_servers]`
 
 ### Claude mobile / Claude Desktop
 Coming soon — MCP support rolling out in Anthropic's mobile + desktop apps during beta.
 
 **All MCP clients get:**
 - 18 tools: `commander_list_skills`, `commander_get_skill`, `commander_search`, `commander_suggest_for`, `commander_invoke_skill`, `commander_list_agents`, `commander_get_agent`, `commander_invoke_agent`, `commander_status`, `commander_update`, `commander_init`, `commander_notes_pin`, `commander_tasks_push`, `commander_plan_integrate`, `commander_install_skill`, `commander_compatibility_check`, `commander_session_diagnose`, `commander_compose_plan` (full table: [browse modes](/features/browse-modes))
-- No account or license key required — just point at the URL
+- A CC Commander access token is required; self-serve issuance isn't live yet
 - A shared 100-call/month anti-abuse cap (not a paywall)
 - Live skill updates — no reinstall needed when we ship improvements
 
@@ -96,7 +96,7 @@ Power users can install the plugin in Cowork/Claude Code Desktop AND point Curso
 
 ```
 Monday:     /ccc-build in Claude Code Desktop   (uses 5 calls)
-Tuesday:    search_skills in Cursor              (uses 3 calls)
+Tuesday:    commander_search in Cursor           (uses 3 calls)
 Wednesday:  /ccc-review on mobile                 (uses 2 calls)
 Total month usage: 10/100 calls
 ```
@@ -105,8 +105,8 @@ Total month usage: 10/100 calls
 
 | Feature | Cowork Desktop | Code Desktop | Code CLI | Cursor/Windsurf/etc. |
 |---------|:-:|:-:|:-:|:-:|
-| 84 `/ccc-*` plugin skills | ✅ | ✅ | ✅ | via agent prompt |
-| 23 specialist agents | ✅ | ✅ | ✅ | via `invoke_agent` tool |
+| 94 `/ccc-*` plugin skills | ✅ | ✅ | ✅ | via agent prompt |
+| 23 specialist agents | ✅ | ✅ | ✅ | via `commander_invoke_agent` tool |
 | Lifecycle hooks (24 events) | ✅ | ✅ | ✅ | ⚠️ MCP-only equivalents |
 | MCP integrations | ✅ | ✅ | ✅ | host's own MCP support |
 | Airplane-mode (offline) | ✅ | ✅ | ✅ | ❌ requires MCP reachable |

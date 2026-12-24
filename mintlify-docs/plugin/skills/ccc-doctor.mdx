@@ -1,6 +1,6 @@
 ---
 title: "/ccc-doctor"
-description: "Diagnostic snapshot for CC Commander. Paste-ready report covering plugin version, MCP servers, settings, and 8 drift checks."
+description: "Diagnostic snapshot for CC Commander. Paste-ready report covering plugin version, MCP servers, settings, and 16 drift checks."
 ---
 
 `/ccc-doctor` generates a paste-ready diagnostic report of your CC Commander installation. Use it when something feels broken, before filing a GitHub issue, or when a support thread asks for your setup.
@@ -39,7 +39,7 @@ Also activates on: "something is broken", "plugin not loading", "MCP not working
 | Mode | What runs |
 |------|-----------|
 | `/ccc-doctor` (default) | Installation checks + settings + MCP listing |
-| `/ccc-doctor full` | All of the above + 8 source-tree drift checks via `lib/diagnostics` |
+| `/ccc-doctor full` | All of the above + 16 source-tree drift checks via `lib/diagnostics` |
 
 ### Full-mode drift checks
 
@@ -48,11 +48,19 @@ Also activates on: "something is broken", "plugin not loading", "MCP not working
 | 1 | `license-cleanup` | No license/tier gating references (CC Commander is core free forever) |
 | 2 | `hook-chain` | All hooks in `hooks.json` exist on disk and use ESM imports |
 | 3 | `mcp-availability` | `.mcp.json` lists exactly the 2 bundled servers; `CONNECTORS.md` has 19 opt-in connectors |
-| 4 | `agent-models` | All 22 sub-agent frontmatter uses expected model pins |
+| 4 | `agent-models` | Every sub-agent's `model:` is its current alias |
 | 5 | `test-suite` | Required audit scripts are present |
 | 6 | `display-name` | `plugin.json` and `marketplace.json` both have `displayName === "Commander"` |
 | 7 | `version-parity` | `package.json` and `plugin.json` versions match |
-| 8 | `critical-files` | `CHANGELOG.md`, `README.md`, `LICENSE`, `package.json` all present |
+| 8 | `critical-files` | `CHANGELOG.md`, `README.md`, `LICENSE`, `package.json` and `commander/core/registry.yaml` all present |
+| 9 | `claude-teams-flag` | The agent-teams setting that `/ccc-fleet` needs is on |
+| 10 | `effort-default` | Saved effort levels in your settings are valid |
+| 11 | `contract-integrity` | `commander/contract.json` parses and its counts match the files |
+| 12 | `vendor-submodules` | The `vendor/` count matches the contract |
+| 13 | `bundled-mcp-servers` | `.mcp.json` matches the expected server set |
+| 14 | `network-mode` | Shows whether telemetry, offline mode and the CI ticker are on (informational) |
+| 15 | `secret-guard` | The secret-scan patterns file exists and every pattern compiles |
+| 16 | `code-mode` | Whether Code Mode is on, and what would block it (report only) |
 
 ## Common fixes
 

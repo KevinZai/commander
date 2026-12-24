@@ -64,7 +64,9 @@ Source: commits `f9617ac` and `cf62150`; `commander/cowork-plugin/skills/ccc-doc
 /plugin install commander --marketplace KevinZai/commander
 ```
 
-After directory approval: `claude plugin install cc-commander@claude-community`.
+After directory approval: **Customize → Plugins** in Claude, search `cc-commander`.
+
+The directory shows the description and README that `scripts/build-directory-mirror.js` writes, not this file. That build holds fewer skills than the counts above and makes no token or usage-limit claims, so do not paste this copy into the portal.
 
 ## Claims check
 
