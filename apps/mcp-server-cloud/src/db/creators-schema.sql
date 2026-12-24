@@ -3,7 +3,7 @@
 -- This schema implements CC-665 (creator program: GitHub OAuth + /r/{slug} pages).
 --
 -- Apply via Supabase SQL Editor or `supabase db push`.
--- Service-role bypasses RLS; anon/authenticated get public-read only on creators.
+-- Service-role bypasses RLS; anon/authenticated have no access to either table's rows.
 --
 -- Tables: creators, creator_clicks
 -- RPCs:   increment_creator_clicks(p_slug text)
@@ -79,22 +79,12 @@ create index if not exists creator_clicks_creator_ts on public.creator_clicks (c
 alter table public.creators       enable row level security;
 alter table public.creator_clicks enable row level security;
 
--- Public read on creators (slug-based lookup for landing pages, anon traffic).
--- Never expose email or ls_affiliate_id to anon — those are service-role only.
--- NB: Postgres CREATE POLICY has no IF NOT EXISTS — guard with a DO block (same
--- pattern this file uses for the creators_set_updated_at trigger below).
-do $do$
-begin
-  if not exists (
-    select 1 from pg_policies
-    where schemaname = 'public' and tablename = 'creators' and policyname = 'creators_public_read'
-  ) then
-    create policy creators_public_read on public.creators
-      for select
-      using (true);
-  end if;
-end
-$do$;
+-- No public access to creators (CC-2203). RLS filters rows, not columns, so a public read policy on this table
+-- exposes email, ls_affiliate_id and the commission total. Only the service role reads it. A public creator page
+-- must read a view that lists its public columns. The drop and the revoke also close a database that ran the
+-- earlier version of this file.
+drop policy if exists creators_public_read on public.creators;
+revoke all on table public.creators from public, anon, authenticated;
 
 -- No public write — only service-role inserts/updates.
 -- (creator_clicks has no public policies — inserted via service-role only)
