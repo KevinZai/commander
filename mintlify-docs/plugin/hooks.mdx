@@ -30,7 +30,7 @@ The most important events, for quick reference. **See [Hooks 2026](/hooks-2026) 
 
 ## State Layout
 
-Most hook state lives in `~/.claude/commander/`. Suggestion and routing state is in the plugin's data folder, and `context-guard.js` writes a small marker to `~/.claude/sessions/` when the context is almost full. With `CLAUDE_CONFIG_DIR` set, the `commander/` folder is inside that directory instead.
+Most hook state lives in `~/.claude/commander/`. Some suggestion and routing markers are in the plugin's data folder, and `context-guard.js` writes a small marker to `~/.claude/sessions/` when the context is almost full. With `CLAUDE_CONFIG_DIR` set, the `commander/` folder is inside that directory instead.
 
 ```
 ~/.claude/commander/
@@ -47,7 +47,7 @@ Most hook state lives in `~/.claude/commander/`. Suggestion and routing state is
 ```
 
 <Note>
-  **Privacy:** Hook state (config, session data, fleet logs) is stored locally in the places above. Anonymous usage telemetry (event name, hook name, OS, plugin version) is off unless you opt in with `CCC_TELEMETRY=1` or `~/.commander/config.json → {"telemetry": true}`. `CCC_CI_TICKER=1` opts in to the CI status lookup; `CCC_OFFLINE=1` blocks every outbound call, including the session-start update check. All three variables accept `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`, any case. Elicitation hooks log only documented metadata (`mcp_server_name`, `mode`, `elicitation_id`, `action`), never the message or response content. No prompts, file contents, or paths are ever transmitted.
+  **Privacy:** Hook state (config, session data, fleet logs) is stored locally in the places above. Anonymous usage telemetry (a random install id, event, hook and skill names, suggestion scores and choices, timings, host app, plugin version, OS and Node.js version) is off unless you opt in with `CCC_TELEMETRY=1` or `~/.commander/config.json → {"telemetry": true}`. `CCC_CI_TICKER=1` opts in to the CI status lookup; `CCC_OFFLINE=1` blocks every outbound call, including the session-start update check. All three variables accept `1`/`true`/`yes`/`on` and `0`/`false`/`no`/`off`, any case. Elicitation hooks log only documented metadata (`mcp_server_name`, `mode`, `elicitation_id`, `action`), never the message or response content. No prompts, file contents, or paths are ever transmitted.
 </Note>
 
 ## Disabling Individual Hooks

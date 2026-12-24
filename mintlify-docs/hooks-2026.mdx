@@ -69,7 +69,7 @@ Commander has no per-event switch. Set `CCC_SUGGEST_DISABLE=1` to turn off ambie
 
 ## State layout
 
-Most hook state lives in `~/.claude/commander/`. Suggestion and routing state is in the plugin's data folder, and `context-guard.js` writes a small marker to `~/.claude/sessions/` when the context is almost full:
+Most hook state lives in `~/.claude/commander/`. Some suggestion and routing markers are in the plugin's data folder, and `context-guard.js` writes a small marker to `~/.claude/sessions/` when the context is almost full:
 
 ```
 ~/.claude/commander/
