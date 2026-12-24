@@ -582,6 +582,16 @@ export const LISTING_REWRITES = new Map([
     ],
   ],
   ['hooks/orchestrator/session-start-orchestrator.js', [[' * See ./README.md for current wiring + rollback.\n', '']]],
+  [
+    // The prompt library names skills from the CLI toolkit; the listing names its own.
+    'lib/prompts-data/templates.json',
+    [
+      ['`/investigate`', '`/ccc-research`'],
+      ['`/verify`, `/ship`', '`/ccc-qa`, `/ccc-ship`'],
+      ['**Trigger skill:** `/careful`', '**Trigger skill:** Default mode'],
+      ['**Trigger skill:** `/overdrive`', '**Trigger skill:** Default mode'],
+    ],
+  ],
   ['hooks/context-guard.js', [[' (context-warning.js was folded in, CC-1357)', '']]],
   ['hooks/console-autopen.js', [["(Kevin's zero-friction\n    // call)", '(open\n    // without setup)']]],
   ['lib/safety-snapshot.js', [['"/Users/kevin/…"', '"/Users/name/…"'], ['"-Users-kevin-…"', '"-Users-name-…"']]],
@@ -773,6 +783,7 @@ export const LISTING_REWRITES = new Map([
   [
     'skills/ccc-relay/SKILL.md',
     [
+      ['the Routine prompt, chip brief or peer prompt)', 'the Routine prompt or chip brief)'],
       ['- `/ccc-spawn` and the CLI `/spawn` command (`commands/ccc-spawn.md`): launching', '- `/ccc-spawn`: launching'],
       ['  - label: "⌨️ CLI /spawn peer"\n    description: "Launches the next session as a peer; needs the opt-in claude-peers broker."\n', ''],
     ],
