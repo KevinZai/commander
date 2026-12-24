@@ -3,7 +3,8 @@
 -- *** NOT APPLIED. Merging or deploying does not run this file. ***
 -- Apply it by hand in the Supabase SQL Editor. Safe to re-run, and it does not depend on 003 or 004.
 -- The server works without it, but then no key can be revoked and the functions below stay callable by anyone.
--- Undo: alter table public.users drop column if exists key_version;   (revoked keys work again)
+-- Undo: alter table public.users drop column if exists key_version;
+--       Revoked keys then work again, and keys issued with a `kv` above 1 stop working. Function access stays closed.
 --
 -- 1. users.key_version: raise it to refuse every key issued before (src/middleware/auth.ts).
 -- 2. get_effective_cap and increment_usage run as their owner and take any user id. Postgres lets everyone run a new

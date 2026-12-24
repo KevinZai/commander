@@ -51,7 +51,7 @@ Three more migrations are **not applied**; merging or deploying does not run the
 |---|---|---|
 | `003_stripe_subscriptions.sql` | setting `CCC_STRIPE_WEBHOOK_SECRET` | the webhook answers 500 to subscription events and writes nothing; Founders still works |
 | `004_oauth_identities.sql` | setting `OAUTH_ISSUER_URL` | `/mcp` refuses every OAuth token; license keys are not affected |
-| `005_key_version_and_rpc_grants.sql` | revoking a license key; run it soon in any case | no key can be revoked, and anyone with the project's public Supabase key can call `get_effective_cap` and `increment_usage` for any user id |
+| `005_key_version_and_rpc_grants.sql` | revoking a license key; run it soon in any case | no key can be revoked, and with Supabase's default grants anyone with the project's public key can call `get_effective_cap` and `increment_usage` for any user id (the live grants were not checked) |
 
 ### 2. Stripe (Dashboard — this code never creates Stripe objects)
 

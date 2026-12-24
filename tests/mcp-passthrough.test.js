@@ -594,7 +594,7 @@ test('skill-browser: one stderr line when a configured server does not answer, n
     const emptyDir = fs.mkdtempSync(path.join(tmp, 'skills-'));
     assert.deepStrictEqual(await browser.listSkillsEnhanced({ useMcp: true, dirs: [emptyDir] }), []);
     assert.strictEqual(lines.length, 1, lines.join('\n'));
-    assert.match(lines[0], /did not answer \(.+\)\. Showing local skills only\./);
+    assert.match(lines[0], /no answer from the MCP server \(.+\)\. Showing local skills only\./);
     assert.ok(!lines[0].includes(srv.origin), 'the server address stays out of the message');
 
     process.env.CCC_OFFLINE = '1';

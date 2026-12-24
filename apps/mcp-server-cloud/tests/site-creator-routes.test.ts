@@ -6,6 +6,7 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { inspect } from "node:util";
 
 const session = { asked: 0 };
 (globalThis as Record<string, unknown>).__creatorTest = session;
@@ -36,7 +37,7 @@ describe("creator click", () => {
   it("records nothing, says so, and writes nothing about the visitor", async (t) => {
     const written: string[] = [];
     for (const method of ["log", "info", "warn", "error", "debug"] as const) {
-      t.mock.method(console, method, (...args: unknown[]) => void written.push(args.join(" ")));
+      t.mock.method(console, method, (...args: unknown[]) => void written.push(inspect(args, { depth: 6 })));
     }
     for (const stream of [process.stdout, process.stderr]) {
       const real = stream.write.bind(stream) as (...args: unknown[]) => boolean;
@@ -46,6 +47,7 @@ describe("creator click", () => {
       });
     }
     const res = await post(JSON.stringify({ slug: "kzic" }));
+    await new Promise((resolve) => setTimeout(resolve, 20)); // a log written after the response
     t.mock.restoreAll();
     assert.deepEqual(await res.json(), { ok: true, recorded: false });
     for (const value of Object.values(VISITOR)) {

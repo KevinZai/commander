@@ -3,7 +3,8 @@
 'use strict';
 
 // CC-2199: a SECURITY DEFINER function runs as its owner, and Postgres lets everyone run a new function. Each file that
-// creates one must therefore also revoke that, and pin search_path. The test reads the repo's SQL, not a database.
+// creates one must therefore also revoke that, and pin search_path. The test reads the repo's SQL, not a database. It
+// does not cover owner-rights views, ALTER FUNCTION ... SECURITY DEFINER or a function body in single quotes.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,6 +13,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const SQL_DIRS = ['supabase', 'apps/mcp-server-cloud/src/db'];
+const EVERYONE = ['public', 'anon', 'authenticated'];
 // Counts a visit to a creator's public link; visitors call it on purpose.
 const PUBLIC_BY_DESIGN = ['increment_creator_clicks'];
 
@@ -26,15 +28,21 @@ function sqlFiles(dir) {
 function problems(sql) {
   const code = sql.replace(/--.*|\/\*[\s\S]*?\*\//g, ' ');
   const found = [];
+  const count = (pattern) => [...code.matchAll(new RegExp(pattern, 'gi'))];
   for (const [statement, name] of code.matchAll(
-    /create\s+(?:or\s+replace\s+)?function\s+(?:public\s*\.\s*)?"?(\w+)"?\s*\([\s\S]*?(\$\w*\$)[\s\S]*?\2[^;]*;/gi)) {
+    /create\s+(?:or\s+replace\s+)?function\s+(?:"?\w+"?\s*\.\s*)?"?(\w+)"?\s*\([\s\S]*?(\$\w*\$)[\s\S]*?\2[^;]*;/gi)) {
     if (!/\bsecurity\s+definer\b/i.test(statement)) continue;
     if (!/\bset\s+search_path\b/i.test(statement)) found.push(`${name}: no search_path`);
     if (PUBLIC_BY_DESIGN.includes(name.toLowerCase())) continue;
-    const revoke = new RegExp(
-      String.raw`\brevoke\s+(?:execute|all)\s+on\s+function\s+(?:public\s*\.\s*)?"?${name}"?\s*\([^)]*\)\s*from\s+([^;]+);`, 'i');
-    const roles = ((code.match(revoke) || [])[1] || '').toLowerCase().split(/[\s,]+/);
-    if (!['public', 'anon', 'authenticated'].every((role) => roles.includes(role))) found.push(`${name}: callable by everyone`);
+    const target = String.raw`\s+on\s+function\s+(?:"?\w+"?\s*\.\s*)?"?${name}"?\s*\([^)]*\)\s*`;
+    const rolesOf = (match) => match[1].toLowerCase().split(/[\s,"]+/);
+    const revokes = count(String.raw`\brevoke\s+(?:execute|all(?:\s+privileges)?)${target}from\s+([^;]+);`)
+      .filter((match) => EVERYONE.every((role) => rolesOf(match).includes(role)));
+    const overloads = new Set(count(String.raw`\bfunction\s+(?:"?\w+"?\s*\.\s*)?"?${name}"?\s*\(([^)]*)\)\s*returns\b`)
+      .map((match) => match[1].replace(/\s+/g, ' ').trim().toLowerCase()));
+    const reopened = count(String.raw`\bgrant\s+(?:execute|all(?:\s+privileges)?)${target}to\s+([^;]+);`)
+      .some((match) => EVERYONE.some((role) => rolesOf(match).includes(role)));
+    if (revokes.length < overloads.size || reopened) found.push(`${name}: callable by everyone`);
   }
   return found;
 }
@@ -57,4 +65,9 @@ test('the scan catches a missing revoke, a partial one and a missing search_path
   assert.deepEqual(problems(`${fn(safe)}\n-- ${revoke}`), ['f: callable by everyone']);
   assert.deepEqual(problems(`${fn(safe)} revoke execute on function public.f(uuid) from public;`), ['f: callable by everyone']);
   assert.deepEqual(problems(fn('security definer') + revoke), ['f: no search_path']);
+  assert.deepEqual(problems(`${fn(safe)} ${revoke} grant execute on function public.f(uuid) to anon;`), ['f: callable by everyone']);
+  assert.deepEqual(problems(`${fn(safe)} ${revoke} grant execute on function public.f(uuid) to service_role;`), []);
+  const overload = fn(safe).replace('a uuid', 'a text');
+  assert.deepEqual(problems(fn(safe) + overload + revoke), ['f: callable by everyone', 'f: callable by everyone']);
+  assert.deepEqual(problems(fn(safe).replace('public.f', '"public"."f"')), ['f: callable by everyone']);
 });

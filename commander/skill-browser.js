@@ -427,10 +427,10 @@ async function listSkillsEnhanced(opts) {
     fallback: async () => null,
   });
 
-  // The server was asked and did not answer: say so once, on stderr. MCP being
+  // The lookup was on and gave no server answer: say so once, on stderr. MCP being
   // off or not set up is a choice, so that stays silent.
   if (source === 'local' && reason !== 'disabled' && reason !== 'not-configured') {
-    console.error(`CC Commander: the MCP server did not answer (${reason}). Showing local skills only.`);
+    console.error(`CC Commander: no answer from the MCP server (${reason}). Showing local skills only.`);
   }
 
   // If MCP returned nothing useful, return local as-is
