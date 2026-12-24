@@ -28,7 +28,7 @@ raises a cap, only lowers it. `pro` and `founders` map to 100000/mo in the RPC
 | `CCC_STRIPE_WEBHOOK_SECRET` | webhook signature verification | `/webhooks/stripe` returns 503 |
 | `CCC_STRIPE_PRICE_PRO_MONTHLY` | Stripe price id → tier `pro` ($10/mo) | that price is not recognised; with neither Pro price set, subscription events get a 500 |
 | `CCC_STRIPE_PRICE_PRO_YEARLY` | Stripe price id → tier `pro` ($96/yr) | same as monthly |
-| `CCC_STRIPE_PRICE_FOUNDERS` | one-time price id → tier `founders` ($199, cap 200 units) | a paid checkout marked `ccc_tier=founders` gets a 500, so Stripe keeps retrying it |
+| `CCC_STRIPE_PRICE_FOUNDERS` | one-time price id → tier `founders` ($199, cap 200 units) | a paid checkout with `ccc_tier=founders` or any `ccc_price_id` gets a 500, so Stripe keeps retrying it |
 | `CCC_STRIPE_API_KEY` | NOT required for signature verification; reserve for future API calls | placeholder used internally |
 | `OAUTH_ISSUER_URL` | external OAuth 2.1 authorization server for `/mcp` | `/mcp` license-JWT-only |
 | `OAUTH_JWKS_URL` | JWKS override | `${OAUTH_ISSUER_URL}/.well-known/jwks.json` |
@@ -68,9 +68,13 @@ Two more migrations are **not applied**; merging or deploying does not run them:
    payment to a key record:
    - set `client_reference_id` to the CC Commander `user_id` (payment links
      accept `?client_reference_id=…`). The checkout email is never used;
-   - on subscriptions, also set `subscription_data.metadata.ccc_user_id` where
-     you can. Without it, a subscription event that arrives before its checkout
-     is refused, and Pro starts only when Stripe retries it;
+   - on subscriptions, also set `subscription_data.metadata.ccc_user_id` to the
+     same `user_id`. Without it, a subscription event is refused until its
+     checkout has arrived, and Pro starts only when Stripe retries it. A
+     subscription created without a checkout (in the Dashboard, for example)
+     never works without it. The Stripe customer alone is not enough, because
+     two users can share one. If the metadata and the checkout name different
+     users, the checkout gets a 500 and needs fixing by hand;
    - the **founders** payment link/Checkout Session MUST set metadata
      `ccc_price_id=<founders price id>` (or `ccc_tier=founders`) — one-time
      payment webhooks don't embed line items, so metadata is the marker.
@@ -93,6 +97,12 @@ Tier behavior:
 - `founders` when a payment-mode checkout with founders metadata has
   `payment_status` `paid`. No subscription event removes it. A checkout with a
   100% coupon (`no_payment_required`) does not grant it.
+- A checkout goes to the user its `client_reference_id` or `ccc_user_id` names.
+  If that user does not exist, it is refused. Only a checkout that names nobody
+  goes to the user already linked to its Stripe customer.
+- A paid one-time checkout whose `ccc_price_id` is not the Founders price gets a
+  500 and a logged warning.
+- Cancelling a subscription that never became active leaves the tier alone.
 - A known subscription that moves to a price id not in the env keeps its access
   until it ends, and the server logs a warning.
 - A Pro subscription or paid Founders checkout that matches no user gets a 500,

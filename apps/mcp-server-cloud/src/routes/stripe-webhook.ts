@@ -11,7 +11,10 @@
 // Rules:
 //   - A 2xx means the event is fully applied or needs nothing. A backend error, or a purchase that matches no
 //     user, answers 500 so that Stripe redelivers it.
-//   - Users are matched by user_id (client_reference_id or metadata.ccc_user_id) or Stripe customer id, never email.
+//   - A purchase goes to the user_id it names (client_reference_id or metadata.ccc_user_id). A checkout that names
+//     nobody goes to the user linked to its Stripe customer. Email is never used.
+//   - A subscription event needs metadata.ccc_user_id or an earlier checkout. The customer alone does not count,
+//     because two users can share one.
 //   - Replays and reordering converge: public.stripe_subscriptions keeps the newest state of each subscription, and
 //     a cancelled subscription is final.
 //   - tier 'founders' is the lifetime record. No subscription event overwrites it.
@@ -64,7 +67,7 @@ function defaultDeps(): StripeWebhookDeps {
 // ─── Database (every function throws on a backend error) ────────────────────
 type BillingUser = { user_id: string; tier: string; stripe_customer_id: string | null };
 
-/** `ended` is final. `ever_active` records that the subscription granted Pro at some point. */
+/** `ended` is final. `ever_active` records that the subscription was active with a Pro price at some point. */
 type SubscriptionRow = {
   subscription_id: string;
   user_id: string;
@@ -96,9 +99,10 @@ async function findUserBy(column: "user_id" | "stripe_customer_id", value: strin
   return data;
 }
 
-async function findUser(userRef: string | undefined, customerId: string | null): Promise<BillingUser | null> {
-  const byRef = userRef ? await findUserBy("user_id", userRef) : null;
-  return byRef ?? (customerId ? await findUserBy("stripe_customer_id", customerId) : null);
+/** The user a checkout belongs to. A reference that names nobody does not fall back to the customer. */
+async function findBuyer(userRef: string | undefined, customerId: string | null): Promise<BillingUser | null> {
+  if (userRef) return findUserBy("user_id", userRef);
+  return customerId ? findUserBy("stripe_customer_id", customerId) : null;
 }
 
 /** Record the user's first Stripe customer id. A user who already has one keeps it. */
@@ -212,7 +216,7 @@ async function handleCheckout(session: Stripe.Checkout.Session): Promise<void> {
     const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
     if (!subscriptionId) return;
     const bound = await findSubscription(subscriptionId);
-    const user = await findUser(userRef, customerId);
+    const user = await findBuyer(userRef, customerId);
     if (!user) {
       if (userRef) throw new Error("checkout reference matches no user");
       // Nothing here says whose it is, or that it is ours. A Pro subscription is still refused by its own events.
@@ -230,17 +234,20 @@ async function handleCheckout(session: Stripe.Checkout.Session): Promise<void> {
 
   // Founders is a one-time (payment-mode) purchase. The Checkout Session or Payment Link MUST set metadata (see
   // PAYWALL.md), because the webhook payload does not include line items.
-  const founders = foundersPriceId();
-  const marked =
-    session.metadata?.ccc_tier === "founders" || (founders !== "" && session.metadata?.ccc_price_id === founders);
+  const priceId = session.metadata?.ccc_price_id;
+  const marked = Boolean(priceId) || session.metadata?.ccc_tier === "founders";
   if (session.mode !== "payment" || !marked) return;
   if (session.payment_status !== "paid") {
     // A delayed payment arrives later as async_payment_succeeded.
-    logger.warn({ sessionId: session.id, status: session.payment_status }, "Founders checkout is not paid; not granted");
+    logger.warn({ sessionId: session.id, status: session.payment_status }, "One-time checkout is not paid; nothing granted");
     return;
   }
-  if (!founders) throw new Error("CCC_STRIPE_PRICE_FOUNDERS is not set");
-  const user = await findUser(userRef, customerId);
+  const founders = foundersPriceId();
+  if (!founders || (priceId && priceId !== founders)) {
+    logger.warn({ sessionId: session.id, priceId, foundersConfigured: Boolean(founders) }, "Paid checkout for an unrecognised price; nothing granted");
+    throw new Error("paid checkout does not match CCC_STRIPE_PRICE_FOUNDERS");
+  }
+  const user = await findBuyer(userRef, customerId);
   if (!user) throw new Error("paid Founders checkout matches no user");
   if (user.tier !== "founders") {
     const { data, error } = await db
@@ -264,22 +271,24 @@ async function handleSubscription(event: Stripe.Event, sub: Stripe.Subscription)
     return;
   }
 
-  const userId = previous?.user_id ?? (await findUser(sub.metadata?.ccc_user_id, customerIdOf(sub)))?.user_id;
-  if (!userId) throw new Error("Pro subscription matches no user yet");
+  const userRef = sub.metadata?.ccc_user_id;
+  const userId = previous?.user_id ?? (userRef ? await findUserBy("user_id", userRef) : null)?.user_id;
+  if (!userId) throw new Error("Pro subscription names no known user, and no checkout has bound it yet");
 
   const state = event.type === "customer.subscription.deleted" ? "ended" : stateOf(sub.status);
-  const grants = isPro && (state === "active" || (state === "ended" && sub.status !== "incomplete_expired"));
   const next: SubscriptionRow = {
     subscription_id: sub.id,
     user_id: userId,
     state,
-    ever_active: (previous?.ever_active ?? false) || grants,
+    ever_active: (previous?.ever_active ?? false) || (state === "active" && isPro),
     event_created: event.created,
   };
-  if (state === "active" && !isPro) {
-    // A price we do not know neither grants Pro nor takes it away: price ids in env may have been replaced.
-    logger.warn({ subscriptionId: sub.id }, "Known subscription now has an unrecognised price; access unchanged");
-  } else if (!previous || supersedes(next, previous)) {
+  // A price we do not know neither grants Pro nor takes it away: price ids in env may have been replaced. On an
+  // active subscription its newer time is still stored, so that an older event cannot end access. On any other it is
+  // not, because that would discard the late event that activates the subscription.
+  const unknownPrice = state === "active" && !isPro;
+  if (unknownPrice) logger.warn({ subscriptionId: sub.id }, "Subscription has an unrecognised price; access unchanged");
+  if (!previous || (supersedes(next, previous) && !(unknownPrice && previous.state !== "active"))) {
     await saveSubscription(next, previous);
   }
   // Also after a replay or a stale event, in case an earlier delivery stopped between the two writes.

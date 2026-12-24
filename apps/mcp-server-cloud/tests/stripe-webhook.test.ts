@@ -33,6 +33,7 @@ process.env.CCC_STRIPE_PRICE_FOUNDERS = PRICE_FOUNDERS;
 
 const { createStripeWebhookApp } = await import("../src/routes/stripe-webhook.js");
 const { db } = await import("../src/db/client.js");
+const { logger } = await import("../src/lib/logger.js");
 const { fakeDb, subscriptionsTable, usersTable } = await import("./helpers/fake-db.js");
 import type { FakeDb, Row } from "./helpers/fake-db.js";
 
@@ -91,6 +92,7 @@ function subscription(event: "created" | "updated" | "deleted", fields: Row = {}
     object: "subscription",
     customer: "cus_1",
     status: event === "deleted" ? "canceled" : "active",
+    metadata: { ccc_user_id: USER },
     items: { data: [{ price: { id: PRICE_PRO_MONTHLY } }] },
     ...fields,
   }, created);
@@ -208,7 +210,7 @@ describe("stripe webhook tier flips", () => {
     assert.equal(await deliver(subscriptionCheckout()), 200);
     assert.equal(user().stripe_customer_id, "cus_1");
     assert.equal(tier(), "free");
-    assert.equal(await deliver(subscription("created")), 200);
+    assert.equal(await deliver(subscription("created", { metadata: {} })), 200);
     assert.equal(tier(), "pro");
   });
 
@@ -251,7 +253,7 @@ describe("CC-2200 acknowledgement", () => {
 
   it("subscription before checkout: refused, then applied on redelivery", async () => {
     useDb([{ user_id: USER }]);
-    const created = subscription("created");
+    const created = subscription("created", { metadata: {} });
     assert.equal(await deliver(created), 500);
     assert.equal(await deliver(subscriptionCheckout()), 200);
     assert.equal(await deliver(created), 200);
@@ -266,6 +268,24 @@ describe("CC-2200 acknowledgement", () => {
     delete process.env.CCC_STRIPE_PRICE_PRO_MONTHLY;
     delete process.env.CCC_STRIPE_PRICE_PRO_YEARLY;
     assert.equal(await deliver(subscription("created")), 500);
+    assert.equal(fake.writes.length, 0);
+  });
+
+  it("two users sharing a Stripe customer: only the user the checkout names gets pro", async () => {
+    const created = subscription("created", { metadata: {} });
+    assert.equal(await deliver(created), 500, "the customer alone does not say who bought");
+    assert.equal(tier(), "free");
+    assert.equal(await deliver(subscriptionCheckout({ client_reference_id: OTHER_USER })), 200);
+    assert.equal(await deliver(created), 200);
+    assert.equal(tier(OTHER_USER), "pro");
+    assert.equal(tier(), "free");
+  });
+
+  it("a reference that names nobody does not fall back to the customer's user", async () => {
+    const nobody = "8a68e2f2-0000-4000-8000-00000000dead";
+    assert.equal(await deliver(subscriptionCheckout({ client_reference_id: nobody })), 500);
+    assert.equal(await deliver(foundersCheckout({ client_reference_id: nobody })), 500);
+    assert.equal(await deliver(subscription("created", { metadata: { ccc_user_id: nobody } })), 500);
     assert.equal(fake.writes.length, 0);
   });
 
@@ -337,7 +357,7 @@ describe("CC-2200 idempotency and ordering", () => {
   it("a returning buyer with a new Stripe customer id is matched through their checkout", async () => {
     user().stripe_customer_id = "cus_old";
     await deliver(subscriptionCheckout({ customer: "cus_new" }));
-    assert.equal(await deliver(subscription("created", { customer: "cus_new" })), 200);
+    assert.equal(await deliver(subscription("created", { customer: "cus_new", metadata: {} })), 200);
     assert.equal(tier(), "pro");
     assert.equal(user().stripe_customer_id, "cus_old");
   });
@@ -356,6 +376,30 @@ describe("CC-2200 idempotency and ordering", () => {
     assert.equal(tier(), "pro");
     assert.equal(await deliver(subscription("deleted", { items }, T0 + 90)), 200);
     assert.equal(tier(), "free");
+  });
+
+  it("a late older event does not remove pro after a newer event with an unrecognised price", async () => {
+    await deliver(subscription("created"));
+    await deliver(subscription("updated", { items: { data: [{ price: { id: "price_other" } }] } }, T0 + 60));
+    assert.equal(await deliver(subscription("updated", { status: "unpaid" }, T0 + 30)), 200);
+    assert.equal(tier(), "pro");
+    await deliver(subscription("updated", { status: "unpaid" }, T0 + 90));
+    assert.equal(tier(), "free");
+  });
+
+  it("an unrecognised price on a subscription that has not started does not swallow the late activation", async () => {
+    await deliver(subscriptionCheckout());
+    await deliver(subscription("updated", { items: { data: [{ price: { id: "price_other" } }] } }, T0 + 60));
+    assert.equal(tier(), "free");
+    assert.equal(await deliver(subscription("created")), 200);
+    assert.equal(tier(), "pro");
+  });
+
+  it("cancelling a subscription that never became active does not remove a manually granted pro", async () => {
+    user().tier = "pro";
+    await deliver(subscription("created", { status: "incomplete" }));
+    assert.equal(await deliver(subscription("deleted", {}, T0 + 60)), 200);
+    assert.equal(tier(), "pro");
   });
 
   it("re-reads and converges when another delivery changes the subscription mid-flight", async () => {
@@ -436,6 +480,20 @@ describe("CC-2201 Founders", () => {
     assert.equal(await deliver(foundersCheckout({ metadata: { ccc_tier: "founders" } })), 500);
     assert.equal(tier(), "free");
   });
+
+  for (const configured of [true, false]) {
+    it(`a paid checkout with an unrecognised ccc_price_id is refused and logged (founders price ${configured ? "set" : "unset"})`, async (t) => {
+      if (!configured) delete process.env.CCC_STRIPE_PRICE_FOUNDERS;
+      const warn = t.mock.method(logger, "warn", () => undefined);
+      const customer_details = { email: "buyer@example.com" };
+      for (const metadata of [{ ccc_price_id: "price_unknown" }, { ccc_price_id: "price_unknown", ccc_tier: "founders" }]) {
+        assert.equal(await deliver(foundersCheckout({ metadata, customer_details })), 500);
+      }
+      assert.equal(fake.writes.length, 0);
+      assert.equal(warn.mock.callCount(), 2);
+      assert.doesNotMatch(JSON.stringify(warn.mock.calls.map((call) => call.arguments)), /buyer@example|cus_1|8a68e2f2/);
+    });
+  }
 
   it("an unrelated one-time payment is acknowledged and changes nothing", async () => {
     assert.equal(await deliver(foundersCheckout({ metadata: {} })), 200);
