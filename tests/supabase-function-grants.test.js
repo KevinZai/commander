@@ -42,7 +42,7 @@ function problems(sql) {
       .map((match) => match[1].replace(/\s+/g, ' ').trim().toLowerCase()));
     const reopened = count(String.raw`\bgrant\s+(?:execute|all(?:\s+privileges)?)${target}to\s+([^;]+);`)
       .some((match) => EVERYONE.some((role) => rolesOf(match).includes(role)));
-    if (revokes.length < overloads.size || reopened) found.push(`${name}: callable by everyone`);
+    if (revokes.length < Math.max(1, overloads.size) || reopened) found.push(`${name}: callable by everyone`);
   }
   return found;
 }
@@ -67,6 +67,7 @@ test('the scan catches a missing revoke, a partial one and a missing search_path
   assert.deepEqual(problems(fn('security definer') + revoke), ['f: no search_path']);
   assert.deepEqual(problems(`${fn(safe)} ${revoke} grant execute on function public.f(uuid) to anon;`), ['f: callable by everyone']);
   assert.deepEqual(problems(`${fn(safe)} ${revoke} grant execute on function public.f(uuid) to service_role;`), []);
+  assert.deepEqual(problems(fn(safe).replace('a uuid', 'a timestamptz default now()')), ['f: callable by everyone']);
   const overload = fn(safe).replace('a uuid', 'a text');
   assert.deepEqual(problems(fn(safe) + overload + revoke), ['f: callable by everyone', 'f: callable by everyone']);
   assert.deepEqual(problems(fn(safe).replace('public.f', '"public"."f"')), ['f: callable by everyone']);
