@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **Security patches for development dependencies.** `semver` 7.8.6, `fflate` 0.7.5 in the site, and overrides that give the coverage tool's `glob` and `minimatch` patched versions. `npm audit` and `pnpm audit` report nothing at moderate or above.
 - **The Anthropic directory build is a trimmed version made for review (CC-2270).** `scripts/build-directory-mirror.js` now leaves out the bundled `npx` servers, seven skills and the promotion, uses its own README, `/ccc-doctor` and `/ccc-update`, and stores labels instead of prompt, reply or notification text in hook logs. New tests run every hook of that build, with prompts that make hooks react to their wording. Nothing is submitted yet, and the GitHub install does not change.
 - **Unattended sessions in `ask` mode check their skill list too.** With `CCC_HEADLESS=1` or under CI, a work request that matched no skill by keyword got no hint. It now gets one line: load a `/ccc-*` skill that clearly fits, say which and why, and don't ask. The line names the visible side-effect skills (such as `/ccc-fleet` and `/ccc-makeover`) as ones never to load, along with any that deploy, push, publish, send messages or write to a tracker, and says to skip and report steps that need approval. Attended sessions are unchanged.
 

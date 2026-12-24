@@ -118,5 +118,11 @@
     "eslint": "^9.39.5",
     "js-yaml": "^5.5.1",
     "playwright": "^1.65.2"
+  },
+  "overrides": {
+    "test-exclude": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
+    }
   }
 }
