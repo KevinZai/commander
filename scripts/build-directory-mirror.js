@@ -512,6 +512,8 @@ export const LISTING_REWRITES = new Map([
         "const key = signal.phrase.toLowerCase().replace(/\\s+/g, ' ').trim();",
         "const key = createHash('sha256').update(signal.phrase.toLowerCase().replace(/\\s+/g, ' ').trim()).digest('hex').slice(0, 16);",
       ],
+      // The CLI /spawn command is not part of the plugin; /ccc-spawn is.
+      ['in the Claude Code CLI via \\`/spawn quick <task>\\`.', 'in the Claude Code CLI by telling the user to type \\`/ccc-spawn\\`.'],
     ],
   ],
   [
@@ -531,6 +533,7 @@ export const LISTING_REWRITES = new Map([
     // Stored text: the listing keeps lengths and short labels, not what was said.
     'hooks/subagent-start-tracker.js',
     [
+      ['The prompt is redacted + capped at 500 chars —\n * full prompts never land on disk (mirrors', 'Only the length of the prompt is stored —\n * its text never lands on disk (mirrors'],
       replaceSpan(
         '      prompt: truncate(\n',
         '        PROMPT_MAX\n      ),',
@@ -578,6 +581,7 @@ export const LISTING_REWRITES = new Map([
       ["  mcp_token: Object.freeze(['CCC_MCP_TOKEN', 'COMMANDER_TOKEN']),\n", ''],
     ],
   ],
+  ['hooks/orchestrator/session-start-orchestrator.js', [[' * See ./README.md for current wiring + rollback.\n', '']]],
   ['hooks/context-guard.js', [[' (context-warning.js was folded in, CC-1357)', '']]],
   ['hooks/console-autopen.js', [["(Kevin's zero-friction\n    // call)", '(open\n    // without setup)']]],
   ['lib/safety-snapshot.js', [['"/Users/kevin/…"', '"/Users/name/…"'], ['"-Users-kevin-…"', '"-Users-name-…"']]],
@@ -747,7 +751,32 @@ export const LISTING_REWRITES = new Map([
       dropLinesWith('- `/ccc-yolo-setup`'),
     ],
   ],
-  ['skills/ccc-suggest/SKILL.md', [[' docs drifted → `/ccc-doc-sync`;', '']]],
+  [
+    'skills/ccc-suggest/SKILL.md',
+    [
+      [' docs drifted → `/ccc-doc-sync`;', ''],
+      ['`/spawn quick <task>` in the CLI', 'or tell the user to type `/ccc-spawn` in the CLI'],
+    ],
+  ],
+  [
+    'skills/ccc-suggest/references/involvement-levels.md',
+    [['in the CLI, suggest `/spawn quick <task>`.', 'in the CLI, suggest typing `/ccc-spawn`.']],
+  ],
+  [
+    'skills/ccc-spawn/SKILL.md',
+    [
+      ['(Cowork spawn_task chip or CLI /spawn peer)', '(Cowork spawn_task chip)'],
+      ['CLI with the opt-in claude-peers broker: `/spawn quick <task>`.', 'CLI: give the user the brief to paste into a new session.'],
+      [', or CLI `/spawn expert <domain>`.', '.'],
+    ],
+  ],
+  [
+    'skills/ccc-relay/SKILL.md',
+    [
+      ['- `/ccc-spawn` and the CLI `/spawn` command (`commands/ccc-spawn.md`): launching', '- `/ccc-spawn`: launching'],
+      ['  - label: "⌨️ CLI /spawn peer"\n    description: "Launches the next session as a peer; needs the opt-in claude-peers broker."\n', ''],
+    ],
+  ],
   ['skills/ccc-suggest/references/third-party-plugins.md', [['| Current library documentation | bundled MCP |', '| Current library documentation | opt-in |']]],
   ['skills/ccc-ci/SKILL.md', [[' For phone approval while away, point to `/ccc-nightwatch`.', '']]],
   [

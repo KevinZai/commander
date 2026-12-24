@@ -55,8 +55,9 @@ To turn every hook off, set `"disableAllHooks": true` in your Claude Code settin
 **Stored on your machine only**, in `<Claude config folder>/commander/` (`~/.claude/commander/` by default), the plugin's data folder, `~/.claude/sessions/` (a small marker file when the context is almost full, and sessions you save) and, once you turn telemetry on, `~/.commander/anon-id` (the random install id):
 
 - session records, tool-call counts, skill, agent and team names, timings, token counts, model names, and whether test, lint and audit commands passed
-- paths of files you edited, working folder names, the git branch and the kind of project (for example Node.js), and the names of settings files that changed
-- the length of each prompt, and whether it holds code or a link
+- paths of files you edited, working folder names, the git branch and commit id, and the kind of project (for example Node.js), and the names of settings files that changed
+- the length of each prompt, and whether it holds code or a link; the type and length of each notification
+- which skills were offered, accepted or declined, with scores, and permission decisions with the tool name
 - short labels: task titles, task and agent task descriptions and permission request summaries, up to 200 characters, with key-shaped text removed
 - one-way hashes: of the text of agent tasks, and of a phrase in your prompt that suggested separate work, so the same suggestion is not repeated
 - for a shell command that was denied or that you were asked about: the program name only, such as `git`
