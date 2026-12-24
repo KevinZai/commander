@@ -659,14 +659,18 @@ export function renderAskBlock(candidates, host, opts = {}) {
 }
 
 /**
- * ask mode, interactive, nothing matched by keyword, and the prompt asks for
- * work. Headless sessions never get this line: nothing was recorded, so they
- * just do the task. declined: routes the user turned down this session.
+ * ask mode, nothing matched by keyword, and the prompt asks for work.
+ * declined: routes the user turned down this session. Headless: nobody can
+ * answer, so the model loads a clear fit itself. The limits of headlessUsable
+ * are stated in words, because the hook does not see which skill it picks.
  */
-export function renderAskCheckContext(host, declined = []) {
+export function renderAskCheckContext(host, declined = [], { headless = false } = {}) {
   const skills = host === 'codex' ? '$ccc-* skill' : 'commander:ccc-* skill';
   // Every declined id is named: the model cannot exclude what it is not told.
   const skip = declined.length ? ` Do not propose ${declined.join(', ')} (declined this session).` : '';
+  if (headless) {
+    return `<ccc-route tier="check">\nHeadless, no menu. No CCC skill matched by keyword. If a ${skills} in your list clearly fits the task, name it with a one-line reason, load it first and follow it; otherwise just do the task. Never load one that deploys, pushes, publishes, sends messages or writes to a tracker.${skip} Do not ask.\n</ccc-route>`;
+  }
   return `<ccc-route tier="check">\nNo CCC skill matched by keyword. If a ${skills} in your list clearly fits, name it with a one-line reason and ask before using it ("${DECLINE_LABEL}" as the last option).${skip} For a quick answer, just answer.\n</ccc-route>`;
 }
 

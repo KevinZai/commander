@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **Unattended sessions in `ask` mode check their skill list too.** With `CCC_HEADLESS=1` or under CI, a work request that matched no skill by keyword got no hint. It now gets one line: load a `/ccc-*` skill that clearly fits, say which and why, and don't ask. The line rules out skills that deploy, push, publish, send messages or write to a tracker. Attended sessions are unchanged.
+
 ### Fixed
 - **The creators table is no longer publicly readable (CC-2203).** `creators-schema.sql` gave everyone read access to `public.creators`, including email, affiliate id and commission totals. It now drops that policy and revokes public access, and a test scans the repo's SQL for a policy or grant that opens the table again. An existing database is closed only when the SQL is run on it.
 

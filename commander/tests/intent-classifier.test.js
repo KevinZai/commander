@@ -668,9 +668,33 @@ test('ask: a work request with no keyword match gets the check-then-ask line; ch
   const ctx = routeContext(classify('write a for loop in python'));
   assert.match(ctx, /tier="check"/);
   assert.match(ctx, /one-line reason and ask before using it/);
-  // Headless: nothing was picked or recorded, so no line that lets the model pick a skill itself.
-  assert.ok(!classify('write a for loop in python', { CCC_HEADLESS: '1' }).hookSpecificOutput);
+  assert.doesNotMatch(ctx, /Headless/);
   assert.ok(!classify('what time is it in tokyo').hookSpecificOutput);
+});
+
+test('ask headless: a work request with no keyword match gets a check line that never asks; chat stays silent', function () {
+  const { out, home } = runHook({ hook_event_name: 'UserPromptSubmit', session_id: 'h', prompt: 'write a for loop in python' }, { CCC_HEADLESS: '1' });
+  const ctx = routeContext(out);
+  assert.match(ctx, /tier="check"/);
+  assert.match(ctx, /Headless, no menu\..*commander:ccc-\* skill.*load it first and follow it/);
+  assert.match(ctx, /Never load one that deploys, pushes, publishes, sends messages or writes to a tracker/);
+  assert.match(ctx, /Do not ask\./);
+  assert.doesNotMatch(ctx, /ask before using|No, just answer|AskUserQuestion|request_user_input/);
+  const offered = events(home).find((e) => e.event === 'offered');
+  assert.strictEqual(offered.route, 'check');
+  assert.strictEqual(offered.headless, true);
+  assert.ok(!classify('what time is it in tokyo', { CCC_HEADLESS: '1' }).hookSpecificOutput);
+});
+
+test('ask headless: the check line honours declines and needs a written record', function () {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  const stateDir = path.join(home, '.claude', 'commander', 'route-state');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(path.join(stateDir, 'h.json'), JSON.stringify({ declined: ['ccc-review', 'reviewer'] }));
+  assert.match(ask(home, 'write a for loop in python', 'h', { CCC_HEADLESS: '1' }), /Do not propose ccc-review, reviewer \(declined this session\)/);
+  const blocked = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
+  fs.mkdirSync(path.join(blocked, '.claude', 'commander', 'route-events.jsonl'), { recursive: true });
+  assert.strictEqual(ask(blocked, 'write a for loop in python', 'h', { CCC_HEADLESS: '1' }), '');
 });
 
 // ── ask mode: Codex review fixes (PR #332 round 1) ─────────────────────────

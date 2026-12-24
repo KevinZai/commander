@@ -14,7 +14,8 @@
  * proposed again this session. Headless (CI, CCC_HEADLESS=1) records the
  * pick in route-events.jsonl and proceeds without a menu; a side-effect,
  * user-only or agent pick is recorded and not run. A work request that
- * matches nothing gets a one-line "check your skill list, then ask" note.
+ * matches nothing gets a one-line "check your skill list, then ask" note;
+ * headless, the note says to load a clear fit without asking instead.
  * auto / always / suggest modes keep the older tiers:
  *   high   → run the matching skill now, announcing it in one line
  *   medium → present the top candidates as a native menu (AskUserQuestion in
@@ -437,10 +438,11 @@ function handleAsk(rawPrompt, data, host, headless) {
     if (persist) saveState(data.session_id, state);
     // Every qualifying match was declined: no fallback that could re-offer it.
     const suppressed = tierFor(all, 'ask') === 'ask';
-    // Headless: nothing was picked or recorded, so the task runs as asked.
-    if (suppressed || headless || !looksLikeWork(rawPrompt)) return null;
-    logRouteEvent({ event: 'offered', route: 'check', score: 0, tier: 'check', host, session_id: sessionId });
-    return renderAskCheckContext(host, [...declined]);
+    if (suppressed || !looksLikeWork(rawPrompt)) return null;
+    const recorded = logRouteEvent({ event: 'offered', route: 'check', score: 0, tier: 'check', host, session_id: sessionId, ...(headless ? { headless: true } : {}) });
+    // Headless: like a pick, the note is given only once its record is written.
+    if (headless && !recorded) return null;
+    return renderAskCheckContext(host, [...declined], { headless });
   }
 
   const pick = askPick(candidates, headless);
