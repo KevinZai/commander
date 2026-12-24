@@ -22,6 +22,8 @@ Fixes, mostly for the hosted server, whose billing stays off. In the Desktop plu
 - **Founders is granted only on a paid checkout, and no subscription event removes it (CC-2201).** Starting a subscription used to turn Founders into Pro, and cancelling it then left the owner on Free.
 - **The site's checkout route is off by default and no longer takes a price from the caller (CC-2202).** It needs `CCC_CHECKOUT_ENABLED=1`, a signed-in user with a linked CC Commander account and one of two Pro plans. No account link exists yet, so it refuses every request even when enabled. The page it returns to, `/thank-you`, now exists.
 - **An OAuth token no longer opens an account by email (CC-2205).** `/mcp` accepts a token only when its issuer and subject are stored as a link to the account. The links need migration `004_oauth_identities.sql`, which is not applied; until it is, every OAuth token is refused. OAuth stays off by default and license keys work as before.
+- **Blog and creator preview images in `site/` render again.** Their routes read the page address before it was available, so the blog image answered 500.
+- **The guide's PDF script works again**, and links in the PDF open the live site.
 - **Docs site: wrong commands, counts and settings corrected (CC-2271).** About 40 pages were corrected against the 8.3.1 plugin and CLI code.
 
 ## [8.3.1] - 2026-12-23
