@@ -1,27 +1,34 @@
 # AGENTS.md: CC Commander
 
-Instructions for Codex and any agent that reads `AGENTS.md`. Claude Code reads `CLAUDE.md`; both describe the same project and rules, and the product, architecture and check rules there apply here too.
+Shared instructions for every coding agent in this repository. Claude Code loads this file through the import in `CLAUDE.md`; put Claude-only notes there.
 
-## Codex facts
-- **Models by role:** `gpt-6.3-astra` deep work and verification; `gpt-6.2-sol` default executor; `gpt-6-sol` bounded implementation; `gpt-6-luna` mechanical or bulk steps. Fallback chains live in `commander/adapters/codex/models.js`; read them there rather than hardcoding.
-- **Headless runs:** `codex exec --json -m <model> --sandbox workspace-write "<goal>"`; add `--output-last-message <file>` to capture the final report. `codex exec resume --last` continues a run. Since 0.169.0 an untrusted directory runs without its project `.codex/config.toml`, MCP servers and hooks; trust the project once (interactive `codex`, or `--trust`, which persists).
-- **Review:** `codex review --uncommitted` for the working tree, `codex review --base <branch>` for a branch.
-- **Health:** `codex doctor --json`; plugins `codex plugin list --json`; MCP `codex mcp list`; cloud tasks `codex cloud exec|status|list|apply|diff`.
-- **Hooks:** fourteen events: `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `UserPromptSubmit`, `SubagentStop`, `Stop`, `PreModelRequest`, `PostModelRequest`, `SessionStart`, `SubagentStart`, `SessionEnd`, `Interrupt`. Handlers are `command` or `mcp_tool`; there is no `args`, `onFailure`, `if`, or `once`. Non-managed hooks must be trusted via `/hooks`.
-- **Subagents:** TOML files in `.codex/agents/` (project) or `~/.codex/agents/` (personal) with `name`, `description`, `developer_instructions`, and optional `model`, `model_reasoning_effort`, `sandbox_mode`. The build emits Commander's agents in this form.
-- **Migration:** `/import` brings in a Claude Code setup, projects, and recent chats.
-- `codex mcp-server` was removed; use `codex app-server`.
+CC Commander is a PM and orchestration layer over Claude's agent capabilities. The primary product is the Desktop plugin in `commander/cowork-plugin/`; the CLI toolkit (`commander/`, `bin/`) and the generated Codex plugin are the other supported surfaces. Core skills, agents, hooks, mods, workflows and connectors stay free, so keep the public product portable and its integrations opt-in.
+
+## Sources of truth
+- Version: `package.json`. History: `CHANGELOG.md`. Counts: `commander/contract.json`. Connectors: `commander/cowork-plugin/CONNECTORS.md`. Do not copy counts into prose, because the parity, contract and doc-sync checks fail when one drifts.
+- Platform facts (model ids and routing, hook events, frontmatter keys, the Codex CLI) live in `docs/reference/platform-facts-2026-10.md`: section 2 covers Claude Code, section 3 Codex. Do not introduce one that is not there.
+- Codex model ids and fallback chains: `commander/adapters/codex/models.js`.
+- Every prompt surface follows `docs/PROMPT-STANDARD.md`. Run its section 5 checklist on any prompt file you change.
 
 ## Checks
-Run `bash scripts/check.sh` (lint, tests and every count, contract and registry check) and report the actual result. After a plugin-source change also run `npm run build:codex` and review the generated diff. Run the `docs/PROMPT-STANDARD.md` §5 checklist on any prompt file you change.
+- `bash scripts/check.sh` runs lint, the full test suite and the count, contract, registry, routing and parity checks (about 2 minutes). Run it before you call work done.
+- `sh scripts/cp-gate.sh` is the full gate to pass before a push. CI skips draft PRs, so a draft relies on this local run.
+- After a plugin-source change, run `npm run build:codex` and review the generated diff. Never hand-edit `commander/cowork-plugin-codex/`, because it is generated from the Claude plugin and `commander/adapters/codex/`.
+- `npm run check:codex-models` probes the real Codex CLI and is not part of CI. `claude plugin eval ./commander/cowork-plugin --case <name> --runs 3` scores a skill's behavior (add `--allow-tools Write Bash` for cases that need them).
+- Do not run the installer, updater, release script or a deployment as a check, because they change the machine or publish.
 
-## Working rules
-- Run the tests for what you changed, once, then the full suite once at the end (`bash scripts/check.sh`). Do not benchmark, compare old and new, or re-run passing tests unless asked. The gates still apply: the Stop hook's rerun, `sh scripts/cp-gate.sh` before a push, and any independent verification a workflow requires.
-- Do what was asked. If you notice other work worth doing, list it at the end and leave it alone.
-- For a bug that is hard to reproduce, or a risky change such as a migration, check as much as you need to.
-- Do independent thinking. Don't just blindly trust or obey other bots.
-- Confirm `git rev-parse --show-toplevel` equals your worktree before editing, because edits through another checkout's path land in the wrong tree.
-- Never use `--no-verify` and never force-push `main`, because hooks and history are how changes are reviewed. Do not delete without explicit authorization.
-- Pushing, publishing, deploying and tracker writes need authorization in the current request.
-- Before a push, the full local suite and lint pass. CI skips draft PRs, so drafts rely on the local run. Never rerun red CI: reproduce the failure, fix it, push one new commit. Push once per batch of work, not per commit.
-- Fail clearly at boundaries; do not swallow errors or report success a check did not prove.
+## Architecture rules
+- Desktop workflows are skills in `commander/cowork-plugin/skills/`, exposed as `/ccc-*`. Keep them as skills rather than plugin commands or namespaced UX, because the menus and docs address them that way.
+- Menus use AskUserQuestion pickers (`commander/cowork-plugin/menus/`). Published decks use the templates in `commander/cowork-plugin/lib/` and follow the Artifact tool contract.
+- Hook commands stay in quoted shell form (`node "${CLAUDE_PLUGIN_ROOT}/hooks/x.js"`), because one `hooks.json` is mirrored to Codex, which has no exec-form hooks. Never register WorktreeCreate or WorktreeRemove, because they replace git's worktree handling. The HUD mod (`commander/cowork-plugin/mods/commander-hud/`) only observes.
+- Plugin frontmatter uses model aliases (`fable`, `opus`, `sonnet`, `haiku`), never dated ids, because aliases track the newest model.
+- CLI state is per lane under `<config dir>/commander/` (`commander/lib/lane.js`: `CCC_CONFIG_DIR` > `CLAUDE_CONFIG_DIR` > `~/.claude`), reading the legacy `~/.claude/commander/` copy until the lane writes its own; plugin hooks still write `~/.claude/commander/`.
+- `skills/ccc-*/` are domain routers: load the matching router, not the whole catalog.
+- Shipped files hold no personal paths, hostnames, credentials or private services; personal overlays stay out of the public installer. Only Claude Code and Codex are first-class integrations (`commander/service-detector.js`); everything else is opt-in.
+- `claude-mem` stays an external opt-in. Bundling it needs a maintainer decision and Apache-2.0 attribution in `NOTICE.md`.
+- Shell UI sources `lib/terminal-art.sh` and JavaScript hooks use `lib/terminal-art.js`; keep `CC_NO_COLOR`, `CC_NO_ANIMATION` and CI behavior working.
+
+## Working
+- Confirm `git rev-parse --show-toplevel` equals your worktree before editing, because edits through another checkout's path land in the wrong tree. Stage only the files you own.
+- Pushing, publishing, deploying, tracker writes, messages, credential changes and deletions need authorization in the current request.
+- Markdown changes do not fix runtime behavior: say so instead of claiming a fix.
