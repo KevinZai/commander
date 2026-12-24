@@ -42,8 +42,8 @@ function injectPrintEnhancements() {
 ╚██████╗╚██████╗╚██████╗
  ╚═════╝ ╚═════╝ ╚═════╝<small>C O M M A N D E R</small></pre>
       <h1 class="__cover-title">
-        Kevin Z's<br>
-        Claude Code <span class="__accent">Bible</span>
+        The Commander<br>
+        <span class="__accent">Bible</span>
       </h1>
       <p class="__cover-tag">
         200+ best practices distilled into one reference.<br>
@@ -208,7 +208,7 @@ const headerTemplate = `
   justify-content: space-between;
   -webkit-print-color-adjust: exact;
 ">
-  <span style="color: #6e6e68;">Kevin Z&apos;s Claude Code Bible</span>
+  <span style="color: #6e6e68;">The Commander Bible</span>
   <span class="title" style="color: #6e6e68;"></span>
 </div>
 `;
