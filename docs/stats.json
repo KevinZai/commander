@@ -1,5 +1,7 @@
 {
-  "generated_at": "2026-12-23T12:58:57.920Z",
+  "generated_at": "2026-12-24T13:05:41.820Z",
+  "available": false,
+  "reason": "the hosted /v1/events endpoint discards the opt-in events it accepts and forwards them nowhere, so no figure in this file measures use of the plugin or the CLI.",
   "totals": {
     "hook_fires": 0,
     "sessions": 0,
@@ -7,7 +9,7 @@
     "skill_invocations": 0,
     "mcp_tool_calls": 0
   },
-  "weekly_active_installs": 0,
+  "weekly_active_installs": null,
   "activation": {
     "available": false,
     "reason": "the hosted /v1/events endpoint does not accept first_result yet (its event allowlist rejects it), so the event is never stored; no retained aggregate exists for this report to read.",
@@ -22,5 +24,5 @@
   "top_agents": [],
   "top_hooks": [],
   "sessions_last_7d": 0,
-  "note": "Aggregate opt-in telemetry updated daily. Zero prompts, zero code, zero secrets — just event counts. Activation is not reported yet: no retained first_result aggregate exists."
+  "note": "No usage is measured yet: the server discards opt-in events, so a 0 here means no data. Weekly active installs and activation are not reported."
 }
