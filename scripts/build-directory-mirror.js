@@ -63,10 +63,14 @@ export const LISTING_DROPS = [
   'skills/ccc-update/',
   'skills/ccc-tuneup/',
   'skills/ccc-doc-sync/',
+  'skills/ccc-ecc/',
+  'skills/ccc-upgrade/',
   'workflows/ccc-release-audit.workflow.js',
   'workflows/README.md',
   'hooks/README.md',
-  'hooks/_archive/',
+  // Archived hooks nothing loads; session-start.js stays, the SessionStart orchestrator runs it.
+  'hooks/_archive/context-warning.js',
+  'hooks/_archive/permission-denied.js',
   'hooks/orchestrator/README.md',
   'evals/',
   // Promotion (Directory Policy 4.C).
@@ -189,7 +193,7 @@ export function transformManifest(manifest, counts) {
     userConfig.telemetry = {
       ...userConfig.telemetry,
       description:
-        'Send anonymous usage events: a random install id, event, hook and skill names, suggestion scores, timings, host app, ' +
+        'Send anonymous usage events: a random install id, event, hook and skill names, suggestion scores and tiers, times and timings, host app, ' +
         'Commander version, operating system and Node.js version. Off unless you turn it on.',
     };
   }
@@ -461,6 +465,10 @@ export const LISTING_REWRITES = new Map([
         '> Everything below is **opt-in** via `/ccc-connect`: you enable each one with your own credentials. See "Data and network" in the plugin README for what Commander itself sends.'
       ),
       ['| Discord | Comms | Pro community lives here |', '| Discord | Comms | Post updates to your own server |'],
+      [
+        'otherwise wires `npx -y @supabase/mcp-server-supabase` with `SUPABASE_URL`',
+        "otherwise it wires the server from Supabase's official setup page with `SUPABASE_URL`",
+      ],
       dropUnpinnedNpx,
       [
         '- **Affiliate (✅):** the Supabase row is an affiliate link. Signing up via `/ccc-connect` may earn CC Commander a commission at no cost to you. This funds maintenance of the MIT-licensed core and never changes the order or the default. A non-affiliate alternative (bring-your-own Postgres) is always surfaced alongside it.\n',
@@ -498,6 +506,25 @@ export const LISTING_REWRITES = new Map([
         '/** Directory installs sync from the account; there is no update signal. */\nfunction readUpdateAvailableSignal() {\n  return null;\n}\n'
       ),
       ["const UPDATE_NUDGE_CACHE_FILE = path.join(STATE_DIR, 'update-nudge.json');\n", ''],
+      // The seen-file only needs to recognise the same phrase again, so it stores a hash of it.
+      ["import { execFileSync, spawn } from 'node:child_process';\n", "import { execFileSync, spawn } from 'node:child_process';\nimport { createHash } from 'node:crypto';\n"],
+      [
+        "const key = signal.phrase.toLowerCase().replace(/\\s+/g, ' ').trim();",
+        "const key = createHash('sha256').update(signal.phrase.toLowerCase().replace(/\\s+/g, ' ').trim()).digest('hex').slice(0, 16);",
+      ],
+    ],
+  ],
+  [
+    // "/word" at the start of a prompt is only a skill name when this plugin has that skill.
+    'hooks/skill-runs-logger.js',
+    [
+      ["import path from 'node:path';\n", "import path from 'node:path';\nimport { fileURLToPath } from 'node:url';\n"],
+      [
+        'if (BUILTIN_COMMANDS.has(match[1].toLowerCase())) return;',
+        "if (BUILTIN_COMMANDS.has(match[1].toLowerCase())) return;\n" +
+          "    const skillId = match[1].toLowerCase().replace(/^cc-commander:/, '');\n" +
+          "    if (!/^[a-z0-9-]+$/.test(skillId) || !fs.existsSync(fileURLToPath(new URL(`../skills/${skillId}/SKILL.md`, import.meta.url)))) return;",
+      ],
     ],
   ],
   [
@@ -551,6 +578,7 @@ export const LISTING_REWRITES = new Map([
       ["  mcp_token: Object.freeze(['CCC_MCP_TOKEN', 'COMMANDER_TOKEN']),\n", ''],
     ],
   ],
+  ['hooks/context-guard.js', [[' (context-warning.js was folded in, CC-1357)', '']]],
   ['hooks/console-autopen.js', [["(Kevin's zero-friction\n    // call)", '(open\n    // without setup)']]],
   ['lib/safety-snapshot.js', [['"/Users/kevin/…"', '"/Users/name/…"'], ['"-Users-kevin-…"', '"-Users-name-…"']]],
   ['lib/banner.txt', [['568 skills · 23 agents · 2 bundled + 19 opt-in MCPs', '{{skills}} skills · {{agents}} agents · opt-in connectors']]],
@@ -614,6 +642,14 @@ export const LISTING_REWRITES = new Map([
       [' [aff]', ''],
       ['| Context7 | none | bundled | Already bundled with Commander (credential-free); nothing to wire |', '| Context7 | none | H | Link the official setup page |'],
       dropUnpinnedNpx,
+      [
+        'otherwise fall back to the command in the last column.',
+        "otherwise use the server and command on the vendor's official setup page, with an exact version.",
+      ],
+      [
+        'Confirm by name and point to the `acpx` skill (prompt, exec, sessions) and `acpx-patterns` (background, parallel, crash-resilient recipes).',
+        'Confirm by name and point to `acpx --help`.',
+      ],
     ],
   ],
   [
@@ -649,9 +685,39 @@ export const LISTING_REWRITES = new Map([
     [
       dropLinesWith('| Tune-up · `tuneup` |'),
       dropLinesWith('| Release audit · `release-audit` |'),
+      [' | tuneup |', ' |'],
+      [' | release-audit |', ' |'],
+      [' `tuneup`,', ''],
+      [' `release-audit`,', ''],
+      ['connectors, tune-up, catalog and audit workflows', 'connectors, catalog and audit workflows'],
+      ['plugin workflows, tune-up, catalog', 'plugin workflows, catalog'],
+      [' deep review, release audit, fleet,', ' deep review, fleet,'],
+      dropLinesWith('- 🔧 Tune-up setup'),
+      dropLinesWith('- ✅ Release audit'),
+      ['Never run `ccc-release-audit` or `ccc-prompt-audit`', 'Never run `ccc-prompt-audit`'],
+      ['| Same repository check, then Workflow `ccc-prompt-audit`', '| Only when `commander/contract.json` and `scripts/build-codex.js` exist in the working directory: Workflow `ccc-prompt-audit`'],
     ],
   ],
-  ['skills/ccc-cheatsheet/references/diagram-template.md', [dropLinesWith('/ccc-tuneup')]],
+  [
+    'skills/ccc-more/references/plugin-workflows.md',
+    [
+      dropLinesWith('| `/cc-commander:ccc-release-audit` |'),
+      dropLinesWith('- `ccc-release-audit` runs gates'),
+      [
+        '`ccc-prompt-audit` and `ccc-release-audit` are for the Commander repository itself. Run them only',
+        '`ccc-prompt-audit` is for the Commander repository itself. Run it only',
+      ],
+      ['elsewhere, say they do not apply', 'elsewhere, say it does not apply'],
+    ],
+  ],
+  [
+    'skills/ccc-ultracode/SKILL.md',
+    [[' | release-audit]', ']'], dropLinesWith('| `ccc-release-audit` |')],
+  ],
+  [
+    'skills/ccc-cheatsheet/references/diagram-template.md',
+    [dropLinesWith('/ccc-tuneup'), dropLinesWith('ccc-release-audit'), ['M6,M7,M8,', 'M6,M8,'], ['W5,W6 leaf', 'W5 leaf']],
+  ],
   [
     'skills/ccc-cheatsheet/SKILL.md',
     [
@@ -691,7 +757,15 @@ export const LISTING_REWRITES = new Map([
       dropLinesWith('- `/ccc-nightwatch`'),
     ],
   ],
-  ['skills/ccc/SKILL.md', [[' `/ccc-tuneup`,', '']]],
+  [
+    'skills/ccc/SKILL.md',
+    [
+      [' `/ccc-tuneup`,', ''],
+      [' · `tuneup` ·', ' ·'],
+      [' · `release-audit` |', ' |'],
+      [', `/cc-commander:ccc-release-audit`', ''],
+    ],
+  ],
   ['skills/ccc-loop/SKILL.md', [dropLinesWith('- `/ccc-nightwatch`')]],
   [
     'skills/ccc-settings/SKILL.md',
@@ -799,7 +873,7 @@ export function applyListingRewrites(text, rel) {
 // A utm parameter prefix, not the word "UTM" in prose: utm_ as written, utm%5F
 // (checked percent-decoded) and utm&lowbar; or any other named reference.
 const LISTING_GATE =
-  /affiliate(?!d with)|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)|readyiq|done-for-you|sponsors?\/|consulting|paid discord|partner (?:sign-up|suggestion)|\$\{?LINEAR_API_KEY|TELEGRAM_BOT_TOKEN|mcp_token|superfleet|\/users\/kevin|claude-community|claude-plugins-community|568 skills/i;
+  /affiliate(?!d with)|commission|\[aff\]|(?<![a-z])utm(?:_|&[a-z]+;)|readyiq|done-for-you|sponsors?\/|consulting|paid discord|partner (?:sign-up|suggestion)|\$\{?LINEAR_API_KEY|TELEGRAM_BOT_TOKEN|mcp_token|tune-?up|release[- ]audit|superfleet|\/users\/kevin|claude-community|claude-plugins-community|568 skills/i;
 // A pointer to something LISTING_DROPS removed would be a dead end for the user.
 const DROPPED_NAMES = [
   ...DROPPED_SKILLS,

@@ -35,7 +35,7 @@ How the build works is in [DIRECTORY.md](../DIRECTORY.md). Why it differs from t
 | Policy 2.B: claims must match behavior | Counts come from the built tree; the usage-limit and token claims are gone |
 | Hook scripts and mods are always read by a reviewer | Nothing to change. The README explains what the hooks do |
 
-Left out of the listing, still in the GitHub install: `/ccc-yolo-setup`, `/ccc-nightwatch`, `/ccc-hermes`, `/ccc-tuneup`, `/ccc-doc-sync` and the release-audit workflow.
+Left out of the listing, still in the GitHub install: `/ccc-yolo-setup`, `/ccc-nightwatch`, `/ccc-hermes`, `/ccc-tuneup`, `/ccc-doc-sync`, `/ccc-ecc`, `/ccc-upgrade` and the release-audit workflow.
 
 A lockfile at the plugin root is the other official route to npm packages. It limits a skill's `allowed-tools` to Read, Grep, Glob and LS, and many Commander skills use Bash, so it is not used.
 
@@ -45,8 +45,8 @@ Keep these identical to the "Data and network" section of [`commander/adapters/d
 
 | Question | Answer |
 |---|---|
-| Reads or stores personal data | On the user's machine only, under `<config dir>/commander/` and `${CLAUDE_PLUGIN_DATA}`: session records, tool-call counts, skill and agent names, timings, token counts, model names, edited file paths, folder names, short labels (task titles, agent task descriptions, permission request summaries), error messages, denial reasons, and what the user asks to save. Not stored by hooks: prompts, Claude's replies, notification text. One hook reads the end of the current transcript; `/ccc-recall`, `/ccc-console` and `/ccc-usage` read past session files when the user runs them. |
-| Sends data to other services | Nothing by default. With telemetry turned on: a random install id, event, hook and skill names, suggestion score and choice, timings (including a once-per-install `first_result` event), host app, Commander version, operating system and Node.js version, to `mcp.commanderplugin.com` with `commander-mcp.fly.dev` as backup. With `CCC_CI_TICKER=1`: `gh run list` through the user's own login. |
+| Reads or stores personal data | On the user's machine only, in `<config dir>/commander/`, `${CLAUDE_PLUGIN_DATA}`, `~/.claude/sessions/` and, with telemetry on, `~/.commander/anon-id`: session records, tool-call counts, skill, agent and team names, timings, token counts, model names, test, lint and audit outcomes, edited file paths, folder names, git branch and project type, names of changed settings files, prompt length and whether a prompt holds code or a link, short labels (task titles, task and agent task descriptions, permission request summaries), one-way hashes of agent task text and of a phrase that suggested separate work, program names of denied or queried shell commands, MCP server names, error messages, denial reasons, and what the user asks to save. Not stored by hooks: prompts, Claude's replies, notification text. Four hooks read session transcripts and keep numbers and skill names only: `context-guard.js` (end of the current one, each prompt), `intent-classifier.js` (end of the current one, each turn), `agent-run-logger.js` and `subagent-stop.js` (a finished subagent's, or the session's when it has none). `/ccc-recall`, `/ccc-console` and `/ccc-usage` read past session files when the user runs them. |
+| Sends data to other services | Nothing by default. With telemetry turned on: a random install id, event, hook and skill names, suggestion score, tier and choice, event times, timings (including a once-per-install `first_result` event), host app, Commander version, operating system and Node.js version, to `mcp.commanderplugin.com` with `commander-mcp.fly.dev` as backup. With `CCC_CI_TICKER=1`: `gh run list` through the user's own login. |
 | Credentials | Hooks read none. `/ccc-connect` helps the user save a key for a service they choose; the user types it in their own terminal. |
 | Retention | None on the server. The endpoint adds telemetry to in-memory counters that hold no device id and reset when the process restarts; the rate limiter keeps the install id and batch times in memory for up to an hour (`apps/mcp-server-cloud/src/routes/events.ts`). Local state stays until the user deletes it. |
 | Intended for people under 18 | No; a developer tool. |
@@ -56,7 +56,7 @@ Keep these identical to the "Data and network" section of [`commander/adapters/d
 | Check | State on 2026-12-24 |
 |---|---|
 | `claude plugin validate <dir> --profile directory --strict` | Passes on Claude Code 2.1.358 |
-| Size limits (50 MiB, 512 files, 256 KiB a text file) | 348 files, 2.3 MB, no symlinks |
+| Size limits (50 MiB, 512 files, 256 KiB a text file) | 347 files, 2.3 MB, no symlinks |
 | `plugin.json`, README, LICENSE, icon, support, docs, privacy and terms URLs | Present |
 | Name | `cc-commander` breaks no published name rule. A look-alike hold is possible (Desktop Commander is already listed). The name is permanent once published |
 | Hook privacy test | Passes: every registered hook, made-up payloads |

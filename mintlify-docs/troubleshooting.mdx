@@ -185,7 +185,7 @@ If you see `/ccc-ccc` instead, you have an install from before v6.8.2. Run `/plu
 
 1. `/ccc-doctor full` reports hook registration status for all 24 events × 43 handlers.
 2. Check `~/.claude/commander/state.json` exists. If missing, the SessionStart hook can't persist context.
-3. Confirm hooks aren't disabled: `echo $CCC_SUGGEST_DISABLE` should be empty for ambient suggestions to fire.
+3. Confirm hooks aren't disabled: `echo $CCC_SUGGEST_DISABLE` should be empty for ambient suggestions to fire, and `echo $CCC_ROUTE_MODE` should not print `off`.
 
 ### state.json missing
 
@@ -253,7 +253,7 @@ The full set of 19 opt-in connectors lives in the plugin's `CONNECTORS.md`.
 **Fix:**
 
 1. Trim MCP servers — remove opt-in connectors you don't use via `/ccc-connect`.
-2. Turn off ambient suggestions if they're the culprit: `export CCC_SUGGEST_DISABLE=1`.
+2. Turn off ambient suggestions if they're the culprit: `export CCC_SUGGEST_DISABLE=1 CCC_ROUTE_MODE=off`.
 
 ### Hooks adding latency
 
@@ -263,7 +263,7 @@ The full set of 19 opt-in connectors lives in the plugin's `CONNECTORS.md`.
 
 **Fix:**
 
-1. Turn off ambient suggestions: `export CCC_SUGGEST_DISABLE=1`.
+1. Turn off suggestions and skill offers: `export CCC_SUGGEST_DISABLE=1 CCC_ROUTE_MODE=off`.
 2. To check whether Commander is the cause, run `/plugin disable commander` and compare.
 3. Report a regression — hooks should never exceed 200ms.
 

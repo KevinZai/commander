@@ -298,6 +298,10 @@ test('dropped files are gone, hooks.json names only files that ship, and no MCP 
       const target = path.join(outDir, path.dirname(rel), spec);
       assert.ok([target, `${target}.js`, path.join(target, 'index.js')].some((t) => fs.existsSync(t)), `${rel} -> ${spec}`);
     }
+    // Paths kept as plain strings and loaded later, such as the SessionStart orchestrator's handler list.
+    for (const [, spec] of text.matchAll(/['"](\.{1,2}\/[\w./-]+\.(?:m|c)?js)['"]/g)) {
+      assert.ok(fs.existsSync(path.join(outDir, path.dirname(rel), spec)), `${rel} -> ${spec}`);
+    }
   }
 });
 
@@ -310,6 +314,21 @@ test('every route and menu command in the listing points at a skill it ships', (
   for (const { rel, text } of readTree(path.join(outDir, 'menus'))) {
     for (const [, id] of text.matchAll(/"command": "\/(ccc[a-z-]*)/g)) assert.ok(skills.has(id), `${rel}: /${id}`);
   }
+});
+
+test('no skill text names a Commander command or workflow the listing does not ship', () => {
+  const known = new Set([
+    'ccc-hud', // registered by the HUD mod
+    ...fs.readdirSync(path.join(outDir, 'skills')),
+    ...fs.readdirSync(path.join(outDir, 'workflows')).map((name) => name.replace(/\.workflow\.js$/, '')),
+  ]);
+  const dead = [];
+  for (const { rel, text } of readTree(outDir).filter((f) => /\.(?:md|json)$/.test(f.rel))) {
+    for (const [, id] of text.matchAll(/(?<![\w./-])(?:\/(?:cc-commander:)?|cc-commander:)(ccc-[a-z]+(?:-[a-z]+)*)(?![\w*<./-])/g)) {
+      if (!known.has(id)) dead.push(`${rel}: ${id}`);
+    }
+  }
+  assert.deepEqual(dead, []);
 });
 
 test('Codex surfaces keep the monorepo identity', () => {

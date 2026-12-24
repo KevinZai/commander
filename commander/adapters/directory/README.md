@@ -52,23 +52,27 @@ To turn every hook off, set `"disableAllHooks": true` in your Claude Code settin
 
 ## Data and network
 
-**Stored on your machine only**, under `<Claude config folder>/commander/` (`~/.claude/commander/` by default) and the plugin's data folder:
+**Stored on your machine only**, in `<Claude config folder>/commander/` (`~/.claude/commander/` by default), the plugin's data folder, `~/.claude/sessions/` (a small marker file when the context is almost full, and sessions you save) and, once you turn telemetry on, `~/.commander/anon-id` (the random install id):
 
-- session records, tool-call counts, skill and agent names, timings, token counts and model names
-- paths of files you edited and working folder names
-- short labels: task titles, agent task descriptions and permission request summaries, up to 200 characters, with key-shaped text removed
+- session records, tool-call counts, skill, agent and team names, timings, token counts, model names, and whether test, lint and audit commands passed
+- paths of files you edited, working folder names, the git branch and the kind of project (for example Node.js), and the names of settings files that changed
+- the length of each prompt, and whether it holds code or a link
+- short labels: task titles, task and agent task descriptions and permission request summaries, up to 200 characters, with key-shaped text removed
+- one-way hashes: of the text of agent tasks, and of a phrase in your prompt that suggested separate work, so the same suggestion is not repeated
+- for a shell command that was denied or that you were asked about: the program name only, such as `git`
+- names of MCP servers that asked for input or had a call denied
 - error messages from failed tool calls and failed requests, and the reason a permission was denied
 - notes, plans and sessions you ask Commander to save
 
 Commander's hooks do not store your prompts, Claude's replies or the text of notifications.
 
-**Read, not copied:** when Claude finishes a turn, one hook reads the end of the current session's transcript to see which skill ran and whether to offer a next step. `/ccc-recall`, `/ccc-console` and `/ccc-usage` read past session files when you run them.
+**Read, not copied:** four hooks read session transcripts on your machine. `context-guard.js` reads the end of the current one on each prompt to estimate how full the context is. `intent-classifier.js` reads the end of it when Claude finishes a turn, to see which skill ran and whether to offer a next step. `agent-run-logger.js` and `subagent-stop.js` read a finished subagent's transcript (or the session's, when the subagent has none) to add up its tokens. They keep numbers and skill names, not the text. `/ccc-recall`, `/ccc-console` and `/ccc-usage` read past session files when you run them.
 
 **Sent anywhere:** nothing by default. Two switches are off until you turn them on:
 
 | Switch | What it sends |
 |---|---|
-| `telemetry` setting, or `CCC_TELEMETRY=1` | To `mcp.commanderplugin.com` (backup `commander-mcp.fly.dev`): a random install id, event, hook and skill names, suggestion score and whether you took it, timings, host app, Commander version, operating system and Node.js version. The server adds up counts in memory and discards the events |
+| `telemetry` setting, or `CCC_TELEMETRY=1` | To `mcp.commanderplugin.com` (backup `commander-mcp.fly.dev`): a random install id, event, hook and skill names, suggestion score, tier and whether you took it, the time of each event, timings, host app, Commander version, operating system and Node.js version. The server adds up counts in memory and discards the events |
 | `CCC_CI_TICKER=1` | Runs `gh run list` with your own GitHub login to show the latest CI result |
 
 `CCC_OFFLINE=1`, or the `offline` setting, blocks both.
