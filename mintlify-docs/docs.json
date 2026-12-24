@@ -9,7 +9,6 @@
   },
   "favicon": "/favicon.svg",
   "seo": {
-    "indexHiddenPages": false,
     "metatags": {
       "og:site_name": "CC Commander Docs",
       "twitter:site": "@commanderplugin"
@@ -36,7 +35,7 @@
             ]
           },
           {
-            "group": "Desktop Plugin (v8.0.0)",
+            "group": "Desktop Plugin",
             "pages": [
               "plugin/install",
               "plugin/upgrade",
@@ -210,7 +209,7 @@
     },
     {
       "source": "/guides/night-mode",
-      "destination": "/methodology/cheatsheet",
+      "destination": "/why-ccc",
       "permanent": false
     },
     {

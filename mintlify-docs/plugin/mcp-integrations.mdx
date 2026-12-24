@@ -37,9 +37,9 @@ These are **not** bundled in `.mcp.json` — they connect only when you run `/cc
     Read issues, create tickets, update status, comment.
   </Card>
   <Card title="GitHub" icon="github">
-    `~~source control` — HTTP
+    `~~source control` — stdio
 
-    `https://api.github.com/mcp`
+    `npx @modelcontextprotocol/server-github` (needs `GITHUB_TOKEN`)
 
     Browse repos, read PRs, search issues, post comments.
   </Card>
@@ -50,37 +50,16 @@ These are **not** bundled in `.mcp.json` — they connect only when you run `/cc
 
     Search messages, post updates, draft channel posts.
   </Card>
-  <Card title="Gmail" icon="envelope">
-    `~~email` — HTTP
-
-    `https://gmail.mcp.claude.com/mcp`
-
-    Read threads, draft replies, search inbox.
-  </Card>
-  <Card title="Google Calendar" icon="calendar">
-    `~~calendar` — HTTP
-
-    `https://gcal.mcp.claude.com/mcp`
-
-    List events, suggest times, create meetings.
-  </Card>
-  <Card title="Google Drive" icon="folder-open">
-    `~~files` — HTTP
-
-    `https://gdrive.mcp.claude.com/mcp`
-
-    Search docs, read sheets, save outputs.
-  </Card>
   <Card title="Tavily" icon="magnifying-glass">
     `~~web search` — stdio
 
-    `npx -y tavily-mcp` (needs `TAVILY_API_KEY`)
+    `npx @tavily/mcp` (needs `TAVILY_API_KEY`)
 
     Real-time web search. Not blue links — AI-ready structured data.
   </Card>
 </CardGroup>
 
-See [`/ccc-connect`](/plugin/skills) for the rest of the 19 opt-in connectors (Supabase, Figma, Playwright, Notion, claude-mem, Exa, Firecrawl, Zapier, Vercel, Neon, Fly.io, Upstash, and more) — pick what your project needs.
+See [`/ccc-connect`](/plugin/skills) for the rest of the 19 opt-in connectors (Supabase, Notion, Vercel, Neon, Fly.io, Upstash, Sentry, Stripe, and more) — pick what your project needs.
 
 ## The `~~category` placeholder pattern
 
@@ -90,7 +69,7 @@ See [CONNECTORS.md](https://github.com/KevinZai/commander/blob/main/commander/co
 
 ## Tavily setup
 
-Tavily is the only pre-configured server that needs an API key:
+Tavily is opt-in and needs an API key. Run `/ccc-connect research`, pick Tavily, then:
 
 <Steps>
   <Step title="Get a key">
@@ -113,7 +92,7 @@ Every CCC skill works **standalone** (no MCPs required) and gets **supercharged*
 
 ## Adding your own MCP servers
 
-You can add more MCP servers at the user level (`~/.claude/settings.json`) without modifying the plugin. CCC automatically detects and uses any connected server matching its `~~category` placeholders.
+You can add more MCP servers at the user level (`claude mcp add -s user …`) without modifying the plugin. CCC automatically detects and uses any connected server matching its `~~category` placeholders.
 
 Popular additions:
 - **Notion** — `~~knowledge base`

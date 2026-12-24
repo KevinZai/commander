@@ -677,7 +677,14 @@ test('ask headless: a work request with no keyword match gets a check line that 
   const ctx = routeContext(out);
   assert.match(ctx, /tier="check"/);
   assert.match(ctx, /Headless, no menu\..*commander:ccc-\* skill.*load it first and follow it/);
-  assert.match(ctx, /Never load one that deploys, pushes, publishes, sends messages or writes to a tracker/);
+  assert.match(ctx, /one that deploys, pushes, publishes, sends messages or writes to a tracker/);
+  assert.match(ctx, /needs a person's approval, skip that step and report it/);
+  // Every side-effect skill the model can see is named in the exclusion.
+  const { routes } = JSON.parse(fs.readFileSync(path.join(__dirname, '../cowork-plugin/hooks/lib/ccc-routes.json'), 'utf8'));
+  const barred = routes.filter((r) => r.kind === 'skill' && !r.manual && r.sideEffect).map((r) => r.id);
+  assert.ok(barred.includes('ccc-fleet') && barred.includes('ccc-makeover'));
+  const never = ctx.match(/Never load ([^.]*)\./)[1].split(/, (?:or )?/);
+  for (const id of barred) assert.ok(never.includes(id), id);
   assert.match(ctx, /Do not ask\./);
   assert.doesNotMatch(ctx, /ask before using|No, just answer|AskUserQuestion|request_user_input/);
   const offered = events(home).find((e) => e.event === 'offered');
@@ -691,7 +698,7 @@ test('ask headless: the check line honours declines and needs a written record',
   const stateDir = path.join(home, '.claude', 'commander', 'route-state');
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(path.join(stateDir, 'h.json'), JSON.stringify({ declined: ['ccc-review', 'reviewer'] }));
-  assert.match(ask(home, 'write a for loop in python', 'h', { CCC_HEADLESS: '1' }), /Do not propose ccc-review, reviewer \(declined this session\)/);
+  assert.match(ask(home, 'write a for loop in python', 'h', { CCC_HEADLESS: '1' }), /Do not load ccc-review, reviewer \(declined this session\)/);
   const blocked = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-ask-'));
   fs.mkdirSync(path.join(blocked, '.claude', 'commander', 'route-events.jsonl'), { recursive: true });
   assert.strictEqual(ask(blocked, 'write a for loop in python', 'h', { CCC_HEADLESS: '1' }), '');

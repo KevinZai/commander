@@ -26,7 +26,7 @@ Rebuilt from the plugin's [`hooks/hooks.json`](https://github.com/KevinZai/comma
 | `Stop` | 3 | `suggest-lightweight.js`, `clickability-watch.js`, `intent-classifier.js` | End-of-turn suggestion pass, clickability telemetry, and the "what next" menu after a skill ran |
 | `StopFailure` | 1 | `stop-failure-handler.js` | Log unhandled errors on session close |
 | `Notification` | 1 | `fleet-notify.js` | Append fleet completion events to `notifications.jsonl` |
-| `SubagentStart` | 1 | `subagent-start-tracker.js` | Track subagent spawn for cost aggregation |
+| `SubagentStart` | 2 | `subagent-start-tracker.js`, `subagent-skill-router.js` | Track subagent spawn for cost aggregation, and point the subagent at matching skills |
 | `SubagentStop` | 2 | `subagent-stop.js`, `agent-run-logger.js` | Roll subagent cost into the parent session and log agent runs for Mission Control |
 | `TaskCreated` | 1 | `task-tracker.js` | Log background task start (workflows, fleet agents) |
 | `TaskCompleted` | 1 | `task-tracker.js` | Log background task completion and duration |
@@ -65,30 +65,17 @@ Codex CLI fires hooks on 14 events (verified 2026-11-30): `PreToolUse`, `Permiss
 
 ## Disabling individual hooks
 
-To disable a hook event without uninstalling the plugin:
-
-```json
-// ~/.claude/commander/config.json
-{
-  "hooks": {
-    "PostToolUseFailure": false,
-    "Elicitation": false,
-    "ConfigChange": false
-  }
-}
-```
-
-Disabling an event disables all its handlers. Run `/hooks` inside Claude Code to see every configured hook by event.
+Commander has no per-event switch. Set `CCC_SUGGEST_DISABLE=1` to turn off ambient suggestions and `CCC_ROUTE_MODE=off` to turn off skill offers. To stop every Commander hook, run `/plugin disable commander`. Run `/hooks` inside Claude Code to see every configured hook by event.
 
 ## State layout
 
-Hook state lives in `~/.claude/commander/` and never touches other `.claude/` contents:
+Most hook state lives in `~/.claude/commander/`. Some suggestion and routing markers are in the plugin's data folder, and `context-guard.js` writes a small marker to `~/.claude/sessions/` when the context is almost full:
 
 ```
 ~/.claude/commander/
 ├── sessions/
-│   ├── active-session.json       # current session (SessionStart, CwdChanged, DirectoryAdded)
-│   ├── active-cost.json          # incremented on each PreToolUse
+│   ├── active-session-{id}.json  # one per live session (SessionStart, CwdChanged, DirectoryAdded)
+│   ├── active-cost-{id}.json     # tool-call count of that session
 │   └── YYYY-MM-DD-{hash}.json    # archived on SessionEnd
 ├── analytics/
 │   └── permission-gate.jsonl     # permission decisions + auto-mode denials (PermissionDenied)

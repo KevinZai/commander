@@ -15,7 +15,7 @@ At 100K tokens per session, waste accumulates fast — and when context fills, C
 
 | # | Layer | Tool | Where It Applies | Savings |
 |---|-------|------|-----------------|---------|
-| 1 | CLI output filtering | RTK (Rust Token Killer) | Shell commands before context | 99.5% of raw shell output |
+| 1 | CLI output filtering | RTK (optional, install separately) | Shell commands before context | 99.5% of raw shell output |
 | 2 | API proxy compression | Headroom | Request/response at API layer | Cache alignment + deduplication |
 | 3 | Account rotation | ClaudeSwap | Rate limit failover | 2× MAX accounts, uninterrupted sessions |
 | 4 | Server-side cache | Prompt caching + extended TTL | Repeated context blocks | 90% discount, 1-hour TTL |
@@ -26,7 +26,7 @@ These layers are **complementary, not competing.** Each attacks a different type
 
 <AccordionGroup>
   <Accordion title="Layer 1: RTK — CLI Output Filtering" icon="terminal">
-    RTK intercepts shell commands at the hook level and filters their output before it reaches context.
+    RTK is not shipped with Commander. If you install it yourself, it intercepts shell commands at the hook level and filters their output before it reaches context.
 
     **How:** Claude Code's PreToolUse hook rewrites `git status`, `ls`, `npm install`, and similar commands to pipe through RTK's filter engine.
 
@@ -91,4 +91,4 @@ With CCC:     100K context → 95K of useful signal → 5K wasted
 
 More context available means Claude can see more of your project. More context means better code. Better code means fewer iterations. Fewer iterations means lower cost.
 
-Measure it in your own sessions: `rtk gain` reports the shell-output savings.
+Measure it in your own sessions: if you installed RTK, `rtk gain` reports the shell-output savings.

@@ -3,10 +3,12 @@
 ## [Unreleased]
 
 ### Changed
-- **Unattended sessions in `ask` mode check their skill list too.** With `CCC_HEADLESS=1` or under CI, a work request that matched no skill by keyword got no hint. It now gets one line: load a `/ccc-*` skill that clearly fits, say which and why, and don't ask. The line rules out skills that deploy, push, publish, send messages or write to a tracker. Attended sessions are unchanged.
+- **The Anthropic directory build is a trimmed version made for review (CC-2270).** `scripts/build-directory-mirror.js` now leaves out the bundled `npx` servers, seven skills and the promotion, uses its own README, `/ccc-doctor` and `/ccc-update`, and stores labels instead of prompt, reply or notification text in hook logs. New tests run every hook of that build, with prompts that make hooks react to their wording. Nothing is submitted yet, and the GitHub install does not change.
+- **Unattended sessions in `ask` mode check their skill list too.** With `CCC_HEADLESS=1` or under CI, a work request that matched no skill by keyword got no hint. It now gets one line: load a `/ccc-*` skill that clearly fits, say which and why, and don't ask. The line names the visible side-effect skills (such as `/ccc-fleet` and `/ccc-makeover`) as ones never to load, along with any that deploy, push, publish, send messages or write to a tracker, and says to skip and report steps that need approval. Attended sessions are unchanged.
 
 ### Fixed
 - **The creators table is no longer publicly readable (CC-2203).** `creators-schema.sql` gave everyone read access to `public.creators`, including email, affiliate id and commission totals. It now drops that policy and revokes public access, and a test scans the repo's SQL for a policy or grant that opens the table again. An existing database is closed only when the SQL is run on it.
+- **Docs site: wrong commands, counts and settings corrected (CC-2271).** About 40 pages were corrected against the 8.3.1 plugin and CLI code.
 
 ## [8.3.1] - 2026-12-23
 

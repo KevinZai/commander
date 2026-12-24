@@ -18,7 +18,7 @@ Intelligence Analysis:
 └─ Related lessons:  2 found (JWT auth succeeded, OAuth2 pattern)
 
 Auto-configured dispatch:
-   Model: opus  |  Turns: 35  |  Budget: $6
+   Model: opus  |  Turns: 50  |  Budget: $10
    Skills: nextjs-app-router, ccc-saas, auth-patterns
    Knowledge: 2 past lessons injected
 ```
@@ -39,12 +39,16 @@ Every task description is scored 0-100 before dispatch. The score maps directly 
 
 **Score → Dispatch mapping:**
 
-| Score | Tier | Turns | Budget | Model |
-|-------|------|-------|--------|-------|
-| 0-25 | Trivial | 10 | $1 | Haiku |
-| 26-50 | Simple | 20 | $3 | Sonnet |
-| 51-75 | Moderate | 35 | $6 | Sonnet |
-| 76-100 | Complex | 50 | $10 | Opus |
+| Score | Turns | Budget | Model |
+|-------|-------|--------|-------|
+| 0-20 | 10 | $1 | Haiku |
+| 21-29 | 20 | $3 | Haiku |
+| 30-45 | 20 | $3 | Sonnet |
+| 46-65 | 35 | $6 | Sonnet |
+| 66-80 | 50 | $10 | Opus |
+| 81-85 | 60 | $15 | Opus |
+| 86-92 | 60 | $15 | Fable |
+| 93-100 | 75 | $20 | Fable |
 
 Source: `commander/dispatcher.js` → `scoreComplexity()` and `COMPLEXITY_SIGNALS` array.
 

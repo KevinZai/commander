@@ -18,7 +18,7 @@ CC Commander ships **two parallel discovery surfaces**. They serve the same skil
 | **Claude Cowork Desktop (plugin)** ⭐ | `/ccc-<name>` slash commands — ideal for novices, zero config | Plugin manifest `skills: "./skills/"` |
 | **Claude Code Desktop (plugin)** | Same as above — identical install path | Plugin manifest `skills: "./skills/"` |
 | **Claude Code CLI (terminal)** | `ccc` interactive TUI + slash commands in CC sessions | CLI binary + plugin |
-| **Cursor / Windsurf / Cline / Continue / Codex / Claude mobile** | Agent calls `list_skills` / `search_skills` / `suggest_skill` on the user's behalf | Hosted MCP server at `mcp.commanderplugin.com` |
+| **Cursor / Windsurf / Cline / Continue / Codex / Claude mobile** | Agent calls `commander_list_skills` / `commander_search` / `commander_suggest_for` on the user's behalf | Hosted MCP server at `mcp.commanderplugin.com` |
 
 Same 568+ skills. Different UX glue.
 
@@ -29,7 +29,7 @@ Same 568+ skills. Different UX glue.
 ## Native plugin (Claude Code)
 
 When you `/plugin install commander --marketplace KevinZai/commander` in Claude Code, the plugin manifest registers:
-- **94 plugin skills** as plain `/ccc-*` slash commands (no namespace prefix) — all core free forever
+- **94 plugin skills** as `/ccc-*` slash commands (autocomplete lists them as `/commander:ccc-*`) — all core free forever
 - **23 specialist agents** available via the Agent tool (architect, security-auditor, builder, reviewer, etc.)
 - **24 lifecycle hooks × 43 handlers** (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionDenied, completed model switches, Stop, subagents and more)
 - **2 credential-free bundled MCP servers** (`context7` + `sequential-thinking`) + 19 opt-in via `/ccc-connect` (Linear, Supabase, Vercel, Slack, Notion, Sentry and more)

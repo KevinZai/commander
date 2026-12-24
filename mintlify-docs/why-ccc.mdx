@@ -18,10 +18,10 @@ It also fills your context window with tool output you'll never re-read — ever
 | Capability | Stock Claude Code | CC Commander |
 |------------|------------------|--------------|
 | Memory | Forgets everything after session ends | Knowledge compounds — fuzzy search, time decay, outcome weighting |
-| Context | Dumps all tool output raw | Shell output filtered by RTK; skills loaded by tier ([token optimization](/features/token-optimization)) |
+| Context | Dumps all tool output raw | Skills loaded by tier; optional RTK shell filtering if you install it ([token optimization](/features/token-optimization)) |
 | Task complexity | You decide turns/budget/model | 0-100 complexity scoring auto-configures everything |
 | Stack awareness | Reads what you tell it | Reads package.json, Dockerfile, git history before dispatch |
-| Skills | None included | 473+ deduplicated, tiered, managed |
+| Skills | None included | 568 deduplicated, tiered, managed |
 | Interface | Type commands from memory | Arrow-key menus, guided flows, no syntax needed |
 | Learning | Every session is isolated | Sessions compound — 2x weight on last-7-day lessons |
 | Tooling | Single integration | 16 vendor packages, auto-updated weekly |
@@ -32,9 +32,7 @@ It also fills your context window with tool output you'll never re-read — ever
   <Accordion title="1. Less Context Waste" icon="bolt">
     **The problem:** Stock Claude Code dumps every `git log`, grep, and file read directly into context.
 
-    **The fix:** RTK filters shell output before it reaches context, and tiered skill loading installs only the skills you use. See [Token Optimization](/features/token-optimization) for the full stack.
-
-    Run `rtk gain` to see the savings in your own sessions.
+    **The fix:** Tiered skill loading installs only the skills you use. See [Token Optimization](/features/token-optimization) for the full stack.
   </Accordion>
 
   <Accordion title="2. Zero-Typing Interface" icon="arrow-up">
@@ -46,12 +44,16 @@ It also fills your context window with tool output you'll never re-read — ever
   <Accordion title="3. 0-100 Complexity Scoring" icon="chart-bar">
     Every task is scored before dispatch. The score maps to turns, budget, and model:
 
-    | Score | Tier | Turns | Budget | Model |
-    |-------|------|-------|--------|-------|
-    | 0-25 | Trivial | 10 | $1 | Haiku |
-    | 26-50 | Simple | 20 | $3 | Sonnet |
-    | 51-75 | Moderate | 35 | $6 | Sonnet |
-    | 76-100 | Complex | 50 | $10 | Opus |
+    | Score | Turns | Budget | Model |
+    |-------|-------|--------|-------|
+    | 0-20 | 10 | $1 | Haiku |
+    | 21-29 | 20 | $3 | Haiku |
+    | 30-45 | 20 | $3 | Sonnet |
+    | 46-65 | 35 | $6 | Sonnet |
+    | 66-80 | 50 | $10 | Opus |
+    | 81-85 | 60 | $15 | Opus |
+    | 86-92 | 60 | $15 | Fable |
+    | 93-100 | 75 | $20 | Fable |
 
     "Fix typo" gets 10 turns and $1. "Build SaaS" gets 50 turns and $10. CCC scores before spending.
   </Accordion>

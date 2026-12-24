@@ -442,7 +442,7 @@ function handleAsk(rawPrompt, data, host, headless) {
     const recorded = logRouteEvent({ event: 'offered', route: 'check', score: 0, tier: 'check', host, session_id: sessionId, ...(headless ? { headless: true } : {}) });
     // Headless: like a pick, the note is given only once its record is written.
     if (headless && !recorded) return null;
-    return renderAskCheckContext(host, [...declined], { headless });
+    return renderAskCheckContext(host, [...declined], { headless, routes: loadRoutes() });
   }
 
   const pick = askPick(candidates, headless);

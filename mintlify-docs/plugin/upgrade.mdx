@@ -93,15 +93,15 @@ The table below includes the v8 platform changes for users upgrading from v7.
 
 | Surface | Before (v7.4.2) | Now (v8.3.1) |
 |---------|-----------------|----------------------|
-| Plugin skills | 83 | 93 (new in v8.0: `/ccc-codex`; new in v8.1.5: nine tstack PR workflows) |
-| Agents | 22 specialist personas | 22, on model aliases (`fable`, `opus`, `sonnet`) |
+| Plugin skills | 83 | 94 (including `/ccc-codex` and nine tstack PR workflows) |
+| Agents | 22 specialist personas | 23, on model aliases (`fable`, `opus`, `sonnet`) |
 | Hooks | 23 lifecycle events / 44 handlers | 24 lifecycle events / 43 handlers |
 | Plugin workflows | 4 | 6, runnable as `/commander:<name>` |
-| Plugin evals | — | 8 `claude plugin eval` cases |
+| Plugin evals | — | 13 `claude plugin eval` cases |
 | Mods | — | Commander HUD (Claude Code 2.1.287+) |
 | Models | Previous Claude and Codex generations, partly pinned ids | Opus 5.6, Fable 5.2, Sonnet 5.6, Haiku 5.5; GPT-6 family on Codex |
 | Bundled MCP servers | 2 credential-free + 16 opt-in | 2 credential-free + 19 opt-in |
-| Ecosystem skills | 467 | 467 (unchanged) |
+| Ecosystem skills | 467 | 568 |
 
 If you pinned old model ids in your own `~/.claude/settings.json` or agent files, `/ccc-doctor` flags superseded ids as upgrade candidates; Commander's own files now use aliases.
 
@@ -144,7 +144,9 @@ curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/command
 If something breaks (please file an issue first):
 
 ```
-/plugin update commander --version 7.4.2
+/plugin marketplace remove commander-hub   # also uninstalls Commander and deletes its saved options
+/plugin marketplace add KevinZai/commander#v7.4.2
+/plugin install commander@commander-hub
 # or
 git clone --branch v7.4.2 https://github.com/KevinZai/commander && cd commander && ./install.sh
 ```
@@ -166,4 +168,4 @@ Full notes: [What's new in v8](/whats-new-v8).
 ## Questions
 
 - File an issue: https://github.com/KevinZai/commander/issues
-- Discord (beta): https://commanderplugin.com/discord
+- Discussions: https://github.com/KevinZai/commander/discussions
