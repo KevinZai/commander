@@ -5,7 +5,7 @@
 //   checkout.session.completed / async_payment_succeeded
 //     payment mode, founders marker, payment_status "paid" → tier 'founders' (lifetime)
 //     subscription mode → binds the subscription and the customer to the user; grants nothing
-//   customer.subscription.created / updated / deleted with a Pro price
+//   customer.subscription.created / updated / deleted
 //     → stores the subscription's state, then derives 'pro' or 'free' from all of the user's subscriptions
 //
 // Rules:
@@ -15,8 +15,8 @@
 //     nobody goes to the user linked to its Stripe customer. Email is never used.
 //   - A subscription event needs metadata.ccc_user_id or an earlier checkout. The customer alone does not count,
 //     because two users can share one.
-//   - Replays and reordering converge: public.stripe_subscriptions keeps the newest state of each subscription, and
-//     a cancelled subscription is final.
+//   - Replays and reordering converge once a subscription's user is known: public.stripe_subscriptions keeps its
+//     newest state and whether it was ever active at a Pro price, and Pro needs both. A cancelled one is final.
 //   - tier 'founders' is the lifetime record. No subscription event overwrites it.
 //
 // public.stripe_subscriptions comes from migration 003. Without it, subscription purchases and changes answer 500
@@ -35,10 +35,17 @@ import { DEFAULT_BODY_LIMIT_BYTES, jsonBodyLimit } from "../middleware/body-limi
 function webhookSecret(): string {
   return process.env.CCC_STRIPE_WEBHOOK_SECRET ?? "";
 }
+/** Current and retired Pro prices. Throws when the retired list is malformed, so that no event is judged by half a list. */
 function proPriceIds(): string[] {
+  const retired = process.env.CCC_STRIPE_PRICE_PRO_RETIRED?.trim();
+  const retiredIds = retired ? retired.split(",").map((id) => id.trim()) : [];
+  if (!retiredIds.every((id) => /^price_\w+$/.test(id))) {
+    throw new Error("CCC_STRIPE_PRICE_PRO_RETIRED is not a comma-separated list of price ids");
+  }
   return [
     process.env.CCC_STRIPE_PRICE_PRO_MONTHLY ?? "",
     process.env.CCC_STRIPE_PRICE_PRO_YEARLY ?? "",
+    ...retiredIds,
   ].filter(Boolean);
 }
 function foundersPriceId(): string {
@@ -67,7 +74,7 @@ function defaultDeps(): StripeWebhookDeps {
 // ─── Database (every function throws on a backend error) ────────────────────
 type BillingUser = { user_id: string; tier: string; stripe_customer_id: string | null };
 
-/** `ended` is final. `ever_active` records that the subscription was active with a Pro price at some point. */
+/** `ended` is final. `ever_active`: some event, in any order, showed the subscription active at a Pro price. */
 type SubscriptionRow = {
   subscription_id: string;
   user_id: string;
@@ -149,17 +156,19 @@ async function saveSubscription(row: SubscriptionRow, previous: SubscriptionRow 
     .eq("subscription_id", row.subscription_id)
     .eq("state", previous.state)
     .eq("event_created", previous.event_created)
+    .eq("ever_active", previous.ever_active)
     .select("subscription_id");
   if (error) throw dbFailure("subscription update", error);
   if (!data?.length) throw new ConcurrentChange("subscription changed concurrently");
 }
 
-/** The tier the user's subscriptions call for, or null when none of them ever granted anything. */
+/** The tier the user's subscriptions call for, or null when none of them was ever active at a Pro price. */
 async function subscriptionTier(userId: string): Promise<"pro" | "free" | null> {
   const { data, error } = await db.from("stripe_subscriptions").select("state, ever_active").eq("user_id", userId);
   if (error) throw dbFailure("subscriptions lookup", error);
-  if (data.some((row) => row.state === "active")) return "pro";
-  return data.some((row) => row.ever_active) ? "free" : null;
+  const pro = data.filter((row) => row.ever_active);
+  if (!pro.length) return null;
+  return pro.some((row) => row.state === "active") ? "pro" : "free";
 }
 
 /**
@@ -263,34 +272,33 @@ async function handleCheckout(session: Stripe.Checkout.Session): Promise<void> {
 }
 
 async function handleSubscription(event: Stripe.Event, sub: Stripe.Subscription): Promise<void> {
-  if (!proPriceIds().length) throw new Error("no CCC_STRIPE_PRICE_PRO_* is set");
-  const isPro = subscriptionPriceIds(sub).some((id) => proPriceIds().includes(id));
-  const previous = await findSubscription(sub.id);
-  if (!previous && !isPro) {
-    logger.info({ subscriptionId: sub.id }, "Subscription ignored (no matching pro price id)");
-    return;
-  }
+  const proPrices = proPriceIds();
+  if (!proPrices.length) throw new Error("no CCC_STRIPE_PRICE_PRO_* is set");
+  const isPro = subscriptionPriceIds(sub).some((id) => proPrices.includes(id));
 
+  const previous = await findSubscription(sub.id);
   const userRef = sub.metadata?.ccc_user_id;
   const userId = previous?.user_id ?? (userRef ? await findUserBy("user_id", userRef) : null)?.user_id;
-  if (!userId) throw new Error("Pro subscription names no known user, and no checkout has bound it yet");
+  if (!userId) {
+    if (isPro) throw new Error("Pro subscription names no known user, and no checkout has bound it yet");
+    logger.info({ subscriptionId: sub.id }, "Subscription ignored (no Pro price and no known user)");
+    return;
+  }
+  if (!isPro) logger.warn({ subscriptionId: sub.id }, "Subscription has an unrecognised price; it cannot start Pro");
 
+  // Two facts are kept apart so that delivery order does not matter: the newest state, whatever the price, and
+  // whether any event, however late, showed the subscription active at a Pro price. Pro needs both.
   const state = event.type === "customer.subscription.deleted" ? "ended" : stateOf(sub.status);
-  const next: SubscriptionRow = {
+  const everActive = (previous?.ever_active ?? false) || (state === "active" && isPro);
+  const reported: SubscriptionRow = {
     subscription_id: sub.id,
     user_id: userId,
     state,
-    ever_active: (previous?.ever_active ?? false) || (state === "active" && isPro),
+    ever_active: everActive,
     event_created: event.created,
   };
-  // A price we do not know neither grants Pro nor takes it away: price ids in env may have been replaced. On an
-  // active subscription its newer time is still stored, so that an older event cannot end access. On any other it is
-  // not, because that would discard the late event that activates the subscription.
-  const unknownPrice = state === "active" && !isPro;
-  if (unknownPrice) logger.warn({ subscriptionId: sub.id }, "Subscription has an unrecognised price; access unchanged");
-  if (!previous || (supersedes(next, previous) && !(unknownPrice && previous.state !== "active"))) {
-    await saveSubscription(next, previous);
-  }
+  const next = !previous || supersedes(reported, previous) ? reported : { ...previous, ever_active: everActive };
+  if (next === reported || everActive !== previous?.ever_active) await saveSubscription(next, previous);
   // Also after a replay or a stale event, in case an earlier delivery stopped between the two writes.
   await syncTier(userId);
 }

@@ -28,6 +28,7 @@ raises a cap, only lowers it. `pro` and `founders` map to 100000/mo in the RPC
 | `CCC_STRIPE_WEBHOOK_SECRET` | webhook signature verification | `/webhooks/stripe` returns 503 |
 | `CCC_STRIPE_PRICE_PRO_MONTHLY` | Stripe price id → tier `pro` ($10/mo) | that price is not recognised; with neither Pro price set, subscription events get a 500 |
 | `CCC_STRIPE_PRICE_PRO_YEARLY` | Stripe price id → tier `pro` ($96/yr) | same as monthly |
+| `CCC_STRIPE_PRICE_PRO_RETIRED` | comma-separated Pro price ids that are no longer sold but still count as Pro, e.g. `price_a,price_b` | empty: no retired prices. A malformed list gives every subscription event a 500 |
 | `CCC_STRIPE_PRICE_FOUNDERS` | one-time price id → tier `founders` ($199, cap 200 units) | a paid checkout with `ccc_tier=founders` or any `ccc_price_id` gets a 500, so Stripe keeps retrying it |
 | `CCC_STRIPE_API_KEY` | NOT required for signature verification; reserve for future API calls | placeholder used internally |
 | `OAUTH_ISSUER_URL` | external OAuth 2.1 authorization server for `/mcp` | `/mcp` license-JWT-only |
@@ -92,8 +93,12 @@ fly secrets set \
 Tier behavior:
 
 - `pro` while any of the user's Pro subscriptions is active, trialing or past
-  due; `free` once the last one is unpaid, paused or cancelled. Late and
-  repeated events do not change that.
+  due; `free` once the last one is unpaid, paused or cancelled.
+- Late and repeated subscription events lead to the same tier as in-order
+  delivery, provided that the price ids in the env stay the same, the
+  subscription's metadata names its user or its checkout arrived first, and
+  opposite changes do not share the same second (Stripe's times have no finer
+  resolution; the active state then wins, and a cancellation always does).
 - `founders` when a payment-mode checkout with founders metadata has
   `payment_status` `paid`. No subscription event removes it. A checkout with a
   100% coupon (`no_payment_required`) does not grant it.
@@ -103,8 +108,11 @@ Tier behavior:
 - A paid one-time checkout whose `ccc_price_id` is not the Founders price gets a
   500 and a logged warning.
 - Cancelling a subscription that never became active leaves the tier alone.
-- A known subscription that moves to a price id not in the env keeps its access
-  until it ends, and the server logs a warning.
+- When you replace a Pro price, add the old id to
+  `CCC_STRIPE_PRICE_PRO_RETIRED` before you change the current one. A price id
+  the env does not list can never start Pro. A subscription that was already
+  active at a Pro price keeps following its Stripe status after moving to an
+  unlisted price, and the server logs a warning.
 - A Pro subscription or paid Founders checkout that matches no user gets a 500,
   so it shows as failing in the Stripe dashboard. So does a subscription
   checkout whose reference matches no user. Use an endpoint whose Stripe account

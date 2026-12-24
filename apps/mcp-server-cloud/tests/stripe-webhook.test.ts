@@ -125,6 +125,7 @@ function subscriptionCheckout(fields: Row = {}): string {
 beforeEach(() => {
   process.env.CCC_STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
   process.env.CCC_STRIPE_PRICE_FOUNDERS = PRICE_FOUNDERS;
+  delete process.env.CCC_STRIPE_PRICE_PRO_RETIRED;
   useDb([{ user_id: USER, stripe_customer_id: "cus_1" }, { user_id: OTHER_USER }]);
   app = createStripeWebhookApp();
 });
@@ -195,7 +196,17 @@ describe("stripe webhook tier flips", () => {
   }
 
   it("subscription.created with an UNKNOWN price does NOT flip the tier", async () => {
-    assert.equal(await deliver(subscription("created", { items: { data: [{ price: { id: "price_other" } }] } })), 200);
+    const items = { data: [{ price: { id: "price_other" } }] };
+    assert.equal(await deliver(subscription("created", { items })), 200);
+    assert.equal(tier(), "free");
+    assert.deepEqual(fake.writes.filter(({ table }) => table === "users"), []);
+  });
+
+  it("a subscription with an UNKNOWN price that names no known user is ignored", async () => {
+    const items = { data: [{ price: { id: "price_other" } }] };
+    for (const metadata of [{}, { ccc_user_id: "8a68e2f2-0000-4000-8000-00000000dead" }]) {
+      assert.equal(await deliver(subscription("created", { items, metadata })), 200);
+    }
     assert.equal(fake.writes.length, 0);
   });
 
@@ -419,6 +430,87 @@ describe("CC-2200 idempotency and ordering", () => {
     await deliver(subscription("created"));
     assert.equal(await deliver(subscriptionCheckout({ client_reference_id: OTHER_USER })), 500);
     assert.equal(tier(OTHER_USER), "free");
+  });
+});
+
+// ─── CC-2200: the outcome does not depend on delivery order ─────────────────
+describe("CC-2200 delivery order", () => {
+  const OTHER_PRICE = { items: { data: [{ price: { id: "price_other" } }] } };
+  type Step = Parameters<typeof subscription>;
+  const permutations = <T>(list: T[]): T[][] =>
+    list.length < 2 ? [list] : list.flatMap((item, i) => permutations([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [item, ...rest]));
+
+  const cases: Array<{ name: string; steps: Step[]; from?: string; expected: string }> = [
+    { name: "ended at an unknown price", steps: [["created"], ["deleted", OTHER_PRICE, T0 + 60]], expected: "free" },
+    { name: "moved to an unknown price", steps: [["created"], ["updated", OTHER_PRICE, T0 + 60]], expected: "pro" },
+    { name: "unpaid, then paid again at an unknown price",
+      steps: [["created"], ["updated", { status: "unpaid", ...OTHER_PRICE }, T0 + 30], ["updated", OTHER_PRICE, T0 + 60]], expected: "pro" },
+    { name: "moved to an unknown price, then unpaid",
+      steps: [["created"], ["updated", OTHER_PRICE, T0 + 30], ["updated", { status: "unpaid", ...OTHER_PRICE }, T0 + 60]], expected: "free" },
+    { name: "never active at a Pro price", steps: [["created", { status: "incomplete" }], ["updated", OTHER_PRICE, T0 + 60]], expected: "free" },
+    { name: "active, then cancelled, over a manual pro", from: "pro", steps: [["created"], ["deleted", {}, T0 + 60]], expected: "free" },
+    { name: "never active, then cancelled, over a manual pro", from: "pro",
+      steps: [["created", { status: "incomplete" }], ["deleted", {}, T0 + 60]], expected: "pro" },
+    { name: "founders", from: "founders", steps: [["created"], ["updated", OTHER_PRICE, T0 + 30], ["deleted", {}, T0 + 60]], expected: "founders" },
+  ];
+  for (const { name, steps, from = "free", expected } of cases) {
+    it(`${name}: ${expected} in every order, also when each event is repeated`, async () => {
+      for (const order of permutations(steps)) {
+        useDb([{ user_id: USER, tier: from }]);
+        for (const pass of ["first delivery", "repeat"]) {
+          for (const step of order) assert.equal(await deliver(subscription(...step)), 200);
+          assert.equal(tier(), expected, `${pass}: ${JSON.stringify(order)}`);
+        }
+      }
+    });
+  }
+
+  it("a concurrent delivery that records the activation is not overwritten", async () => {
+    await deliver(subscription("updated", OTHER_PRICE, T0 + 30));
+    let raced = false;
+    fake.intercept = ({ table, op }) => {
+      if (raced || table !== "stripe_subscriptions" || op !== "update") return;
+      raced = true;
+      fake.tables.stripe_subscriptions!.rows[0]!.ever_active = true;
+    };
+    assert.equal(await deliver(subscription("updated", OTHER_PRICE, T0 + 60)), 200);
+    assert.ok(raced);
+    assert.equal(tier(), "pro");
+  });
+});
+
+// ─── CC-2200: retired Pro prices ────────────────────────────────────────────
+describe("CC-2200 CCC_STRIPE_PRICE_PRO_RETIRED", () => {
+  const at = (id: string) => ({ items: { data: [{ price: { id } }] } });
+
+  it("a retired price still grants pro, and paying again after unpaid restores it", async () => {
+    process.env.CCC_STRIPE_PRICE_PRO_RETIRED = "price_old1, price_old2";
+    assert.equal(await deliver(subscription("created", at("price_old2"))), 200);
+    assert.equal(tier(), "pro");
+    await deliver(subscription("updated", { status: "unpaid", ...at("price_old2") }, T0 + 30));
+    assert.equal(tier(), "free");
+    await deliver(subscription("updated", at("price_old2"), T0 + 60));
+    assert.equal(tier(), "pro");
+  });
+
+  it("is empty by default", async () => {
+    for (const value of [undefined, "", "  "]) {
+      if (value === undefined) delete process.env.CCC_STRIPE_PRICE_PRO_RETIRED;
+      else process.env.CCC_STRIPE_PRICE_PRO_RETIRED = value;
+      assert.equal(await deliver(subscription("created", at("price_old1"))), 200);
+      assert.equal(tier(), "free");
+    }
+  });
+
+  it("an invalid list refuses subscription events, writes nothing and does not affect Founders", async () => {
+    for (const value of ["price_old1,", "price_old1 price_old2", "prod_123", "price_", "*", '["price_old1"]']) {
+      process.env.CCC_STRIPE_PRICE_PRO_RETIRED = value;
+      assert.equal(await deliver(subscription("created")), 500, value);
+      assert.equal(await deliver(subscription("created", at("price_old1"))), 500, value);
+    }
+    assert.equal(fake.writes.length, 0);
+    assert.equal(await deliver(foundersCheckout()), 200);
+    assert.equal(tier(), "founders");
   });
 });
 
