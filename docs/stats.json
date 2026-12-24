@@ -1,5 +1,7 @@
 {
   "generated_at": "2026-11-18T14:57:33.265Z",
+  "available": false,
+  "reason": "the hosted /v1/events endpoint discards the opt-in events it accepts and forwards them nowhere, so no figure in this file measures use of the plugin or the CLI.",
   "totals": {
     "hook_fires": 14,
     "sessions": 0,
@@ -7,7 +9,7 @@
     "skill_invocations": 0,
     "mcp_tool_calls": 0
   },
-  "weekly_active_installs": 0,
+  "weekly_active_installs": null,
   "activation": {
     "available": false,
     "reason": "the hosted /v1/events endpoint does not accept first_result yet (its event allowlist rejects it), so the event is never stored; no retained aggregate exists for this report to read.",
@@ -39,5 +41,5 @@
     }
   ],
   "sessions_last_7d": 0,
-  "note": "Aggregate telemetry updated daily. Zero prompts, zero code, zero secrets — just event counts."
+  "note": "Last refresh from 2026-11-18. No usage is measured yet: the server discards opt-in events, so a 0 here means no data."
 }
