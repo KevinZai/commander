@@ -220,18 +220,6 @@ test('a contradictory seat confirms nothing, and a missing seat leaves every ame
   assert.strictEqual(await outcome({ ...base, 'fable:closing-1': closing('agree', says('resolved', 'O1', 'none')) }), 'incomplete', 'an answer needs a reason');
 });
 
-test('a malformed reply does not take its dissent with it', async () => {
-  const base = { ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the fix covers it' }) };
-  const { verdict, ...noVerdict } = closing('object', { ...says('still_blocking'), reservation: 'risky' });
-  const late = (await consensus({ ...base, 'fable:closing-1': noVerdict, 'fable:closing-1-retry': closing('agree', says('resolved')) })).result;
-  assert.strictEqual(late.outcome, 'split');
-  assert.ok(late.reservations.some(x => x.reservation === 'risky'));
-  const broken = { ...position('object', [objection('data loss')]), unchecked: 7 };
-  const blind = (await consensus({ 'opus:blind': broken, 'opus:blind-retry': position() })).result;
-  assert.strictEqual(blind.ledger[0].points[0].seat, 'opus');
-  assert.strictEqual(blind.outcome, 'split');
-});
-
 test('a blind "object" that vanishes on a second asking must be explained', async () => {
   const stubs = { 'opus:blind': position('object'), 'opus:blind-retry': position('agree', [objection('small', 'minor')]), 'chair:rulings-blind': rulings(ruling(['A1'], 'accepted', 'minor')) };
   const silent = (await consensus(stubs)).result;
@@ -272,54 +260,53 @@ test('the single-provider headline needs plain agreement and no second provider 
   assert.strictEqual(chaired.single_provider_only, false);
 });
 
-test('an objection that lost a field, and a concern from a malformed reply, are kept', async () => {
-  const { fix, ...noFix } = objection('data loss');
-  const challenge = (await consensus({ 'astra:challenge': { objections: [noFix] }, 'astra:challenge-retry': { objections: [] } })).result;
-  assert.strictEqual(challenge.outcome, 'split');
-  assert.match(challenge.ledger[0].points[0].fix, /missing from the reply/);
-  const base = { ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the fix covers it' }) };
-  const { verdict, ...noVerdict } = closing('agree', says('minor', 'O1', 'restore is slow'));
-  const late = (await consensus({ ...base, 'fable:closing-1': noVerdict, 'fable:closing-1-retry': closing('agree', says('resolved')) })).result;
-  assert.strictEqual(late.outcome, 'agreed_with_reservations');
-  assert.deepStrictEqual(late.reservations, [{ seat: 'fable', reservation: 'O1: restore is slow' }]);
-});
-
-test('a malformed blind reply is reported as incomplete, with nothing made up for it', async () => {
-  const { unchecked, ...broken } = position('agree', [objection('small', 'minor')]);
-  const { result } = await consensus({ 'opus:blind': broken, 'chair:rulings-blind': rulings(ruling(['A1', 'A2'], 'refuted', 'minor')) }, { closingRounds: 0 });
-  assert.strictEqual(result.outcome, 'incomplete');
-  assert.deepStrictEqual([result.positions[0].first_verdict, result.positions[0].final_verdict], ['agree', 'agree']);
-  assert.deepStrictEqual(result.moved, []);
-  assert.match(result.reasons.join('; '), /opus, blind: no complete reply/);
-  assert.doesNotMatch(result.reasons.join('; '), /opus read the proposal/);
-});
-
 test('a ruling that keeps citing an unknown point is reported', async () => {
   const { result } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1', 'Z9'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the fix covers it' }) });
   assert.strictEqual(result.outcome, 'incomplete');
   assert.match(result.reasons.join(), /the chair, rulings-blind: there is no point Z9/);
 });
 
-test('a seat that missed one closing round and came back is not full agreement', async () => {
-  const stubs = {
-    ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'fable:closing-1': { verdict: 'agree' },
-  };
-  const { result } = await consensus(stubs, { closingRounds: 2 });
-  assert.strictEqual(result.rounds, 2);
-  assert.strictEqual(result.outcome, 'incomplete');
-  assert.deepStrictEqual(result.lost, []);
+// One rule for every malformed reply, in any round, from a seat or the chair, whatever the retry says.
+test('a malformed reply rules out agreement and is quoted as received, even after a clean retry', async () => {
+  const base = { ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }) };
+  assert.strictEqual(await outcome(base), 'agreed', 'the control agrees');
+  const { verdict, ...noVerdict } = closing('object');
+  const { fix, ...noFix } = objection('data loss');
+  const single = { id: 'O1', status: 'still_blocking', reason: 'restore skips existing rows' };
+  const cases = [
+    ['fable:closing-1', { ...noVerdict, responses: single }], // a list given as one object
+    ['fable:closing-1', { ...noVerdict, responses: [single] }],
+    ['fable:closing-1', { ...closing(), responses: [], '': true }], // an undeclared field, with an empty name
+    ['fable:closing-1', { ...noVerdict, responses: 7 }],
+    ['fable:blind', { ...position(), unexpected: true }],
+    ['fable:blind', position('object', noFix)],
+    ['chair:rulings-blind', { rulings: ruling(['C1']) }],
+  ];
+  for (const [label, bad] of cases) {
+    const clean = label === 'fable:closing-1' ? closing('agree', says('resolved')) : label === 'fable:blind' ? position() : base[label];
+    for (const retry of [clean, bad]) {
+      const { result } = await consensus({ ...base, [label]: bad, [`${label}-retry`]: retry });
+      const what = `${label} ${JSON.stringify(bad)}`;
+      assert.ok(['incomplete', 'split'].includes(result.outcome), what);
+      assert.ok(lib.renderReport(result).includes(JSON.stringify(bad)), what);
+      if (retry === clean) assert.deepStrictEqual([result.outcome, result.reasons.length], ['incomplete', 1], what);
+    }
+  }
+  const challenge = (await consensus({ 'astra:challenge': { objections: noFix }, 'astra:challenge-retry': { objections: [] } })).result;
+  assert.strictEqual(challenge.outcome, 'incomplete');
+  assert.match(lib.renderReport(challenge), /Malformed replies, as received[^]*data loss/);
+});
+
+test('a malformed round stays on record when the seat answers the next one', async () => {
+  const { result } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'fable:closing-1': { verdict: 'agree' } }, { closingRounds: 2 });
+  assert.deepStrictEqual([result.rounds, result.outcome, result.lost], [2, 'incomplete', []]);
   assert.match(result.reasons.join(), /fable, closing-1: no complete reply/);
 });
 
-test('a reply with an undeclared field is malformed, at any depth', async () => {
-  const extra = { ...position(), unexpected: true };
-  assert.match(lib.schemaProblem(lib.POSITION, extra), /unexpected is not a known field/);
-  assert.match(lib.schemaProblem(lib.POSITION, position('object', [{ ...objection('x'), note: 'y' }])), /note is not a known field/);
-  assert.match(lib.schemaProblem(lib.POSITION, { ...position(), '': true }), /"" is not a known field/);
-  assert.strictEqual(await outcome({ 'fable:blind': { verdict: 'agree' }, 'fable:blind-retry': { ...position(), '': true } }), 'incomplete');
-  const { result } = await consensus({ 'fable:blind': { verdict: 'agree' }, 'fable:blind-retry': extra });
+test('a reply that is not JSON at all is quoted too', async () => {
+  const { result } = await consensus({ 'astra:blind': { error: 'the reply is not valid JSON', retry: true, raw: 'I object: data loss' }, 'astra:blind-retry': position() });
   assert.strictEqual(result.outcome, 'incomplete');
-  assert.match(result.missing[0].error, /unexpected/);
+  assert.match(lib.renderReport(result), /I object: data loss/);
 });
 
 test('/ccc-plan offers consensus before it asks for approval', () => {

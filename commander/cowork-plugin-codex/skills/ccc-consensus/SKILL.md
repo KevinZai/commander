@@ -101,7 +101,7 @@ Report in this order:
   | `agreed` | ✅ No open objections | Every seat accepts the proposal with its confirmed amendments |
   | `agreed_with_reservations` | 🟢 No blockers, with reservations | List each reservation |
   | `split` | 🟡 Split | List each open objection with both sides. An `unproven` one goes to its `settle_by` check; the rest are the user's call |
-  | `incomplete` | ⚠️ Not a full consensus | `reasons` says what is missing: a seat, a provider, or a seat's answer on a blocker. When `single_provider_only` is true, use the report's own headline instead |
+  | `incomplete` | ⚠️ Not a full consensus | `reasons` says what is missing: a seat, a provider, a seat's answer on a blocker, or a reply that broke the format. Read each quoted malformed reply yourself and report any objection in it. When `single_provider_only` is true, use the report's own headline instead |
 
 - **What changed:** confirmed amendments by ledger id, as exact edits, blocking ones first. List `confirmed: false` ones apart as suggestions no full panel has seen.
 - **Dissent:** every open or unconfirmed blocker and every reservation, in the seat's own words, even from a single seat.

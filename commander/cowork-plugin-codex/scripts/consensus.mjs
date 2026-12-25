@@ -109,7 +109,6 @@ export function schemaProblem(schema, value, at = 'reply') {
 // ── The method ──────────────────────────────────────────────────────────────
 const isBlocking = (o) => o.severity === 'blocking'
 const says = (text) => !/^[^\p{L}\p{N}]*(not moved|none|nothing|n\/a|)[^\p{L}\p{N}]*$/iu.test(text || '')
-const NO_VERDICT = 'no readable verdict'
 const letter = (i) => String.fromCharCode(65 + i)
 
 export function readBrief(raw) {
@@ -163,29 +162,19 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
   const ranOn = {}
   let cost = 0
   let costPartial = false
-  // An item that lost a field still counts: the gap is named, and a severity that was not given is read as blocking.
-  // Only an item without its key facts (an id, a status) says nothing that could be used.
-  const NOT_GIVEN = '(missing from the reply)'
-  const repair = (schema, item) => {
-    if (!schemaProblem(schema, item)) return item
-    if (schema.type !== 'object' || !item || typeof item !== 'object') return null
-    const parts = Object.entries(schema.properties).map(([key, part]) => {
-      if (!schemaProblem(part, item[key])) return [key, item[key]]
-      if (key === 'severity') return [key, 'blocking']
-      return [key, part.type === 'string' && !part.enum && key !== 'id' ? NOT_GIVEN : null]
-    })
-    const given = parts.some(([key, v]) => key !== 'severity' && v !== NOT_GIVEN && says(v))
-    return given && parts.every(([, v]) => v !== null) ? Object.fromEntries(parts) : null
-  }
-  const readable = (schema, items) => (Array.isArray(items) ? items.map(x => repair(schema.items, x)).filter(Boolean) : [])
-  const salvage = (schema, reply) => Object.fromEntries(Object.entries(schema.properties).map(([key, part]) => [key, part.type === 'array' ? readable(part, reply?.[key]) : schemaProblem(part, reply?.[key]) ? '' : reply[key]]))
+  // A malformed reply is never repaired or read for content: guessing at it is how dissent gets lost. It is quoted in the
+  // report as received, and it rules out agreement even when the retry is clean.
+  const malformed = []
   async function ask(seat, prompt, schema, label, problem = () => '') {
     const attempt = async (text, name) => {
       const res = await call(seat, text, schema, `${seat.name}:${name}`)
       cost += res.cost_usd || 0
       if (seat.provider === 'claude' && res.cost_usd === undefined) costPartial = true
-      const bad = res.reply ? schemaProblem(schema, res.reply) : ''
-      if (bad) return { error: bad, retry: true, partial: salvage(schema, res.reply) }
+      const bad = res.reply === undefined ? '' : schemaProblem(schema, res.reply)
+      if (bad || res.raw) {
+        malformed.push({ seat: seat.name, round: name, problem: bad || res.error, text: JSON.stringify(bad ? res.reply : res.raw) })
+        return { error: bad || res.error, retry: true }
+      }
       if (res.reply) (ranOn[seat.name] ||= new Set()).add(res.ran_on || '')
       return res
     }
@@ -198,7 +187,7 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
     }
     const attempts = last === first ? [first] : [first, last]
     const reply = attempts.map(a => a.reply).filter(Boolean).pop()
-    const said = attempts.map(a => a.reply || a.partial).filter(Boolean)
+    const said = attempts.map(a => a.reply).filter(Boolean)
     if (!reply) {
       errors[seat.name] = last.error
       log(`${seat.name} did not answer (${label}): ${last.error}`)
@@ -223,14 +212,11 @@ First settle what you would decide yourself, then judge the proposal against tha
 
   const answered = seats.flatMap((seat, i) => {
     const { reply, said, flaw } = blind[i]
-    // A seat whose replies were all malformed is missing, unless a readable objection can still be ruled on.
-    if (!reply && !said.some(r => r.objections.length)) return []
-    // What a malformed reply did say is kept as it was said; what it did not say stays empty and is never filled in.
-    const first = reply || said[said.length - 1]
-    const verdicts = said.map(r => r.verdict).filter(Boolean)
-    const turns = (verdicts.length ? verdicts : ['']).map((verdict, n) => ({ round: n ? 'blind-retry' : 'blind', verdict, because: '' })).filter((t, n, all) => !n || t.verdict !== all[n - 1].verdict)
+    if (!reply) return []
+    const verdicts = said.map(r => r.verdict)
+    const turns = verdicts.map((verdict, n) => ({ round: n ? 'blind-retry' : 'blind', verdict, because: '' })).filter((t, n, all) => !n || t.verdict !== all[n - 1].verdict)
     // `owes`: the seat took back an objection and has not yet said why. A repeated point is merged by the chair; a dropped one stays.
-    return [{ seat, first, turns, raised: said.flatMap(r => r.objections), owes: verdicts.includes('object') && verdicts[verdicts.length - 1] !== 'object' ? 'blind' : '', final: null, lost: '', flaws: !reply ? [`blind: no complete reply (${errors[seat.name]})`] : flaw ? [`blind: ${flaw}`] : [], reservations: new Set() }]
+    return [{ seat, first: reply, turns, raised: said.flatMap(r => r.objections), owes: verdicts.includes('object') && reply.verdict !== 'object' ? 'blind' : '', final: null, lost: '', flaws: flaw ? [`blind: ${flaw}`] : [], reservations: new Set() }]
   })
   const nameSeat = (seat) => ({ name: seat.name, provider: seat.provider, model: seat.model, ran_on: [...(ranOn[seat.name] || [])].filter(Boolean), answered: Boolean(ranOn[seat.name]) })
   const missing = seats.filter(x => !answered.some(s => s.seat === x)).map(s => ({ seat: s.name, error: errors[s.name] }))
@@ -394,18 +380,19 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
   const open = ledger.filter(isOpen)
   const lost = answered.filter(s => s.lost).map(s => ({ seat: s.seat.name, error: errors[s.seat.name] }))
   const objecting = answered.filter(s => verdictOf(s) === 'object' && (rounds || !s.raised.some(isBlocking))).map(s => s.seat.name)
-  const moved = answered.flatMap(s => s.turns.slice(1).map((t, i) => ({ seat: s.seat.name, round: t.round, from: s.turns[i].verdict || NO_VERDICT, to: t.verdict, because: t.because })))
+  const moved = answered.flatMap(s => s.turns.slice(1).map((t, i) => ({ seat: s.seat.name, round: t.round, from: s.turns[i].verdict, to: t.verdict, because: t.because })))
   const providers = [...new Set(answered.map(s => s.seat.provider))]
   const reasons = [
     ...(answered.length < 2 ? ['fewer than two seats answered'] : []),
     ...missing.map(m => `${m.seat} never answered: ${m.error}`),
     ...lost.map(m => `${m.seat} did not finish: ${m.error}`),
     ...(providers.length < 2 ? ['only one provider answered'] : []),
-    ...answered.filter(s => s.first.proposal_read !== 'all').map(s => (s.first.proposal_read ? `${s.seat.name} read the proposal ${s.first.proposal_read === 'no' ? 'not at all' : 'only partly'}: ${s.first.unchecked}` : `${s.seat.name} did not say how much of the proposal it read`)),
+    ...answered.filter(s => s.first.proposal_read !== 'all').map(s => `${s.seat.name} read the proposal ${s.first.proposal_read === 'no' ? 'not at all' : 'only partly'}: ${s.first.unchecked}`),
     ...ledger.filter(r => unseen(r) && matters(r)).map(r => `${r.id} was not confirmed by ${unansweredBy(r).join(', ')}`),
     ...answered.filter(s => s.owes).map(s => `${s.seat.name} took back an objection without saying why`),
     ...answered.flatMap(s => s.flaws.map(f => `${s.seat.name}, ${f}`)),
     ...chairFlaws,
+    ...malformed.map(m => `${m.seat}, ${m.round}: a malformed reply was not used (${m.problem}); it is quoted below`),
     ...ledger.filter(r => r.ruling === 'unruled').map(r => `${r.id} was never ruled on by the chair${errors.chair ? `: ${errors.chair}` : ''}`),
     ...(unanimous && !challenged ? ['the first round was unanimous and nobody tested it'] : []),
   ]
@@ -440,6 +427,7 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
     providers,
     missing,
     lost,
+    malformed,
     rounds,
     open: open.map(r => r.id),
     objecting,
@@ -449,7 +437,7 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
     reservations,
     amendments: accepted,
     ledger: ledger.map(r => ({ ...r, open: isOpen(r), contested_by: contestedBy(r), unanswered_by: seats.filter(x => !r.answers[x.name]).map(x => x.name) })),
-    positions: answered.map(s => ({ seat: s.seat.name, provider: s.seat.provider, first_verdict: s.turns[0].verdict || NO_VERDICT, final_verdict: verdictOf(s) || NO_VERDICT, own_answer: s.first.own_answer, strongest_case_against: s.first.strongest_case_against, assumptions: s.first.assumptions, reopen_if: s.first.reopen_if, unchecked: s.first.unchecked })),
+    positions: answered.map(s => ({ seat: s.seat.name, provider: s.seat.provider, first_verdict: s.turns[0].verdict, final_verdict: verdictOf(s), own_answer: s.first.own_answer, strongest_case_against: s.first.strongest_case_against, assumptions: s.first.assumptions, reopen_if: s.first.reopen_if, unchecked: s.first.unchecked })),
   }
 }
 
@@ -472,6 +460,7 @@ export function renderReport(r) {
   const ran = (s) => (!s.answered ? 'no complete reply' : s.provider === 'codex' ? `requested ${s.model}; Codex does not confirm which model served it` : `ran on ${s.ran_on.join(', ')}`)
   const section = (title, lines) => { if (lines.length) out.push(`## ${title}`, '', ...lines, '') }
   section('What is missing', r.reasons.map(x => `- ${x}`))
+  section('Malformed replies, as received', r.malformed.map(m => `- ${m.seat}, ${m.round}: ${m.text}`))
   section('Open points', r.ledger.filter(x => x.open).flatMap(x => [
     `- **${x.id} ${x.title}** (${x.ruling.replace('_', ' ')}): ${x.reason}`,
     ...(says(x.settle_by) ? [`  - Settle it by: ${x.settle_by}`] : []),
@@ -497,7 +486,7 @@ export function renderReport(r) {
     ...(says(p.unchecked) ? [`- ${p.seat} could not check: ${p.unchecked}`] : []),
     ...p.assumptions.map(a => `- ${p.seat} assumed: ${a}`),
   ]))
-  section('Reopen the decision if', r.positions.filter(p => says(p.reopen_if)).map(p => `- ${p.reopen_if}`))
+  section('Reopen the decision if', r.positions.map(p => `- ${p.reopen_if}`))
   if (r.changed && r.changed.length) section('Files that changed since they were judged', r.changed.map(f => `- ${f}`))
   out.push('Agreement means no seat found a blocker. It is not proof, and only the owner approves.')
   return `${out.join('\n')}\n`
@@ -550,6 +539,7 @@ export function makeCall({ cwd, dirs }) {
       try { data = JSON.parse(res.out) } catch { return failed(res.err || res.out || `claude exited with ${res.code}`) }
       if (Array.isArray(data)) data = data[data.length - 1]
       const cost_usd = data.total_cost_usd
+      if (!data.is_error && !data.structured_output && data.result) return { error: 'the reply is not in the asked format', raw: String(data.result), cost_usd }
       if (data.is_error || !data.structured_output) return { ...failed(data.result || data.subtype || 'claude returned no structured reply'), cost_usd }
       const used = Object.entries(data.modelUsage || {}).sort((a, b) => b[1].outputTokens - a[1].outputTokens).map(([id]) => id)
       // The seat is the model that wrote the answer, as the CLI's own usage record states it.
@@ -564,7 +554,9 @@ export function makeCall({ cwd, dirs }) {
     // This line repeats the request; Codex does not report which model served it, so `ran_on` stays empty.
     const model = (text.match(/^model:\s*(\S+)/m) || [])[1]
     if (model !== seat.model) return { error: `asked for ${seat.model}, codex started with ${model || 'an unknown model'}`, retry: false }
-    try { return { reply: JSON.parse(fs.readFileSync(path.join(dir, 'reply.json'), 'utf8')) } } catch { return { error: 'the reply is not valid JSON', retry: true } }
+    const file = path.join(dir, 'reply.json')
+    const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+    try { return { reply: JSON.parse(raw) } } catch { return { error: 'the reply is not valid JSON', retry: true, raw } }
   }
   const collect = (to) => {
     for (const { dir, name } of made) {

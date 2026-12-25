@@ -41,6 +41,7 @@ One long multi-model review of a design ran 13 rounds with four reviewers. It sh
 - **"Read-only" has to be enforced.** A Codex sandbox limits shell commands, while the user's MCP servers and connectors (mail, chat, repositories) stay callable. So the Codex seat starts without the user config, plugins or apps, and Claude seats get read and search tools only. The cost: a custom Codex model provider is not used.
 - **Blind has to be arranged too.** An early version kept every reply in one folder that all seats could open. Each call now has its own folder that no other seat is told about. A Codex seat or chair can read any file on the account, so for it this is separation, not a guarantee.
 - **This skill failed its own review twice.** All three seats objected to the first version and to its replacement. They found that asking a seat again could erase its blocker, that a fix nobody had seen counted as agreed, and that the user was not told what goes to OpenAI. After the second review's rulings, two seats accepted the fixes and one showed that several were still incomplete; a vote would have stopped there. The outcome cases are now tests.
+- **Do not rescue a malformed reply.** The script first tried to recover objections from replies that broke the format. Three code reviews in a row each found another shape that lost one. Now such a reply is quoted in full and rules out agreement; the cost is an occasional rerun.
 
 ## How the outcome is computed
 
@@ -52,7 +53,8 @@ One long multi-model review of a design ran 13 rounds with four reviewers. It sh
 | A seat or provider is missing, or a seat was lost during the closing round | `incomplete` |
 | A ruling on a blocker, including one the chair called minor, was not answered by every seat | `incomplete` |
 | A seat took back an objection without saying which ledger item changed its mind and how, or kept giving contradictory answers | `incomplete` |
-| A seat did not read the whole proposal, or a reply from a seat or the chair stayed malformed after a second try | `incomplete` |
+| A seat did not read the whole proposal | `incomplete` |
+| Any reply from a seat or the chair was malformed, even if the second try was clean. The report quotes it as received | `incomplete` |
 | The first round was unanimous and the challenge did not run | `incomplete` |
 | None of these, but a reservation or an unproven, unanswered or owner-call point remains, or not every seat confirmed an amendment | `agreed_with_reservations` |
 | None of these | `agreed` |
