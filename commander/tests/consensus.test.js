@@ -435,6 +435,8 @@ test('end to end: a broken first reply from either CLI is quoted exactly and rul
     [envelope({ is_error: 'false', structured_output: position() })],
     [`[${objecting},${agreeing}]`], [`[${agreeing}]`], [`${objecting}\n${agreeing}`],
     [envelope({ subtype: 'other', structured_output: position() })],
+    [envelope({ subtype: { toString: null }, result: 'I object: restore skips existing rows' })],
+    [envelope({ structured_output: position('object'), modelUsage: { 'claude-opus-5-6': { outputTokens: { toString: null, valueOf: null } }, x: { outputTokens: { toString: null, valueOf: null } } } })],
     [agreeing, 1],
     [' \t\r\n  \t'], [' \t\r\n  \t', 1],
     [JSON.stringify({ is_error: true, result: 'API Error: 529 overloaded' }), 1],
@@ -527,4 +529,15 @@ test('a call that crashes is a missing reply, not a lost run', async () => {
   });
   assert.strictEqual(result.outcome, 'incomplete');
   assert.match(result.missing[0].error, /EISDIR/);
+});
+
+test('a blocker the chair adds without naming a point is never dropped in silence', async () => {
+  const loose = rulings(ruling(['C1']), ruling([], 'unproven', 'blocking', { title: 'restore was never tried' }));
+  const base = { ...blocker, 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }) };
+  for (const retry of [loose, rulings(ruling(['C1']))]) {
+    const { result, calls } = await consensus({ ...base, 'chair:rulings-blind': loose, 'chair:rulings-blind-retry': retry });
+    assert.match(calls.find(c => c.label === 'chair:rulings-blind-retry').prompt, /"restore was never tried" names no point in sources/);
+    assert.strictEqual(result.outcome, 'incomplete');
+    assert.match(lib.renderReport(result), /restore was never tried/);
+  }
 });

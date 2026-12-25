@@ -243,6 +243,9 @@ First settle what you would decide yourself, then judge the proposal against tha
       if (skipped.length) return `no ruling covers ${skipped.join(', ')}`
       const unknown = rulings.flatMap(r => r.sources).filter(x => !known.has(x))
       if (unknown.length) return `there is no point ${unknown.join(', ')}`
+      // A ruling tied to no point is the chair's own objection or a slip; either way it must not vanish.
+      const loose = rulings.find(r => !r.sources.length)
+      if (loose) return `"${loose.title}" names no point in sources`
       const gap = rulings.find(incomplete)
       return gap ? `"${gap.title}" ${incomplete(gap)}` : ''
     }
@@ -562,6 +565,22 @@ function run(bin, args, input, cwd) {
   })
 }
 
+function readClaude(seat, res) {
+  const { value, flaw } = parseReply(res.out)
+  const data = value && typeof value === 'object' ? value : {}
+  const back = { raw: res.out, cost_usd: Number.isFinite(data.total_cost_usd) ? data.total_cost_usd : undefined }
+  // A clean reply is exactly this: exit 0 and one result object that reports success and no error.
+  const clean = res.code === 0 && data.type === 'result' && data.subtype === 'success' && data.is_error === false && data.structured_output !== undefined
+  if (flaw || !clean) {
+    const why = [data.is_error === true && data.result, res.err, flaw, data.subtype].find(x => typeof x === 'string' && x.trim())
+    return { ...failed(why || `claude exited with ${res.code} and no structured reply`), ...back }
+  }
+  const used = Object.entries(data.modelUsage || {}).sort((a, b) => (b[1]?.outputTokens || 0) - (a[1]?.outputTokens || 0)).map(([id]) => id)
+  // The seat is the model that wrote the answer, as the CLI's own usage record states it.
+  if (!isModel(seat.model, used[0])) return { error: `asked for ${seat.model}, ran on ${used[0] || 'an unknown model'}`, retry: false, ...back }
+  return { reply: data.structured_output, ran_on: used[0], ...back }
+}
+
 // Each call gets its own folder with a random name, so no seat is pointed at another seat's reply. `collect` gathers them after the run.
 export function makeCall({ cwd, dirs }) {
   const made = []
@@ -573,16 +592,8 @@ export function makeCall({ cwd, dirs }) {
       const res = await run(bins().claude, claudeArgs(seat, schema, dirs), prompt, cwd)
       fs.writeFileSync(path.join(dir, 'reply.json'), res.out)
       fs.writeFileSync(path.join(dir, 'log.txt'), res.err)
-      const { value, flaw } = parseReply(res.out)
-      const data = value && typeof value === 'object' ? value : {}
-      const back = { raw: res.out, cost_usd: Number.isFinite(data.total_cost_usd) ? data.total_cost_usd : undefined }
-      // A clean reply is exactly this: exit 0 and one result object that reports success and no error.
-      const clean = res.code === 0 && data.type === 'result' && data.subtype === 'success' && data.is_error === false && data.structured_output !== undefined
-      if (flaw || !clean) return { ...failed((data.is_error === true && data.result) || res.err || flaw || data.subtype || `claude exited with ${res.code} and no structured reply`), ...back }
-      const used = Object.entries(data.modelUsage || {}).sort((a, b) => (b[1]?.outputTokens || 0) - (a[1]?.outputTokens || 0)).map(([id]) => id)
-      // The seat is the model that wrote the answer, as the CLI's own usage record states it.
-      if (!isModel(seat.model, used[0])) return { error: `asked for ${seat.model}, ran on ${used[0] || 'an unknown model'}`, retry: false, ...back }
-      return { reply: data.structured_output, ran_on: used[0], ...back }
+      // Whatever goes wrong while reading it, the text that came back is kept.
+      try { return readClaude(seat, res) } catch (e) { return { error: `the reply could not be read: ${e.message}`, retry: true, raw: res.out } }
     }
     fs.writeFileSync(path.join(dir, 'schema.json'), JSON.stringify(schema))
     const res = await run(bins().codex, codexArgs(seat, dir), prompt, cwd)
