@@ -2,13 +2,13 @@
 > Search: `grep -i "keyword" SKILLS-INDEX.md`
 > Last verified: 2026-10-13 (202 top-level directories, 195 top-level SKILL.md, 467 total SKILL.md, 3 starter templates)
 
-> **Which document?** BIBLE.md = learning guide (read once). CHEATSHEET.md = daily reference (quick lookup). **SKILLS-INDEX.md = skill discovery (you are here).** This page indexes the ecosystem catalog (`skills/`) — for the 94 Desktop plugin skills (the `/ccc-*` front door, incl. `ccc-usage`, `ccc-safety`, and `ccc-update` below), see [The 94 plugin skills](#the-94-plugin-skills) below or `/plugin/skills` in the Mintlify docs.
+> **Which document?** BIBLE.md = learning guide (read once). CHEATSHEET.md = daily reference (quick lookup). **SKILLS-INDEX.md = skill discovery (you are here).** This page indexes the ecosystem catalog (`skills/`) — for the 95 Desktop plugin skills (the `/ccc-*` front door, incl. `ccc-usage`, `ccc-safety`, and `ccc-update` below), see [The 95 plugin skills](#the-95-plugin-skills) below or `/plugin/skills` in the Mintlify docs.
 
 ---
 
-## The 94 plugin skills
+## The 95 plugin skills
 
-Claude sees 29 of them (model-visible: the 12 core skills plus the skills their menus open); the other 65 load on demand: their descriptions stay out of Claude's context and you open them by typing the command. Generated from each skill's frontmatter by `node scripts/render-skill-table.js --write SKILLS-INDEX.md`; `npm test` fails when it is stale.
+Claude sees 30 of them (model-visible: the 12 core skills plus the skills their menus open); the other 65 load on demand: their descriptions stay out of Claude's context and you open them by typing the command. Generated from each skill's frontmatter by `node scripts/render-skill-table.js --write SKILLS-INDEX.md`; `npm test` fails when it is stale.
 
 <!-- skill-table:start -->
 | Skill | What it does | Claude sees it |
@@ -30,6 +30,7 @@ Claude sees 29 of them (model-visible: the 12 core skills plus the skills their 
 | `/ccc-code-review` | Alias for /ccc-review: forwards a code, PR or diff review request with its arguments to the canonical review workflow. | on demand |
 | `/ccc-codex` | Manage the OpenAI Codex CLI: doctor, models, plugins, MCP servers, custom agents, cloud tasks, remote control, reviews, updates, import and config, backing up… | on demand |
 | `/ccc-connect` | Opt-in connector wizard with affiliate disclosure: pick a service (Supabase, Linear, Vercel, Sentry, Notion, Slack, Stripe, research tools and more) and wire… | on demand |
+| `/ccc-consensus` | Get models from two providers to agree on one major decision or plan, or show why not. | visible |
 | `/ccc-console` | Open the Commander Console inline (agents, usage, safety, memory, history, launch chips, prompt bar) or publish one tab as a private snapshot page after… | on demand |
 | `/ccc-content` | Draft blog posts, social threads, email campaigns, landing-page copy and docs in three questions, with an optional brief, review and scheduling pipeline. | on demand |
 | `/ccc-council` | Get a read-only review or feedback from delegates on three providers, with scores per round and honest reporting when one is missing. | on demand |

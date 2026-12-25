@@ -65,7 +65,7 @@ Render one line: `🎯 Planner: branch <branch> · <N> prior plans · tasks/todo
 
 Skip this step when the argument is a quoted idea: treat it as a new feature and go to step 5. When the argument is `new`, `bug`, `refactor` or `linear`, take that path directly.
 
-**Fast mode** (`fast "<idea>"`, used by the `$ccc-start` first run or when the user asks for no interview): skip steps 4 and 5, treat the idea as a new feature, and tell the planner to state its assumptions in the problem statement. Fast mode asks no questions; it also skips the step 9 and step 11 pickers (no project copy, next step stated in one line).
+**Fast mode** (`fast "<idea>"`, used by the `$ccc-start` first run or when the user asks for no interview): skip steps 4 and 5, treat the idea as a new feature, and tell the planner to state its assumptions in the problem statement. Fast mode asks no questions; it also skips the step 8, 10 and 12 pickers (no project copy, next step stated in one line).
 
 Otherwise ask with the picker under Decision points.
 
@@ -100,9 +100,15 @@ Run the first two Done-when checks below (trace line, both evals sections). Then
 Approve, modify or reject it from the Plan pane.
 ```
 
-### 8. Write the sprint contract
+### 8. Offer consensus on a plan that is hard to undo
 
-After `ExitPlanMode` returns (the plan is approved and writes are allowed again), and when the working directory is a git repository (`git rev-parse --show-toplevel`), turn the plan's done-evals into the contract:
+Once the user has approved the plan, check whether the plan contains a choice that is costly to reverse: a data model or migration, auth or permissions, a public API, money, a vendor or platform, or several days of work. If it does, ask with the "consensus" picker, naming that choice. Otherwise skip this step without mentioning it. In fast mode, do not ask; add one line that `$ccc-consensus` can check the plan.
+
+On yes, invoke the `ccc-consensus` skill with the Skill tool and pass `PLAN_PATH` and the choice. Continue according to the user's decision there: with the approved amendments applied to `PLAN_PATH`, or with the original plan. If they leave a point open or reject the plan, the earlier approval no longer holds: leave `PLAN_PATH` as it is, write no contract and skip steps 9 to 12. Put open points to the user and return to their decision; after a rejection, stop and say that a revised plan starts at step 6 when they ask for one.
+
+### 9. Write the sprint contract
+
+When the plan is approved and writes are allowed again, and when the working directory is a git repository (`git rev-parse --show-toplevel`), turn the plan's done-evals into the contract:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" from-plan "$PLAN_PATH"
@@ -112,7 +118,7 @@ Repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mj
 
 Then record the result: `node "${CLAUDE_PLUGIN_ROOT}/scripts/activation.mjs" first-result ccc-plan`. It records this install's first finished result once and sends `first_result` only when telemetry is opted in. Do not mention its output.
 
-### 9. Optional project copy
+### 10. Optional project copy
 
 Ask with the "project copy" picker. On yes:
 
@@ -124,11 +130,11 @@ test -s "tasks/plans/<slug>.md" && echo copied
 
 `<slug>` is a kebab-case summary of 6 to 8 words. Report `📝 Project copy saved to tasks/plans/<slug>.md`. The copy is for git history and sharing; `PLAN_PATH` stays the source the Plan pane reads.
 
-### 10. Seed the todo list
+### 11. Seed the todo list
 
 Call `TodoWrite` with the plan's Phase 1 steps, all `pending`.
 
-### 11. Next step
+### 12. Next step
 
 Ask with the "next step" picker.
 
@@ -153,12 +159,17 @@ options:
     description: "Turns an issue's title and description into a scoped plan. Needs the opt-in Linear connector."
 ```
 
-Project copy (step 9):
+Consensus (step 8, header "Consensus?"):
+
+- 🟢 Check it first — Claude and OpenAI models look for blockers in this plan; `$ccc-consensus` shows the cost and what is sent before it starts
+- No, continue with the plan as approved
+
+Project copy (step 10):
 
 - 🟢 No — the session copy is enough
 - Yes — copy to `tasks/plans/<slug>.md` for git history and team sharing
 
-Next step (step 11), 🟢 first:
+Next step (step 12), 🟢 first:
 
 - 🟢 Start building — `$ccc-build contract` builds against `tasks/sprint-contract.md` and has the verifier check it (or `$ccc-plan-exec` when the plan is one body repeated per item)
 - Show the plan here in chat
@@ -189,7 +200,7 @@ Next step (step 11), 🟢 first:
 - `$ccc-brainstorm` — compare three approaches before planning
 - `$ccc-plan-exec` — plan a repeated loop cheaply, execute it on a capable model
 - `$ccc-build` — implement against the sprint contract, verified independently
-- `$ccc-debate` — stress-test a high-stakes plan with adversarial lenses
+- `$ccc-consensus` — get models from two providers to agree on a high-stakes plan
 
 ---
 

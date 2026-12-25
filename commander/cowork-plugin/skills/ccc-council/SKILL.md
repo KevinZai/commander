@@ -70,6 +70,7 @@ The user's session model is preserved; only the delegates use other models. Upst
 
 ## See also
 
+- `/ccc-consensus` — the models converge on one decision for you to approve
 - `/ccc-debate` — single-provider lens debate (the cheaper alternative)
 - `/ccc-sol-loop` — one OpenAI reviewer in a loop
 - `/ccc-review` — branch review

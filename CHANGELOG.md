@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **`/ccc-consensus`: models from two providers judge one major decision before you commit.** Opus, Fable and GPT-6.3 Astra each decide alone, a separate chair checks every objection against the evidence, and every seat confirms or contests the fixes. The outcome comes from open objections, never a vote, and a missing seat or answer never counts as agreement. Claude may offer it before you approve a plan or choice that is hard to undo (`/ccc-plan` does), and never starts it unasked. Seats can read but not change or send anything, and you are told what goes to which provider before a run. The engine, `scripts/consensus.mjs`, has no dependencies and also runs outside Claude Code: `node consensus.mjs brief.json`. No test shows yet that a panel beats one strong model on real decisions; the method page says so.
+
 ### Changed
 - **Security patches for development dependencies.** `semver` 7.8.6, `fflate` 0.7.5 in the site, and overrides that give the coverage tool's `glob` and `minimatch` patched versions. `npm audit` and `pnpm audit` report nothing at moderate or above.
 - **The Anthropic directory build is a trimmed version made for review (CC-2270).** `scripts/build-directory-mirror.js` now leaves out the bundled `npx` servers, seven skills and the promotion, uses its own README, `/ccc-doctor` and `/ccc-update`, and stores labels instead of prompt, reply or notification text in hook logs. New tests run every hook of that build, with prompts that make hooks react to their wording. Nothing is submitted yet, and the GitHub install does not change.

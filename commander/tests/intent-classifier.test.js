@@ -705,7 +705,7 @@ test('ask headless: the check line bars every workflow the install ships; the Co
     encoding: 'utf8',
   });
   const codex = routeContext(JSON.parse(built.stdout));
-  assert.match(codex, /\$ccc-\* skill.*Never load ccc-fleet/);
+  assert.match(codex, /\$ccc-\* skill.*Never load ccc-consensus, ccc-fleet/);
   assert.doesNotMatch(codex, /workflow/);
   assert.doesNotMatch(line({}), /workflow/);
 });

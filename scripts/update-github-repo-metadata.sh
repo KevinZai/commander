@@ -4,7 +4,7 @@ REPO="KevinZai/commander"
 
 # Description
 # Keep in step with .parity-extra.txt (scanned by scripts/check-parity.js).
-gh repo edit "$REPO" --description "CC Commander · guided AI PM plugin for Claude Code · 94 skills (29 model-visible, 65 on demand) + 23 sub-agents + 24 hooks + 2 bundled MCP · the Commander Method: 12 enforceable gates · telemetry opt-in · MIT"
+gh repo edit "$REPO" --description "CC Commander · guided AI PM plugin for Claude Code · 95 skills (30 model-visible, 65 on demand) + 23 sub-agents + 24 hooks + 2 bundled MCP · the Commander Method: 12 enforceable gates · telemetry opt-in · MIT"
 
 # Homepage
 gh repo edit "$REPO" --homepage "https://commanderplugin.com"

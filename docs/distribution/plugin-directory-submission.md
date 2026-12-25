@@ -61,7 +61,7 @@ Keep these identical to the "Data and network" section of [`commander/adapters/d
 | Name | `cc-commander` breaks no published name rule. A look-alike hold is possible (Desktop Commander is already listed). The name is permanent once published |
 | Hook privacy test | Passes: every registered hook, made-up payloads |
 | Portal Validate, security scan, mod rules, name availability | Not run; portal only |
-| Install in a live Claude session, `claude plugin eval` | Not run on the listing build. 13 eval cases exist under `commander/cowork-plugin/evals/`; a run spends model usage |
+| Install in a live Claude session, `claude plugin eval` | Not run on the listing build. 14 eval cases exist under `commander/cowork-plugin/evals/`; a run spends model usage |
 | Screenshots | Optional. The listing README has none |
 
 Expect reviewer holds for the hook scripts and the HUD mod. Review time is not fixed. The directory has no paid listing or revenue share; see [revenue.md](revenue.md).
