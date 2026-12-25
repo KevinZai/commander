@@ -315,6 +315,8 @@ test('a reply with an undeclared field is malformed, at any depth', async () => 
   const extra = { ...position(), unexpected: true };
   assert.match(lib.schemaProblem(lib.POSITION, extra), /unexpected is not a known field/);
   assert.match(lib.schemaProblem(lib.POSITION, position('object', [{ ...objection('x'), note: 'y' }])), /note is not a known field/);
+  assert.match(lib.schemaProblem(lib.POSITION, { ...position(), '': true }), /"" is not a known field/);
+  assert.strictEqual(await outcome({ 'fable:blind': { verdict: 'agree' }, 'fable:blind-retry': { ...position(), '': true } }), 'incomplete');
   const { result } = await consensus({ 'fable:blind': { verdict: 'agree' }, 'fable:blind-retry': extra });
   assert.strictEqual(result.outcome, 'incomplete');
   assert.match(result.missing[0].error, /unexpected/);

@@ -86,12 +86,13 @@ export function schemaProblem(schema, value, at = 'reply') {
   if (schema.type === 'object') {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return `${at} is not an object`
     for (const key of schema.required) {
-      if (!(key in value)) return `${at}.${key} is missing`
+      if (!Object.hasOwn(value, key)) return `${at}.${key} is missing`
       const problem = schemaProblem(schema.properties[key], value[key], `${at}.${key}`)
       if (problem) return problem
     }
-    const extra = schema.additionalProperties === false && Object.keys(value).find(key => !Object.hasOwn(schema.properties, key))
-    return extra ? `${at}.${extra} is not a known field` : ''
+    // Compared by count, because a field can be named "".
+    const extra = schema.additionalProperties === false ? Object.keys(value).filter(key => !Object.hasOwn(schema.properties, key)) : []
+    return extra.length ? `${at}.${extra[0] || '""'} is not a known field` : ''
   }
   if (schema.type === 'array') {
     if (!Array.isArray(value)) return `${at} is not a list`
