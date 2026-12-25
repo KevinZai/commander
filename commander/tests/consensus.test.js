@@ -541,3 +541,79 @@ test('a blocker the chair adds without naming a point is never dropped in silenc
     assert.match(lib.renderReport(result), /restore was never tried/);
   }
 });
+
+test('what a seat held against an item in round 1 is still on record after round 2', async () => {
+  // Opus raises a new minor point in round 1, so there is a round 2.
+  const base = {
+    ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'chair:rulings-closing-1': rulings(ruling(['A1'], 'accepted', 'minor')),
+    'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'opus:closing-1': closing('agree', { new_objections: [objection('log noise', 'minor')] }),
+  };
+  const run = async (first, second) => (await consensus({ ...base, 'fable:closing-1': first, 'fable:closing-2': second }, { closingRounds: 2 })).result;
+  assert.strictEqual((await run(closing(), closing())).outcome, 'agreed', 'the control agrees');
+  const minor = closing('agree', says('minor', 'O1', 'restore skips rows'));
+  for (const [second, outcome] of [[closing(), 'agreed_with_reservations'], [down('usage limit reached', false), 'incomplete']]) {
+    const result = await run(minor, second);
+    assert.strictEqual(result.outcome, outcome);
+    assert.deepStrictEqual(result.reservations, [{ seat: 'fable', reservation: 'O1: restore skips rows' }]);
+    assert.match(lib.renderReport(result), /fable had answered minor in closing-1: restore skips rows/);
+  }
+  const explained = await run(closing('object', says('still_blocking', 'O1', 'restore skips rows')), closing('agree', { moved_because: 'O1: the restore step covers it' }));
+  assert.strictEqual(explained.outcome, 'agreed');
+  assert.match(lib.renderReport(explained), /fable had answered still blocking in closing-1: restore skips rows/);
+});
+
+test('marking something as blocking without objecting is a contradiction, so it cannot be dropped in silence', async () => {
+  const mild = closing('agree_with_reservations', says('still_blocking', 'O1', 'restore skips rows'));
+  const { result, calls } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'fable:closing-1': mild });
+  assert.match(calls.find(c => c.label === 'fable:closing-1-retry').prompt, /the verdict is "agree_with_reservations" but something is marked as blocking/);
+  assert.strictEqual(result.outcome, 'split');
+});
+
+test('a very long or backtick-heavy reply is still quoted', async () => {
+  const raw = '` '.repeat(200_000);
+  const { result } = await consensus({ 'astra:blind': { error: 'x', retry: true, raw } });
+  assert.ok(lib.renderReport(result).includes(raw));
+  const long = JSON.stringify({ objection: 'x'.repeat(16_000_000) });
+  const { result: big } = await fakeRun({ first: { codex: `fs.writeFileSync(at('-o'), JSON.stringify({ objection: 'x'.repeat(16_000_000) })); console.error(${JSON.stringify(banner('gpt-6.3-astra'))}); process.exit(0);` } });
+  assert.deepStrictEqual([big.outcome, big.unclean.length, big.unclean[0].text === long], ['incomplete', 1, true]);
+});
+
+test('a call that outlives its time limit ends as an error, even when a leftover process holds its output open', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consensus-test-'));
+  const bin = path.join(dir, 'claude');
+  fs.writeFileSync(bin, '#!/bin/sh\ntrap "" TERM\nsleep 6 &\nwait\n', { mode: 0o755 });
+  process.env.CONSENSUS_CLAUDE_BIN = bin;
+  try {
+    const { call, collect } = lib.makeCall({ cwd: dir, dirs: [], timeoutMs: 300 });
+    const started = Date.now();
+    const res = await call({ name: 'x', provider: 'claude', model: 'opus', effort: 'high' }, 'p', {}, 'x:y');
+    assert.match(res.error, /timed out/);
+    assert.ok(Date.now() - started < 4000, 'it does not wait for the leftover process');
+    // A folder that cannot be copied must not take the finished result with it.
+    fs.writeFileSync(path.join(dir, 'file'), '');
+    assert.doesNotThrow(() => collect(path.join(dir, 'file')));
+    collect(path.join(dir, 'calls'));
+    assert.ok(fs.existsSync(path.join(dir, 'calls', '01-x-y', 'prompt.txt')));
+  } finally {
+    delete process.env.CONSENSUS_CLAUDE_BIN;
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('a failed CLI is reported by its cause, on one line', async () => {
+  const envelope = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output: position(), modelUsage: { 'claude-opus-5-6': { outputTokens: 1 } } });
+  const { result } = await fakeRun({ first: { claude: `fs.writeSync(1, ${JSON.stringify(envelope)}); process.exit(3);`, codex: 'process.exit(4);' } });
+  assert.deepStrictEqual(result.unclean.map(u => u.problem).sort(), ['claude exited with 3 and no clean reply', 'codex exited with 4']);
+});
+
+test('two answers to one item in the same round are both on record', async () => {
+  const base = { ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }) };
+  const first = closing('agree', says('still_blocking', 'O1', 'restore skips rows'));
+  for (const second of [closing('agree', says('minor', 'O1', 'logs are thin')), closing('object', says('still_blocking', 'O1', 'logs are thin'))]) {
+    const { result } = await consensus({ ...base, 'fable:closing-1': first, 'fable:closing-1-retry': second });
+    assert.strictEqual(result.outcome, 'split');
+    const report = lib.renderReport(result);
+    assert.match(report, /fable answered still blocking: restore skips rows/);
+    assert.match(report, /fable had answered (minor|still blocking) in closing-1: logs are thin/);
+  }
+});

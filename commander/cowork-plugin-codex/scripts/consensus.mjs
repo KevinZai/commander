@@ -274,7 +274,7 @@ Set the severity by the definition of blocking above, not by what the reviewer c
     for (const { sources, ...r } of [...rulings, ...unruled]) {
       const points = raised.filter(p => sources.includes(p.point)).map(({ point, ...p }) => ({ seat: answered[point.charCodeAt(0) - 65].seat.name, ...p }))
       // `raised_as` keeps the reviewer's severity, so a chair that calls a blocker minor still needs the seats to confirm it.
-      ledger.push({ id: `O${ledger.length + 1}`, round, ...r, raised_as: points.some(isBlocking) ? 'blocking' : r.severity, points, answers: {} })
+      ledger.push({ id: `O${ledger.length + 1}`, round, ...r, raised_as: points.some(isBlocking) ? 'blocking' : r.severity, points, answers: {}, earlier: [] })
     }
   }
   await rule(pointsOf(answered.map(s => s.raised)), 'blind')
@@ -331,7 +331,7 @@ Make the best case for the strongest alternative nobody argued, and test the ass
       if (given.length !== ids.length) return 'a ledger item is answered twice'
       const blocked = c.responses.some(x => x.status === 'still_blocking') || c.new_objections.some(isBlocking)
       if (c.verdict === 'object' && !blocked) return 'the verdict is "object" but nothing is marked as blocking'
-      if (c.verdict === 'agree' && blocked) return 'the verdict is "agree" but something is marked as blocking'
+      if (c.verdict !== 'object' && blocked) return `the verdict is "${c.verdict}" but something is marked as blocking`
       const bare = c.responses.find(x => !says(x.reason))
       if (bare) return `the response to ${bare.id} has no reason`
       if ((verdictOf(s) === 'object' || s.owes) && c.verdict !== 'object' && !explains(s, c, ids)) return s.owes === 'blind' ? 'your first blind verdict was "object" and moved_because does not say why it no longer holds' : 'you dropped your objection without saying in moved_because which ledger id changed your mind and how'
@@ -352,7 +352,13 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
     answered.forEach((s, i) => {
       const { reply, said, flaw } = results[i]
       // An earlier "resolved" was about an earlier set of amendments; an earlier "still blocking" stands until its seat lifts it.
-      for (const r of ledger) if (r.answers[s.seat.name] && r.answers[s.seat.name].status !== 'still_blocking') delete r.answers[s.seat.name]
+      const earlier = new Map()
+      for (const r of ledger) {
+        const old = r.answers[s.seat.name]
+        if (!old) continue
+        earlier.set(r, old)
+        if (old.status !== 'still_blocking') delete r.answers[s.seat.name]
+      }
       said.map(c => c.reservation).filter(says).forEach(text => s.reservations.add(text.trim()))
       for (const r of ledger) {
         const given = said.flatMap(c => c.responses).filter(x => x.id === r.id)
@@ -360,8 +366,15 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
         // Any other answer counts only from a reply without gaps, so a contradictory seat confirms nothing.
         const answer = given.find(x => x.status === 'still_blocking') || (reply && !flaw && given[given.length - 1])
         if (answer) r.answers[s.seat.name] = { status: answer.status, reason: answer.reason }
-        // A concern from a first reply is not withdrawn by a second one that was only asked to fill a gap.
-        if (!answer || answer.status === 'resolved') given.filter(x => x.status === 'minor').forEach(x => s.reservations.add(`${r.id}: ${x.reason}`))
+        // Whatever a seat held against an item stays on record when another of its answers counts instead: one from an
+        // earlier round, or one from the other reply in this round.
+        const old = earlier.get(r)
+        const now = r.answers[s.seat.name]
+        for (const x of [...(old ? [{ ...old, round: `closing-${rounds - 1}` }] : []), ...given.map(g => ({ ...g, round: label }))]) {
+          if (x.status === 'resolved' || (now && now.status === x.status && now.reason === x.reason)) continue
+          r.earlier.push({ seat: s.seat.name, round: x.round, status: x.status, reason: x.reason })
+          if (x.status === 'minor') s.reservations.add(`${r.id}: ${x.reason}`)
+        }
       }
       // A seat that comes back in a later round still missed this one, so the gap stays on record.
       if (reply && s.lost) s.flaws.push(s.lost)
@@ -457,15 +470,17 @@ const HEADLINE = {
 export function renderReport(r) {
   const headline = r.single_provider_only ? '⚠️ Single-provider result: no open objections, but no second provider was asked.' : HEADLINE[r.outcome]
   const out = [`# ${headline}`, '', `**Question:** ${r.question}`, '', `**Settled, not reviewed:** ${r.brief.settled.join('; ') || 'nothing'}`, '', `**Blocking meant:** ${r.brief.blocking}`, '']
+  const before = (x) => x.earlier.map(e => `  - ${e.seat} had answered ${e.status.replace('_', ' ')} in ${e.round}: ${e.reason}`)
   const raised = (x) => [
     ...x.points.map(p => `  - ${p.seat} raised it as ${p.severity}: ${p.failure}`),
     ...Object.entries(x.answers).map(([seat, a]) => `  - ${seat} answered ${a.status.replace('_', ' ')}: ${a.reason}`),
+    ...before(x),
     ...(x.unanswered_by.length ? [`  - Not answered by ${x.unanswered_by.join(', ')}`] : []),
   ]
   const ran = (s) => (!s.answered ? 'no complete reply' : s.provider === 'codex' ? `requested ${s.model}; Codex does not confirm which model served it` : `ran on ${s.ran_on.join(', ')}`)
   // The fence is longer than any run of backticks inside, so a reply cannot close it.
   const fenced = (text) => {
-    const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) || []).map(ticks => ticks.length + 1)))
+    const fence = '`'.repeat((text.match(/`+/g) || []).reduce((n, ticks) => Math.max(n, ticks.length + 1), 3))
     return text ? [`${fence}text`, text, fence] : ['(nothing came back)']
   }
   const section = (title, lines) => { if (lines.length) out.push(`## ${title}`, '', ...lines, '') }
@@ -479,9 +494,9 @@ export function renderReport(r) {
   ]))
   section('Objecting without an open point', r.objecting.filter(s => !r.ledger.some(x => x.contested_by.includes(s))).map(s => `- ${s}`))
   const edit = (a) => `- **${a.id} ${a.title}** (${a.severity}): ${a.amendment}`
-  section('Amendments every seat has seen', r.amendments.filter(a => a.confirmed).map(edit))
+  section('Amendments every seat has seen', r.amendments.filter(a => a.confirmed).flatMap(a => [edit(a), ...before(r.ledger.find(x => x.id === a.id))]))
   section('Suggestions no full panel has confirmed', r.amendments.filter(a => !a.confirmed).flatMap(a => [edit(a), ...raised(r.ledger.find(x => x.id === a.id))]))
-  section('Other points raised', r.ledger.filter(x => !x.open && x.ruling !== 'accepted').flatMap(x => [`- **${x.id} ${x.title}** (${x.ruling.replace('_', ' ')}): ${x.reason}`, ...raised(x)]))
+  section('Other points raised', r.ledger.filter(x => !x.open && x.ruling !== 'accepted').flatMap(x => [`- **${x.id} ${x.title}** (${x.ruling.replace('_', ' ')}): ${x.reason}`, ...(says(x.settle_by) ? [`  - Settle it by: ${x.settle_by}`] : []), ...raised(x)]))
   section('Reservations', r.reservations.map(x => `- ${x.seat}: ${x.reservation}`))
   section('Seats', [
     ...r.seats.map(s => {
@@ -510,7 +525,7 @@ export const codexArgs = (seat, dir) => ['exec', '-m', seat.model, '-c', `model_
 
 // A second identical run cannot fix these.
 const PERMANENT = /log ?in|signed? (in|out)|auth|api key|credit|quota|usage limit|billing|not supported|does not exist|unknown model|invalid model|ENOENT/i
-const failed = (error) => ({ error: String(error).trim().slice(0, 400), retry: !PERMANENT.test(error) })
+const failed = (error) => ({ error: String(error).trim().replace(/\s+/g, ' ').slice(0, 400), retry: !PERMANENT.test(error) })
 
 /**
  * Is `ran` the model that was asked for? A family name (`opus`) matches any version of it. A full id matches only itself,
@@ -545,14 +560,20 @@ export const bins = () => ({
   codex: process.env.CONSENSUS_CODEX_BIN || 'codex',
 })
 
-function run(bin, args, input, cwd) {
+function run(bin, args, input, cwd, timeoutMs) {
   return new Promise((resolve) => {
     // Nested runs take their settings from the arguments, not from the session that started this script.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE|CLAUDE_EFFORT|CLAUDE_CODE_(ENTRYPOINT|EFFORT_LEVEL|SESSION_ID|CHILD_SESSION|SUBAGENT_MODEL))$/.test(k)))
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
     let out = ''
     let err = ''
-    const timer = setTimeout(() => { err += '\nERROR: timed out'; child.kill() }, CALL_TIMEOUT_MS)
+    // Settled here and not on 'close', which waits for every process that still holds the pipes.
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      child.stdout.destroy()
+      child.stderr.destroy()
+      resolve({ code: 1, out, err: `${err}\nERROR: timed out` })
+    }, timeoutMs)
     // Decoded as streams, because a character can be split between two chunks.
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
@@ -572,8 +593,8 @@ function readClaude(seat, res) {
   // A clean reply is exactly this: exit 0 and one result object that reports success and no error.
   const clean = res.code === 0 && data.type === 'result' && data.subtype === 'success' && data.is_error === false && data.structured_output !== undefined
   if (flaw || !clean) {
-    const why = [data.is_error === true && data.result, res.err, flaw, data.subtype].find(x => typeof x === 'string' && x.trim())
-    return { ...failed(why || `claude exited with ${res.code} and no structured reply`), ...back }
+    const why = [data.is_error === true && data.result, res.err, flaw, data.subtype !== 'success' && data.subtype].find(x => typeof x === 'string' && x.trim())
+    return { ...failed(why || `claude exited with ${res.code} and no clean reply`), ...back }
   }
   const used = Object.entries(data.modelUsage || {}).sort((a, b) => (b[1]?.outputTokens || 0) - (a[1]?.outputTokens || 0)).map(([id]) => id)
   // The seat is the model that wrote the answer, as the CLI's own usage record states it.
@@ -582,27 +603,28 @@ function readClaude(seat, res) {
 }
 
 // Each call gets its own folder with a random name, so no seat is pointed at another seat's reply. `collect` gathers them after the run.
-export function makeCall({ cwd, dirs }) {
+export function makeCall({ cwd, dirs, timeoutMs = CALL_TIMEOUT_MS }) {
   const made = []
   const call = async (seat, prompt, schema, label) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consensus-call-'))
     made.push({ dir, name: `${String(made.length + 1).padStart(2, '0')}-${label.replace(/[^\w.-]+/g, '-')}` })
     fs.writeFileSync(path.join(dir, 'prompt.txt'), prompt)
     if (seat.provider === 'claude') {
-      const res = await run(bins().claude, claudeArgs(seat, schema, dirs), prompt, cwd)
+      const res = await run(bins().claude, claudeArgs(seat, schema, dirs), prompt, cwd, timeoutMs)
       fs.writeFileSync(path.join(dir, 'reply.json'), res.out)
       fs.writeFileSync(path.join(dir, 'log.txt'), res.err)
       // Whatever goes wrong while reading it, the text that came back is kept.
       try { return readClaude(seat, res) } catch (e) { return { error: `the reply could not be read: ${e.message}`, retry: true, raw: res.out } }
     }
     fs.writeFileSync(path.join(dir, 'schema.json'), JSON.stringify(schema))
-    const res = await run(bins().codex, codexArgs(seat, dir), prompt, cwd)
+    const res = await run(bins().codex, codexArgs(seat, dir), prompt, cwd, timeoutMs)
     const text = `${res.err}\n${res.out}`
     fs.writeFileSync(path.join(dir, 'log.txt'), text)
     const file = path.join(dir, 'reply.json')
     const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
-    if (res.code !== 0) return { ...failed((text.match(/^.*\berror\b.*$/gim) || [text]).pop()), raw }
-    const said = parseReply(raw)
+    if (res.code !== 0) return { ...failed((text.match(/^.*\berror\b.*$/gim) || [`codex exited with ${res.code}`]).pop()), raw }
+    let said
+    try { said = parseReply(raw) } catch (e) { said = { flaw: `the reply could not be read: ${e.message}` } }
     if (said.flaw) return { error: said.flaw, retry: true, raw }
     // Codex opens stderr with a block between two dashed lines that names the model. It repeats the request and does not
     // say which model served it, so `ran_on` stays empty.
@@ -613,8 +635,11 @@ export function makeCall({ cwd, dirs }) {
   }
   const collect = (to) => {
     for (const { dir, name } of made) {
-      fs.cpSync(dir, path.join(to, name), { recursive: true })
-      fs.rmSync(dir, { recursive: true })
+      // The finished result matters more than its copies, so a folder that cannot be copied stays where it is.
+      try {
+        fs.cpSync(dir, path.join(to, name), { recursive: true })
+        fs.rmSync(dir, { recursive: true })
+      } catch (e) { console.error(`[consensus] ${name} was not copied from ${dir}: ${e.message}`) }
     }
   }
   return { call, collect }
