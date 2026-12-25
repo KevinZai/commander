@@ -300,6 +300,34 @@ test('a ruling that keeps citing an unknown point is reported', async () => {
   assert.match(result.reasons.join(), /the chair, rulings-blind: there is no point Z9/);
 });
 
+test('a seat that missed one closing round and came back is not full agreement', async () => {
+  const stubs = {
+    ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'fable:closing-1': { verdict: 'agree' },
+  };
+  const { result } = await consensus(stubs, { closingRounds: 2 });
+  assert.strictEqual(result.rounds, 2);
+  assert.strictEqual(result.outcome, 'incomplete');
+  assert.deepStrictEqual(result.lost, []);
+  assert.match(result.reasons.join(), /fable, closing-1: no complete reply/);
+});
+
+test('a reply with an undeclared field is malformed, at any depth', async () => {
+  const extra = { ...position(), unexpected: true };
+  assert.match(lib.schemaProblem(lib.POSITION, extra), /unexpected is not a known field/);
+  assert.match(lib.schemaProblem(lib.POSITION, position('object', [{ ...objection('x'), note: 'y' }])), /note is not a known field/);
+  const { result } = await consensus({ 'fable:blind': { verdict: 'agree' }, 'fable:blind-retry': extra });
+  assert.strictEqual(result.outcome, 'incomplete');
+  assert.match(result.missing[0].error, /unexpected/);
+});
+
+test('/ccc-plan offers consensus before it asks for approval', () => {
+  for (const plugin of ['cowork-plugin', 'cowork-plugin-codex']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', plugin, 'skills', 'ccc-plan', 'SKILL.md'), 'utf8');
+    const offer = text.indexOf('Offer consensus');
+    assert.ok(offer > 0 && offer < text.indexOf('Call `ExitPlanMode`'), plugin);
+  }
+});
+
 test('a cost total with a gap says so', async () => {
   const report = async (gap) => lib.renderReport(await lib.runConsensus(lib.readBrief({ question: 'q', proposal: 'p' }), async (seat, prompt, schema, label) => {
     if (gap && label === 'fable:blind') return { error: 'signed out', retry: false };

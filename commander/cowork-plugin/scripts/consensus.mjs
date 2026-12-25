@@ -90,7 +90,8 @@ export function schemaProblem(schema, value, at = 'reply') {
       const problem = schemaProblem(schema.properties[key], value[key], `${at}.${key}`)
       if (problem) return problem
     }
-    return ''
+    const extra = schema.additionalProperties === false && Object.keys(value).find(key => !Object.hasOwn(schema.properties, key))
+    return extra ? `${at}.${extra} is not a known field` : ''
   }
   if (schema.type === 'array') {
     if (!Array.isArray(value)) return `${at} is not a list`
@@ -228,7 +229,7 @@ First settle what you would decide yourself, then judge the proposal against tha
     const verdicts = said.map(r => r.verdict).filter(Boolean)
     const turns = (verdicts.length ? verdicts : ['']).map((verdict, n) => ({ round: n ? 'blind-retry' : 'blind', verdict, because: '' })).filter((t, n, all) => !n || t.verdict !== all[n - 1].verdict)
     // `owes`: the seat took back an objection and has not yet said why. A repeated point is merged by the chair; a dropped one stays.
-    return [{ seat, first, turns, raised: said.flatMap(r => r.objections), owes: verdicts.includes('object') && verdicts[verdicts.length - 1] !== 'object' ? 'blind' : '', final: null, lost: false, flaws: !reply ? [`blind: no complete reply (${errors[seat.name]})`] : flaw ? [`blind: ${flaw}`] : [], reservations: new Set() }]
+    return [{ seat, first, turns, raised: said.flatMap(r => r.objections), owes: verdicts.includes('object') && verdicts[verdicts.length - 1] !== 'object' ? 'blind' : '', final: null, lost: '', flaws: !reply ? [`blind: no complete reply (${errors[seat.name]})`] : flaw ? [`blind: ${flaw}`] : [], reservations: new Set() }]
   })
   const nameSeat = (seat) => ({ name: seat.name, provider: seat.provider, model: seat.model, ran_on: [...(ranOn[seat.name] || [])].filter(Boolean), answered: Boolean(ranOn[seat.name]) })
   const missing = seats.filter(x => !answered.some(s => s.seat === x)).map(s => ({ seat: s.name, error: errors[s.name] }))
@@ -370,7 +371,9 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
         // A concern from a first reply is not withdrawn by a second one that was only asked to fill a gap.
         if (!answer || answer.status === 'resolved') given.filter(x => x.status === 'minor').forEach(x => s.reservations.add(`${r.id}: ${x.reason}`))
       }
-      s.lost = !reply
+      // A seat that comes back in a later round still missed this one, so the gap stays on record.
+      if (reply && s.lost) s.flaws.push(s.lost)
+      s.lost = reply ? '' : `${label}: no complete reply (${errors[s.seat.name]})`
       if (!reply) return
       if (flaw) s.flaws.push(`${label}: ${flaw}`)
       const before = verdictOf(s)

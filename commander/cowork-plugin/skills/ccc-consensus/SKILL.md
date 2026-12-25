@@ -168,7 +168,7 @@ Decision picker (header "Decision"):
 
 - `/ccc-council` — read-only feedback from three providers with scores, when you want opinions and not a decision
 - `/ccc-debate` — one provider arguing from chosen lenses
-- `/ccc-plan` — write the plan first; it offers this before the sprint contract
+- `/ccc-plan` — write the plan first; it offers this before you approve the plan
 - `/ccc-review` — find bugs in the code that follows
 
 ---
