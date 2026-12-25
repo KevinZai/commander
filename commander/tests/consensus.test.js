@@ -362,6 +362,7 @@ test('seats get no shell writes, no connectors and no user settings', () => {
 });
 
 // ── End to end with fake CLIs ───────────────────────────────────────────────
+const banner = (model) => `OpenAI Codex v0\n--------\nworkdir: /w\nmodel: ${model}\nsandbox: read-only\n--------\nuser`;
 async function fakeRun({ claudeModel = 'claude-$M-5-6', codexModel = 'gpt-6.3-astra', touch = false, first = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consensus-test-'));
   const plan = path.join(dir, 'plan.md');
@@ -377,7 +378,7 @@ async function fakeRun({ claudeModel = 'claude-$M-5-6', codexModel = 'gpt-6.3-as
   // `first` replaces the first answer of one CLI, then the fake behaves again. Seats run at the same time, so only one Claude seat takes part.
   const once = (name) => (first[name] ? `let isFirst = at('--model') !== 'fable';\nif (isFirst) try { fs.mkdirSync(${JSON.stringify(path.join(dir, `${name}-seen`))}); } catch { isFirst = false; }\nif (isFirst) { ${first[name]} }\n` : '');
   const claude = bin('claude', `${reply}${once('claude')}${touch ? `fs.writeFileSync(${JSON.stringify(plan)}, 'edited');\n` : ''}console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output: reply, modelUsage: { ['${claudeModel}'.replace('$M', at('--model'))]: { outputTokens: 9 }, 'claude-haiku-5-5': { outputTokens: 1 } } }));`);
-  const codex = bin('codex', `${reply}${once('codex')}fs.writeFileSync(at('-o'), JSON.stringify(reply)); console.error('model: ${codexModel}');`);
+  const codex = bin('codex', `${reply}${once('codex')}fs.writeFileSync(at('-o'), JSON.stringify(reply)); console.error(${JSON.stringify(banner(codexModel))});`);
   fs.writeFileSync(path.join(dir, 'brief.json'), JSON.stringify({ question: 'q', files: [plan] }));
   const out = path.join(dir, 'out');
   const env = { ...process.env, CONSENSUS_CLAUDE_BIN: claude, CONSENSUS_CODEX_BIN: codex };
@@ -410,7 +411,7 @@ test('end to end: a seat that ran on another model is missing, and an edited fil
 // The CLI boundary: whatever a CLI hands over as a first reply is kept as received, and a clean retry does not erase it.
 test('end to end: a broken first reply from either CLI is quoted exactly and rules out agreement', async () => {
   const print = (text, code = 0) => `fs.writeSync(1, ${JSON.stringify(text)}); process.exit(${code});`;
-  const write = (text, code = 0) => `fs.writeFileSync(at('-o'), ${JSON.stringify(text)}); console.error('model: gpt-6.3-astra'); process.exit(${code});`;
+  const write = (text, code = 0) => `fs.writeFileSync(at('-o'), ${JSON.stringify(text)}); console.error(${JSON.stringify(banner('gpt-6.3-astra'))}); process.exit(${code});`;
   const usage = { 'claude-opus-5-6': { outputTokens: 9 } };
   const envelope = (extra) => JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '', modelUsage: usage, ...extra });
   const objecting = envelope({ structured_output: position('object', [objection('restore skips existing rows')]) });
@@ -483,8 +484,47 @@ test('a reply that contains a code fence cannot close its own quote', async () =
 });
 
 test('end to end: a malformed reply from the wrong model is quoted, though the seat is missing anyway', async () => {
-  const codex = "fs.writeFileSync(at('-o'), '{\"objection\":\"data loss\"}'); console.error('model: other'); process.exit(0);";
+  const codex = "fs.writeFileSync(at('-o'), '{\"objection\":\"data loss\"}'); console.error('--------\\nmodel: other\\n--------'); process.exit(0);";
   const { result, report } = await fakeRun({ first: { codex } });
   assert.strictEqual(result.outcome, 'incomplete');
   assert.ok(report.includes('{"objection":"data loss"}'));
+});
+
+test('the model that answered must be the one asked for, not one with a similar name', () => {
+  const same = [['opus', 'claude-opus-5-6'], ['claude-opus-4-1', 'claude-opus-4-1'], ['claude-opus-4-1', 'claude-opus-4-1-20250805'], ['claude-opus-4-1', 'us.anthropic.claude-opus-4-1-20250805-v1:0'], ['claude-opus-5-6', 'claude-opus-5-6[1m]'], ['claude-opus-4-1', 'claude-opus-4-1@20250805']];
+  const other = [['claude-opus-4-1', 'claude-opus-4-10'], ['claude-x-7', 'claude-x-7-1'], ['opus', 'claude-octopus-5-6'], ['opus', 'claude-opusplus-5'], ['opus', 'claude-fable-5-6'], ['opus', undefined], ['gpt-6.3', 'gpt-6-3']];
+  for (const [asked, ran] of same) assert.ok(lib.isModel(asked, ran), `${asked} is ${ran}`);
+  for (const [asked, ran] of other) assert.ok(!lib.isModel(asked, ran), `${asked} is not ${ran}`);
+});
+
+test('end to end: Codex must name the model on one line of its opening block', async () => {
+  const starts = ['', 'model: gpt-6.3-astra', 'model:\ngpt-6.3-astra', 'session ended\nassistant\nmodel: gpt-6.3-astra', banner('gpt-6.3-astra-mini'), '--------\nmodel:\ngpt-6.3-astra\n--------', `${banner('other')}\n--------\nmodel: gpt-6.3-astra\n--------`];
+  await Promise.all(starts.map(async (text) => {
+    const codex = `fs.writeFileSync(at('-o'), JSON.stringify(reply)); console.error(${JSON.stringify(text)}); process.exit(0);`;
+    const { result } = await fakeRun({ first: { codex } });
+    assert.strictEqual(result.outcome, 'incomplete', text);
+    assert.match(result.missing[0].error, /asked for gpt-6\.3-astra, codex started with/, text);
+  }));
+});
+
+test('every reply that is not clean is quoted, the second one included', async () => {
+  const gap = closing('agree', { responses: [], reservation: 'the second reply' });
+  for (const first of [{ responses: [] }, closing('agree', { responses: [] })]) {
+    const { result } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'fable:closing-1': first, 'fable:closing-1-retry': gap });
+    assert.deepStrictEqual(result.unclean.map(u => [u.round, u.text]), [['closing-1', JSON.stringify(first)], ['closing-1-retry', JSON.stringify(gap)]]);
+    assert.ok(lib.renderReport(result).includes(JSON.stringify(gap)));
+  }
+  const stray = rulings(ruling(['Z9'], 'accepted', 'blocking', { reason: 'I object: the backup is stale' }));
+  const chair = (await consensus({ ...blocker, 'chair:rulings-blind': rulings(), 'chair:rulings-blind-retry': stray })).result;
+  assert.strictEqual(chair.outcome, 'split');
+  assert.match(lib.renderReport(chair), /I object: the backup is stale/);
+});
+
+test('a call that crashes is a missing reply, not a lost run', async () => {
+  const result = await lib.runConsensus(lib.readBrief({ question: 'q', proposal: 'p' }), async (seat, prompt, schema, label) => {
+    if (label === 'fable:blind') throw new Error('EISDIR');
+    return { reply: label.endsWith('challenge') ? { objections: [] } : position(), ran_on: 'x' };
+  });
+  assert.strictEqual(result.outcome, 'incomplete');
+  assert.match(result.missing[0].error, /EISDIR/);
 });

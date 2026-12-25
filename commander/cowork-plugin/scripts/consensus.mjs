@@ -167,36 +167,35 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
   // quoted in the report as received and rules agreement out, even when the second try is clean. Nothing here guesses
   // whether a bad reply was harmless, because each such guess was one more way to lose an objection.
   const unclean = []
-  async function ask(seat, prompt, schema, label, problem = () => '') {
+  async function ask(seat, prompt, schema, label, flawIn = () => '') {
     const attempt = async (text, name) => {
-      const res = await call(seat, text, schema, `${seat.name}:${name}`)
+      const res = await call(seat, text, schema, `${seat.name}:${name}`).catch(e => ({ error: e.message, retry: false }))
       cost += res.cost_usd || 0
       if (seat.provider === 'claude' && res.cost_usd === undefined) costPartial = true
+      // A reply in the right format can still leave a gap or contradict itself. It is used, but it is not clean.
       const problem = res.error || schemaProblem(schema, res.reply)
-      if (problem) {
-        unclean.push({ seat: seat.name, round: name, problem, text: res.raw ?? '' })
-        return { error: problem, retry: res.retry !== false }
-      }
+      const flaw = problem ? '' : flawIn(res.reply)
+      if (problem || flaw) unclean.push({ seat: seat.name, round: name, problem: problem || flaw, text: res.raw ?? '' })
+      if (problem) return { error: problem, retry: res.retry !== false }
       ;(ranOn[seat.name] ||= new Set()).add(res.ran_on || '')
-      return res
+      return { reply: res.reply, flaw }
     }
     const first = await attempt(prompt, label)
-    const flaw = first.reply ? problem(first.reply) : ''
-    if (flaw) unclean.push({ seat: seat.name, round: label, problem: flaw, text: first.raw ?? '' })
+    const { flaw } = first
     if (first.reply && !flaw) return { reply: first.reply, said: [first.reply], flaw: '' }
     let last = first
     if (first.reply || first.retry) {
       last = await attempt(flaw ? `${prompt}\n\nYour previous reply could not be used: ${flaw}. Answer again in full. Correct the gap; do not change your view to fit.\nYour previous reply:\n${JSON.stringify(first.reply)}` : prompt, `${label}-retry`)
     }
-    const attempts = last === first ? [first] : [first, last]
-    const reply = attempts.map(a => a.reply).filter(Boolean).pop()
-    const said = attempts.map(a => a.reply).filter(Boolean)
-    if (!reply) {
+    const answers = (last === first ? [first] : [first, last]).filter(a => a.reply)
+    const said = answers.map(a => a.reply)
+    const final = answers.pop()
+    if (!final) {
       errors[seat.name] = last.error
       log(`${seat.name} did not answer (${label}): ${last.error}`)
       return { reply: null, said, flaw: '' }
     }
-    return { reply, said, flaw: problem(reply) }
+    return { reply: final.reply, said, flaw: final.flaw }
   }
 
   // ── Blind round
@@ -510,6 +509,15 @@ export const codexArgs = (seat, dir) => ['exec', '-m', seat.model, '-c', `model_
 const PERMANENT = /log ?in|signed? (in|out)|auth|api key|credit|quota|usage limit|billing|not supported|does not exist|unknown model|invalid model|ENOENT/i
 const failed = (error) => ({ error: String(error).trim().slice(0, 400), retry: !PERMANENT.test(error) })
 
+/**
+ * Is `ran` the model that was asked for? A family name (`opus`) matches any version of it. A full id matches only itself,
+ * with the provider prefix, date, API version or context suffix a platform may add.
+ */
+export function isModel(asked, ran = '') {
+  const id = asked.replace(/[.]/g, '\\.')
+  return new RegExp(/\d/.test(asked) ? `^(.*[./])?${id}([-@]\\d{8})?(-v\\d+(:\\d+)?)?(\\[\\w+\\])?$` : `(^|[^a-z0-9])${id}(?![a-z0-9])`).test(ran)
+}
+
 /** Parses a reply without losing anything: JSON.parse drops all but the last value of a repeated field, so that is a flaw. */
 export function parseReply(text) {
   let value
@@ -573,7 +581,7 @@ export function makeCall({ cwd, dirs }) {
       if (flaw || !clean) return { ...failed((data.is_error === true && data.result) || res.err || flaw || data.subtype || `claude exited with ${res.code} and no structured reply`), ...back }
       const used = Object.entries(data.modelUsage || {}).sort((a, b) => (b[1]?.outputTokens || 0) - (a[1]?.outputTokens || 0)).map(([id]) => id)
       // The seat is the model that wrote the answer, as the CLI's own usage record states it.
-      if (!used.length || !used[0].includes(seat.model)) return { error: `asked for ${seat.model}, ran on ${used[0] || 'an unknown model'}`, retry: false, ...back }
+      if (!isModel(seat.model, used[0])) return { error: `asked for ${seat.model}, ran on ${used[0] || 'an unknown model'}`, retry: false, ...back }
       return { reply: data.structured_output, ran_on: used[0], ...back }
     }
     fs.writeFileSync(path.join(dir, 'schema.json'), JSON.stringify(schema))
@@ -585,8 +593,10 @@ export function makeCall({ cwd, dirs }) {
     if (res.code !== 0) return { ...failed((text.match(/^.*\berror\b.*$/gim) || [text]).pop()), raw }
     const said = parseReply(raw)
     if (said.flaw) return { error: said.flaw, retry: true, raw }
-    // This line repeats the request; Codex does not report which model served it, so `ran_on` stays empty.
-    const model = (text.match(/^model:\s*(\S+)/m) || [])[1]
+    // Codex opens stderr with a block between two dashed lines that names the model. It repeats the request and does not
+    // say which model served it, so `ran_on` stays empty.
+    const [, header = ''] = res.err.match(/^-{4,}\r?\n([^]*?)^-{4,}\r?$/m) || []
+    const model = (header.match(/^model:[ \t]+(\S+)[ \t]*\r?$/m) || [])[1]
     if (model !== seat.model) return { error: `asked for ${seat.model}, codex started with ${model || 'an unknown model'}`, retry: false, raw }
     return { reply: said.value, raw }
   }
