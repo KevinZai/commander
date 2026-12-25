@@ -138,7 +138,9 @@ export function readBrief(raw) {
 
 /**
  * Runs the method. `call(seat, prompt, schema, label)` performs one model run and resolves to
- * { reply, ran_on } or { error, retry }. Everything that decides the outcome is in this function.
+ * { reply, ran_on, raw } or { error, retry }, plus { malformed, raw } when something was said that is not a usable reply.
+ * An error with a `reply` is an answer from the wrong model: checked for its format, never used.
+ * `raw` is the text exactly as received. Everything that decides the outcome is in this function.
  */
 export async function runConsensus(brief, call, log = () => {}) {
   const { seats, chair } = brief
@@ -171,10 +173,11 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
       cost += res.cost_usd || 0
       if (seat.provider === 'claude' && res.cost_usd === undefined) costPartial = true
       const bad = res.reply === undefined ? '' : schemaProblem(schema, res.reply)
-      if (bad || res.raw) {
-        malformed.push({ seat: seat.name, round: name, problem: bad || res.error, text: JSON.stringify(bad ? res.reply : res.raw) })
-        return { error: bad || res.error, retry: true }
+      if (bad || res.malformed) {
+        malformed.push({ seat: seat.name, round: name, problem: bad || res.error, text: res.raw ?? JSON.stringify(res.reply) })
+        return { error: bad || res.error, retry: res.retry !== false }
       }
+      if (res.error) return { error: res.error, retry: res.retry }
       if (res.reply) (ranOn[seat.name] ||= new Set()).add(res.ran_on || '')
       return res
     }
@@ -458,9 +461,14 @@ export function renderReport(r) {
     ...(x.unanswered_by.length ? [`  - Not answered by ${x.unanswered_by.join(', ')}`] : []),
   ]
   const ran = (s) => (!s.answered ? 'no complete reply' : s.provider === 'codex' ? `requested ${s.model}; Codex does not confirm which model served it` : `ran on ${s.ran_on.join(', ')}`)
+  // The fence is longer than any run of backticks inside, so a reply cannot close it.
+  const fenced = (text) => {
+    const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) || []).map(ticks => ticks.length + 1)))
+    return text.trim() ? [`${fence}text`, text, fence] : ['(empty)']
+  }
   const section = (title, lines) => { if (lines.length) out.push(`## ${title}`, '', ...lines, '') }
   section('What is missing', r.reasons.map(x => `- ${x}`))
-  section('Malformed replies, as received', r.malformed.map(m => `- ${m.seat}, ${m.round}: ${m.text}`))
+  section('Malformed replies, as received', r.malformed.flatMap(m => [`- ${m.seat}, ${m.round}:`, '', ...fenced(m.text), '']))
   section('Open points', r.ledger.filter(x => x.open).flatMap(x => [
     `- **${x.id} ${x.title}** (${x.ruling.replace('_', ' ')}): ${x.reason}`,
     ...(says(x.settle_by) ? [`  - Settle it by: ${x.settle_by}`] : []),
@@ -502,6 +510,24 @@ export const codexArgs = (seat, dir) => ['exec', '-m', seat.model, '-c', `model_
 const PERMANENT = /log ?in|signed? (in|out)|auth|api key|credit|quota|usage limit|billing|not supported|does not exist|unknown model|invalid model|ENOENT/i
 const failed = (error) => ({ error: String(error).trim().slice(0, 400), retry: !PERMANENT.test(error) })
 
+/** Parses a reply without losing anything: JSON.parse drops all but the last value of a repeated field, so that is a flaw. */
+export function parseReply(text) {
+  let value
+  try { value = JSON.parse(text) } catch { return { flaw: 'the reply is not valid JSON' } }
+  const open = []
+  for (const [token, name, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:)?|[{}[\]]/g)) {
+    if (token === '{' || token === '[') open.push(new Set())
+    else if (token === '}' || token === ']') open.pop()
+    else if (colon) {
+      const fields = open[open.length - 1]
+      const field = JSON.parse(name)
+      if (fields.has(field)) return { flaw: `the reply has the field ${name} twice` }
+      fields.add(field)
+    }
+  }
+  return { value }
+}
+
 const onPath = (name) => (process.env.PATH || '').split(path.delimiter).some(d => d && fs.existsSync(path.join(d, name)))
 export const bins = () => ({
   claude: process.env.CONSENSUS_CLAUDE_BIN || (onPath('claude') ? 'claude' : process.env.CLAUDE_CODE_EXECPATH || 'claude'),
@@ -516,6 +542,9 @@ function run(bin, args, input, cwd) {
     let out = ''
     let err = ''
     const timer = setTimeout(() => { err += '\nERROR: timed out'; child.kill() }, CALL_TIMEOUT_MS)
+    // Decoded as streams, because a character can be split between two chunks.
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', d => { out += d })
     child.stderr.on('data', d => { err += d })
     child.stdin.on('error', () => {})
@@ -535,28 +564,34 @@ export function makeCall({ cwd, dirs }) {
     if (seat.provider === 'claude') {
       const res = await run(bins().claude, claudeArgs(seat, schema, dirs), prompt, cwd)
       fs.writeFileSync(path.join(dir, 'reply.json'), res.out)
-      let data
-      try { data = JSON.parse(res.out) } catch { return failed(res.err || res.out || `claude exited with ${res.code}`) }
-      if (Array.isArray(data)) data = data[data.length - 1]
-      const cost_usd = data.total_cost_usd
-      if (!data.is_error && !data.structured_output && data.result) return { error: 'the reply is not in the asked format', raw: String(data.result), cost_usd }
-      if (data.is_error || !data.structured_output) return { ...failed(data.result || data.subtype || 'claude returned no structured reply'), cost_usd }
-      const used = Object.entries(data.modelUsage || {}).sort((a, b) => b[1].outputTokens - a[1].outputTokens).map(([id]) => id)
+      const said = parseReply(res.out)
+      // Plain text or broken JSON can hold an objection, whatever the exit code says.
+      if (said.flaw) return { ...(res.code === 0 ? { error: said.flaw, retry: true } : failed(res.err || res.out || `claude exited with ${res.code}`)), malformed: res.code === 0 || !!res.out.trim(), raw: res.out }
+      const last = Array.isArray(said.value) ? said.value[said.value.length - 1] : said.value
+      const data = last && typeof last === 'object' ? last : {}
+      const cost_usd = Number.isFinite(data.total_cost_usd) ? data.total_cost_usd : undefined
+      const reply = data.structured_output
+      // The CLI's own error is a failed run. Its report that the model never matched the format is a malformed reply.
+      if (data.is_error && reply == null && !/structured_output/.test(data.subtype)) return { ...failed(data.result || data.subtype || 'claude reported an error'), cost_usd }
+      if (data.is_error || reply === undefined) return { error: 'claude returned no structured reply', retry: true, malformed: true, raw: res.out, cost_usd }
+      const used = Object.entries(data.modelUsage || {}).sort((a, b) => (b[1]?.outputTokens || 0) - (a[1]?.outputTokens || 0)).map(([id]) => id)
       // The seat is the model that wrote the answer, as the CLI's own usage record states it.
-      if (!used.length || !used[0].includes(seat.model)) return { error: `asked for ${seat.model}, ran on ${used[0] || 'an unknown model'}`, retry: false, cost_usd }
-      return { reply: data.structured_output, ran_on: used[0], cost_usd }
+      if (!used.length || !used[0].includes(seat.model)) return { error: `asked for ${seat.model}, ran on ${used[0] || 'an unknown model'}`, retry: false, reply, raw: res.out, cost_usd }
+      return { reply, ran_on: used[0], raw: res.out, cost_usd }
     }
     fs.writeFileSync(path.join(dir, 'schema.json'), JSON.stringify(schema))
     const res = await run(bins().codex, codexArgs(seat, dir), prompt, cwd)
     const text = `${res.err}\n${res.out}`
     fs.writeFileSync(path.join(dir, 'log.txt'), text)
-    if (res.code !== 0) return failed((text.match(/^.*\berror\b.*$/gim) || [text]).pop())
-    // This line repeats the request; Codex does not report which model served it, so `ran_on` stays empty.
-    const model = (text.match(/^model:\s*(\S+)/m) || [])[1]
-    if (model !== seat.model) return { error: `asked for ${seat.model}, codex started with ${model || 'an unknown model'}`, retry: false }
     const file = path.join(dir, 'reply.json')
     const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
-    try { return { reply: JSON.parse(raw) } } catch { return { error: 'the reply is not valid JSON', retry: true, raw } }
+    if (res.code !== 0) return { ...failed((text.match(/^.*\berror\b.*$/gim) || [text]).pop()), malformed: !!raw.trim(), raw }
+    const said = parseReply(raw)
+    if (said.flaw) return { error: said.flaw, retry: true, malformed: true, raw }
+    // This line repeats the request; Codex does not report which model served it, so `ran_on` stays empty.
+    const model = (text.match(/^model:\s*(\S+)/m) || [])[1]
+    if (model !== seat.model) return { error: `asked for ${seat.model}, codex started with ${model || 'an unknown model'}`, retry: false, reply: said.value, raw }
+    return { reply: said.value, raw }
   }
   const collect = (to) => {
     for (const { dir, name } of made) {

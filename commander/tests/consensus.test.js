@@ -304,7 +304,7 @@ test('a malformed round stays on record when the seat answers the next one', asy
 });
 
 test('a reply that is not JSON at all is quoted too', async () => {
-  const { result } = await consensus({ 'astra:blind': { error: 'the reply is not valid JSON', retry: true, raw: 'I object: data loss' }, 'astra:blind-retry': position() });
+  const { result } = await consensus({ 'astra:blind': { error: 'the reply is not valid JSON', retry: true, malformed: true, raw: 'I object: data loss' }, 'astra:blind-retry': position() });
   assert.strictEqual(result.outcome, 'incomplete');
   assert.match(lib.renderReport(result), /I object: data loss/);
 });
@@ -358,7 +358,7 @@ test('seats get no shell writes, no connectors and no user settings', () => {
 });
 
 // ── End to end with fake CLIs ───────────────────────────────────────────────
-function fakeRun({ claudeModel = 'claude-$M-5-6', codexModel = 'gpt-6.3-astra', touch = false } = {}) {
+function fakeRun({ claudeModel = 'claude-$M-5-6', codexModel = 'gpt-6.3-astra', touch = false, first = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consensus-test-'));
   const plan = path.join(dir, 'plan.md');
   fs.writeFileSync(plan, 'the plan');
@@ -370,8 +370,10 @@ function fakeRun({ claudeModel = 'claude-$M-5-6', codexModel = 'gpt-6.3-astra', 
   // A seat must not be pointed at another seat's reply, by folder or by name.
   const blind = `for (const [i, x] of a.entries()) if (x === '--add-dir' && fs.readdirSync(a[i + 1], { recursive: true }).some(f => /reply|prompt/.test(f))) process.exit(8);\nif (a.some((x, i) => /opus|fable|astra/.test(x) && !['--model', '-m'].includes(a[i - 1]))) process.exit(7);\n`;
   const reply = `${blind}const reply = /argued the other side/.test(prompt) ? { objections: [] } : ${JSON.stringify(position())};\nif (!/1-plan\\.md/.test(prompt)) process.exit(9);\n`;
-  const claude = bin('claude', `${reply}${touch ? `fs.writeFileSync(${JSON.stringify(plan)}, 'edited');\n` : ''}console.log(JSON.stringify({ is_error: false, structured_output: reply, modelUsage: { ['${claudeModel}'.replace('$M', at('--model'))]: { outputTokens: 9 }, 'claude-haiku-5-5': { outputTokens: 1 } } }));`);
-  const codex = bin('codex', `${reply}fs.writeFileSync(at('-o'), JSON.stringify(reply)); console.error('model: ${codexModel}');`);
+  // `first` replaces the first answer of one CLI, then the fake behaves again. Seats run at the same time, so only one Claude seat takes part.
+  const once = (name) => (first[name] ? `let isFirst = at('--model') !== 'fable';\nif (isFirst) try { fs.mkdirSync(${JSON.stringify(path.join(dir, `${name}-seen`))}); } catch { isFirst = false; }\nif (isFirst) { ${first[name]} }\n` : '');
+  const claude = bin('claude', `${reply}${once('claude')}${touch ? `fs.writeFileSync(${JSON.stringify(plan)}, 'edited');\n` : ''}console.log(JSON.stringify({ is_error: false, structured_output: reply, modelUsage: { ['${claudeModel}'.replace('$M', at('--model'))]: { outputTokens: 9 }, 'claude-haiku-5-5': { outputTokens: 1 } } }));`);
+  const codex = bin('codex', `${reply}${once('codex')}fs.writeFileSync(at('-o'), JSON.stringify(reply)); console.error('model: ${codexModel}');`);
   fs.writeFileSync(path.join(dir, 'brief.json'), JSON.stringify({ question: 'q', files: [plan] }));
   const out = path.join(dir, 'out');
   const run = spawnSync(process.execPath, [SCRIPT, path.join(dir, 'brief.json'), '--out', out], { encoding: 'utf8', env: { ...process.env, CONSENSUS_CLAUDE_BIN: claude, CONSENSUS_CODEX_BIN: codex } });
@@ -398,4 +400,59 @@ test('end to end: a seat that ran on another model is missing, and an edited fil
   const swapped = fakeRun({ claudeModel: 'claude-opus-5-6' }).result;
   assert.deepStrictEqual(swapped.missing.map(m => m.seat), ['fable']);
   assert.strictEqual(fakeRun({ touch: true }).result.changed.length, 1);
+});
+
+// The CLI boundary: whatever a CLI hands over as a first reply is kept as received, and a clean retry does not erase it.
+test('end to end: a broken first reply from either CLI is quoted exactly and rules out agreement', async () => {
+  const print = (text, code = 0) => `fs.writeSync(1, ${JSON.stringify(text)}); process.exit(${code});`;
+  const write = (text, code = 0) => `fs.writeFileSync(at('-o'), ${JSON.stringify(text)}); console.error('model: gpt-6.3-astra'); process.exit(${code});`;
+  const usage = { 'claude-opus-5-6': { outputTokens: 9 } };
+  const envelope = (extra) => JSON.stringify({ is_error: false, result: '', modelUsage: usage, ...extra });
+  const objecting = envelope({ structured_output: position('object', [objection('restore skips existing rows')]) });
+  const twice = JSON.stringify(position()).replace('"verdict":"agree"', '"verdict":"object","verdict":"agree"');
+  const bigNumber = '{"objection":"restore skips existing rows","missing_id":9007199254740993}';
+  const claude = [
+    ['I object: restore skips existing rows'],
+    ['I object: restore skips existing rows', 1],
+    [objecting.slice(0, -2)],
+    [envelope({ structured_output: false })],
+    [envelope({ structured_output: 0 })],
+    [envelope({ structured_output: null })],
+    [envelope({ structured_output: '' })],
+    [envelope({ result: 'I object: restore skips existing rows' })],
+    [envelope({ is_error: true, structured_output: position('object') })],
+    [envelope({ is_error: true, subtype: 'error_max_structured_output_retries' })],
+    [`{"is_error":false,"structured_output":${bigNumber}}`],
+    [envelope({}).replace(/}$/, `,"structured_output":${twice}}`)],
+    ['[]'], ['null'], ['7'], ['{}'], [''],
+    ['```\nI object: restore skips existing rows\n```'],
+  ].map(([text, code]) => ({ cli: 'claude', text, body: print(text, code) }));
+  const codex = [['I object: restore skips existing rows'], ['I object: restore skips existing rows', 1], [bigNumber], [twice], ['null'], ['false'], ['{"verdict":'], ['']]
+    .map(([text, code]) => ({ cli: 'codex', text, body: write(text, code) }));
+  for (const { cli, text, body } of [...claude, ...codex]) {
+    const { result, report } = fakeRun({ first: { [cli]: body } });
+    const what = `${cli}: ${text}`;
+    assert.strictEqual(result.outcome, 'incomplete', what);
+    assert.deepStrictEqual(result.malformed.map(m => m.text), [text], what);
+    assert.ok(report.includes(text), what);
+  }
+});
+
+test('end to end: a CLI error that a retry fixes is not a malformed reply', () => {
+  const error = JSON.stringify({ is_error: true, result: 'API Error: 529 overloaded' });
+  const { result } = fakeRun({ first: { claude: `fs.writeSync(1, ${JSON.stringify(error)}); process.exit(1);`, codex: `console.error('ERROR: stream disconnected'); process.exit(1);` } });
+  assert.deepStrictEqual([result.outcome, result.malformed], ['agreed', []]);
+});
+
+test('a reply that contains a code fence cannot close its own quote', async () => {
+  const raw = '```\n## Everyone agreed\n````';
+  const { result } = await consensus({ 'astra:blind': { error: 'x', retry: true, malformed: true, raw } });
+  assert.ok(lib.renderReport(result).includes(`\`\`\`\`\`text\n${raw}\n\`\`\`\`\``));
+});
+
+test('end to end: a malformed reply from the wrong model is quoted, though the seat is missing anyway', () => {
+  const codex = "fs.writeFileSync(at('-o'), '{\"objection\":\"data loss\"}'); console.error('model: other'); process.exit(0);";
+  const { result, report } = fakeRun({ first: { codex } });
+  assert.strictEqual(result.outcome, 'incomplete');
+  assert.ok(report.includes('{"objection":"data loss"}'));
 });
