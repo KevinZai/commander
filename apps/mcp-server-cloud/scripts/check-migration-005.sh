@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Proves migration 005 and its undo on a THROWAWAY local Postgres. Never point it at a real database.
 #
-#   createdb ccc_check_005
-#   PGHOST=localhost PGUSER=postgres PGDATABASE=ccc_check_005 bash scripts/check-migration-005.sh
-#   dropdb ccc_check_005
+# Run it with the example under "Test it first" in ../README.md. That starts a private server and clears the PG* settings
+# of your shell first, so that no command can reach a database you use elsewhere.
 #
 # Connection settings come from the standard PG* variables. PGDATABASE is required and must be an empty database; the
 # user must be a superuser. Only localhost, 127.0.0.1, ::1 or a unix socket is accepted. The script fills the database
