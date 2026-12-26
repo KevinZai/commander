@@ -9,11 +9,12 @@ Assets for the Codex Desktop plugin marketplace listing (v4.2 target).
 | `composer-icon.svg` | `interface.composerIcon` | 64×64 | SVG (single-color glyph) | Ready (SVG); PNG export needed |
 | `logo.svg` | `interface.logo` | 256×256 | SVG (full logo) | Ready (SVG); PNG export needed |
 | `PRIVACY.md` | `interface.privacyPolicyURL` | — | Markdown → hosted at `/privacy` | Stub ready |
-| screenshots (6) | `interface.screenshots[]` | 1280×720 px | PNG | See `docs/marketing/screenshots/` |
+| screenshots (6) | `interface.screenshots[]` | 1280×720 px | PNG | Not in the repository; see below |
 
 ## Screenshot source files
 
-Six screenshots are already captured in `docs/marketing/screenshots/`:
+The six launch screenshots are not tracked in this repository. To use them, put your copies in
+`docs/marketing/screenshots/` (ignored by git) under these names:
 
 | File | Marketplace slot | Content |
 |---|---|---|
