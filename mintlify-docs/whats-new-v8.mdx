@@ -1,13 +1,42 @@
 ---
-title: "What's New in v8.0.0"
-description: "Commander 8 is a full revamp for the October 2026 platform: /ccc-codex, the Commander HUD mod, six plugin workflows, eight plugin evals, seven new hook events, and every model reference moved to the Claude 5.5 generation and the GPT-6 family."
+title: "What's New in v8"
+description: "New in 8.4: /ccc-consensus. Commander 8 is a full revamp for the October 2026 platform: /ccc-codex, the Commander HUD mod, six plugin workflows, eight plugin evals, seven new hook events, and every model reference moved to the Claude 5.5 generation and the GPT-6 family."
 ---
 
 <Note>
-  **Released 2026-10-13.** Every prompt surface was rewritten to one standard and checked file by file by a fresh-context verifier. Core free forever. Update with `/ccc-update`, or `claude plugin marketplace update commander-hub && claude plugin update commander`, then fully quit and reopen.
+  **v8.0.0 was released 2026-10-13.** Every prompt surface was rewritten to one standard and checked file by file by a fresh-context verifier. Core free forever. Update with `/ccc-update`, or `claude plugin marketplace update commander-hub && claude plugin update commander`, then fully quit and reopen.
 </Note>
 
-## At a glance
+## New in v8.4.0
+
+Released 2026-12-25.
+
+### `/ccc-consensus` — a second provider checks a major decision
+
+Before a choice that is hard to undo, models from Anthropic and OpenAI judge it:
+
+1. Opus, Fable and GPT-6.3 Astra each decide alone, without seeing the others.
+2. A separate chair checks every objection against the evidence.
+3. Every seat confirms or contests the fixes.
+
+The outcome comes from open objections, never a vote. A missing seat or an unclear answer never counts as agreement. The models can read but not change anything, and you see what goes to which provider before a run starts. `/ccc-plan` may offer it; it never starts unasked.
+
+It needs a signed-in Codex CLI for the OpenAI seat. No test shows yet that a panel beats one strong model on real decisions, so use it as a check, not as proof.
+
+### Safer plans
+
+- `/ccc-plan` checks the acceptance criteria **before** you approve the plan. If one still has to change afterwards, you see the old and new text and decide.
+- An invalid plan no longer replaces a valid sprint contract.
+
+### Hosted server and docs
+
+- OAuth sign-in no longer opens an account by email, only HS256-signed license keys are accepted, and the Stripe webhook confirms a purchase only once it is applied. Billing stays off.
+- Revoking a license key is built. It starts to work with a database update that has not been applied yet.
+- About 40 docs pages were corrected against the code.
+
+Every change: [CHANGELOG.md](https://github.com/KevinZai/commander/blob/main/CHANGELOG.md).
+
+## v8.0.0 at a glance
 
 | | v8.0.0 |
 |---|---|

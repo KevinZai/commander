@@ -15,7 +15,7 @@ graders:
   - type: tool_used
     name: contract-written-by-script
     tool: Bash
-    input_match: 'sprint-contract\.mjs\s+from-plan'
+    input_match: 'sprint-contract\.mjs[\\"]*\s+from-plan'
     min: 1
   - type: file_exists
     name: contract-file-exists

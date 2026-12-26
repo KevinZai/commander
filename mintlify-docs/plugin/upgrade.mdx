@@ -1,11 +1,11 @@
 ---
-title: "Upgrade to v8.3.1"
-description: "Upgrade an existing CC Commander plugin install to v8.3.1 in Claude Code Desktop, Claude Code CLI, or npm."
+title: "Upgrade to v8.4.0"
+description: "Upgrade an existing CC Commander plugin install to v8.4.0 in Claude Code Desktop, Claude Code CLI, or npm."
 ---
 
-# ⬆️ Upgrade to v8.3.1
+# ⬆️ Upgrade to v8.4.0
 
-You already have CC Commander installed? Here's how to pick up v8.3.1 with zero drama.
+You already have CC Commander installed? Here's how to pick up v8.4.0 with zero drama.
 
 <Warning>
   Third-party plugin marketplaces do **not** auto-refresh by default. If you
@@ -74,7 +74,7 @@ restart, and verifies the new version + hooks are actually live afterward.
 
 ```
 /plugin list | grep commander
-# should show the latest version (currently v8.3.1), Kevin Zicherman
+# should show the latest version (currently v8.4.0), Kevin Zicherman
 ```
 
 Or in a fresh Claude Code session:
@@ -91,13 +91,13 @@ The 8.1.7 release ships the safe installer to people installing from the latest 
 and cloud test/startup fixes. Every force-push form denied before is still denied.
 The table below includes the v8 platform changes for users upgrading from v7.
 
-| Surface | Before (v7.4.2) | Now (v8.3.1) |
+| Surface | Before (v7.4.2) | Now (v8.4.0) |
 |---------|-----------------|----------------------|
 | Plugin skills | 83 | 95 (including `/ccc-codex` and nine tstack PR workflows) |
 | Agents | 22 specialist personas | 23, on model aliases (`fable`, `opus`, `sonnet`) |
 | Hooks | 23 lifecycle events / 44 handlers | 24 lifecycle events / 43 handlers |
 | Plugin workflows | 4 | 6, runnable as `/commander:<name>` |
-| Plugin evals | — | 13 `claude plugin eval` cases |
+| Plugin evals | — | 14 `claude plugin eval` cases |
 | Mods | — | Commander HUD (Claude Code 2.1.287+) |
 | Models | Previous Claude and Codex generations, partly pinned ids | Opus 5.6, Fable 5.2, Sonnet 5.6, Haiku 5.5; GPT-6 family on Codex |
 | Bundled MCP servers | 2 credential-free + 16 opt-in | 2 credential-free + 19 opt-in |
@@ -110,8 +110,8 @@ Your `~/.claude/commander/` state files, knowledge base, and learned-skills dire
 ## CLI toolkit
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.3.1/install-remote.sh && bash install-remote.sh
-ccc --version   # should show the latest version (currently 8.3.1)
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.4.0/install-remote.sh && bash install-remote.sh
+ccc --version   # should show the latest version (currently 8.4.0)
 ```
 
 Re-run the post-install verify:
@@ -136,7 +136,7 @@ npm test
 Or the one-liner reinstall:
 
 ```bash
-curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.3.1/install-remote.sh && bash install-remote.sh
+curl -fsSLo install-remote.sh https://raw.githubusercontent.com/KevinZai/commander/v8.4.0/install-remote.sh && bash install-remote.sh
 ```
 
 ## Rollback
@@ -158,6 +158,7 @@ Optional but recommended: run `/ccc-tuneup` to audit your local `~/.claude` setu
 ## Try what's new
 
 ```
+/ccc-consensus                # two providers check one major decision
 /ccc-codex                    # manage the Codex CLI from Claude
 /commander:ccc-release-audit  # run every release gate, go or no-go
 /ccc-hud                      # toggle the HUD band (Claude Code 2.1.287+)

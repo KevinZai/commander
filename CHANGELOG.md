@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [8.4.0] - 2026-12-25
+
+A new skill, `/ccc-consensus`, and safer plans in `/ccc-plan`. Most of the fixes are for the hosted server, whose billing stays off.
 
 ### Added
 - **`/ccc-consensus`: models from two providers judge one major decision before you commit.** Opus, Fable and GPT-6.3 Astra each decide alone, a separate chair checks every objection against the evidence, and every seat confirms or contests the fixes. The outcome comes from open objections, never a vote, and a missing seat or answer, or any call that was not clean the first time, never counts as agreement. Claude may offer it before you approve a plan or choice that is hard to undo (`/ccc-plan` does), and never starts it unasked. Seats can read but not change or send anything, and you are told what goes to which provider before a run. The engine, `scripts/consensus.mjs`, has no dependencies and also runs outside Claude Code: `node consensus.mjs brief.json`. No test shows yet that a panel beats one strong model on real decisions; the method page says so.
@@ -24,6 +26,10 @@
 - **The site's checkout route is off by default and no longer takes a price from the caller (CC-2202).** It needs `CCC_CHECKOUT_ENABLED=1`, a signed-in user with a linked CC Commander account and one of two Pro plans. No account link exists yet, so it refuses every request even when enabled. The page it returns to, `/thank-you`, now exists.
 - **An OAuth token no longer opens an account by email (CC-2205).** `/mcp` accepts a token only when its issuer and subject are stored as a link to the account. The links need migration `004_oauth_identities.sql`, which is not applied; until it is, every OAuth token is refused. OAuth stays off by default and license keys work as before.
 - **Docs site: wrong commands, counts and settings corrected (CC-2271).** About 40 pages were corrected against the 8.3.1 plugin and CLI code.
+- **`/ccc-plan` no longer changes acceptance criteria you approved.** The criteria are now checked before you approve the plan (`sprint-contract.mjs check-plan`, which writes nothing). If one still has to change afterwards, you see the old and new text and decide. An invalid plan also no longer replaces a valid `tasks/sprint-contract.md`.
+- **Blog and creator preview images in `site/` render again.** Their routes read the page address before it was available, so the blog image answered 500.
+- **The guide's PDF script works again**, and links in the PDF open the live site.
+- **The test suite gives the same result inside a budgeted session.** A `CCC_COST_CEILING` set in the shell made the guard hooks refuse calls under test.
 
 ## [8.3.1] - 2026-12-23
 

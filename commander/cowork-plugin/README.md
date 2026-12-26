@@ -59,7 +59,7 @@ Codex runs the generated mirror in `commander/cowork-plugin-codex/`; review its 
 | `hooks/hooks.json` | 24 lifecycle hooks, 43 handlers |
 | `mods/commander-hud/` | The Commander HUD mod and its `/ccc-hud` command |
 | `workflows/` | 6 dynamic workflows, run as `/commander:<name>` |
-| `evals/` | 13 `claude plugin eval` cases |
+| `evals/` | 14 `claude plugin eval` cases |
 | `rules/` | The Commander Method (`fable-method.md`), workflow-first and persona voice layers |
 | `.mcp.json` | 2 bundled MCP servers |
 
