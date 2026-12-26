@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **No more tool-call budget messages you did not ask for (CC-2279).** Commander showed a message on every tool call past 700, and another past 1,000, with no way to turn it off. Both are gone. Calls are still counted, and a ceiling you set (`CCC_COST_CEILING`, the `cost_ceiling` option or `costCeiling`) still warns once, then blocks.
+
 ## [8.4.0] - 2026-12-26
 
 A new skill, `/ccc-consensus`, and safer plans in `/ccc-plan`. Most of the fixes are for the hosted server, whose billing stays off.
