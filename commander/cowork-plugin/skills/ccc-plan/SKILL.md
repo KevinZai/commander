@@ -87,7 +87,13 @@ While it runs, say: `🔄 Planner agent drafting your plan — usually under a m
 
 ### 7. Verify the file, then offer consensus if it is hard to undo
 
-Run the first two Done-when checks below (trace line, both evals sections).
+Run the first two Done-when checks below (trace line, both evals sections). Then check that the plan's criteria make a valid contract, so that nothing has to change after approval (this writes nothing):
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" check-plan "$PLAN_PATH"
+```
+
+On `"ok": false`, send the planner one correction pass for the evals section and check again. If it still fails, name the errors when you ask for approval.
 
 Then, before asking for approval, check whether the plan contains a choice that is costly to reverse: a data model or migration, auth or permissions, a public API, money, a vendor or platform, or several days of work. If it does, name that choice, summarize the plan in a few lines and ask with the "consensus" picker. Otherwise go to step 8 without mentioning it. In fast mode, do not ask; add one line that `/ccc-consensus` can check the plan.
 
@@ -118,7 +124,7 @@ When the plan is approved and writes are allowed again, and when the working dir
 node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" from-plan "$PLAN_PATH"
 ```
 
-Repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mjs from-plan "$PLAN_PATH"`. It writes `tasks/sprint-contract.md` (archiving an earlier contract under `tasks/contracts/`) and prints JSON: `ok`, `criteria`, `warnings`, `archived`. On `"ok": false`, send the planner one correction pass for the evals section and rerun; if it still fails, report the errors and do not claim a contract. Report `📝 Sprint contract: tasks/sprint-contract.md · <N> acceptance criteria` and list any `warnings` (criteria without a check command). Outside a git repository, skip this step and say the contract needs a project directory.
+Repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mjs from-plan "$PLAN_PATH"`. It writes `tasks/sprint-contract.md` (archiving an earlier contract under `tasks/contracts/`) and prints JSON: `ok`, `criteria`, `warnings`, `archived`. On `"ok": false` nothing was written. The user approved these criteria, so do not change them unasked: show the errors, and each affected criterion as approved and as you propose it, and ask with the "criteria" picker. Only on yes, edit those criteria in `PLAN_PATH` and rerun; otherwise report that there is no contract. Report `📝 Sprint contract: tasks/sprint-contract.md · <N> acceptance criteria` and list any `warnings` (criteria without a check command). Outside a git repository, skip this step and say the contract needs a project directory.
 
 Then record the result: `node "${CLAUDE_PLUGIN_ROOT}/scripts/activation.mjs" first-result ccc-plan`. It records this install's first finished result once and sends `first_result` only when telemetry is opted in. Do not mention its output.
 
@@ -167,6 +173,11 @@ Consensus (step 7, header "Consensus?"):
 
 - 🟢 Check it first — Claude and OpenAI models look for blockers in this plan; `/ccc-consensus` shows the cost and what is sent before it starts
 - No, go straight to approval
+
+Criteria (step 9, header "Criteria", only after an error):
+
+- 🟢 Use the corrected criteria — exactly the text shown
+- Keep the plan as approved, without a contract
 
 Project copy (step 10):
 

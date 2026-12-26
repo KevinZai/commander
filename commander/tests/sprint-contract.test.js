@@ -101,6 +101,42 @@ test('normalizeVerdict: PASS only when every criterion passes with evidence', as
   assert.strictEqual(lib.normalizeVerdict(parsed, null).verdict, 'FAIL');
 });
 
+test('CLI: check-plan reports what from-plan would, and writes nothing', () => {
+  const dir = tmpRepo();
+  fs.writeFileSync(path.join(dir, 'plan.md'), PLAN);
+  const checked = run(dir, ['check-plan', 'plan.md']);
+  assert.strictEqual(checked.code, 0, checked.stderr);
+  assert.ok(!fs.existsSync(path.join(dir, 'tasks')), 'nothing written');
+  const made = run(dir, ['from-plan', 'plan.md']);
+  assert.deepStrictEqual(checked.json.criteria, made.json.criteria);
+  assert.deepStrictEqual(checked.json.warnings, made.json.warnings);
+});
+
+test('CLI: an invalid plan leaves the contract it would replace in place', () => {
+  const dir = tmpRepo();
+  fs.writeFileSync(path.join(dir, 'plan.md'), PLAN);
+  assert.strictEqual(run(dir, ['from-plan', 'plan.md']).code, 0);
+  const contract = path.join(dir, 'tasks', 'sprint-contract.md');
+  const before = fs.readFileSync(contract, 'utf8');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '# P\n\n## Acceptance criteria\n\n- short\n');
+  for (const cmd of ['check-plan', 'from-plan']) {
+    const r = run(dir, [cmd, 'plan.md']);
+    assert.strictEqual(r.code, 1, cmd);
+    assert.match(r.json.errors.join(' '), /AC1: criterion text is too short/);
+  }
+  assert.strictEqual(fs.readFileSync(contract, 'utf8'), before);
+  assert.ok(!fs.existsSync(path.join(dir, 'tasks', 'contracts')), 'nothing archived');
+});
+
+test('/ccc-plan checks the criteria before approval and never changes approved ones unasked', () => {
+  for (const plugin of ['cowork-plugin', 'cowork-plugin-codex']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', plugin, 'skills', 'ccc-plan', 'SKILL.md'), 'utf8');
+    const check = text.indexOf('sprint-contract.mjs" check-plan');
+    assert.ok(check > 0 && check < text.indexOf('Call `ExitPlanMode`'), plugin);
+    assert.match(text, /The user approved these criteria/, plugin);
+  }
+});
+
 test('CLI: from-plan, record, status, and archive on a new contract', () => {
   const dir = tmpRepo();
   fs.writeFileSync(path.join(dir, 'plan.md'), PLAN);
