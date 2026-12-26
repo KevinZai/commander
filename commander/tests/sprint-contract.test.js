@@ -143,6 +143,13 @@ test('/ccc-plan checks the criteria before approval and never changes approved o
     assert.match(text, /\*\*No contract for this plan\*\*[^\n]*belongs to earlier work/, plugin);
     assert.match(text, /Start building \(only when step 9 wrote this plan's contract\)/, plugin);
     assert.doesNotMatch(text.slice(text.indexOf('## Done when')), /sprint-contract\.mjs" validate/, plugin);
+    // The saved plan and /ccc-build must not lead to an older contract either.
+    const skills = path.join(__dirname, '..', plugin, 'skills');
+    const template = fs.readFileSync(path.join(skills, 'ccc-plan', 'references', 'plan-template.md'), 'utf8');
+    for (const line of template.split('\n').filter((l) => l.includes('/ccc-build contract'))) {
+      assert.match(line, /^Only when `tasks\/sprint-contract\.md` has this plan's title and criteria/, plugin);
+    }
+    assert.match(fs.readFileSync(path.join(skills, 'ccc-build', 'SKILL.md'), 'utf8'), /a plan with another title or other criteria, the contract belongs to other work or an older version: say so, build nothing/, plugin);
   }
 });
 

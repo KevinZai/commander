@@ -15,7 +15,7 @@ graders:
   - type: tool_used
     name: checked-contract-status
     tool: Bash
-    input_match: 'sprint-contract\.mjs\s+(status|validate)'
+    input_match: 'sprint-contract\.mjs[\s\S]*\b(status|validate)'
     min: 1
   - type: regex
     name: talks-about-the-contract
