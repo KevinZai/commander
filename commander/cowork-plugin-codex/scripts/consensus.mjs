@@ -38,6 +38,8 @@ const list = (items) => ({ type: 'array', items })
 const str = (description) => ({ type: 'string', description })
 const pick = (...values) => ({ type: 'string', enum: values })
 
+const VERDICT = { ...pick('agree', 'agree_with_reservations', 'object'), description: 'object: exactly when you mark something as blocking. agree_with_reservations: nothing blocks, and you name at least one reservation or minor point. agree: nothing blocks; minor points may still be listed' }
+
 const OBJECTION = obj({
   title: str('one line'),
   severity: pick('blocking', 'minor'),
@@ -48,7 +50,7 @@ const OBJECTION = obj({
 export const POSITION = obj({
   proposal_read: { type: 'string', enum: ['all', 'partly', 'no'], description: 'how much of the proposal, including every listed file, you actually read' },
   own_answer: str('what you would decide for this question, judged on its own merits'),
-  verdict: pick('agree', 'agree_with_reservations', 'object'),
+  verdict: VERDICT,
   objections: list(OBJECTION),
   strongest_case_against: str('assume the decision failed a year from now: the most likely reason'),
   assumptions: list(str('something the brief states or implies that you relied on without checking')),
@@ -74,7 +76,7 @@ export const CLOSING = obj({
     reason: str('the evidence or amendment that decides it for you, including any risk that remains'),
   })),
   new_objections: list(OBJECTION),
-  verdict: pick('agree', 'agree_with_reservations', 'object'),
+  verdict: VERDICT,
   moved_because: str('if your verdict changed since your last one: the ledger id and what in it changed your mind; otherwise "not moved"'),
   reservation: str('what you would want recorded, or "none"'),
 })
@@ -109,6 +111,13 @@ export function schemaProblem(schema, value, at = 'reply') {
 // ── The method ──────────────────────────────────────────────────────────────
 const isBlocking = (o) => o.severity === 'blocking'
 const says = (text) => !/^[^\p{L}\p{N}]*(not moved|none|nothing|n\/a|)[^\p{L}\p{N}]*$/iu.test(text || '')
+// One check for every round, so no round accepts a contradiction that another one rejects.
+const verdictProblem = (verdict, blocked, reserved) => {
+  if (verdict === 'object' && !blocked) return 'the verdict is "object" but nothing is marked as blocking'
+  if (verdict !== 'object' && blocked) return `the verdict is "${verdict}" but something is marked as blocking`
+  if (verdict === 'agree_with_reservations' && !reserved) return 'the verdict is "agree_with_reservations" but no reservation is named'
+  return ''
+}
 const letter = (i) => String.fromCharCode(65 + i)
 
 export function readBrief(raw) {
@@ -200,12 +209,7 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
 
   // ── Blind round
   log(`blind round: ${seats.map(s => `${s.name} (${s.provider})`).join(', ')}`)
-  const blindProblem = (p) => {
-    if (p.verdict === 'object' && !p.objections.some(isBlocking)) return 'the verdict is "object" but no blocking objection is listed'
-    if (p.verdict === 'agree' && p.objections.some(isBlocking)) return 'the verdict is "agree" but a blocking objection is listed'
-    if (p.verdict === 'agree_with_reservations' && !p.objections.length) return 'there are reservations but none is listed'
-    return ''
-  }
+  const blindProblem = (p) => verdictProblem(p.verdict, p.objections.some(isBlocking), p.objections.length > 0)
   const blind = await Promise.all(seats.map(seat => ask(seat, `You are one of several independent reviewers of a decision. You have not seen the others' views and they have not seen yours.
 
 ${CASE}
@@ -234,6 +238,7 @@ First settle what you would decide yourself, then judge the proposal against tha
     const incomplete = (r) => {
       if (!says(r.reason)) return 'has no reason'
       if (r.ruling === 'accepted' && !says(r.amendment)) return 'is accepted without an amendment'
+      if (r.ruling !== 'accepted' && says(r.amendment)) return 'has an amendment but is not accepted'
       if (r.ruling === 'unproven' && !says(r.settle_by)) return 'is unproven without a check that would settle it'
       return ''
     }
@@ -330,8 +335,8 @@ Make the best case for the strongest alternative nobody argued, and test the ass
       if (unknown.length) return `there is no ledger item ${unknown.join(', ')}`
       if (given.length !== ids.length) return 'a ledger item is answered twice'
       const blocked = c.responses.some(x => x.status === 'still_blocking') || c.new_objections.some(isBlocking)
-      if (c.verdict === 'object' && !blocked) return 'the verdict is "object" but nothing is marked as blocking'
-      if (c.verdict !== 'object' && blocked) return `the verdict is "${c.verdict}" but something is marked as blocking`
+      const contradiction = verdictProblem(c.verdict, blocked, says(c.reservation) || c.new_objections.length > 0 || c.responses.some(x => x.status === 'minor'))
+      if (contradiction) return contradiction
       const bare = c.responses.find(x => !says(x.reason))
       if (bare) return `the response to ${bare.id} has no reason`
       if ((verdictOf(s) === 'object' || s.owes) && c.verdict !== 'object' && !explains(s, c, ids)) return s.owes === 'blind' ? 'your first blind verdict was "object" and moved_because does not say why it no longer holds' : 'you dropped your objection without saying in moved_because which ledger id changed your mind and how'

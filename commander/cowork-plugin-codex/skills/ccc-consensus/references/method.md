@@ -42,6 +42,7 @@ One long multi-model review of a design ran 13 rounds with four reviewers. It sh
 - **Blind has to be arranged too.** An early version kept every reply in one folder that all seats could open. Each call now has its own folder that no other seat is told about. A Codex seat or chair can read any file on the account, so for it this is separation, not a guarantee.
 - **This skill failed its own review twice.** All three seats objected to the first version and to its replacement. They found that asking a seat again could erase its blocker, that a fix nobody had seen counted as agreed, and that the user was not told what goes to OpenAI. After the second review's rulings, two seats accepted the fixes and one showed that several were still incomplete; a vote would have stopped there. The outcome cases are now tests.
 - **Do not guess what a bad reply meant.** The script first tried to recover objections from broken replies, then to tell broken replies from harmless errors. Five code reviews in a row each found another shape that lost an objection. Now agreement needs every call to be clean the first time, and anything else is quoted as received. The seat is still asked once more, so the report has its view. The cost is an occasional rerun.
+- **One check, not one per round.** A later review found that the first round accepted a blocker listed under "agree with reservations", which the closing round already refused. Every round now uses the same check.
 
 ## How the outcome is computed
 
@@ -58,6 +59,14 @@ One long multi-model review of a design ran 13 rounds with four reviewers. It sh
 | The first round was unanimous and the challenge did not run | `incomplete` |
 | None of these, but a reservation or an unproven, unanswered or owner-call point remains, or not every seat confirmed an amendment | `agreed_with_reservations` |
 | None of these | `agreed` |
+
+A reply in the right format is still not clean when it leaves one of these gaps:
+
+- **Any seat verdict:** "object" with nothing marked as blocking, another verdict with something marked as blocking, or "agree with reservations" without a reservation or minor point. "Agree" may still list minor points.
+- **Closing round:** a ledger item skipped, answered twice, unknown or answered without a reason, or an objection dropped without a reason that names the ledger item.
+- **Chair:** a point no ruling covers, an unknown point, a ruling that names no point or gives no reason, "accepted" without an amendment, an amendment on anything not accepted, or "unproven" without a check that would settle it.
+
+The chair may split one point into several rulings. Whether the reasons are any good is for the seats and the user to judge; the script checks only the list above.
 
 The chair runs on Opus by default, or on the first seat's model when no Claude seat was chosen. It is often the same model as one of the seats, so it may share that seat's blind spots. This is why the chair cannot close a blocker alone.
 

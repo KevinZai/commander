@@ -258,7 +258,7 @@ test('the single-provider headline needs plain agreement and no second provider 
   const seats = lib.DEFAULT_SEATS.slice(0, 2);
   const small = { 'opus:blind': position('agree', [objection('small', 'minor')]), 'chair:rulings-blind': rulings(ruling(['A1'], 'accepted', 'minor')) };
   assert.strictEqual((await consensus(small, { seats })).result.single_provider_only, true);
-  assert.strictEqual((await consensus({ ...small, 'fable:closing-1': closing('agree_with_reservations') }, { seats })).result.single_provider_only, false);
+  assert.strictEqual((await consensus({ ...small, 'fable:closing-1': closing('agree_with_reservations', { reservation: 'test monthly' }) }, { seats })).result.single_provider_only, false);
   const chaired = (await consensus(small, { seats, chair: { provider: 'codex', model: 'gpt-6.3-astra' } })).result;
   assert.strictEqual(chaired.outcome, 'incomplete');
   assert.strictEqual(chaired.single_provider_only, false);
@@ -567,6 +567,59 @@ test('marking something as blocking without objecting is a contradiction, so it 
   const { result, calls } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'fable:closing-1': mild });
   assert.match(calls.find(c => c.label === 'fable:closing-1-retry').prompt, /the verdict is "agree_with_reservations" but something is marked as blocking/);
   assert.strictEqual(result.outcome, 'split');
+});
+
+test('in every round, a verdict that does not match what the seat marked is not clean, whatever the combination', async () => {
+  const verdicts = ['agree', 'agree_with_reservations', 'object'];
+  const marks = { none: [], minor: [objection('small', 'minor')], blocking: [objection('data loss')], both: [objection('small', 'minor'), objection('data loss')] };
+  // The only combinations that make sense: object with a blocker, reservations with a named one, agree with at most minor points.
+  const matches = (verdict, blocked, reserved) => (verdict === 'object' ? blocked : !blocked && (verdict === 'agree' || reserved));
+  const check = async (stubs, seat, round, given, clean, name) => {
+    const { result } = await consensus({ ...stubs, [`${seat}:${round}`]: given });
+    // Only the call under test: the stubbed chair and later rounds do not follow every combination.
+    const first = result.unclean.find(u => u.seat === seat && u.round === round);
+    assert.strictEqual(!first, clean, name);
+    if (clean) return;
+    assert.ok(['split', 'incomplete'].includes(result.outcome), `${name}: ${result.outcome}`);
+    assert.deepStrictEqual(JSON.parse(first.text), given, name);
+    assert.ok(lib.renderReport(result).includes(first.text), name);
+  };
+  for (const seat of ['fable', 'astra']) {
+    for (const verdict of verdicts) {
+      for (const [mark, raised] of Object.entries(marks)) {
+        const blocked = raised.some(o => o.severity === 'blocking');
+        // A clean second reply must not hide the first one.
+        const second = { [`${seat}:blind-retry`]: position() };
+        await check(second, seat, 'blind', position(verdict, raised), matches(verdict, blocked, raised.length > 0), `${seat} blind ${verdict} ${mark}`);
+        for (const status of ['resolved', 'minor', 'still_blocking']) {
+          for (const reservation of ['none', 'test monthly']) {
+            const reply = closing(verdict, { ...says(status), new_objections: raised, reservation, moved_because: 'O1: the backup covers it' });
+            const stops = blocked || status === 'still_blocking';
+            const base = { 'opus:blind': position('object', [objection('no backup')]), 'opus:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }), 'chair:rulings-blind': rulings(ruling(['A1'])), 'chair:rulings-closing-1': rulings(ruling(raised.map((_, i) => `${seat === 'fable' ? 'B' : 'C'}${i + 1}`))), [`${seat}:closing-1-retry`]: closing() };
+            await check(base, seat, 'closing-1', reply, matches(verdict, stops, raised.length > 0 || status === 'minor' || reservation !== 'none'), `${seat} closing ${verdict} ${status} ${mark} ${reservation}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('a blocker under "agree_with_reservations" in the blind round rules out agreement, even when every seat then confirms the fix', async () => {
+  for (const [seat, point] of [['fable', 'B1'], ['astra', 'C1']]) {
+    const { result, calls } = await consensus({ [`${seat}:blind`]: position('agree_with_reservations', [objection('data loss')]), [`${seat}:blind-retry`]: position(), 'chair:rulings-blind': rulings(ruling([point])), [`${seat}:closing-1`]: closing('agree', { moved_because: 'O1 covers it' }) });
+    assert.ok(calls.some(c => c.label === `${seat}:blind-retry`));
+    assert.strictEqual(result.outcome, 'incomplete');
+    assert.strictEqual(result.ledger[0].raised_as, 'blocking');
+    assert.match(lib.renderReport(result), /no clean reply \(the verdict is "agree_with_reservations" but something is marked as blocking\)/);
+  }
+});
+
+test('an amendment on a point the chair did not accept is a contradiction, and is quoted', async () => {
+  for (const kind of ['refuted', 'unproven', 'owner_call']) {
+    const { result } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'], kind, 'blocking', { amendment: 'copy the legacy rows' })), 'chair:rulings-blind-retry': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1 covers it' }) });
+    assert.strictEqual(result.outcome, 'incomplete', kind);
+    assert.match(lib.renderReport(result), /has an amendment but is not accepted[\s\S]*copy the legacy rows/);
+  }
 });
 
 test('a very long or backtick-heavy reply is still quoted', async () => {
