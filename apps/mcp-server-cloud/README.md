@@ -109,6 +109,67 @@ without the claim counts as version 1. The column comes from migration
 `005_key_version_and_rpc_grants.sql`, which must be applied by hand. Until then
 no key can be revoked.
 
+### How to run it (migration 005)
+
+Nothing applies this migration for you: not a merge, not a deploy. Run it once, by hand, in the Supabase SQL Editor.
+The server needs no restart or new deploy.
+
+**1. Check before.** This query only reads:
+
+```sql
+select p.oid::regprocedure as function,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute') as service_role,
+       exists (select 1 from pg_attribute
+               where attrelid = 'public.users'::regclass
+                 and attname = 'key_version' and not attisdropped) as has_key_version
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace
+  and p.proname in ('get_effective_cap', 'increment_usage', 'increment_creator_clicks', 'set_updated_at')
+order by 1;
+```
+
+With Supabase's default grants, the three role columns are `true` on all four rows and `has_key_version` is `false`.
+Save the result. If it looks different, stop and find out why: the undo restores only that state.
+
+**2. Paste and run,** with the whole of `src/db/migrations/005_key_version_and_rpc_grants.sql` in the middle:
+
+```sql
+begin;
+set local lock_timeout = '5s';
+-- paste the whole file here
+commit;
+```
+
+If it stops with a lock timeout, nothing has changed. Run `rollback;`, then try again later.
+
+**3. Check after.** Run the query from step 1 again:
+
+| Function | `anon` | `authenticated` | `service_role` | `has_key_version` |
+|---|---|---|---|---|
+| `get_effective_cap`, `increment_usage` | `false` | `false` | `true` | `true` |
+| `increment_creator_clicks`, `set_updated_at` | as before | as before | as before | `true` |
+
+Then make one tool call with a valid license key and see that the usage count in `commander_status` still goes up.
+
+**How long it locks `users`:** well under a second. One million rows took about 0.1 seconds on a local Postgres 16; it was not
+measured on the hosted project. Adding the column does not rewrite the table, but its check reads every row once, and
+nothing else can read or write `users` meanwhile. Before that it may wait for a running transaction, and sign-ins queue
+behind it. The `lock_timeout` line caps each such wait at 5 seconds.
+
+**Undo:** paste `src/db/undo/005_key_version_and_rpc_grants.undo.sql`. It opens the two functions to everyone again and
+makes revoked keys work again. Its two parts, grants and column, can also be run separately; read the top of the file
+first.
+
+**Test it first** on an empty throwaway database on your own machine. The script refuses any host that is not local:
+
+```bash
+createdb ccc_check_005
+PGHOST=localhost PGUSER=postgres PGDATABASE=ccc_check_005 bash scripts/check-migration-005.sh
+dropdb ccc_check_005
+```
+
 ## Rate Limits
 
 - Burst: 60 requests/minute
