@@ -452,8 +452,9 @@ test('end to end: a broken first reply from either CLI is quoted exactly and rul
     const { result, report } = await fakeRun({ first: { [cli]: body } });
     const what = `${cli}: ${text}`;
     assert.strictEqual(result.outcome, 'incomplete', what);
-    assert.deepStrictEqual(result.unclean.map(m => m.text), [text], what);
-    assert.ok(report.includes(text), what);
+    assert.deepStrictEqual(result.unclean.map(m => m.usable), [false, true], what);
+    assert.strictEqual(result.unclean[0].text, text, what);
+    assert.ok(result.unclean.every(m => report.includes(m.text)), what);
     await next();
   };
   await Promise.all(Array.from({ length: 6 }, next));
@@ -614,6 +615,23 @@ test('a blocker under "agree_with_reservations" in the blind round rules out agr
   }
 });
 
+test('when a call needs a second try, both replies are quoted, even if the second one is usable or drops a new objection', async () => {
+  const twice = { id: 'O1', status: 'still_blocking', reason: 'Restore skips prior rows' };
+  const first = closing('object', { responses: [twice, twice] });
+  const silent = closing('agree', says('resolved', 'O1', 'I withdraw the objection'));
+  for (const [seat, objector, point] of [['fable', 'astra', 'C1'], ['astra', 'fable', 'B1']]) {
+    const stubs = { [`${objector}:blind`]: position('object', [objection('data loss')]), 'chair:rulings-blind': rulings(ruling([point])), [`${objector}:closing-1`]: closing('agree', { moved_because: 'O1: the backup covers it' }) };
+    const { result } = await consensus({ ...stubs, [`${seat}:closing-1`]: first, [`${seat}:closing-1-retry`]: silent });
+    const report = lib.renderReport(result);
+    assert.strictEqual(result.outcome, 'split');
+    for (const reply of [first, silent]) assert.ok(report.includes(JSON.stringify(reply)), `${seat}: ${JSON.stringify(reply)}`);
+  }
+  const { result } = await consensus({ 'chair:rulings-blind': { nonsense: 1 }, 'chair:rulings-blind-retry': rulings(ruling(['C1'])), ...blocker, 'astra:closing-1': closing('agree', { moved_because: 'O1: the backup covers it' }) });
+  assert.deepStrictEqual(result.unclean.map(u => [u.round, u.usable]), [['rulings-blind', false], ['rulings-blind-retry', true]], 'the chair too');
+  assert.strictEqual(result.outcome, 'incomplete');
+  assert.strictEqual(result.reasons.length, 1, 'only the first reply is held against the run');
+});
+
 test('an amendment on a point the chair did not accept is a contradiction, and is quoted', async () => {
   for (const kind of ['refuted', 'unproven', 'owner_call']) {
     const { result } = await consensus({ ...blocker, 'chair:rulings-blind': rulings(ruling(['C1'], kind, 'blocking', { amendment: 'copy the legacy rows' })), 'chair:rulings-blind-retry': rulings(ruling(['C1'])), 'astra:closing-1': closing('agree', { moved_because: 'O1 covers it' }) });
@@ -628,7 +646,7 @@ test('a very long or backtick-heavy reply is still quoted', async () => {
   assert.ok(lib.renderReport(result).includes(raw));
   const long = JSON.stringify({ objection: 'x'.repeat(16_000_000) });
   const { result: big } = await fakeRun({ first: { codex: `fs.writeFileSync(at('-o'), JSON.stringify({ objection: 'x'.repeat(16_000_000) })); console.error(${JSON.stringify(banner('gpt-6.3-astra'))}); process.exit(0);` } });
-  assert.deepStrictEqual([big.outcome, big.unclean.length, big.unclean[0].text === long], ['incomplete', 1, true]);
+  assert.deepStrictEqual([big.outcome, big.unclean.length, big.unclean[0].text === long], ['incomplete', 2, true]);
 });
 
 test('a call that outlives its time limit ends as an error, even when a leftover process holds its output open', async () => {
@@ -656,7 +674,7 @@ test('a call that outlives its time limit ends as an error, even when a leftover
 test('a failed CLI is reported by its cause, on one line', async () => {
   const envelope = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, structured_output: position(), modelUsage: { 'claude-opus-5-6': { outputTokens: 1 } } });
   const { result } = await fakeRun({ first: { claude: `fs.writeSync(1, ${JSON.stringify(envelope)}); process.exit(3);`, codex: 'process.exit(4);' } });
-  assert.deepStrictEqual(result.unclean.map(u => u.problem).sort(), ['claude exited with 3 and no clean reply', 'codex exited with 4']);
+  assert.deepStrictEqual(result.unclean.filter(u => !u.usable).map(u => u.problem).sort(), ['claude exited with 3 and no clean reply', 'codex exited with 4']);
 });
 
 test('two answers to one item in the same round are both on record', async () => {

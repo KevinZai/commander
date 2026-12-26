@@ -55,7 +55,7 @@ One long multi-model review of a design ran 13 rounds with four reviewers. It sh
 | A ruling on a blocker, including one the chair called minor, was not answered by every seat | `incomplete` |
 | A seat took back an objection without saying which ledger item changed its mind and how, or kept giving contradictory answers | `incomplete` |
 | A seat did not read the whole proposal | `incomplete` |
-| Any call to a seat or the chair failed, broke the format or had to be asked again, even if the second try was clean. The report quotes what came back | `incomplete` |
+| Any call to a seat or the chair failed, broke the format or had to be asked again, even if the second try was clean. The report quotes both replies | `incomplete` |
 | The first round was unanimous and the challenge did not run | `incomplete` |
 | None of these, but a reservation or an unproven, unanswered or owner-call point remains, or not every seat confirmed an amendment | `agreed_with_reservations` |
 | None of these | `agreed` |

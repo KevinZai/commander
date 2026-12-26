@@ -177,14 +177,15 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
   // whether a bad reply was harmless, because each such guess was one more way to lose an objection.
   const unclean = []
   async function ask(seat, prompt, schema, label, flawIn = () => '') {
-    const attempt = async (text, name) => {
+    const attempt = async (text, name, again = false) => {
       const res = await call(seat, text, schema, `${seat.name}:${name}`).catch(e => ({ error: e.message, retry: false }))
       cost += res.cost_usd || 0
       if (seat.provider === 'claude' && res.cost_usd === undefined) costPartial = true
       // A reply in the right format can still leave a gap or contradict itself. It is used, but it is not clean.
       const problem = res.error || schemaProblem(schema, res.reply)
       const flaw = problem ? '' : flawIn(res.reply)
-      if (problem || flaw) unclean.push({ seat: seat.name, round: name, problem: problem || flaw, text: res.raw ?? '' })
+      // A second reply is always quoted beside the first, usable or not, so what changed between them is in plain sight.
+      if (problem || flaw || again) unclean.push({ seat: seat.name, round: name, usable: !problem && !flaw, problem: problem || flaw || 'usable, but only on the second try', text: res.raw ?? '' })
       if (problem) return { error: problem, retry: res.retry !== false }
       ;(ranOn[seat.name] ||= new Set()).add(res.ran_on || '')
       return { reply: res.reply, flaw }
@@ -194,7 +195,7 @@ Blocking means: ${brief.blocking || DEFAULT_BLOCKING}. Everything else is minor.
     if (first.reply && !flaw) return { reply: first.reply, said: [first.reply], flaw: '' }
     let last = first
     if (first.reply || first.retry) {
-      last = await attempt(flaw ? `${prompt}\n\nYour previous reply could not be used: ${flaw}. Answer again in full. Correct the gap; do not change your view to fit.\nYour previous reply:\n${JSON.stringify(first.reply)}` : prompt, `${label}-retry`)
+      last = await attempt(flaw ? `${prompt}\n\nYour previous reply could not be used: ${flaw}. Answer again in full. Correct the gap; do not change your view to fit.\nYour previous reply:\n${JSON.stringify(first.reply)}` : prompt, `${label}-retry`, true)
     }
     const answers = (last === first ? [first] : [first, last]).filter(a => a.reply)
     const said = answers.map(a => a.reply)
@@ -415,7 +416,7 @@ Respond exactly once to every ledger id: is it resolved (nothing remains for you
     ...answered.filter(s => s.owes).map(s => `${s.seat.name} took back an objection without saying why`),
     ...answered.flatMap(s => s.flaws.map(f => `${s.seat.name}, ${f}`)),
     ...chairFlaws,
-    ...unclean.map(u => `${u.seat}, ${u.round}: no clean reply (${u.problem}); what came back is quoted below`),
+    ...unclean.filter(u => !u.usable).map(u => `${u.seat}, ${u.round}: no clean reply (${u.problem}); what came back is quoted below`),
     ...ledger.filter(r => r.ruling === 'unruled').map(r => `${r.id} was never ruled on by the chair${errors.chair ? `: ${errors.chair}` : ''}`),
     ...(unanimous && !challenged ? ['the first round was unanimous and nobody tested it'] : []),
   ]
@@ -490,7 +491,7 @@ export function renderReport(r) {
   }
   const section = (title, lines) => { if (lines.length) out.push(`## ${title}`, '', ...lines, '') }
   section('What is missing', r.reasons.map(x => `- ${x}`))
-  section('Replies that were not clean, as received', r.unclean.flatMap(m => [`- ${m.seat}, ${m.round}:`, '', ...fenced(m.text), '']))
+  section('Replies that were not clean, as received', r.unclean.flatMap(m => [`- ${m.seat}, ${m.round} (${m.problem}):`, '', ...fenced(m.text), '']))
   section('Open points', r.ledger.filter(x => x.open).flatMap(x => [
     `- **${x.id} ${x.title}** (${x.ruling.replace('_', ' ')}): ${x.reason}`,
     ...(says(x.settle_by) ? [`  - Settle it by: ${x.settle_by}`] : []),
