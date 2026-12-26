@@ -25,7 +25,7 @@ function runHook(payload, env = {}) {
   const result = spawnSync(process.execPath, [HOOK], {
     input: JSON.stringify(payload),
     encoding: 'utf8',
-    timeout: 5000,
+    timeout: 20000, // only guards against a hang; a busy machine can take over 5 s to start node
     env: { ...cleanEnv, HOME: home, USERPROFILE: home, CCC_TELEMETRY: '0', ...env },
   });
   assert.strictEqual(result.status, 0, 'classifier should exit 0');
