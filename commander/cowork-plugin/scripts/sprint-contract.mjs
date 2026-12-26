@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // sprint-contract.mjs — write, validate and record the project's sprint contract.
 //
+//   node sprint-contract.mjs check-plan <plan.md>            (writes nothing)
 //   node sprint-contract.mjs from-plan <plan.md> [--out <path>]
 //   node sprint-contract.mjs new --title "<title>" --criterion "<text> :: <check cmd>" [...] [--source <s>] [--out <path>]
 //   node sprint-contract.mjs validate [<path>]
@@ -97,7 +98,7 @@ function contractStatus(target) {
 
 function main(argv) {
   const [cmd, ...args] = argv;
-  if (cmd === 'from-plan') {
+  if (cmd === 'from-plan' || cmd === 'check-plan') {
     const plan = args[0];
     if (!plan || !fs.existsSync(plan)) return out({ ok: false, errors: [`plan file not found: ${plan}`] }, 1);
     const md = fs.readFileSync(plan, 'utf8');
@@ -106,8 +107,13 @@ function main(argv) {
     // A check that cannot be decoded is an error, never silently a manual criterion.
     const bad = criteria.filter((c) => c.checkError).map((c) => `${c.id}: ${c.checkError}`);
     if (bad.length) return out({ ok: false, errors: bad }, 1);
+    const text = renderContract({ title: titleFromPlan(md), source: path.basename(plan), criteria });
+    const parsed = parseContract(text);
+    const v = validateContract(parsed);
+    // An invalid plan writes nothing: the contract it would replace stays in place.
+    if (cmd === 'check-plan' || !v.ok) return out({ ...v, criteria: parsed.criteria }, v.ok ? 0 : 1);
     const target = flag(args, '--out') || CONTRACT_PATH;
-    const archived = writeContract(target, renderContract({ title: titleFromPlan(md), source: path.basename(plan), criteria }));
+    const archived = writeContract(target, text);
     const r = report(target, { archived });
     return out(r, r.ok ? 0 : 1);
   }
@@ -169,7 +175,7 @@ function main(argv) {
     const current = clean && normalized.verdict === 'PASS' && contractStatus(target).current === true;
     return out({ ok: true, path: target, head, current, ...normalized }, normalized.verdict === 'PASS' ? 0 : 2);
   }
-  return out({ ok: false, errors: ['usage: sprint-contract.mjs from-plan|new|validate|status|record'] }, 1);
+  return out({ ok: false, errors: ['usage: sprint-contract.mjs check-plan|from-plan|new|validate|status|record'] }, 1);
 }
 
 main(process.argv.slice(2));
