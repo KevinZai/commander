@@ -101,7 +101,7 @@ export async function GET(
             marginBottom: "40px",
           }}
         >
-          {["94 skills", "23 agents", "24 hooks"].map((stat) => (
+          {["95 skills", "23 agents", "24 hooks"].map((stat) => (
             <span
               key={stat}
               style={{

@@ -1339,6 +1339,28 @@
       ],
       "sideEffect": true
     },
+    "ccc-consensus": {
+      "strong": [
+        "seek consensus",
+        "get consensus",
+        "build consensus",
+        "model consensus",
+        "consensus on this"
+      ],
+      "patterns": [
+        "^\\s*consensus\\b",
+        "\\b(get|seek|reach|build|run|want|need)\\s+(a\\s+|some\\s+)?(multi[- ]model\\s+)?consensus\\b",
+        "\\b(opus|fable|astra|claude|gpt|codex)\\b.{0,40}\\b(agree|sign off)\\b.{0,30}\\b(plan|decision|design|approach)\\b"
+      ],
+      "negatives": [
+        "\\bconsensus (algorithm|protocol|layer|mechanism|node)s?\\b",
+        "\\b(raft|paxos|blockchain|validator|byzantine)\\b"
+      ],
+      "next": [
+        "ccc-plan"
+      ],
+      "sideEffect": true
+    },
     "ccc-council": {
       "strong": [
         "council review",

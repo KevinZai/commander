@@ -10,7 +10,7 @@ A guided AI project manager for Claude Code. `/ccc` reads your project, recommen
 
 | What ships in v8.3.1 | Count |
 |---|---|
-| Plugin skills (`/ccc-*`) | 94: 29 model-visible, 65 on demand |
+| Plugin skills (`/ccc-*`) | 95: 30 model-visible, 65 on demand |
 | Specialist agents | 23 |
 | Lifecycle hooks | 24 hook events, 43 handlers |
 | Bundled MCP servers | 2 bundled MCP (`context7`, `sequential-thinking`), +19 opt-in via `/ccc-connect` |
@@ -66,13 +66,13 @@ Antigravity's importer and the third-party `pi-code` package for Pi document loa
 
 ## Load on demand
 
-Claude sees 29 skills: the 12 core skills (`ccc`, `ccc-build`, `ccc-review`, `ccc-research`, `ccc-security`, `ccc-plan`, `ccc-testing`, `ccc-suggest`, `ccc-systematic-debugging`, `ccc-design`, `ccc-qa`, `ccc-save-session`) plus the skills their menus open. The other 65 set `disable-model-invocation: true`: their descriptions stay out of Claude's context, and you open any of them by typing `/ccc-<name>`. When a prompt matches an on-demand skill, the router offers it as a menu choice instead of invoking it.
+Claude sees 30 skills: the 12 core skills (`ccc`, `ccc-build`, `ccc-review`, `ccc-research`, `ccc-security`, `ccc-plan`, `ccc-testing`, `ccc-suggest`, `ccc-systematic-debugging`, `ccc-design`, `ccc-qa`, `ccc-save-session`) plus the skills their menus open. The other 65 set `disable-model-invocation: true`: their descriptions stay out of Claude's context, and you open any of them by typing `/ccc-<name>`. When a prompt matches an on-demand skill, the router offers it as a menu choice instead of invoking it.
 
 Session-start context, measured in CC-2112 with js-tiktoken cl100k as a proxy:
 
 | | Before | After |
 |---|---|---|
-| Skill listing | 22,643 chars, 283% of the 8,000-char budget, truncated | 7,266 chars, 90.8%, no truncation (`npm run measure:listing`) |
+| Skill listing | 22,643 chars, 283% of the 8,000-char budget, truncated | 7,218 chars, 90.2%, no truncation (`npm run measure:listing`) |
 | Session-start total | about 6,700 tokens | about 2,900 tokens |
 
 ## The Commander Method
@@ -81,7 +81,7 @@ Twelve enforceable gates that any model can be checked against: plan before buil
 
 ## What's inside
 
-- **Skills:** the full generated table of all 94, with which ones Claude sees, is in [SKILLS-INDEX.md](SKILLS-INDEX.md#the-94-plugin-skills).
+- **Skills:** the full generated table of all 95, with which ones Claude sees, is in [SKILLS-INDEX.md](SKILLS-INDEX.md#the-95-plugin-skills).
 - **Agents:** architect, reviewer, builder, security-auditor, debugger, designer, qa-engineer and more, on model aliases (`fable`, `opus`, `sonnet`). Your selected session model is kept; only delegated agents use their own alias.
 - **Hooks:** session state, intent routing, secret-leak guard, config protection, permission gate, knowledge capture. The cost ceiling is off unless you set `CCC_COST_CEILING`. The voice layer is off unless you set `CCC_VOICE=1`.
 - **Workflows and evals:** `/commander:ccc-deep-review`, `ccc-audit`, `ccc-release-audit` and three more; `claude plugin eval` cases for the core flows.

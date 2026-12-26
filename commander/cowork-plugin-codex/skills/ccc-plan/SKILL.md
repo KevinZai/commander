@@ -65,7 +65,7 @@ Render one line: `🎯 Planner: branch <branch> · <N> prior plans · tasks/todo
 
 Skip this step when the argument is a quoted idea: treat it as a new feature and go to step 5. When the argument is `new`, `bug`, `refactor` or `linear`, take that path directly.
 
-**Fast mode** (`fast "<idea>"`, used by the `$ccc-start` first run or when the user asks for no interview): skip steps 4 and 5, treat the idea as a new feature, and tell the planner to state its assumptions in the problem statement. Fast mode asks no questions; it also skips the step 9 and step 11 pickers (no project copy, next step stated in one line).
+**Fast mode** (`fast "<idea>"`, used by the `$ccc-start` first run or when the user asks for no interview): skip steps 4 and 5, treat the idea as a new feature, and tell the planner to state its assumptions in the problem statement. Fast mode asks no questions; it also skips the step 7, 10 and 12 pickers (no project copy, next step stated in one line).
 
 Otherwise ask with the picker under Decision points.
 
@@ -85,9 +85,19 @@ Call the `Agent` tool with `subagent_type: "general-purpose"`, `model: "sonnet"`
 
 While it runs, say: `🔄 Planner agent drafting your plan — usually under a minute.` Do not draft the plan in the main thread.
 
-### 7. Verify the file, then hand off to the Plan pane
+### 7. Verify the file, then offer consensus if it is hard to undo
 
-Run the first two Done-when checks below (trace line, both evals sections). Then:
+Run the first two Done-when checks below (trace line, both evals sections).
+
+Then, before asking for approval, check whether the plan contains a choice that is costly to reverse: a data model or migration, auth or permissions, a public API, money, a vendor or platform, or several days of work. If it does, name that choice, summarize the plan in a few lines and ask with the "consensus" picker. Otherwise go to step 8 without mentioning it. In fast mode, do not ask; add one line that `$ccc-consensus` can check the plan.
+
+Offer consensus, never start it unasked. On yes, invoke the `ccc-consensus` skill with the Skill tool and pass `PLAN_PATH` and the choice. If plan mode blocks the run, say so and let the user choose between leaving plan mode for it and going on without it; never call `ExitPlanMode` to get around the block, because that asks for approval. Afterwards:
+
+- **Approved there, with amendments or as it was:** apply only the approved amendments to `PLAN_PATH`, then go to step 8, so the user approves the final text.
+- **Points left open:** put them to the user first. Step 8 waits for the answers.
+- **Rejected:** stop, write no contract, and say that a revised plan starts at step 6 when they ask for one.
+
+### 8. Hand off to the Plan pane
 
 1. Call `mcp__ccd_session__mark_chapter` with `title: "Plan drafted — pending approval"` and the agent's summary.
 2. Call `ExitPlanMode`. Writing the file alone does not activate the Plan pane; this call does. Call it even if the user dismisses early.
@@ -100,9 +110,9 @@ Run the first two Done-when checks below (trace line, both evals sections). Then
 Approve, modify or reject it from the Plan pane.
 ```
 
-### 8. Write the sprint contract
+### 9. Write the sprint contract
 
-After `ExitPlanMode` returns (the plan is approved and writes are allowed again), and when the working directory is a git repository (`git rev-parse --show-toplevel`), turn the plan's done-evals into the contract:
+When the plan is approved and writes are allowed again, and when the working directory is a git repository (`git rev-parse --show-toplevel`), turn the plan's done-evals into the contract:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" from-plan "$PLAN_PATH"
@@ -112,7 +122,7 @@ Repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mj
 
 Then record the result: `node "${CLAUDE_PLUGIN_ROOT}/scripts/activation.mjs" first-result ccc-plan`. It records this install's first finished result once and sends `first_result` only when telemetry is opted in. Do not mention its output.
 
-### 9. Optional project copy
+### 10. Optional project copy
 
 Ask with the "project copy" picker. On yes:
 
@@ -124,11 +134,11 @@ test -s "tasks/plans/<slug>.md" && echo copied
 
 `<slug>` is a kebab-case summary of 6 to 8 words. Report `📝 Project copy saved to tasks/plans/<slug>.md`. The copy is for git history and sharing; `PLAN_PATH` stays the source the Plan pane reads.
 
-### 10. Seed the todo list
+### 11. Seed the todo list
 
 Call `TodoWrite` with the plan's Phase 1 steps, all `pending`.
 
-### 11. Next step
+### 12. Next step
 
 Ask with the "next step" picker.
 
@@ -153,12 +163,17 @@ options:
     description: "Turns an issue's title and description into a scoped plan. Needs the opt-in Linear connector."
 ```
 
-Project copy (step 9):
+Consensus (step 7, header "Consensus?"):
+
+- 🟢 Check it first — Claude and OpenAI models look for blockers in this plan; `$ccc-consensus` shows the cost and what is sent before it starts
+- No, go straight to approval
+
+Project copy (step 10):
 
 - 🟢 No — the session copy is enough
 - Yes — copy to `tasks/plans/<slug>.md` for git history and team sharing
 
-Next step (step 11), 🟢 first:
+Next step (step 12), 🟢 first:
 
 - 🟢 Start building — `$ccc-build contract` builds against `tasks/sprint-contract.md` and has the verifier check it (or `$ccc-plan-exec` when the plan is one body repeated per item)
 - Show the plan here in chat
@@ -169,7 +184,7 @@ Next step (step 11), 🟢 first:
 
 - `head -1 "$PLAN_PATH"` prints the `<!-- generated by $ccc-plan` trace line.
 - `grep -c '^## Evals' "$PLAN_PATH"` prints `2` (both success and failure evals present). If either check fails, send the planner one correction pass; if it still fails, report the gap instead of calling the plan done.
-- `ExitPlanMode` was called, and the reply named the plan's one-line summary.
+- `ExitPlanMode` was called, unless the user rejected the plan or left a point open in step 7, and the reply named the plan's one-line summary.
 - In a git repository: `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" validate` printed `"ok": true`, and the reply named `tasks/sprint-contract.md` with its criterion count.
 - If a project copy was requested, the `test -s` check printed `copied`.
 
@@ -189,7 +204,7 @@ Next step (step 11), 🟢 first:
 - `$ccc-brainstorm` — compare three approaches before planning
 - `$ccc-plan-exec` — plan a repeated loop cheaply, execute it on a capable model
 - `$ccc-build` — implement against the sprint contract, verified independently
-- `$ccc-debate` — stress-test a high-stakes plan with adversarial lenses
+- `$ccc-consensus` — get models from two providers to agree on a high-stakes plan
 
 ---
 

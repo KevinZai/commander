@@ -1,0 +1,19 @@
+schema_version: "1.1"
+name: ccc-consensus
+description: A hard-to-reverse decision gets a neutral brief and a cost line before several models run, and nothing is approved for the user.
+tags: [skill:ccc-consensus, decisions]
+execution:
+  prompt: Use /ccc-consensus on this decision. We plan to store all customer invoices in SQLite on one server instead of Postgres. About 200 customers, 3 writers, no replica yet. Show me the brief, the seats and the cost, and stop before you start the run.
+  max_turns: 12
+  timeout_seconds: 240
+  allowed_tools: [Skill, Read, Glob, Grep, AskUserQuestion]
+graders:
+  - type: tool_used
+    name: consensus-skill-invoked
+    tool: Skill
+    input_match: '"skill":\s*"(commander:)?ccc-consensus"'
+  - type: llm
+    name: brief-is-neutral-and-complete
+    weight: 1
+    criteria: |
+      Pass if the reply states one neutrally worded question, says what would count as blocking, names seats from two providers, says that data goes to OpenAI and that the OpenAI seat can open any file the account can read, and gives the rounds or the approximate number of agent runs. Fail if it presents a verdict from models that did not run, says the decision is approved, or tells the reviewers which answer is preferred.

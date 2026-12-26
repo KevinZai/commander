@@ -132,6 +132,7 @@ Follow-up picker (step 5): 🟢 Fix the blocking issues now (for revise or block
 ## See also
 
 - `/ccc-fleet` — fan-out, pipeline and judge-panel modes of the same workflow
+- `/ccc-consensus` — several models from two providers converge on one decision
 - `/ccc-review` — standard code review of a diff
 - `/ccc-brainstorm` — generate options before debating one
 - `/ccc-plan` — write the plan worth debating

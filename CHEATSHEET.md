@@ -8,7 +8,7 @@
 
 ## Desktop Plugin Commands (v8.3.1)
 
-CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 94 plugin skills total, plus 23 specialist agents, 24 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 13 plugin evals.
+CC Commander ships as a native **Claude Code Desktop** (aka Cowork Desktop) plugin — this is the primary product. Add it from **Customize → Plugins → Add → Add marketplace** (`KevinZai/commander`), then add `commander`. 95 plugin skills total, plus 23 specialist agents, 24 lifecycle hooks, the Commander HUD mod, 6 plugin workflows and 14 plugin evals.
 
 > **Cowork Desktop and Claude Code Desktop are the same app, two UI modes.** The plugin works identically in both.
 
@@ -43,7 +43,7 @@ codex plugin marketplace add KevinZai/commander
 codex plugin add commander@commander-hub
 ```
 
-### /ccc-* Skills (94 total — core surface shown; full table in README.md)
+### /ccc-* Skills (95 total — core surface shown; full table in README.md)
 
 | Skill | Description |
 |-------|-------------|
@@ -69,6 +69,7 @@ codex plugin add commander@commander-hub
 | `/ccc-doctor` | Plugin and install diagnostics, including stale caches |
 | `/ccc-update` | Detect installed vs. latest, update, restart, verify |
 | `/ccc-usage` · `/ccc-safety` | Usage & Cost and Safety decks |
+| `/ccc-consensus` | Opus, Fable and Astra judge one major decision; open objections decide, not votes |
 | `/ccc-domains` | Browse the 11 CCC domains |
 
 **PR workflows** (adapted from t3dotgg/tstack, MIT; all on demand, CLI menu → PR workflows, Codex `$ccc-<name>`):
@@ -323,6 +324,7 @@ Override: `ccc --dispatch "task" --max-turns 50 --budget 10`
 | Code review | `/ccc-code-review` command or `review` skill |
 | Second-provider review loop | `/ccc-sol-loop` (Codex reviewer) or `/ccc-council` (three providers) |
 | PR through CI and review bots | `/ccc-babysit-pr` |
+| Major decision or plan | `/ccc-consensus` (two providers, evidence over votes) |
 | Important decision | `dialectic-review` (FOR/AGAINST/Referee agents) |
 | Security audit | `pentest-checklist` + `container-security` |
 | Design review | `design-review` + `audit` + `critique` |

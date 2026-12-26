@@ -445,6 +445,39 @@
       "descTriggers": []
     },
     {
+      "id": "ccc-consensus",
+      "kind": "skill",
+      "invoke": "/ccc-consensus",
+      "label": "Get models from two providers to agree on…",
+      "manual": false,
+      "strong": [
+        "seek consensus",
+        "get consensus",
+        "build consensus",
+        "model consensus",
+        "consensus on this"
+      ],
+      "triggers": [],
+      "patterns": [
+        "^\\s*consensus\\b",
+        "\\b(get|seek|reach|build|run|want|need)\\s+(a\\s+|some\\s+)?(multi[- ]model\\s+)?consensus\\b",
+        "\\b(opus|fable|astra|claude|gpt|codex)\\b.{0,40}\\b(agree|sign off)\\b.{0,30}\\b(plan|decision|design|approach)\\b"
+      ],
+      "negatives": [
+        "\\bconsensus (algorithm|protocol|layer|mechanism|node)s?\\b",
+        "\\b(raft|paxos|blockchain|validator|byzantine)\\b"
+      ],
+      "paths": [],
+      "requirePath": false,
+      "priority": 0,
+      "sideEffect": true,
+      "worker": false,
+      "next": [
+        "ccc-plan"
+      ],
+      "descTriggers": []
+    },
+    {
       "id": "ccc-console",
       "kind": "skill",
       "invoke": "/ccc-console",

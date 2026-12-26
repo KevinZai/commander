@@ -10,7 +10,7 @@ const ROWS = [
   ['Spec → ship handoffs',   'manual', 'automatic', 7],
   ['Specialist coverage',    '1 agent','23 agents', 9],
   ['Lifecycle hooks',        '0',     '24 × 43 handlers', 8],
-  ['Skill library',          'ad-hoc', '94 curated', 8],
+  ['Skill library',          'ad-hoc', '95 curated', 8],
   ['Audit on commit',        '—',     'always',   7],
 ];
 
