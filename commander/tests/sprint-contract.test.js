@@ -101,6 +101,60 @@ test('normalizeVerdict: PASS only when every criterion passes with evidence', as
   assert.strictEqual(lib.normalizeVerdict(parsed, null).verdict, 'FAIL');
 });
 
+test('CLI: check-plan reports what from-plan would, and writes nothing', () => {
+  const dir = tmpRepo();
+  fs.writeFileSync(path.join(dir, 'plan.md'), PLAN);
+  const checked = run(dir, ['check-plan', 'plan.md']);
+  assert.strictEqual(checked.code, 0, checked.stderr);
+  assert.ok(!fs.existsSync(path.join(dir, 'tasks')), 'nothing written');
+  const made = run(dir, ['from-plan', 'plan.md']);
+  assert.deepStrictEqual(checked.json.criteria, made.json.criteria);
+  assert.deepStrictEqual(checked.json.warnings, made.json.warnings);
+});
+
+test('CLI: an invalid plan leaves the contract it would replace in place', () => {
+  const dir = tmpRepo();
+  fs.writeFileSync(path.join(dir, 'plan.md'), PLAN);
+  assert.strictEqual(run(dir, ['from-plan', 'plan.md']).code, 0);
+  const contract = path.join(dir, 'tasks', 'sprint-contract.md');
+  const before = fs.readFileSync(contract, 'utf8');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '# P\n\n## Acceptance criteria\n\n- short\n');
+  for (const cmd of ['check-plan', 'from-plan']) {
+    const r = run(dir, [cmd, 'plan.md']);
+    assert.strictEqual(r.code, 1, cmd);
+    assert.match(r.json.errors.join(' '), /AC1: criterion text is too short/);
+  }
+  assert.strictEqual(fs.readFileSync(contract, 'utf8'), before);
+  assert.ok(!fs.existsSync(path.join(dir, 'tasks', 'contracts')), 'nothing archived');
+  // Why /ccc-plan reads from-plan's own result: validate passes here, on the older plan's contract.
+  assert.strictEqual(run(dir, ['validate']).json.ok, true);
+});
+
+test('/ccc-plan checks the criteria before approval and never changes approved ones unasked', () => {
+  for (const plugin of ['cowork-plugin', 'cowork-plugin-codex']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', plugin, 'skills', 'ccc-plan', 'SKILL.md'), 'utf8');
+    const check = text.indexOf('sprint-contract.mjs" check-plan');
+    assert.ok(check > 0 && check < text.indexOf('Call `ExitPlanMode`'), plugin);
+    assert.match(text, /The user approved these criteria/, plugin);
+    // Every change between the first check and the approval is checked again.
+    const amended = text.slice(text.indexOf('**Approved there, with amendments'), text.indexOf('### 8.'));
+    assert.strictEqual(amended.match(/run `check-plan` again/g)?.length, 2, `${plugin}: amended and answered plans are rechecked`);
+    // Without a contract for this plan, an older one must not be offered or reported.
+    assert.match(text, /\*\*No contract for this plan\*\*[^\n]*belongs to earlier work/, plugin);
+    assert.match(text, /Start building \(only when step 9 wrote this plan's contract\)/, plugin);
+    assert.doesNotMatch(text.slice(text.indexOf('## Done when')), /sprint-contract\.mjs" validate/, plugin);
+    // The saved plan and /ccc-build must not lead to an older contract either.
+    const skills = path.join(__dirname, '..', plugin, 'skills');
+    const template = fs.readFileSync(path.join(skills, 'ccc-plan', 'references', 'plan-template.md'), 'utf8');
+    for (const line of template.split('\n').filter((l) => l.includes('/ccc-build contract'))) {
+      assert.match(line, /^Only when `tasks\/sprint-contract\.md` has this plan's title and criteria/, plugin);
+    }
+    assert.match(template, /writes these bullets to the sprint contract \(`tasks\/sprint-contract\.md`\) when they are valid/, plugin);
+    assert.match(fs.readFileSync(path.join(skills, 'ccc-build', 'SKILL.md'), 'utf8'), /Name the contract's title and criteria count before you build\./, plugin);
+    assert.match(fs.readFileSync(path.join(skills, 'ccc-build', 'SKILL.md'), 'utf8'), /a plan with another title or other criteria, the contract belongs to other work or an older version: say so, build nothing/, plugin);
+  }
+});
+
 test('CLI: from-plan, record, status, and archive on a new contract', () => {
   const dir = tmpRepo();
   fs.writeFileSync(path.join(dir, 'plan.md'), PLAN);
