@@ -1,6 +1,6 @@
 # Changelog
 
-## [8.4.0] - 2026-12-25
+## [8.4.0] - 2026-12-26
 
 A new skill, `/ccc-consensus`, and safer plans in `/ccc-plan`. Most of the fixes are for the hosted server, whose billing stays off.
 
