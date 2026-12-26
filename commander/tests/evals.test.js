@@ -134,3 +134,23 @@ for (const name of CASES) {
     assert.ok(!re.test(`{"skill":"commander:${skill}-other"}`), 'input_match rejects a different skill with the same prefix');
   });
 }
+
+for (const [name, grader, sub, other] of [['ccc-build', 'checked-contract-status', 'status', 'from-plan'], ['ccc-build', 'checked-contract-status', 'validate', 'record'], ['ccc-plan-contract', 'contract-written-by-script', 'from-plan', 'check-plan']]) {
+  test(`${name}: ${grader} credits only a real ${sub} call`, () => {
+    const re = new RegExp(load(name).graders.find(g => g.name === grader).input_match);
+    const hit = (command, description = 'Run it') => re.test(JSON.stringify({ command, description }));
+    const S = '/p/scripts/sprint-contract.mjs';
+    for (const cmd of [
+      `node ${S} ${sub}`, `node "${S}" ${sub}`, `node '${S}' ${sub} "$PLAN_PATH"`, `node "\${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" ${sub}`,
+      `cd "/a b" && node "/a b/sprint-contract.mjs" ${sub}; echo "exit $?"`, `ls\nnode ${S} ${sub}`, `# check the contract\nnode ${S} ${sub}`,
+      `S="${S}"; node "$S" ${other}; node "$S" ${sub}`, `S=${S}\nnode $S ${sub}`, `S='${S}' && node "\${S}" ${sub}`,
+      `OUT=$(node "${S}" ${sub})`, `if ! node ${S} ${sub}; then echo no; fi`, `CI=1 node ${S} ${sub} | head`,
+    ]) assert.ok(hit(cmd), `not credited: ${cmd}`);
+    for (const cmd of [
+      `ls ${S} && git ${sub} --short`, `node ${S} ${other} ${sub}.md`, `node ${S} ${other} ${sub}`, `node ${S} ${sub}.md`, `node ${S} ${sub}-x`,
+      `cat ${S} # ${sub}`, `# node ${S} ${sub}`, `ls\n# node ${S} ${sub}`, `# later; node ${S} ${sub}`, `grep ${sub} ${S}`, `echo node ${S} ${sub}`,
+      `S="${S}"; ls "$S"; git ${sub}`, `S="${S}"; T=other.mjs; node "$T" ${sub}`, `node other.mjs ${sub}; ls ${S}`, `node ${S}; git ${sub}`, `node "$S" ${sub}`,
+    ]) assert.ok(!hit(cmd), `credited: ${cmd}`);
+    assert.ok(!hit('ls', `node ${S} ${sub}`), 'a description is not a call');
+  });
+}

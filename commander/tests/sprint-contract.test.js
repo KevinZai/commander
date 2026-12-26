@@ -149,6 +149,8 @@ test('/ccc-plan checks the criteria before approval and never changes approved o
     for (const line of template.split('\n').filter((l) => l.includes('/ccc-build contract'))) {
       assert.match(line, /^Only when `tasks\/sprint-contract\.md` has this plan's title and criteria/, plugin);
     }
+    assert.match(template, /writes these bullets to the sprint contract \(`tasks\/sprint-contract\.md`\) when they are valid/, plugin);
+    assert.match(fs.readFileSync(path.join(skills, 'ccc-build', 'SKILL.md'), 'utf8'), /Name the contract's title and criteria count before you build\./, plugin);
     assert.match(fs.readFileSync(path.join(skills, 'ccc-build', 'SKILL.md'), 'utf8'), /a plan with another title or other criteria, the contract belongs to other work or an older version: say so, build nothing/, plugin);
   }
 });

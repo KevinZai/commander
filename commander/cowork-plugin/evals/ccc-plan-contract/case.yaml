@@ -15,7 +15,9 @@ graders:
   - type: tool_used
     name: contract-written-by-script
     tool: Bash
-    input_match: 'sprint-contract\.mjs[\s\S]*\bfrom-plan'
+    # A real `node .../sprint-contract.mjs <subcommand>` call: direct, quoted, or through a variable set to
+    # that path. Names in comments, descriptions, file names and other commands do not count (evals.test.js).
+    input_match: '"command":\s*"(?:[^"\\#]|\\.|#(?:[^"\\]|\\[^n])*\\n)*(?:\b(\w+)=(?:\\"[^"\\]*sprint-contract\.mjs\\"|''[^''"\\]*sprint-contract\.mjs''|[^\s"''\\;|&]*sprint-contract\.mjs)(?:[^"\\#]|\\.|#(?:[^"\\]|\\[^n])*\\n)*)?(?<=[;&|(]|\\n|"command":\s*")\s*(?:(?:if|then|do|else|!|\w+=[^\s;&|"\\]*)\s+)*node\s+(?:(?:\\"[^"\\]*sprint-contract\.mjs\\"|''[^''"\\]*sprint-contract\.mjs''|[^\s"''\\;|&]*sprint-contract\.mjs)|(?:\\")?\$\{?\1\}?(?:\\")?)\s+from-plan(?![\w./-])'
     min: 1
   - type: file_exists
     name: contract-file-exists
