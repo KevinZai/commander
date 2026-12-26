@@ -17,7 +17,7 @@ The planner agent writes this shape to `PLAN_PATH`. The trace comment is the fir
 
 ## Evals — what does done look like?
 
-These bullets become the sprint contract (`tasks/sprint-contract.md`) after approval; the verifier agent checks each one with fresh context before the work is called done. One observable criterion per bullet, at most ten.
+After approval, `/ccc-plan` writes these bullets to the sprint contract (`tasks/sprint-contract.md`) when they are valid; the verifier agent checks each one with fresh context before the work is called done. One observable criterion per bullet, at most ten.
 
 - [ ] <observable criterion> — check: `<command that exits 0 only when it holds>`
 - [ ] <observable criterion> — check: `<command>`
@@ -56,7 +56,7 @@ Delegate substantive steps to agents or workflows per `rules/workflow-first.md`.
 
 ## Next command
 
-```
-/ccc-build contract   # or /ccc-plan-exec for repeated per-item work, /ccc-review, /ccc-ship
-```
+Only when `tasks/sprint-contract.md` has this plan's title and criteria: `/ccc-build contract`. Otherwise this plan has no contract yet: run `/ccc-plan` to fix its criteria first.
+
+Also: `/ccc-plan-exec` for repeated per-item work, `/ccc-review`, `/ccc-ship`.
 ````

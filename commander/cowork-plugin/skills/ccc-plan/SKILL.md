@@ -87,14 +87,20 @@ While it runs, say: `🔄 Planner agent drafting your plan — usually under a m
 
 ### 7. Verify the file, then offer consensus if it is hard to undo
 
-Run the first two Done-when checks below (trace line, both evals sections).
+Run the first two Done-when checks below (trace line, both evals sections). Then check that the plan's criteria make a valid contract, so that nothing has to change after approval (this writes nothing):
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" check-plan "$PLAN_PATH"
+```
+
+On `"ok": false`, send the planner one correction pass for the evals section and check again. If it still fails, name the errors when you ask for approval.
 
 Then, before asking for approval, check whether the plan contains a choice that is costly to reverse: a data model or migration, auth or permissions, a public API, money, a vendor or platform, or several days of work. If it does, name that choice, summarize the plan in a few lines and ask with the "consensus" picker. Otherwise go to step 8 without mentioning it. In fast mode, do not ask; add one line that `/ccc-consensus` can check the plan.
 
 Offer consensus, never start it unasked. On yes, invoke the `ccc-consensus` skill with the Skill tool and pass `PLAN_PATH` and the choice. If plan mode blocks the run, say so and let the user choose between leaving plan mode for it and going on without it; never call `ExitPlanMode` to get around the block, because that asks for approval. Afterwards:
 
-- **Approved there, with amendments or as it was:** apply only the approved amendments to `PLAN_PATH`, then go to step 8, so the user approves the final text.
-- **Points left open:** put them to the user first. Step 8 waits for the answers.
+- **Approved there, with amendments or as it was:** apply only the approved amendments to `PLAN_PATH`, then run `check-plan` again as above, because an amendment can break a criterion. Go to step 8 with the final text, so the user approves what was checked.
+- **Points left open:** put them to the user first. Step 8 waits for the answers; if they change the plan, run `check-plan` again.
 - **Rejected:** stop, write no contract, and say that a revised plan starts at step 6 when they ask for one.
 
 ### 8. Hand off to the Plan pane
@@ -118,7 +124,11 @@ When the plan is approved and writes are allowed again, and when the working dir
 node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" from-plan "$PLAN_PATH"
 ```
 
-Repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mjs from-plan "$PLAN_PATH"`. It writes `tasks/sprint-contract.md` (archiving an earlier contract under `tasks/contracts/`) and prints JSON: `ok`, `criteria`, `warnings`, `archived`. On `"ok": false`, send the planner one correction pass for the evals section and rerun; if it still fails, report the errors and do not claim a contract. Report `📝 Sprint contract: tasks/sprint-contract.md · <N> acceptance criteria` and list any `warnings` (criteria without a check command). Outside a git repository, skip this step and say the contract needs a project directory.
+Repo checkout fallback: `node commander/cowork-plugin/scripts/sprint-contract.mjs from-plan "$PLAN_PATH"`. It writes `tasks/sprint-contract.md` (archiving an earlier contract under `tasks/contracts/`) and prints JSON: `ok`, `criteria`, `warnings`, `archived`. On `"ok": false` nothing was written. The user approved these criteria, so do not change them unasked: show the errors, and each affected criterion as approved and as you propose it, and ask with the "criteria" picker. Only on yes, edit those criteria in `PLAN_PATH` and rerun once.
+
+**No contract for this plan** (the user said no, or the rerun failed): say so and name the errors. A `tasks/sprint-contract.md` that is still there belongs to earlier work: say that too, leave it alone, and do not validate it, report it or offer to build from it as if it were this plan's.
+
+On `"ok": true`, report `📝 Sprint contract: tasks/sprint-contract.md · <N> acceptance criteria` and list any `warnings` (criteria without a check command). Outside a git repository, skip this step and say the contract needs a project directory.
 
 Then record the result: `node "${CLAUDE_PLUGIN_ROOT}/scripts/activation.mjs" first-result ccc-plan`. It records this install's first finished result once and sends `first_result` only when telemetry is opted in. Do not mention its output.
 
@@ -168,6 +178,11 @@ Consensus (step 7, header "Consensus?"):
 - 🟢 Check it first — Claude and OpenAI models look for blockers in this plan; `/ccc-consensus` shows the cost and what is sent before it starts
 - No, go straight to approval
 
+Criteria (step 9, header "Criteria", only after an error):
+
+- 🟢 Use the corrected criteria — exactly the text shown
+- Keep the plan as approved, without a contract
+
 Project copy (step 10):
 
 - 🟢 No — the session copy is enough
@@ -175,7 +190,8 @@ Project copy (step 10):
 
 Next step (step 12), 🟢 first:
 
-- 🟢 Start building — `/ccc-build contract` builds against `tasks/sprint-contract.md` and has the verifier check it (or `/ccc-plan-exec` when the plan is one body repeated per item)
+- 🟢 Start building (only when step 9 wrote this plan's contract) — `/ccc-build contract` builds against `tasks/sprint-contract.md` and has the verifier check it (or `/ccc-plan-exec` when the plan is one body repeated per item)
+- 🟢 Fix the criteria (instead of Start building, when step 9 wrote no contract in a git repository) — go through the errors and rerun step 9
 - Show the plan here in chat
 - File it as a Linear issue — ask the user to type `/ccc-linear` (it is not invocable from here); it asks before writing
 - Done for now
@@ -185,7 +201,7 @@ Next step (step 12), 🟢 first:
 - `head -1 "$PLAN_PATH"` prints the `<!-- generated by /ccc-plan` trace line.
 - `grep -c '^## Evals' "$PLAN_PATH"` prints `2` (both success and failure evals present). If either check fails, send the planner one correction pass; if it still fails, report the gap instead of calling the plan done.
 - `ExitPlanMode` was called, unless the user rejected the plan or left a point open in step 7, and the reply named the plan's one-line summary.
-- In a git repository: `node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" validate` printed `"ok": true`, and the reply named `tasks/sprint-contract.md` with its criterion count.
+- In a git repository: `from-plan` printed `"ok": true` for this plan, and the reply named `tasks/sprint-contract.md` with its criterion count; or the reply said that this plan has no contract and why. A passing `validate` alone proves nothing, because it also passes on an older contract.
 - If a project copy was requested, the `test -s` check printed `copied`.
 
 ## Guardrails

@@ -1,6 +1,6 @@
 # CC Commander — Roadmap
 
-**Dated:** 2026-12-24 · **Current release:** 8.3.1 · **History:** [CHANGELOG.md](CHANGELOG.md)
+**Dated:** 2026-12-24 · **Current release:** 8.4.0 · **History:** [CHANGELOG.md](CHANGELOG.md)
 
 This is the current roadmap. Release facts (versions, counts, what shipped) live in `package.json`, `commander/contract.json` and the changelog, not here. Core skills, agents, hooks, mods, workflows and connectors stay free; the plugin works fully offline and MCP stays opt-in.
 
