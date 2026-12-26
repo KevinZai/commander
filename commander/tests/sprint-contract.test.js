@@ -126,6 +126,8 @@ test('CLI: an invalid plan leaves the contract it would replace in place', () =>
   }
   assert.strictEqual(fs.readFileSync(contract, 'utf8'), before);
   assert.ok(!fs.existsSync(path.join(dir, 'tasks', 'contracts')), 'nothing archived');
+  // Why /ccc-plan reads from-plan's own result: validate passes here, on the older plan's contract.
+  assert.strictEqual(run(dir, ['validate']).json.ok, true);
 });
 
 test('/ccc-plan checks the criteria before approval and never changes approved ones unasked', () => {
@@ -134,6 +136,13 @@ test('/ccc-plan checks the criteria before approval and never changes approved o
     const check = text.indexOf('sprint-contract.mjs" check-plan');
     assert.ok(check > 0 && check < text.indexOf('Call `ExitPlanMode`'), plugin);
     assert.match(text, /The user approved these criteria/, plugin);
+    // Every change between the first check and the approval is checked again.
+    const amended = text.slice(text.indexOf('**Approved there, with amendments'), text.indexOf('### 8.'));
+    assert.strictEqual(amended.match(/run `check-plan` again/g)?.length, 2, `${plugin}: amended and answered plans are rechecked`);
+    // Without a contract for this plan, an older one must not be offered or reported.
+    assert.match(text, /\*\*No contract for this plan\*\*[^\n]*belongs to earlier work/, plugin);
+    assert.match(text, /Start building \(only when step 9 wrote this plan's contract\)/, plugin);
+    assert.doesNotMatch(text.slice(text.indexOf('## Done when')), /sprint-contract\.mjs" validate/, plugin);
   }
 });
 

@@ -17,9 +17,9 @@ Before a choice that is hard to undo, models from Anthropic and OpenAI judge it:
 
 1. Opus, Fable and GPT-6.3 Astra each decide alone, without seeing the others.
 2. A separate chair checks every objection against the evidence.
-3. Every seat confirms or contests the fixes.
+3. In a standard run, every seat confirms or contests the fixes. Quick mode skips this step.
 
-The outcome comes from open objections, never a vote. A missing seat or an unclear answer never counts as agreement. The models can read but not change anything, and you see what goes to which provider before a run starts. `/ccc-plan` may offer it; it never starts unasked.
+The outcome comes from open objections, never a vote. A missing seat or an unclear answer never counts as agreement. The models can read files and search the web, but not change files or send messages. You see what goes to which provider before a run starts. `/ccc-plan` may offer it; it never starts unasked.
 
 It needs a signed-in Codex CLI for the OpenAI seat. No test shows yet that a panel beats one strong model on real decisions, so use it as a check, not as proof.
 
@@ -31,7 +31,7 @@ It needs a signed-in Codex CLI for the OpenAI seat. No test shows yet that a pan
 ### Hosted server and docs
 
 - OAuth sign-in no longer opens an account by email, only HS256-signed license keys are accepted, and the Stripe webhook confirms a purchase only once it is applied. Billing stays off.
-- Revoking a license key is built. It starts to work with a database update that has not been applied yet.
+- Revoking a license key is built. It starts to work once migration `005` is run on the database; no merge or deploy runs it.
 - About 40 docs pages were corrected against the code.
 
 Every change: [CHANGELOG.md](https://github.com/KevinZai/commander/blob/main/CHANGELOG.md).
