@@ -195,22 +195,22 @@ first.
 of Postgres 11 or newer (`initdb`, `pg_ctl`, `createdb`, `psql`) on your `PATH`:
 
 ```bash
-(
-  set -eu
-  for name in $(env | sed -n 's/^\(PG[A-Z_]*\)=.*/\1/p'); do unset "$name"; done
-  dir="$(mktemp -d /tmp/ccc005.XXXXXX)"
-  export LC_ALL=C PGHOST="$dir" PGPORT=5432 PGUSER=postgres PGDATABASE=ccc_check_005
-  initdb -D "$dir/data" -U postgres -A trust >"$dir/initdb.log"
-  pg_ctl -D "$dir/data" -l "$dir/server.log" -o "-p 5432 -k $dir -c listen_addresses=''" -w start
-  trap 'pg_ctl -D "$dir/data" -m fast -w stop; echo "left behind: $dir"' EXIT
-  createdb -h "$dir" -p 5432 -U postgres ccc_check_005
-  PGHOST="$dir" PGPORT=5432 PGUSER=postgres PGDATABASE=ccc_check_005 bash scripts/check-migration-005.sh
-)
+dir="$(mktemp -d /tmp/ccc005.XXXXXX)" &&
+env -i PATH="$PATH" HOME="$dir" LC_ALL=C \
+  PGHOST="$dir" PGPORT=5432 PGUSER=postgres PGDATABASE=ccc_check_005 \
+  bash -c '
+    set -eu
+    initdb -D "$HOME/data" -U postgres -A trust >"$HOME/initdb.log"
+    pg_ctl -D "$HOME/data" -l "$HOME/server.log" -o "-p 5432 -k $HOME -c listen_addresses=" -w start
+    trap "pg_ctl -D \"$HOME/data\" -m fast -w stop; echo \"left behind: $HOME\"" EXIT
+    createdb -h "$HOME" -p 5432 -U postgres ccc_check_005
+    bash scripts/check-migration-005.sh
+  '
 ```
 
-It first clears every `PG*` setting inherited from your shell, so no command can reach a database you use elsewhere. The
-new server listens only on a unix socket in its own folder, not on the network, and stops at the end. The folder stays
-in `/tmp`; there is no database to drop.
+`env -i` starts everything with an empty environment and passes on only the values listed, so no `PG*` setting, service
+file or password file of yours is used. The new server listens only on a unix socket in its own folder, not on the
+network, and stops at the end. The folder stays in `/tmp`; there is no database to drop.
 
 ## Rate Limits
 

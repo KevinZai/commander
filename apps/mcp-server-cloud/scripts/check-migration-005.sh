@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Proves migration 005 and its undo on a THROWAWAY local Postgres. Never point it at a real database.
 #
-# Run it with the example under "Test it first" in ../README.md. That starts a private server and clears the PG* settings
-# of your shell first, so that no command can reach a database you use elsewhere.
+# Run it with the example under "Test it first" in ../README.md. That starts a private server and runs everything in a
+# clean environment, so that no command can reach a database you use elsewhere.
 #
 # Connection settings come from the standard PG* variables. PGDATABASE is required and must be an empty database; the
 # user must be a superuser. Only localhost, 127.0.0.1, ::1 or a unix socket is accepted. The script fills the database
@@ -38,10 +38,12 @@ esac
 
 q() { psql -X -q -At -w -v ON_ERROR_STOP=1 "$@"; }
 
-# A local port can be a tunnel to a real database, so an existing table or function also stops the run.
-objects="$(q -c "select (select count(*) from pg_class where relnamespace = 'public'::regnamespace)
-  + (select count(*) from pg_proc where pronamespace = 'public'::regnamespace)")"
-[ "$objects" = 0 ] || refuse "schema public in this database is not empty; create a new database for this check"
+# A local port can be a tunnel to a real database, so anything already in it also stops the run: a schema besides the
+# built-in ones, or an object in any schema or extension. Postgres gives user-made objects ids from 16384 up, and
+# pg_depend lists each object that belongs to a schema or an extension.
+objects="$(q -c "select (select count(*) from pg_namespace where oid >= 16384)
+  + (select count(*) from pg_depend where objid >= 16384)")"
+[ "$objects" = 0 ] || refuse "this database already holds a schema or other objects; create a new one for this check"
 [ "$(q -c "select rolsuper from pg_roles where rolname = current_user")" = t ] || refuse "the user is not a superuser"
 
 WORK="$(mktemp -d)"
