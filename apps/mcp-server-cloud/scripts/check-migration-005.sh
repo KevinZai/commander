@@ -7,8 +7,8 @@
 # Connection settings come from the standard PG* variables. PGDATABASE is required and must be an empty database; the
 # user must be a superuser. Only localhost, 127.0.0.1, ::1 or a unix socket is accepted. The script fills the database
 # and leaves it filled, creates the cluster-wide roles anon, authenticated and service_role when missing, and leaves
-# its catalog snapshots in a temp folder that it names. Needs psql, Postgres 11 or newer and the pgcrypto extension.
-# Exit 0 only when every check passed.
+# its catalog snapshots in a temp folder that it names. Needs psql and the pgcrypto extension. Tested with
+# Postgres 16 only. Exit 0 only when every check passed.
 #
 # The starting state comes from src/db/schema.sql and creators-schema.sql without the parts 005 adds, under Supabase's
 # default grants, plus a small stand-in for the surveys table.
@@ -38,9 +38,9 @@ esac
 
 q() { psql -X -q -At -w -v ON_ERROR_STOP=1 "$@"; }
 
-# A local port can be a tunnel to a real database, so anything already in it also stops the run: a schema besides the
-# built-in ones, or an object in any schema or extension. Postgres gives user-made objects ids from 16384 up, and
-# pg_depend lists each object that belongs to a schema or an extension.
+# A local port can be a tunnel to a real database, so the run also stops when the database already holds a schema besides
+# the built-in ones or an object that belongs to a schema or an extension. Other objects, such as standalone large
+# objects, are not counted. Postgres gives user-made objects ids from 16384 up, and pg_depend lists what belongs where.
 objects="$(q -c "select (select count(*) from pg_namespace where oid >= 16384)
   + (select count(*) from pg_depend where objid >= 16384)")"
 [ "$objects" = 0 ] || refuse "this database already holds a schema or other objects; create a new one for this check"

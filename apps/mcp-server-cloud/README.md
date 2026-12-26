@@ -191,13 +191,14 @@ then holds the lock. During that wait, new queries on `users`, sign-ins included
 makes revoked keys work again. Its two parts, grants and column, can also be run separately; read the top of the file
 first.
 
-**Test it first** on a private throwaway Postgres. Run this from `apps/mcp-server-cloud`, not as root, with the programs
-of Postgres 11 or newer (`initdb`, `pg_ctl`, `createdb`, `psql`) on your `PATH`:
+**Test it first** on a private throwaway Postgres. Run this from `apps/mcp-server-cloud`, not as root, with the Postgres
+programs `initdb`, `pg_ctl`, `createdb` and `psql` on your `PATH`. It was tested with Postgres 16 only:
 
 ```bash
 dir="$(mktemp -d /tmp/ccc005.XXXXXX)" &&
 env -i PATH="$PATH" HOME="$dir" LC_ALL=C \
   PGHOST="$dir" PGPORT=5432 PGUSER=postgres PGDATABASE=ccc_check_005 \
+  PGPASSFILE="$dir/no-password-file" \
   bash -c '
     set -eu
     initdb -D "$HOME/data" -U postgres -A trust >"$HOME/initdb.log"
@@ -208,9 +209,10 @@ env -i PATH="$PATH" HOME="$dir" LC_ALL=C \
   '
 ```
 
-`env -i` starts everything with an empty environment and passes on only the values listed, so no `PG*` setting, service
-file or password file of yours is used. The new server listens only on a unix socket in its own folder, not on the
-network, and stops at the end. The folder stays in `/tmp`; there is no database to drop.
+`env -i` starts everything with an empty environment and passes on only the values listed, so no `PG*` setting or service
+file of yours is used. `PGPASSFILE` names a file that does not exist, so your `~/.pgpass` is not read. The new server
+listens only on a unix socket in its own folder, not on the network, and stops at the end. The folder stays in `/tmp`;
+there is no database to drop.
 
 ## Rate Limits
 
