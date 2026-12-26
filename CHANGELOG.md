@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Removed
+- **The internal `marketing/` folder is no longer tracked.** Its 21 files (17.5 MB, mostly launch screenshots) were public although `.gitignore` says never to push them, and nothing used them; old copies stay in git history.
+
 ## [8.4.0] - 2026-12-26
 
 A new skill, `/ccc-consensus`, and safer plans in `/ccc-plan`. Most of the fixes are for the hosted server, whose billing stays off.
