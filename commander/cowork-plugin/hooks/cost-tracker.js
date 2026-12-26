@@ -8,8 +8,9 @@
  * count tool calls and expose a budget-unit conversion of $0.01/call purely
  * for backwards compatibility ("$10" == 1000 tool calls).
  *
- * It only counts and never shows a message, at any count (CC-2279). A warning or a block comes only from
- * cost-ceiling-enforcer.js, and only when a ceiling is set.
+ * It only counts and never shows a message, at any count (CC-2279). Budget warnings and blocks belong to the
+ * opt-in ceiling: cost-ceiling-enforcer.js, and the PreToolUse dispatcher when a budget check fails. When only
+ * config.json can say whether there is a ceiling, both block on purpose if it cannot be read or parsed.
  *
  * State is keyed by the stdin session_id so parallel sessions never share or
  * clobber each other's counters. session-save.js and cost-ceiling-enforcer.js
