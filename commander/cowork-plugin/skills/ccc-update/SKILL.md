@@ -46,11 +46,11 @@ INSTALLED_VERSION="n/a"
 if [ -f "$INSTALLED_JSON" ]; then
   INSTALLED_VERSION=$(node -e "
     try {
-      const d = JSON.parse(require('fs').readFileSync('$INSTALLED_JSON','utf8'));
+      const d = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));
       const k = Object.keys(d.plugins||{}).find(k => k.startsWith('commander@'));
       process.stdout.write(k && d.plugins[k][0] ? (d.plugins[k][0].version||'n/a') : 'n/a');
     } catch(e) { process.stdout.write('n/a'); }
-  " 2>/dev/null || echo "n/a")
+  " "$INSTALLED_JSON" 2>/dev/null || echo "n/a")
 fi
 
 # Desktop-managed install: provisioned per session from the claude.ai account,

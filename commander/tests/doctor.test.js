@@ -9,6 +9,12 @@ var fs = require('fs');
 
 var doctor = require('../doctor');
 
+// runAuthChecks() asks `op whoami`: use a stand-in, never the developer's own 1Password.
+var standIn = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-no-op-'));
+fs.writeFileSync(path.join(standIn, 'op'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+process.env.PATH = standIn + path.delimiter + process.env.PATH;
+test.after(function() { fs.rmSync(standIn, { recursive: true, force: true }); });
+
 test('doctor.runAuthChecks returns expected structure', function() {
   var result = doctor.runAuthChecks();
   assert.ok(result.checks, 'Should have checks array');
@@ -118,6 +124,12 @@ test('doctor.checkOpCli: signed in only when `op whoami` works (CC-2285)', funct
     var signedIn = doctor.checkOpCli();
     assert.strictEqual(signedIn.ok, true);
     assert.match(signedIn.message, /signed in/);
+    op('[ "$1" = --version ] && echo 2.99.0 && exit 0\ntrap "" TERM\nsleep 20\n');
+    var started = Date.now();
+    var hung = doctor.checkOpCli(300);
+    assert.strictEqual(hung.ok, 'warn');
+    assert.match(hung.message, /gave no answer in time/);
+    assert.ok(Date.now() - started < 10000, 'an op that ignores SIGTERM is not waited for');
     op('exit 127\n');
     assert.strictEqual(doctor.checkOpCli().ok, false);
   } finally {

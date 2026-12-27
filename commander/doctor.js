@@ -33,19 +33,20 @@ function check(label, ok, message, hint) {
  * sign-in, so `op whoami` decides (CC-2285). Only a warning: with the desktop
  * app integration, op signs in on first use and `whoami` fails until then.
  */
-function checkOpCli() {
-  var opts = { timeout: 3000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+function checkOpCli(whoamiMs) {
   var version;
   try {
-    version = childProcess.execSync('op --version', opts).trim().split('\n')[0];
+    version = childProcess.execSync('op --version', { timeout: 3000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim().split('\n')[0];
   } catch (_) {
     return check('op CLI', false, 'Not found', 'Install: brew install 1password-cli && op signin');
   }
   try {
-    childProcess.execSync('op whoami', Object.assign({}, opts, { timeout: 10000 }));
+    // No output pipe and SIGKILL: an op that hangs cannot hold the doctor up.
+    childProcess.execFileSync('op', ['whoami'], { timeout: whoamiMs || 10000, killSignal: 'SIGKILL', stdio: 'ignore' });
     return check('op CLI', true, '1Password CLI ' + version + ' (signed in)');
-  } catch (_) {
-    return check('op CLI', 'warn', '1Password CLI ' + version + ' is installed, but `op whoami` finds no sign-in', 'Run: op signin');
+  } catch (e) {
+    return check('op CLI', 'warn', '1Password CLI ' + version + ' is installed, but `op whoami` ' +
+      (e.code === 'ETIMEDOUT' ? 'gave no answer in time' : 'finds no sign-in'), 'Run: op signin');
   }
 }
 

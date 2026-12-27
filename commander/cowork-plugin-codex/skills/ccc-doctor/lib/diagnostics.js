@@ -838,7 +838,8 @@ function checkNetworkMode(root, options) {
  * JSON, has no patterns list, or holds a pattern whose regex does not compile,
  * it blocks every call it scans (Bash, file edits, web search, MCP). An empty
  * list checks nothing, and a broken allowlistRegex entry is skipped without a
- * word. The doctor names the cause of each. Reads the same files the guard reads:
+ * word. An allowlist that is not a list makes it block too, except a text
+ * allowlistRegex: that blanks out single characters before the scan. The doctor names the cause of each. Reads the same files the guard reads:
  * commander/cowork-plugin/lib/secret-patterns.json, else the legacy
  * commander/core/secret-patterns.json.
  */
@@ -873,6 +874,17 @@ function checkSecretPatterns(root) {
         ? shown + ' has an empty "patterns" array: the secret-leak guard checks nothing'
         : shown + ' has no "patterns" array: the secret-leak guard blocks every Bash, edit, web search and MCP call',
       'Restore the "patterns" array in ' + shown + '.'
+    );
+  }
+  var notList = ['allowlist', 'allowlistRegex'].filter(function (k) { return config[k] && !Array.isArray(config[k]); });
+  if (notList.length > 0) {
+    return fail(
+      'secret-guard',
+      shown + ': ' + notList.join(' and ') + ' must be a list. ' +
+        (notList.length === 1 && typeof config.allowlistRegex === 'string'
+          ? 'The secret-leak guard blanks out single characters and can miss a secret'
+          : 'The secret-leak guard blocks every Bash, edit, web search and MCP call'),
+      'Make ' + notList.join(' and ') + ' a list in ' + shown + ', or restore the file from a known-good commit.'
     );
   }
   var broken = [];

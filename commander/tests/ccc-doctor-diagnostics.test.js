@@ -774,6 +774,15 @@ test('checkSecretPatterns: an empty list, no list and a broken allowlist entry a
   var r = at({ patterns: [{ id: 'ok', regex: 'AKIA' }], allowlistRegex: ['('] });
   assert.strictEqual(r.status, 'warn');
   assert.match(r.message, /skipped by the guard: allowlistRegex\[0\]/);
+  var list = [{ id: 'ok', regex: 'AKIA' }];
+  [{ allowlist: 'x' }, { allowlistRegex: 5 }].forEach(function (bad) {
+    var b = at(Object.assign({ patterns: list }, bad));
+    assert.strictEqual(b.status, 'fail');
+    assert.match(b.message, /must be a list.*blocks every Bash/);
+  });
+  var text = at({ patterns: list, allowlistRegex: 'x' });
+  assert.strictEqual(text.status, 'fail');
+  assert.match(text.message, /allowlistRegex must be a list.*can miss a secret/);
 });
 
 test('the secret guard does what the doctor says: a broken patterns file blocks a Bash call, an empty list does not', function () {
@@ -809,7 +818,7 @@ test('the secret guard does what the doctor says: a broken patterns file blocks 
 // --- /ccc-doctor and /ccc-update find the plugin in the active config folder (CC-2285) ---
 
 test('the first shell block of /ccc-doctor and /ccc-update reads CLAUDE_CONFIG_DIR, else ~/.claude', function () {
-  var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc config dir '));
+  var tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ccc config dir's "));
   try {
     var plant = function (dir, version) {
       writeFile(tmp, dir + '/plugins/installed_plugins.json', JSON.stringify({

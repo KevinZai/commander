@@ -7,8 +7,8 @@
 
 ### Fixed
 - **The 95% context message no longer claims your work was saved (CC-2285).** It said the state was written for `/ccc-resume-session`, but the file held only a time stamp and that skill cannot read it. It now tells you to run `/ccc-save-session` or `/ccc-handoff`, and writes no file.
-- **`/ccc-doctor` and `/ccc-update` find the plugin when `CLAUDE_CONFIG_DIR` is set.** They looked only in `~/.claude`.
-- **The doctor describes the secret guard correctly.** With a missing or broken patterns file the guard blocks the calls it scans; the doctor said it let them all through.
+- **`/ccc-doctor` and `/ccc-update` find the plugin when `CLAUDE_CONFIG_DIR` is set.** They looked only in `~/.claude`. The repair commands the doctor prints use the same folder.
+- **The doctor describes the secret guard correctly.** With a missing or broken patterns file the guard blocks the calls it scans; the doctor said it let them all through. It also names an allowlist that is not a list.
 - **`ccc doctor --auth` runs the sign-in checks.** It ran the normal doctor. It also reports 1Password as signed in only when `op whoami` works, and no longer mentions a `--fix` option that does not exist.
 - **`install.sh --verify` no longer calls a valid `settings.json` invalid when `python3` is missing or broken.**
 - **The plugin schema test checks the hook script paths.** It found none in quoted commands, so it passed without looking.
