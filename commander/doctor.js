@@ -29,15 +29,23 @@ function check(label, ok, message, hint) {
 }
 
 /**
- * Check if `op` CLI is available and authenticated.
+ * Check if `op` CLI is available and signed in. `op --version` works without a
+ * sign-in, so `op whoami` decides (CC-2285). Only a warning: with the desktop
+ * app integration, op signs in on first use and `whoami` fails until then.
  */
 function checkOpCli() {
+  var opts = { timeout: 3000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+  var version;
   try {
-    var result = childProcess.execSync('op --version', { timeout: 3000, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-    var version = result.trim().split('\n')[0];
-    return check('op CLI', true, '1Password CLI ' + version + ' (authenticated)');
+    version = childProcess.execSync('op --version', opts).trim().split('\n')[0];
   } catch (_) {
-    return check('op CLI', false, 'Not found or not authenticated', 'Install: brew install 1password-cli && op signin');
+    return check('op CLI', false, 'Not found', 'Install: brew install 1password-cli && op signin');
+  }
+  try {
+    childProcess.execSync('op whoami', Object.assign({}, opts, { timeout: 10000 }));
+    return check('op CLI', true, '1Password CLI ' + version + ' (signed in)');
+  } catch (_) {
+    return check('op CLI', 'warn', '1Password CLI ' + version + ' is installed, but `op whoami` finds no sign-in', 'Run: op signin');
   }
 }
 
@@ -151,7 +159,7 @@ function printAuthReport(result) {
   process.stdout.write(summaryColor + BOLD + 'Summary: ' + summary.fail + ' critical, ' + summary.warn + ' warning, ' + summary.ok + ' ok' + RESET + '\n');
 
   if (summary.fail > 0) {
-    process.stdout.write(DIM + 'Run `ccc doctor --auth --fix` to attempt automatic remediation.' + RESET + '\n');
+    process.stdout.write(DIM + 'Fix the lines marked ❌, then run `ccc doctor --auth` again.' + RESET + '\n');
   } else if (summary.warn > 0) {
     process.stdout.write(DIM + 'Warnings are non-blocking but worth addressing.' + RESET + '\n');
   } else {

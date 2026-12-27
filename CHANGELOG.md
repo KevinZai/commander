@@ -5,6 +5,14 @@
 ### Changed
 - **No more tool-call budget messages you did not ask for (CC-2279).** Commander showed a message on every tool call past 700, and another past 1,000, with no way to turn it off. Both are gone. Calls are still counted, and a ceiling you set (`CCC_COST_CEILING`, the `cost_ceiling` option or `costCeiling`) still warns once, then blocks.
 
+### Fixed
+- **The 95% context message no longer claims your work was saved (CC-2285).** It said the state was written for `/ccc-resume-session`, but the file held only a time stamp and that skill cannot read it. It now tells you to run `/ccc-save-session` or `/ccc-handoff`, and writes no file.
+- **`/ccc-doctor` and `/ccc-update` find the plugin when `CLAUDE_CONFIG_DIR` is set.** They looked only in `~/.claude`.
+- **The doctor describes the secret guard correctly.** With a missing or broken patterns file the guard blocks the calls it scans; the doctor said it let them all through.
+- **`ccc doctor --auth` runs the sign-in checks.** It ran the normal doctor. It also reports 1Password as signed in only when `op whoami` works, and no longer mentions a `--fix` option that does not exist.
+- **`install.sh --verify` no longer calls a valid `settings.json` invalid when `python3` is missing or broken.**
+- **The plugin schema test checks the hook script paths.** It found none in quoted commands, so it passed without looking.
+
 ## [8.4.0] - 2026-12-26
 
 A new skill, `/ccc-consensus`, and safer plans in `/ccc-plan`. Most of the fixes are for the hosted server, whose billing stays off.

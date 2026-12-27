@@ -162,6 +162,21 @@ test('install.sh --verify recognizes a hand-populated fake install', () => {
   assert.match(res.stdout, /Commands directory/, 'Commands directory should be reported');
 });
 
+test('install.sh --verify reads settings.json without python3 (CC-2285)', () => {
+  withHome('ccc-verify-json-', (home) => {
+    const bin = join(home, 'fake-bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'python3'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+    mkdirSync(join(home, '.claude'));
+    const settings = join(home, '.claude', 'settings.json');
+    const verify = () => run(INSTALL_SH, home, ['--verify'], { PATH: `${bin}${delimiter}${process.env.PATH}` }).stdout;
+    writeFileSync(settings, '{"model":"claude"}\n');
+    assert.match(verify(), /settings\.json valid JSON/);
+    writeFileSync(settings, '{"model":');
+    assert.match(verify(), /settings\.json invalid JSON/);
+  });
+});
+
 // Audit #01: without a manifest (an install from before the manifest existed), uninstall removes only files
 // identical to this checkout's sources and never deletes whole directories.
 test('uninstall.sh without a manifest removes only files identical to the sources and keeps the rest', () => {

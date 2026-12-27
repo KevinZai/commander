@@ -834,10 +834,11 @@ function checkNetworkMode(root, options) {
 // --- Secret guard patterns --------------------------------------------------
 
 /**
- * secret-leak-guard.js FAILS OPEN: when its patterns file is missing or not
- * JSON it lets every tool call through, and a pattern whose regex does not
- * compile is skipped without a word. Nothing else surfaces either case, so
- * the doctor does (Fable audit P2). Reads the same files the guard reads:
+ * secret-leak-guard.js FAILS CLOSED: when its patterns file is missing or not
+ * JSON, has no patterns list, or holds a pattern whose regex does not compile,
+ * it blocks every call it scans (Bash, file edits, web search, MCP). An empty
+ * list checks nothing, and a broken allowlistRegex entry is skipped without a
+ * word. The doctor names the cause of each. Reads the same files the guard reads:
  * commander/cowork-plugin/lib/secret-patterns.json, else the legacy
  * commander/core/secret-patterns.json.
  */
@@ -850,7 +851,7 @@ function checkSecretPatterns(root) {
   if (raw === null) {
     return fail(
       'secret-guard',
-      'secret-patterns.json is missing (' + path.relative(root, primary) + '): the secret-leak guard is letting every tool call through',
+      'secret-patterns.json is missing (' + path.relative(root, primary) + '): the secret-leak guard blocks every Bash, edit, web search and MCP call',
       'Restore commander/cowork-plugin/lib/secret-patterns.json from a known-good commit.'
     );
   }
@@ -860,7 +861,7 @@ function checkSecretPatterns(root) {
   } catch (e) {
     return fail(
       'secret-guard',
-      shown + ' is not valid JSON (' + e.message + '): the secret-leak guard is letting every tool call through',
+      shown + ' is not valid JSON (' + e.message + '): the secret-leak guard blocks every Bash, edit, web search and MCP call',
       'Fix the JSON syntax in ' + shown + ' or restore it from a known-good commit.'
     );
   }
@@ -868,11 +869,14 @@ function checkSecretPatterns(root) {
   if (!patterns || patterns.length === 0) {
     return fail(
       'secret-guard',
-      shown + ' has no "patterns" array: the secret-leak guard checks nothing',
+      patterns
+        ? shown + ' has an empty "patterns" array: the secret-leak guard checks nothing'
+        : shown + ' has no "patterns" array: the secret-leak guard blocks every Bash, edit, web search and MCP call',
       'Restore the "patterns" array in ' + shown + '.'
     );
   }
   var broken = [];
+  var skipped = [];
   patterns.forEach(function (pat, i) {
     var id = pat && pat.id ? pat.id : '#' + i;
     try {
@@ -883,12 +887,15 @@ function checkSecretPatterns(root) {
     }
   });
   (Array.isArray(config.allowlistRegex) ? config.allowlistRegex : []).forEach(function (re, i) {
-    try { new RegExp(re); } catch (_) { broken.push('allowlistRegex[' + i + ']'); }
+    try { new RegExp(re); } catch (_) { skipped.push('allowlistRegex[' + i + ']'); }
   });
-  if (broken.length > 0) {
-    return warn(
+  if (broken.length > 0 || skipped.length > 0) {
+    var blocks = broken.length > 0;
+    return (blocks ? fail : warn)(
       'secret-guard',
-      broken.length + ' secret pattern(s) do not compile and are skipped by the guard: ' + broken.join(', '),
+      blocks
+        ? broken.length + ' secret pattern(s) do not compile, so the guard blocks every Bash, edit, web search and MCP call: ' + broken.concat(skipped).join(', ')
+        : skipped.length + ' allowlist pattern(s) do not compile and are skipped by the guard: ' + skipped.join(', '),
       'Fix those regexes in ' + shown + ' (JavaScript syntax: inline flags such as (?i) are not supported; the guard already matches case-insensitively).'
     );
   }

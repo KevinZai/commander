@@ -7,7 +7,7 @@
  * Warns once per tier per session; the tiers re-arm after usage drops below
  * 70% (for example after /compact).
  * Thresholds (% USED): 70% → write the handoff doc, 85% → hand off now,
- * 90% → finish the step and hand off, 95% → auto-save.
+ * 90% → finish the step and hand off, 95% → save now.
  *
  * Env vars:
  *   CC_CONTEXT_GUARD_DISABLE=1  — disables all nudges
@@ -18,7 +18,6 @@
  * If no signal is available, the hook no-ops silently.
  *
  * State tracking: ~/.claude/commander/state.json (thresholds fired per session)
- * At 95%: writes auto-save snapshot to ~/.claude/sessions/auto-YYYY-MM-DD-HHMM.tmp
  */
 import { track } from '../lib/telemetry.mjs';
 import { emitUser } from './lib/emit.mjs';
@@ -29,39 +28,33 @@ import { join } from 'node:path';
 import { readablePath, stateDir } from '../lib/lane-state.js';
 import { isCodeModePoll, POLL_PASS } from './lib/code-mode.mjs';
 
-const HOME = process.env.HOME || process.env.USERPROFILE || '/tmp';
 const CCC_DIR = stateDir();
 const STATE_FILE = join(CCC_DIR, 'state.json');
-const SESSIONS_DIR = join(HOME, '.claude', 'sessions');
 
 const THRESHOLDS = [
   {
     pct: 95,
     key: 'context_95',
     label: '🔴 Context at 95%',
-    msg: 'Auto-save firing — state written to ~/.claude/sessions/ for /ccc-resume-session.',
-    autoSave: true,
+    msg: 'Almost full. Run /ccc-save-session or /ccc-handoff now: nothing is saved for you.',
   },
   {
     pct: 90,
     key: 'context_90',
     label: '🟠 Context at 90%',
     msg: 'Finish the current step, then /ccc-handoff and continue in a new chat.',
-    autoSave: false,
   },
   {
     pct: 85,
     key: 'context_85',
     label: '⚠️ Context at 85%',
     msg: 'Hand off now: /ccc-handoff (or /ccc-save-session) — another long task may compact mid-flight.',
-    autoSave: false,
   },
   {
     pct: 70,
     key: 'context_70',
     label: '📊 Context at 70%',
     msg: 'Good time to write the handoff doc with /ccc-handoff while what worked, what failed and the next step are fresh.',
-    autoSave: false,
   },
 ];
 
@@ -78,29 +71,6 @@ async function readState() {
 async function writeState(state) {
   await mkdir(CCC_DIR, { recursive: true });
   await writeFile(STATE_FILE, JSON.stringify(state, null, 2));
-}
-
-async function writeAutoSave(usedPct, sessionId) {
-  await mkdir(SESSIONS_DIR, { recursive: true });
-  const now = new Date();
-  const stamp =
-    now.getFullYear() +
-    '-' +
-    String(now.getMonth() + 1).padStart(2, '0') +
-    '-' +
-    String(now.getDate()).padStart(2, '0') +
-    '-' +
-    String(now.getHours()).padStart(2, '0') +
-    String(now.getMinutes()).padStart(2, '0');
-  const fname = join(SESSIONS_DIR, `auto-${stamp}.tmp`);
-  const payload = {
-    ts: now.toISOString(),
-    sessionId: sessionId || 'unknown',
-    contextUsedPct: usedPct,
-    note: 'Auto-saved by context-guard at 95% threshold. Use /ccc-resume-session to reload.',
-  };
-  await writeFile(fname, JSON.stringify(payload, null, 2));
-  return fname;
 }
 
 async function main() {
@@ -193,19 +163,7 @@ async function main() {
     state[sessionId] = sessionState;
     await writeState(state);
 
-    let statusMsg = `${match.label} — ${match.msg}`;
-
-    // Auto-save at 95%
-    if (match.autoSave) {
-      try {
-        const savedPath = await writeAutoSave(usedPct, sessionId);
-        statusMsg += ` [Saved: ${savedPath}]`;
-      } catch {
-        statusMsg += ' [Auto-save failed — run /ccc-save-session manually]';
-      }
-    }
-
-    process.stdout.write(JSON.stringify(emitUser(statusMsg)) + '\n');
+    process.stdout.write(JSON.stringify(emitUser(`${match.label} — ${match.msg}`)) + '\n');
   } catch {
     process.stdout.write(JSON.stringify({ continue: true }) + '\n');
   }

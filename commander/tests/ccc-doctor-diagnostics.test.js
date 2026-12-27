@@ -5,6 +5,7 @@ var assert = require('node:assert');
 var fs = require('node:fs');
 var os = require('node:os');
 var path = require('node:path');
+var childProcess = require('node:child_process');
 
 var diag = require('../cowork-plugin/skills/ccc-doctor/lib/diagnostics');
 
@@ -727,7 +728,7 @@ test('settings checks read the running lane (CLAUDE_CONFIG_DIR), not ~/.claude',
   assert.strictEqual(dflt.message, 'Saved effort in ~/.claude/settings.json: m1=xhigh');
 });
 
-// --- secret guard patterns (Fable audit P2: the guard fails open) -----------
+// --- secret guard patterns (CC-2285: the guard fails closed) ----------------
 
 test('checkSecretPatterns: ok when every pattern compiles', function () {
   var root = buildGoodFixture();
@@ -741,7 +742,7 @@ test('checkSecretPatterns: fail when the patterns file is missing', function () 
   var r = diag.checkSecretPatterns(root);
   assert.strictEqual(r.status, 'fail');
   assert.match(r.message, /missing/);
-  assert.match(r.message, /every tool call through/);
+  assert.match(r.message, /blocks every Bash/);
 });
 
 test('checkSecretPatterns: fail when the patterns file is not JSON', function () {
@@ -749,17 +750,97 @@ test('checkSecretPatterns: fail when the patterns file is not JSON', function ()
   writeFile(root, 'commander/cowork-plugin/lib/secret-patterns.json', '{ nope');
   var r = diag.checkSecretPatterns(root);
   assert.strictEqual(r.status, 'fail');
-  assert.match(r.message, /not valid JSON/);
+  assert.match(r.message, /not valid JSON.*blocks every Bash/);
 });
 
-test('checkSecretPatterns: warn names a regex that does not compile (inline (?i) flag)', function () {
+test('checkSecretPatterns: fail names a regex that does not compile (inline (?i) flag)', function () {
   var root = buildGoodFixture();
   writeFile(root, 'commander/cowork-plugin/lib/secret-patterns.json', JSON.stringify({
     patterns: [{ id: 'ok', regex: 'AKIA[0-9A-Z]{16}' }, { id: 'inline-flag', regex: '(?i)secret' }],
   }));
   var r = diag.checkSecretPatterns(root);
+  assert.strictEqual(r.status, 'fail');
+  assert.match(r.message, /blocks every Bash.*inline-flag/);
+});
+
+test('checkSecretPatterns: an empty list, no list and a broken allowlist entry are told apart', function () {
+  var root = buildGoodFixture();
+  var at = function (json) {
+    writeFile(root, 'commander/cowork-plugin/lib/secret-patterns.json', JSON.stringify(json));
+    return diag.checkSecretPatterns(root);
+  };
+  assert.match(at({ patterns: [] }).message, /checks nothing/);
+  assert.match(at({}).message, /blocks every Bash/);
+  var r = at({ patterns: [{ id: 'ok', regex: 'AKIA' }], allowlistRegex: ['('] });
   assert.strictEqual(r.status, 'warn');
-  assert.match(r.message, /inline-flag/);
+  assert.match(r.message, /skipped by the guard: allowlistRegex\[0\]/);
+});
+
+test('the secret guard does what the doctor says: a broken patterns file blocks a Bash call, an empty list does not', function () {
+  var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc-secret-guard-'));
+  var plugin = path.join(__dirname, '..', 'cowork-plugin');
+  var file = path.join(tmp, 'plugin', 'lib', 'secret-patterns.json');
+  try {
+    ['hooks', 'lib', 'package.json'].forEach(function (n) {
+      if (fs.existsSync(path.join(plugin, n))) fs.cpSync(path.join(plugin, n), path.join(tmp, 'plugin', n), { recursive: true });
+    });
+    var decision = function () {
+      var r = childProcess.spawnSync(process.execPath, [path.join(tmp, 'plugin', 'hooks', 'secret-leak-guard.js')], {
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo hello' } }),
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: tmp, CCC_TELEMETRY: '0', DO_NOT_TRACK: '1' },
+      });
+      return /"permissionDecision":\s*"deny"/.test(r.stdout) ? 'deny' : r.stdout.trim() ? 'pass' : 'no output: ' + r.stderr;
+    };
+    assert.strictEqual(decision(), 'pass');
+    fs.writeFileSync(file, '{ nope');
+    assert.strictEqual(decision(), 'deny');
+    fs.writeFileSync(file, JSON.stringify({ patterns: [{ id: 'x', regex: '(?i)secret' }] }));
+    assert.strictEqual(decision(), 'deny');
+    fs.writeFileSync(file, JSON.stringify({ patterns: [] }));
+    assert.strictEqual(decision(), 'pass');
+    fs.unlinkSync(file);
+    assert.strictEqual(decision(), 'deny');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// --- /ccc-doctor and /ccc-update find the plugin in the active config folder (CC-2285) ---
+
+test('the first shell block of /ccc-doctor and /ccc-update reads CLAUDE_CONFIG_DIR, else ~/.claude', function () {
+  var tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc config dir '));
+  try {
+    var plant = function (dir, version) {
+      writeFile(tmp, dir + '/plugins/installed_plugins.json', JSON.stringify({
+        plugins: { 'commander@commander-hub': [{ version: version, installPath: path.join(tmp, dir) }] },
+      }));
+    };
+    plant('home/.claude', '1.1.1');
+    plant('lane', '2.2.2');
+    // No network and no real claude or codex: only the tools the blocks need.
+    var bin = path.join(tmp, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'curl'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    fs.symlinkSync(process.execPath, path.join(bin, 'node'));
+    ['ccc-doctor', 'ccc-update'].forEach(function (skill) {
+      var md = fs.readFileSync(path.join(__dirname, '..', 'cowork-plugin', 'skills', skill, 'SKILL.md'), 'utf8');
+      var block = /```bash\n([\s\S]*?)```/.exec(md)[1].replace(/\\\$/g, '$');   // the skill loader turns \$1 into $1
+      var version = function (extra) {
+        var r = childProcess.spawnSync('bash', ['-c', block], {
+          encoding: 'utf8', cwd: tmp, timeout: 60000,
+          env: Object.assign({ PATH: bin + ':/usr/bin:/bin', HOME: path.join(tmp, 'home') }, extra),
+        });
+        var m = /INSTALLED_VERSION=(\S+)/.exec(r.stdout);
+        assert.ok(m, skill + ': ' + r.stdout + r.stderr);
+        return m[1];
+      };
+      assert.strictEqual(version({}), '1.1.1', skill);
+      assert.strictEqual(version({ CLAUDE_CONFIG_DIR: path.join(tmp, 'lane') }), '2.2.2', skill);
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('shipped secret-patterns.json: every pattern compiles', function () {
