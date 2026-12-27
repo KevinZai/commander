@@ -62,7 +62,8 @@ test('pii_scan fails on a match and names the file, not the match', () => {
 test('paseo.json setup falls back to a temp npm cache when the default one is a dangling symlink', () => {
   const setup = JSON.parse(fs.readFileSync(path.join(ROOT, 'paseo.json'), 'utf8')).worktree.setup;
   assert.strictEqual(setup.length, 2);
-  const d = tmp('paseo');
+  // A space in the path, as on an external drive: the folder and every npm argument must still arrive whole (CC-2283).
+  const d = tmp('paseo space');
   const bin = path.join(d, 'bin');
   fs.mkdirSync(bin);
   fs.mkdirSync(path.join(d, 'apps/mcp-server-cloud'), { recursive: true });
@@ -70,7 +71,7 @@ test('paseo.json setup falls back to a temp npm cache when the default one is a 
   fs.symlinkSync(path.join(d, 'missing-volume/npm'), link);
   const log = path.join(d, 'npm.log');
   fs.writeFileSync(path.join(bin, 'npm'),
-    `#!/bin/sh\nif [ "$1" = config ]; then echo "${link}"; exit 0; fi\necho "$PWD $*" >> "${log}"\n`);
+    `#!/bin/sh\nif [ "$1" = config ]; then echo "${link}"; exit 0; fi\nprintf '%s\\t' "$PWD" "$@" >> "${log}"; echo >> "${log}"\n`);
   fs.chmodSync(path.join(bin, 'npm'), 0o755);
   const t = path.join(d, 't');
   fs.mkdirSync(t);
@@ -79,11 +80,11 @@ test('paseo.json setup falls back to a temp npm cache when the default one is a 
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stderr, /not usable/);
   }
-  const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
-  assert.deepStrictEqual(calls.map((l) => l.split(' ').slice(1).join(' ')),
-    Array(2).fill(`ci --no-audit --no-fund --cache ${t}/paseo-npm-cache`));
-  assert.ok(calls[1].startsWith(fs.realpathSync(path.join(d, 'apps/mcp-server-cloud'))), calls[1]);
-  assert.ok(!calls[0].startsWith(fs.realpathSync(path.join(d, 'apps'))), calls[0]);
+  const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => l.replace(/\t$/, '').split('\t'));
+  assert.deepStrictEqual(calls.map(([, ...args]) => args),
+    Array(2).fill(['ci', '--no-audit', '--no-fund', '--cache', `${t}/paseo-npm-cache`]));
+  assert.strictEqual(calls[1][0], fs.realpathSync(path.join(d, 'apps/mcp-server-cloud')));
+  assert.strictEqual(calls[0][0], fs.realpathSync(d));
   assert.ok(!fs.existsSync(path.join(d, 'missing-volume')));
 });
 
