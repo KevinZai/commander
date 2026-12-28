@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T12:31:49.937Z",
+  "generated_at": "2026-12-28T15:23:37.496Z",
   "available": false,
   "reason": "the hosted /v1/events endpoint discards the opt-in events it accepts and forwards them nowhere, so no figure in this file measures use of the plugin or the CLI.",
   "totals": {
