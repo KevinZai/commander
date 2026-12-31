@@ -13,6 +13,7 @@ A fix release. No skill, agent or hook was added or removed.
 - **The internal `marketing/` folder is no longer tracked.** Its 21 files (17.5 MB, mostly launch screenshots) were public although `.gitignore` says never to push them, and nothing used them; old copies stay in git history.
 
 ### Fixed
+- **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
 - **The 95% context message no longer claims your work was saved (CC-2285).** It said the state was written for `/ccc-resume-session`, but the file held only a time stamp and that skill cannot read it. It now tells you to run `/ccc-save-session` or `/ccc-handoff`, and writes no file.
 - **`/ccc-doctor` and `/ccc-update` find the plugin when `CLAUDE_CONFIG_DIR` is set.** They looked only in `~/.claude`. The repair commands the doctor prints use the same folder.
 - **The doctor describes the secret guard correctly.** With a missing or broken patterns file the guard blocks the calls it scans; the doctor said it let them all through. It also names an allowlist that is not a list.
