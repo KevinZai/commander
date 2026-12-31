@@ -90,6 +90,27 @@ var BUILD_PHASES = [
 ];
 
 /**
+ * Map each listed gstack skill that is really installed to the name it is installed under. gstack's prefix setting
+ * installs /office-hours as /gstack-office-hours; /gstack-ship keeps its prefix either way.
+ * A plain "review" may be the user's own skill, so it counts only beside another plain gstack skill.
+ * @param {Set<string>} foundSkills
+ * @returns {object} { listedName: installedName }
+ */
+function installedGstackSkills(foundSkills) {
+  var names = Object.keys(KNOWN_PACKAGES.gstack.skills);
+  var plainInstall = names.some(function(s) {
+    return s !== 'review' && s.indexOf('gstack-') !== 0 && foundSkills.has(s);
+  });
+  var installed = {};
+  names.forEach(function(s) {
+    var prefixed = s.indexOf('gstack-') === 0 ? s : 'gstack-' + s;
+    if (foundSkills.has(prefixed)) installed[s] = prefixed;
+    else if (foundSkills.has(s) && (s !== 'review' || plainInstall)) installed[s] = s;
+  });
+  return installed;
+}
+
+/**
  * Scan installed skills and detect which packages are available.
  * @returns {object} { installed: string[], available: {phase: tool[]}, missing: string[] }
  */
@@ -113,11 +134,13 @@ function detectPlugins() {
 
   var installed = [];
   var missing = [];
+  var gstackSkills = installedGstackSkills(foundSkills);
 
   Object.keys(KNOWN_PACKAGES).forEach(function(pkgName) {
     var pkg = KNOWN_PACKAGES[pkgName];
     var skillNames = Object.keys(pkg.skills);
     var hasAny = skillNames.some(function(s) {
+      if (pkgName === 'gstack') return Boolean(gstackSkills[s]);
       var checkName = s.replace(':', '-');
       return foundSkills.has(s) || foundSkills.has(checkName) || foundSkills.has(s.replace(':', '_'));
     });
@@ -132,10 +155,11 @@ function detectPlugins() {
     installed.forEach(function(pkgName) {
       var pkg = KNOWN_PACKAGES[pkgName];
       Object.keys(pkg.skills).forEach(function(skillName) {
+        if (pkgName === 'gstack' && !gstackSkills[skillName]) return;
         if (pkg.skills[skillName].phase === phase.id) {
           phaseTools[phase.id].tools.push({
             package: pkgName,
-            skill: skillName,
+            skill: pkgName === 'gstack' ? gstackSkills[skillName] : skillName,
             description: pkg.skills[skillName].description,
             author: pkg.author,
           });
