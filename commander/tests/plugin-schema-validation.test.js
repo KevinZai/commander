@@ -155,8 +155,10 @@ test('hooks.json: every command path exists on disk', () => {
       if (!Array.isArray(slot.hooks)) continue;
       for (const h of slot.hooks) {
         if (h.command && h.command.includes('${CLAUDE_PLUGIN_ROOT}')) {
-          const resolved = h.command.replace('${CLAUDE_PLUGIN_ROOT}', PLUGIN_DIR).split(/\s+/).find(t => t.endsWith('.js'));
-          if (resolved && !fs.existsSync(resolved)) missing.push(`${eventName}: ${resolved}`);
+          // The path is quoted, so that a plugin folder with a space in it works (CC-2285).
+          const script = /"\$\{CLAUDE_PLUGIN_ROOT\}\/([^"]+)"/.exec(h.command);
+          assert.ok(script, `${eventName}: no quoted "\${CLAUDE_PLUGIN_ROOT}/..." path in: ${h.command}`);
+          if (!fs.existsSync(path.join(PLUGIN_DIR, script[1]))) missing.push(`${eventName}: ${script[1]}`);
           totalHandlers++;
         }
       }

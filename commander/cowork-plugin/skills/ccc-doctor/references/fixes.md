@@ -2,13 +2,14 @@
 
 Linked from [../SKILL.md](../SKILL.md) Step 4. Doctor prints the matching
 block for the user to paste; it never runs any of these itself. Destructive
-lines (`rm -rf`) are for the user to review and run.
+lines (`rm -rf`) are for the user to review and run, in a shell with the same
+`CLAUDE_CONFIG_DIR` as the session the doctor checked.
 
 ## Clone missing or corrupted
 
 ```bash
 # Remove stale marketplace state, then re-add the marketplace
-rm -rf ~/.claude/plugins/marketplaces/commander-hub
+rm -rf "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/commander-hub"
 ```
 
 Then re-add it: in Claude Code run `/plugin marketplace add KevinZai/commander`
@@ -18,8 +19,8 @@ Customize → Plugins → Add → Add marketplace → `KevinZai/commander`.
 ## `temp_*` directories present (interrupted clone)
 
 ```bash
-ls ~/.claude/plugins/marketplaces/
-rm -rf ~/.claude/plugins/marketplaces/temp_*
+ls "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/"
+rm -rf "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/"temp_*
 ```
 
 `/ccc-tuneup --fix` can archive these instead of deleting them.

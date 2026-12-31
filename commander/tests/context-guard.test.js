@@ -69,15 +69,6 @@ beforeEach(() => {
   if (fs.existsSync(STATE_FILE)) {
     fs.unlinkSync(STATE_FILE);
   }
-  // Clean up any auto-save files
-  const sessionsDir = path.join(TMP_HOME, '.claude', 'sessions');
-  if (fs.existsSync(sessionsDir)) {
-    for (const f of fs.readdirSync(sessionsDir)) {
-      if (f.startsWith('auto-')) {
-        fs.unlinkSync(path.join(sessionsDir, f));
-      }
-    }
-  }
 });
 
 describe('context-guard.js — no-op cases', () => {
@@ -143,7 +134,7 @@ describe('context-guard.js — threshold firing', () => {
     assert.ok(r.parsed.systemMessage.includes('/ccc-handoff'));
   });
 
-  it('fires at 95% and writes auto-save file', () => {
+  it('fires at 95%, says to save now, and claims no saved state', () => {
     const r = runHook({ CLAUDE_CONTEXT_USED_PCT: '95' });
     assert.equal(r.exitCode, 0);
     assert.ok(r.parsed);
@@ -151,15 +142,11 @@ describe('context-guard.js — threshold firing', () => {
     assert.ok(r.parsed.systemMessage, 'should emit status at 95%');
     assert.ok(r.parsed.systemMessage.includes('95%'), 'status should mention 95%');
 
-    // Verify auto-save file was created
+    // It used to say the state was saved for /ccc-resume-session, which cannot read what it wrote (CC-2285).
+    assert.match(r.parsed.systemMessage, /\/ccc-save-session/);
+    assert.doesNotMatch(r.parsed.systemMessage, /saved:|state written|ccc-resume-session/i);
     const sessionsDir = path.join(TMP_HOME, '.claude', 'sessions');
-    const autoFiles = fs.readdirSync(sessionsDir).filter(f => f.startsWith('auto-'));
-    assert.ok(autoFiles.length > 0, 'should write auto-save file at 95%');
-
-    const saved = JSON.parse(fs.readFileSync(path.join(sessionsDir, autoFiles[0]), 'utf8'));
-    assert.ok(saved.ts, 'auto-save should have timestamp');
-    assert.ok(saved.contextUsedPct, 'auto-save should record context %');
-    assert.ok(saved.note, 'auto-save should have note');
+    assert.deepEqual(fs.existsSync(sessionsDir) ? fs.readdirSync(sessionsDir) : [], []);
   });
 });
 

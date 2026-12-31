@@ -30,7 +30,7 @@ Run the block below in a single Bash call. It runs under `bash` regardless of th
 bash -s <<'PROBE'
 J() { node -e 'try{const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const v=process.argv[2].split(".").reduce((o,k)=>o==null?o:o[k],j);process.stdout.write(v==null?"n/a":String(v))}catch(e){process.stdout.write("n/a")}' "$1" "$2" 2>/dev/null || echo n/a; }
 has() { command -v "$1" >/dev/null 2>&1; }
-P="$HOME/.claude/plugins"
+P="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins"
 
 # Clone root (has .git) and plugin source (has .claude-plugin/plugin.json) are
 # different directories: the repo nests the plugin at commander/cowork-plugin/.
@@ -62,7 +62,7 @@ GIT_SHA=n/a; [ "$CLONE" != "n/a" ] && GIT_SHA=$(git -C "$CLONE" rev-parse --shor
 TEMP_DIRS=$(ls "$P/marketplaces/" 2>/dev/null | /usr/bin/grep '^temp_' | tr '\n' ' '); [ -z "$TEMP_DIRS" ] && TEMP_DIRS=none
 
 # settings.json: extraKnownMarketplaces and enabledPlugins may be arrays or objects.
-SETTINGS="$HOME/.claude/settings.json"
+SETTINGS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 read -r HAS_MARKETPLACE ENABLED <<EOF
 $(node -e 'try{const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const keys=x=>Array.isArray(x)?x.map(m=>typeof m==="string"?m:(m&&m.name)||""):Object.keys(x||{});const ep=d.enabledPlugins||{};const k=keys(ep).find(n=>/^commander(@|$)/i.test(n));const en=!k?"no":(!Array.isArray(ep)&&ep[k]===false?"disabled":"yes");process.stdout.write((keys(d.extraKnownMarketplaces).some(n=>/commander/i.test(n))?"yes":"no")+" "+en)}catch(e){process.stdout.write("n/a n/a")}' "$SETTINGS" 2>/dev/null)
 EOF
@@ -207,13 +207,13 @@ If `VERSION_STATUS` starts with `UPDATE AVAILABLE`:
 
 If `AUTOUPDATE_FLAG` is `false` or `not-registered`, ask with the picker in Decision points. On "Enable auto-update":
 
-1. Back up: `cp ~/.claude/plugins/known_marketplaces.json ~/.claude/plugins/known_marketplaces.json.backup-$(date +%Y%m%d-%H%M%S)`
+1. Back up: `F="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/known_marketplaces.json"; cp "$F" "$F.backup-$(date +%Y%m%d-%H%M%S)"`
 2. Set only `known_marketplaces["commander-hub"].autoUpdate = true`, leaving every other key and marketplace untouched:
 
    ```bash
    node -e "
    const fs = require('fs');
-   const p = process.env.HOME + '/.claude/plugins/known_marketplaces.json';
+   const p = (process.env.CLAUDE_CONFIG_DIR||process.env.HOME+'/.claude')+'/plugins/known_marketplaces.json';
    const j = JSON.parse(fs.readFileSync(p, 'utf8'));
    if (!j['commander-hub']) { console.log('commander-hub not registered — nothing to change'); process.exit(0); }
    j['commander-hub'].autoUpdate = true;
@@ -222,7 +222,7 @@ If `AUTOUPDATE_FLAG` is `false` or `not-registered`, ask with the picker in Deci
    "
    ```
 
-3. Verify: `node -e "console.log(JSON.parse(require('fs').readFileSync(process.env.HOME+'/.claude/plugins/known_marketplaces.json','utf8'))['commander-hub'].autoUpdate===true)"` must print `true`. If it does not, restore the backup and say so.
+3. Verify: `node -e "console.log(JSON.parse(require('fs').readFileSync((process.env.CLAUDE_CONFIG_DIR||process.env.HOME+'/.claude')+'/plugins/known_marketplaces.json','utf8'))['commander-hub'].autoUpdate===true)"` must print `true`. If it does not, restore the backup and say so.
 
 ### 5. Post-update verification (after the user says they updated)
 
@@ -232,7 +232,7 @@ Verify the installed runtime, not the marketplace clone. A successful `marketpla
 # Installed runtime source + version (authoritative for what actually runs)
 RUNTIME_SRC=$(node -e "
   try {
-    const j=JSON.parse(require('fs').readFileSync(process.env.HOME+'/.claude/plugins/installed_plugins.json','utf8'));
+    const j=JSON.parse(require('fs').readFileSync((process.env.CLAUDE_CONFIG_DIR||process.env.HOME+'/.claude')+'/plugins/installed_plugins.json','utf8'));
     const rows=(j.plugins&&(j.plugins['commander@commander-hub']||j.plugins['commander']))||[];
     const r=Array.isArray(rows)?rows[0]:rows;
     if(r&&r.installPath) process.stdout.write(r.installPath);
@@ -259,7 +259,7 @@ Expect one JSON line (for example `{"continue":true,...}`): that proves the hook
 Only when `$ARGUMENTS` is `full` or the user asks for a thorough audit. The checks need a Commander repository root: the marketplace clone, or the current directory when it is a Commander checkout. Desktop-managed installs have neither; report the step as `n/a`.
 
 ```bash
-ROOT="$HOME/.claude/plugins/marketplaces/commander-hub"
+ROOT="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/commander-hub"
 [ -d "$ROOT/commander/cowork-plugin" ] || ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
 [ -n "$ROOT" ] && [ -f "$ROOT/commander/cowork-plugin/skills/ccc-doctor/lib/diagnostics.js" ] && node -e '
 const diag = require(process.argv[1] + "/commander/cowork-plugin/skills/ccc-doctor/lib/diagnostics");

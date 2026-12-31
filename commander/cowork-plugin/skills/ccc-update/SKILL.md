@@ -28,11 +28,11 @@ In Codex, ask plain-text questions where this skill says AskUserQuestion, and us
 Run:
 
 ```bash
-CLONE="$HOME/.claude/plugins/marketplaces/commander-hub"
+CLONE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/commander-hub"
 if [ ! -d "$CLONE" ]; then
   CLONE=$(node -e "
     try {
-      const d=JSON.parse(require('fs').readFileSync(process.env.HOME+'/.claude/plugins/known_marketplaces.json','utf8'));
+      const d=JSON.parse(require('fs').readFileSync((process.env.CLAUDE_CONFIG_DIR||process.env.HOME+'/.claude')+'/plugins/known_marketplaces.json','utf8'));
       const m=d['commander-hub'];
       if(m&&m.installLocation) process.stdout.write(m.installLocation);
     } catch(e) {}
@@ -41,16 +41,16 @@ fi
 [ -z "$CLONE" ] && CLONE="n/a"
 [ "$CLONE" != "n/a" ] && [ ! -d "$CLONE" ] && CLONE="n/a"
 
-INSTALLED_JSON="$HOME/.claude/plugins/installed_plugins.json"
+INSTALLED_JSON="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
 INSTALLED_VERSION="n/a"
 if [ -f "$INSTALLED_JSON" ]; then
   INSTALLED_VERSION=$(node -e "
     try {
-      const d = JSON.parse(require('fs').readFileSync('$INSTALLED_JSON','utf8'));
+      const d = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));
       const k = Object.keys(d.plugins||{}).find(k => k.startsWith('commander@'));
       process.stdout.write(k && d.plugins[k][0] ? (d.plugins[k][0].version||'n/a') : 'n/a');
     } catch(e) { process.stdout.write('n/a'); }
-  " 2>/dev/null || echo "n/a")
+  " "$INSTALLED_JSON" 2>/dev/null || echo "n/a")
 fi
 
 # Desktop-managed install: provisioned per session from the claude.ai account,
@@ -143,7 +143,7 @@ Verify the installed runtime, not the marketplace clone. A successful marketplac
 # is the plugin source directly (no commander/cowork-plugin wrapper).
 RUNTIME_SRC=$(node -e "
   try {
-    const j=JSON.parse(require('fs').readFileSync(process.env.HOME+'/.claude/plugins/installed_plugins.json','utf8'));
+    const j=JSON.parse(require('fs').readFileSync((process.env.CLAUDE_CONFIG_DIR||process.env.HOME+'/.claude')+'/plugins/installed_plugins.json','utf8'));
     const rows=(j.plugins&&(j.plugins['commander@commander-hub']||j.plugins['commander']))||[];
     const r=Array.isArray(rows)?rows[0]:rows;
     if(r&&r.installPath) process.stdout.write(r.installPath);

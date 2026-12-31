@@ -53,6 +53,7 @@ if (flags.includes('--help') || flags.includes('-h')) {
   console.log('  --test       Validate all modules');
   console.log('  --stats      Quick stats');
   console.log('  --doctor     Full-stack diagnostics');
+  console.log('  doctor --auth  Check 1Password sign-in and API keys set in this shell');
   console.log('  doctor --instances  Audit CCC in every ~/.claude* config dir (--json, --home DIR)');
   console.log('  --tuneup     Read-only tuneup diagnostics');
   console.log('  --savings    Estimated savings vs all-Opus baseline (today / month / all-time)');
@@ -270,6 +271,12 @@ if (docSelected && docArgs.includes('--instances')) {
   var instResult = inst.auditInstances({ root: path.resolve(__dirname, '..'), home: homeIdx >= 0 ? docArgs[homeIdx + 1] : undefined });
   console.log(docArgs.includes('--json') ? JSON.stringify(instResult, null, 2) : inst.renderTable(instResult));
   process.exit(instResult.ok ? 0 : 1);
+}
+if (docSelected && docArgs.includes('--auth')) {
+  var auth = require(path.join(__dirname, '..', 'commander', 'doctor'));
+  var authResult = auth.runAuthChecks();
+  auth.printAuthReport(authResult);
+  process.exit(authResult.summary.fail > 0 ? 1 : 0);
 }
 if (docSelected || flags.includes('--tuneup')) {
   var doc = require(path.join(__dirname, '..', 'commander', 'doctor'));
