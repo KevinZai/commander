@@ -69,8 +69,9 @@ test('AC-1: plugin detection scans selected and project skills and commands only
 });
 
 // Which gstack skill each build phase offers, and which phases the dispatch plan gives to gstack.
-function gstackOffer(t, names) {
+function gstackOffer(t, names, setup = () => {}) {
   const { active, run } = profiles(t);
+  setup(active);
   for (const name of names) put(active, `skills/${name}/SKILL.md`);
   return run('-e', `const p = require(${JSON.stringify(path.join(commander, 'plugins'))});
     const d = p.detectPlugins();
@@ -109,6 +110,36 @@ test('gstack: with only gstack-ship installed, every other phase goes to the nex
 
 test('gstack: a lone review skill does not count as gstack', t => {
   assert.deepEqual(gstackOffer(t, ['review']), { installed: [], offered: [], planned: [], unserved: 0 });
+});
+
+const noGstack = { installed: [], offered: [], planned: [], unserved: 0 };
+
+test('gstack: an empty prefixed folder is not an installed skill', t => {
+  assert.deepEqual(gstackOffer(t, [], dir => {
+    fs.mkdirSync(path.join(dir, 'skills', 'gstack-review'), { recursive: true });
+  }), noGstack);
+});
+
+test('gstack: a broken SKILL.md link is not an installed skill', t => {
+  assert.deepEqual(gstackOffer(t, [], dir => {
+    fs.mkdirSync(path.join(dir, 'skills', 'gstack-review'), { recursive: true });
+    fs.symlinkSync(path.join(dir, 'skills', 'gstack', 'review', 'SKILL.md'), path.join(dir, 'skills', 'gstack-review', 'SKILL.md'));
+  }), noGstack);
+});
+
+test('gstack: a lone review counts when it links into gstack, and not when it links elsewhere', t => {
+  const linkReview = source => dir => {
+    put(dir, `${source}/review/SKILL.md`);
+    fs.mkdirSync(path.join(dir, 'skills', 'review'), { recursive: true });
+    fs.symlinkSync(path.join(dir, source, 'review', 'SKILL.md'), path.join(dir, 'skills', 'review', 'SKILL.md'));
+  };
+  assert.deepEqual(gstackOffer(t, [], linkReview('skills/gstack')),
+    { installed: ['gstack'], offered: ['review'], planned: ['review'], unserved: 0 });
+  assert.deepEqual(gstackOffer(t, [], linkReview('dotfiles')).installed, []);
+});
+
+test('gstack: prefixed command files still count', t => {
+  assert.deepEqual(gstackOffer(t, [], dir => put(dir, 'commands/gstack-review.md')).offered, ['gstack-review']);
 });
 
 test('AC-1: starting in HOME does not treat the default profile as a project', t => {

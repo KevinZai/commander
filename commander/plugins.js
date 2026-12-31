@@ -90,22 +90,44 @@ var BUILD_PHASES = [
 ];
 
 /**
+ * Look at one skill folder's SKILL.md, following links.
+ * @returns {{ usable: boolean, gstackLink: boolean }} gstackLink: SKILL.md is a link whose real path is in a gstack folder
+ */
+function inspectSkillFile(skillDir) {
+  var file = path.join(skillDir, 'SKILL.md');
+  try {
+    var real = fs.realpathSync(file);
+    fs.accessSync(real, fs.constants.R_OK);
+    var folders = path.dirname(real).split(path.sep);
+    return {
+      usable: fs.statSync(real).isFile(),
+      // gstack links to its checkout, or to a render in its state folder (~/.gstack).
+      gstackLink: fs.lstatSync(file).isSymbolicLink() && (folders.includes('gstack') || folders.includes('.gstack')),
+    };
+  } catch (_e) {
+    return { usable: false, gstackLink: false };
+  }
+}
+
+/**
  * Map each listed gstack skill that is really installed to the name it is installed under. gstack's prefix setting
  * installs /office-hours as /gstack-office-hours; /gstack-ship keeps its prefix either way.
- * A plain "review" may be the user's own skill, so it counts only beside another plain gstack skill.
- * @param {Set<string>} foundSkills
+ * A plain "review" may be the user's own skill, so it counts only when it links into gstack or sits beside another
+ * plain gstack skill.
+ * @param {Set<string>} found - Names of command files and of skill folders with a readable SKILL.md
+ * @param {boolean} reviewLinked - The plain review skill links into gstack
  * @returns {object} { listedName: installedName }
  */
-function installedGstackSkills(foundSkills) {
+function installedGstackSkills(found, reviewLinked) {
   var names = Object.keys(KNOWN_PACKAGES.gstack.skills);
-  var plainInstall = names.some(function(s) {
-    return s !== 'review' && s.indexOf('gstack-') !== 0 && foundSkills.has(s);
+  var plainInstall = reviewLinked || names.some(function(s) {
+    return s !== 'review' && s.indexOf('gstack-') !== 0 && found.has(s);
   });
   var installed = {};
   names.forEach(function(s) {
     var prefixed = s.indexOf('gstack-') === 0 ? s : 'gstack-' + s;
-    if (foundSkills.has(prefixed)) installed[s] = prefixed;
-    else if (foundSkills.has(s) && (s !== 'review' || plainInstall)) installed[s] = s;
+    if (found.has(prefixed)) installed[s] = prefixed;
+    else if (found.has(s) && (s !== 'review' || plainInstall)) installed[s] = s;
   });
   return installed;
 }
@@ -121,20 +143,30 @@ function detectPlugins() {
   });
 
   var foundSkills = new Set();
+  var gstackFound = new Set();
+  var reviewLinked = false;
   skillDirs.forEach(function(dir) {
     if (!fs.existsSync(dir)) return;
     try {
       // Check for skill directories
       fs.readdirSync(dir, { withFileTypes: true }).forEach(function(entry) {
-        if (entry.isDirectory()) foundSkills.add(entry.name);
-        if (entry.isFile() && entry.name.endsWith('.md')) foundSkills.add(entry.name.replace('.md', ''));
+        if (entry.isDirectory()) {
+          foundSkills.add(entry.name);
+          var skillFile = inspectSkillFile(path.join(dir, entry.name));
+          if (skillFile.usable) gstackFound.add(entry.name);
+          if (skillFile.usable && skillFile.gstackLink && entry.name === 'review') reviewLinked = true;
+        }
+        if (entry.isFile() && entry.name.endsWith('.md')) {
+          foundSkills.add(entry.name.replace('.md', ''));
+          gstackFound.add(entry.name.replace('.md', ''));
+        }
       });
     } catch (_e) {}
   });
 
   var installed = [];
   var missing = [];
-  var gstackSkills = installedGstackSkills(foundSkills);
+  var gstackSkills = installedGstackSkills(gstackFound, reviewLinked);
 
   Object.keys(KNOWN_PACKAGES).forEach(function(pkgName) {
     var pkg = KNOWN_PACKAGES[pkgName];
