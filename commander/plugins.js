@@ -15,14 +15,13 @@ var KNOWN_PACKAGES = {
     author: 'Garry Tan',
     repo: 'github.com/garrytan/gstack',
     stars: '54.6K',
-    description: 'Decision layer + QA testing',
+    description: 'Decision layer + review and ship',
     skills: {
       'office-hours': { phase: 'clarify', description: 'Requirements interview' },
       'plan-ceo-review': { phase: 'decide', description: 'Product gate: worth building?' },
       'plan-eng-review': { phase: 'decide', description: 'Architecture gate: will it scale?' },
-      'qa': { phase: 'test', description: 'Real browser QA testing' },
       'review': { phase: 'review', description: 'Code review' },
-      'ship': { phase: 'ship', description: 'Ship checklist' },
+      'gstack-ship': { phase: 'ship', description: 'Ship checklist' },
     },
   },
   'compound-engineering': {
@@ -175,7 +174,7 @@ function detectPlugins() {
 
 /**
  * Get the best tool for a given phase.
- * Prefers: CE for plan/review/learn, gstack for decide/test, Commander for clarify.
+ * Prefers: CE for plan/review/learn, gstack for decide/ship, Commander for clarify.
  * @param {string} phaseId
  * @param {object} detection - From detectPlugins()
  * @returns {{ skill: string|null, package: string|null, fallback: string }}

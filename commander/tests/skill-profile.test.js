@@ -59,8 +59,8 @@ test('AC-1: skill discovery selects one global profile alongside project skills 
 
 test('AC-1: plugin detection scans selected and project skills and commands only', t => {
   const { primary, sibling, active, project, installed } = profiles(t);
-  put(primary, 'skills/ship/SKILL.md');
-  put(sibling, 'commands/qa.md');
+  put(primary, 'skills/gstack-ship/SKILL.md');
+  put(sibling, 'commands/office-hours.md');
   put(active, 'skills/simone/SKILL.md');
   put(active, 'commands/ce-plan.md');
   put(project, 'skills/tdd/SKILL.md');
@@ -71,7 +71,7 @@ test('AC-1: plugin detection scans selected and project skills and commands only
 test('AC-1: starting in HOME does not treat the default profile as a project', t => {
   const { primary, active, browser, installed } = profiles(t, { fromHome: true });
   put(primary, 'skills/probe-default/SKILL.md');
-  put(primary, 'commands/ship.md');
+  put(primary, 'commands/gstack-ship.md');
   put(active, 'skills/probe-selected/SKILL.md');
   put(active, 'commands/simone.md');
   assert.deepEqual(browser('b.listSkills().map(s => s.name).filter(n => n.startsWith("probe-"))'), ['probe-selected']);
