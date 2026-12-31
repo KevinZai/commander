@@ -158,7 +158,12 @@ function detectPlugins() {
         }
         if (entry.isFile() && entry.name.endsWith('.md')) {
           foundSkills.add(entry.name.replace('.md', ''));
-          gstackFound.add(entry.name.replace('.md', ''));
+          if (path.basename(dir) === 'commands') {
+            try {
+              fs.accessSync(path.join(dir, entry.name), fs.constants.R_OK);
+              gstackFound.add(entry.name.replace('.md', ''));
+            } catch (_e) {}
+          }
         }
       });
     } catch (_e) {}

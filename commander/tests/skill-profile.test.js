@@ -142,6 +142,16 @@ test('gstack: prefixed command files still count', t => {
   assert.deepEqual(gstackOffer(t, [], dir => put(dir, 'commands/gstack-review.md')).offered, ['gstack-review']);
 });
 
+test('gstack: a stray note in skills/ or an unreadable command file is not an installed skill', t => {
+  const stray = gstackOffer(t, [], dir => put(dir, 'skills/gstack-review.md')).offered;
+  // Root can read every file, so the unreadable half proves nothing there.
+  const unreadable = process.getuid?.() === 0 ? [] : gstackOffer(t, [], dir => {
+    put(dir, 'commands/gstack-review.md');
+    fs.chmodSync(path.join(dir, 'commands', 'gstack-review.md'), 0o000);
+  }).offered;
+  assert.deepEqual({ stray, unreadable }, { stray: [], unreadable: [] });
+});
+
 test('AC-1: starting in HOME does not treat the default profile as a project', t => {
   const { primary, active, browser, installed } = profiles(t, { fromHome: true });
   put(primary, 'skills/probe-default/SKILL.md');
