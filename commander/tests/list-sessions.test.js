@@ -84,3 +84,33 @@ test('AC-4 default and explicit limits count only valid records', () => {
   assert.deepEqual(state.listSessions().map(s => s.id), newest.slice(0, 10));
   assert.deepEqual(state.listSessions(20).map(s => s.id), newest);
 });
+
+test('a mismatched handoff cannot complete another session or expose its legacy copy', () => {
+  write(legacy, 'active', { id: 'active', task: 'old copy' }, 1);
+  const misplaced = { id: 'different', task: 'other project' };
+  write(local, 'active', misplaced, 2);
+  state.updateState({ activeSession: 'active' });
+  const before = state.loadState();
+  assert.equal(state.completeSession('active'), null);
+  assert.equal(state.getActiveSession(), null);
+  assert.deepEqual(state.loadState(), before);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(local, 'active.json'), 'utf8')), misplaced);
+});
+
+test('direct lookup applies the same record checks as history and preserves legacy updates', () => {
+  write(local, 'counter', { sessionId: 'counter', toolCalls: 3 }, 1);
+  write(local, 'broken', { id: 'broken', task: {} }, 2);
+  write(legacy, 'older', { id: 'older' }, 3);
+  assert.equal(state.updateSession('counter', { status: 'completed' }), null);
+  assert.equal(state.getSession('broken'), null);
+  assert.deepEqual(state.getSession('older'), { id: 'older' });
+  const updated = state.updateSession('older', { task: 'resumed' });
+  assert.deepEqual(updated, { id: 'older', task: 'resumed' });
+  assert.deepEqual(state.listSessions(), [updated]);
+});
+
+test('handoff IDs must name a single session file', () => {
+  write(path.join(local, 'nested'), 'record', { id: 'nested/record' }, 1);
+  assert.equal(state.getSession('nested/record'), null);
+  assert.equal(state.getSession(['record']), null);
+});
