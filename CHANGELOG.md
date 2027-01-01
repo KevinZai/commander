@@ -6,6 +6,9 @@
 - **No more tool-call budget messages you did not ask for (CC-2279).** Commander showed a message on every tool call past 700, and another past 1,000, with no way to turn it off. Both are gone. Calls are still counted, and a ceiling you set (`CCC_COST_CEILING`, the `cost_ceiling` option or `costCeiling`) still warns once, then blocks.
 - **The vendored gstack moves to v1.116.0.0, and the build pipeline no longer offers gstack skills that do not exist.** gstack removed its `/qa` skill, so the test step now uses the next tool available; its shipping skill is listed under its real name, `/gstack-ship`. Each gstack skill is offered only when it is installed, under the name it has there (`/office-hours` or `/gstack-office-hours`), and a `review` skill of your own no longer counts as gstack when no other plain-named gstack skill is installed. `/ccc-qa` is unchanged. A test now fails when a listed gstack skill is missing from the pinned copy.
 
+### Removed
+- **The internal `marketing/` folder is no longer tracked.** Its 21 files (17.5 MB, mostly launch screenshots) were public although `.gitignore` says never to push them, and nothing used them; old copies stay in git history.
+
 ### Fixed
 - **The 95% context message no longer claims your work was saved (CC-2285).** It said the state was written for `/ccc-resume-session`, but the file held only a time stamp and that skill cannot read it. It now tells you to run `/ccc-save-session` or `/ccc-handoff`, and writes no file.
 - **`/ccc-doctor` and `/ccc-update` find the plugin when `CLAUDE_CONFIG_DIR` is set.** They looked only in `~/.claude`. The repair commands the doctor prints use the same folder.

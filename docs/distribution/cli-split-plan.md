@@ -9,7 +9,6 @@ Measured again on `main`. The sizes below this section are from November.
 | Path | Tracked size | Files |
 |---|---|---|
 | `skills/` | 20.4 MB | 2,081 |
-| `marketing/` | 17.5 MB | 21 (12 screenshots make up 17.4 MB) |
 | `commander/cowork-plugin/` | 2.7 MB | 399 |
 
 **Recommendation: leave `skills/` where it is until the listing is live and a working replacement exists.**
@@ -20,7 +19,7 @@ Measured again on `main`. The sizes below this section are from November.
 - The plugin needs nothing from `skills/` at run time, but the hosted server bundles it at build time (`apps/mcp-server-cloud/scripts/bundle-catalog.mjs`, its `Dockerfile` and two deploy workflows). The CLI, the installers, the npm package and the registry, contract, parity and count checks read it too.
 - When it is time, start with step 5 below: make the checks pass with the catalog absent. Then pin the catalog repository by commit for the hosted build.
 
-**`marketing/` can move on its own.** No code reads the tracked files; `assets/marketplace/README.md` names the screenshots, under a folder that no longer exists. `.gitignore` calls the folder internal and says never to push it, yet these 21 files are tracked and public. Removing them needs the owner's yes and a new home for the images; the old versions stay in git history.
+**`marketing/` is no longer tracked.** It held 21 files (17.5 MB, almost all screenshots) that nothing in the repository read, although `.gitignore` calls the folder internal and says never to push it. Old copies stay in git history, so a full clone does not get smaller.
 
 ## Why
 
@@ -53,7 +52,7 @@ Proposed new repo: `KevinZai/commander-cli` (name to confirm).
 | `commander/contract.json`, `commander/contract.md` | `commander/` | Plugin repo keeps its half (plugin, agents, hooks, MCP); `ecosystem_skills` and `ccc_domains` move to a CLI contract |
 | `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, directory mirror builder and workflow | stays | Plugin repo |
 | Release gate, parity and contract checks | stays | Plugin repo (reduced), CLI repo gets its own gate |
-| `site/`, `mintlify-docs/`, `apps/mcp-server-cloud/`, `marketing/`, `dashboard/`, `vscode-extension/`, `extension/`, `extensions/` | root | Stay for now; they are out of this split's scope. `marketing/` (17 MB) is the next candidate for a docs/assets repo |
+| `site/`, `mintlify-docs/`, `apps/mcp-server-cloud/`, `dashboard/`, `vscode-extension/`, `extension/`, `extensions/` | root | Stay for now; they are out of this split's scope. |
 | `BIBLE.md`, `CHEATSHEET.md`, `SKILLS-INDEX.md` | root | BIBLE and CHEATSHEET stay (product docs; trim catalog tables); the generated skills index splits into plugin skills (stays) and catalog (moves) |
 
 Boundary rule: the plugin never imports from the CLI repo. Today the plugin carries its own copies where it needs shared logic (for example `commander/cowork-plugin/lib/lane-state.js` mirrors `commander/lib/lane.js`, per its header comment), so the cut is mostly clean. Verify with a dependency scan before moving (step 1).
