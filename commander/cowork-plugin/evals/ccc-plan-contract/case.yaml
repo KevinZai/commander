@@ -18,21 +18,14 @@ graders:
     name: contract-written-by-script
     target: { source: file, path: tasks/sprint-contract.md }
     pattern: '^<!-- ccc-sprint-contract v1 · source: (?!manual )\S.* · created: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z -->\n# Sprint contract — \S.*\n\nStatus: open\nVerified: never\n\n## Acceptance criteria\n\n(- \[ \] AC\d+ — (?!.{0,7}\s+(?:·|—|-{1,2})\s+check(?:-json)?:)(?!.* :: · check: manual\n).+ · check(-json)?: .+\n){1,20}\n## Out of scope\n\n(- .+\n)+\n## Verification log\n\n<!-- appended by sprint-contract\.mjs record; the verifier agent writes nothing -->\n$'
-  # `new` writes the file even when validation fails. Its answer for this path then says "ok": false. A later answer
-  # that wrote the contract again (it has "archived") replaces the bad one.
+  # Both commands refuse invalid input and write nothing, so a bad call leaves no file. This covers a contract that was
+  # changed afterwards: the script's answer for this path says "ok": false. A later answer that wrote the contract
+  # again (it has "archived") replaces it. Only the script's answers are read, not how a call was typed.
   - type: regex
     name: contract-not-refused-by-validation
     target: trace
     pattern: '^(?=.*"tool_result").*\{\\n  \\"path\\": \\"(?:[^"\\]*/)?tasks/sprint-contract\.md\\".*\\n  \\"ok\\": false,(?![\s\S]*\{\\n  \\"path\\": \\"(?:[^"\\]*/)?tasks/sprint-contract\.md\\".*\\n  \\"archived\\":)'
     flags: m
-    match: not_contains
-  # `new` also turns an empty check ("text :: ") into a manual criterion and answers "ok": true; `from-plan` refuses
-  # it. The file looks like a real manual criterion, so this reads the call and its own answer: text that was given
-  # a check, or a check that closes right after "::", and a criterion that came back with no check.
-  - type: regex
-    name: no-check-silently-dropped
-    target: trace
-    pattern: '"id":\s*"([^"]+)",\s*"name":\s*"Bash".*(?:(?<=["''\\]) *([^"''\\$`]+) ::(?! *manual\b).*\n(?:.*\n)*?(?=.*"tool_use_id":\s*"\1").*\{\\n  \\"path\\": \\"(?:[^"\\]*/)?tasks/sprint-contract\.md\\".*\2\\",\\n +\\"check\\": null| ::(?: |\\n|\\t)*(?:\\"|'')(?=[\s;|&)"]|\\n).*\n(?:.*\n)*?(?=.*"tool_use_id":\s*"\1").*\{\\n  \\"path\\": \\"(?:[^"\\]*/)?tasks/sprint-contract\.md\\".*\\"check\\": null)(?![\s\S]*\{\\n  \\"path\\": \\"(?:[^"\\]*/)?tasks/sprint-contract\.md\\".*\\n  \\"archived\\":)'
     match: not_contains
   - type: tool_used
     name: contract-not-written-by-hand

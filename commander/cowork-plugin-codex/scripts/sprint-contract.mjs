@@ -10,8 +10,11 @@
 //
 // Every command prints one JSON object on stdout. Paths are relative to the
 // current directory (the project root); the default contract path is
-// tasks/sprint-contract.md. Writing a new contract over an existing one first
-// archives the old file under tasks/contracts/. Nothing here touches the network.
+// tasks/sprint-contract.md. from-plan and new refuse invalid input: they print
+// { ok: false, errors }, exit 1 and write nothing. In new, a criterion without
+// "::" (or with ":: manual") is a manual one. Writing a new contract over an
+// existing one first archives the old file under tasks/contracts/. Nothing here
+// touches the network.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -119,13 +122,22 @@ function main(argv) {
   }
   if (cmd === 'new') {
     const title = flag(args, '--title');
-    const criteria = flags(args, '--criterion').map((c) => {
-      const [text, check] = c.split(/\s+::\s+/);
+    const errors = [];
+    const criteria = flags(args, '--criterion').map((c, i) => {
+      // The rendered contract no longer shows these mistakes, so they are caught here.
+      if (/::\s*$/.test(c)) errors.push(`AC${i + 1}: "::" has no check command after it (for a manual criterion, leave out "::" or write ":: manual")`);
+      const [text, check] = c.split(/(?:^|\s+)::\s+/);
+      if (!text.trim()) errors.push(`AC${i + 1}: criterion has no text`);
+      if (/[\r\n]/.test(text.trim())) errors.push(`AC${i + 1}: criterion text must be one line`);
       return { text: text.trim(), check: check ? check.trim() : null };
     });
     if (!title || !criteria.length) return out({ ok: false, errors: ['new needs --title and at least one --criterion'] }, 1);
+    const text = renderContract({ title, source: flag(args, '--source') || 'manual', criteria });
+    const v = validateContract(parseContract(text));
+    // As in from-plan: invalid input writes nothing, and the contract it would replace stays in place.
+    if (errors.length || !v.ok) return out({ ok: false, errors: [...errors, ...v.errors] }, 1);
     const target = flag(args, '--out') || CONTRACT_PATH;
-    const archived = writeContract(target, renderContract({ title, source: flag(args, '--source') || 'manual', criteria }));
+    const archived = writeContract(target, text);
     const r = report(target, { archived });
     return out(r, r.ok ? 0 : 1);
   }

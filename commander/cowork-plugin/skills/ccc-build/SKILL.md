@@ -105,7 +105,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" new --out "tasks/contra
   --criterion "Changes stay inside <slug>/ and tasks/ :: test -z \"\$(git status --porcelain | grep -vE ' (<slug>|tasks)/')\""
 ```
 
-Use `pnpm` in those commands when the repo uses it. Then confirm with AskUserQuestion:
+Use `pnpm` in those commands when the repo uses it. On `"ok": false` nothing was written: fix the criteria its `errors` name and run it again. Then confirm with AskUserQuestion:
 
 - 🟢 Scaffold it — dispatch the background agent now
 - Edit the spec — re-ask the question the user names
