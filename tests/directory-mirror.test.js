@@ -116,6 +116,17 @@ test('README is the listing version: generated note, directory install, real cou
   for (const host of ['mcp.commanderplugin.com', 'commander-mcp.fly.dev']) assert.ok(readme.includes(host), host);
 });
 
+test('README names every program the listing scripts start, and no write that no longer happens', () => {
+  const readme = mirrorText('README.md');
+  const started = new Set();
+  for (const rel of walk(outDir).filter((file) => /\.(js|mjs|cjs)$/.test(file))) {
+    for (const [, program] of mirrorText(rel).matchAll(/\b(?:exec|execFile|spawn)(?:Sync|Fn)?\(\s*'([^']+)'/g)) started.add(program);
+  }
+  for (const program of ['git', '/bin/sh', 'ccusage']) assert.ok(started.has(program), `the scan finds ${program}`);
+  for (const program of started) assert.ok(readme.includes(`\`${program}`), `README does not name ${program}`);
+  assert.doesNotMatch(readme, /marker file/); // 8.4.1 stopped writing one at 95% context
+});
+
 test('excluded paths are not copied', () => {
   const all = walk(outDir);
   assert.ok(!all.some((rel) => rel.split(path.sep).some((part) => part === 'node_modules' || part === 'tests')));
