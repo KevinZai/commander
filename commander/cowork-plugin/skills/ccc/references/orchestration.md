@@ -3,13 +3,12 @@
 ## Known Packages
 
 ### gstack (Garry Tan) — 54.6K stars
-**Strength**: Decision gates + real-world QA
+**Strength**: Decision gates + review and ship
 - `/office-hours` — Requirements interview (clarify phase)
 - `/plan-ceo-review` — Product viability gate (decide phase)
 - `/plan-eng-review` — Architecture scalability gate (decide phase)
-- `/qa` — Real browser QA with Playwright (test phase)
 - `/review` — Code review (review phase)
-- `/ship` — Ship checklist (ship phase)
+- `/gstack-ship` — Ship checklist (ship phase)
 
 ### Compound Engineering (Every Inc) — 11.5K stars
 **Strength**: Knowledge compounding + deep multi-agent review
@@ -36,6 +35,6 @@
 
 When multiple packages provide the same phase, CC Commander uses this priority:
 1. Compound Engineering (deepest integration)
-2. gstack (strongest for decisions + QA)
+2. gstack (strongest for decisions)
 3. Superpowers (broadest workflow coverage)
 4. CC Commander fallback (always available)

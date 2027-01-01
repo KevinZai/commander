@@ -8,7 +8,7 @@ Current state (2026-12-24): **no weekly number exists.** Telemetry is opt-in, an
 
 | Rank | Metric | Definition | Source | Status |
 |---|---|---|---|---|
-| 1 (north star) | Weekly active users | Installs active in the last 7 days. An anonymous id is per machine, so any count is of installs, not people | None yet. Candidates are compared under "How to count weekly users" | Open decision for Kevin. The plugin's session signal is `hook_fired` with `hook: SessionStart`; the CLI sends `cli_session_started`, which the endpoint's allowlist rejects. No client sends `plugin_session_started`. |
+| 1 (north star) | Weekly active users | Accounts active in the last 7 days, as the directory's Usage tab counts them. The CLI and Codex are not included | The Usage tab, once the plugin is listed. See "How to count weekly users" | Decided Dec 26, 2026; nothing is measured until the listing is live. The telemetry events are not the source: the plugin's session signal is `hook_fired` with `hook: SessionStart`; the CLI sends `cli_session_started`, which the endpoint's allowlist rejects. No client sends `plugin_session_started`. |
 | 2 (leading signal) | Activation | An anonymous id's first finished result: a flagship workflow (`/ccc-start`, `/ccc-xray`, `/ccc-plan`, `/ccc-build`, `/ccc-review`, `/ccc-ship`) that reaches its end state, within 7 days of first seen | Opt-in telemetry | Gap: the plugin now sends a once-per-install `first_result` event (`lib/activation.mjs`), but the hosted `/v1/events` endpoint does not accept it yet (its event allowlist rejects it with a 400), so nothing retains it. `docs/stats.json` reports activation as unavailable (`available: false`, null figures, a reason) until a retained, privacy-compatible aggregate exists; choosing that store is an open decision. Other existing events are `skill_invoked`, `cli_skill_invoked`, `agent_dispatched`, `hook_fired`, `mcp_tool_called` and session starts. Proposal: emit one event when a flagship skill writes its artifact (start plan file, scorecard, plan file, verified scaffold, review report, ship scorecard), and define activation as the first such event per id. Until then use a proxy: first flagship `skill_invoked` followed by a Stop event in the same session. Label it "proxy". |
 | 3 | Activation rate | Activated ids divided by new ids in the same week | Derived | Same gap |
 | 4 | Retention (week 4) | Share of an install cohort that is a WAU four weeks later | Derived | Needs 4 weeks of data |
@@ -35,18 +35,26 @@ Update-check traffic (the session-start GET of the public `plugin.json`) is not 
 | Store the raw opt-in events | The same floor, plus activation and retention | The same gaps | Breaks the promise that event contents are not retained |
 | GitHub clones | Fetches of the repo | Users: GitHub does not separate people from CI and other automation | None, but not a user count |
 
-Recommendation: use 7-day active accounts from the directory Usage tab as the headline once the plugin is listed, and say next to it that the CLI and Codex are not included, and add the weekly counter only if Kevin approves the privacy change. Until one of them reports, the 500-user gate for billing cannot be met.
+**Decision (Dec 26, 2026, on the standing recommendation in this file):** weekly users are the 7-day active accounts in the directory's Usage tab, once the plugin is listed. No new counter is built, so the other options in the table stay unused.
+
+Limits, to state next to the number every time:
+
+- It leaves out the CLI and Codex.
+- Nothing is measured until the plugin is listed, and nothing from before the listing can be recovered. While the tab says **Preview**, its numbers are samples.
+- Whether installs from GitHub count is not documented.
+
+Until the tab reports, the 500-user gate for billing cannot be met.
 
 ## Instrumentation todo (small, before launch)
 
 - Decide where `first_result` is retained (a privacy-compatible aggregate the refresh job can read), or agree the proxy; until then activation stays unavailable in `docs/stats.json`. Telemetry stays opt-in and anonymous; update `PRIVACY.html` and the README "Data & network" table if the event list changes.
-- Consider a one-time, opt-in prompt at the end of `/ccc-start` that explains telemetry in a sentence. Without more opted-in users, WAU will not be measurable. This is a product decision for Kevin.
+- Consider a one-time, opt-in prompt at the end of `/ccc-start` that explains telemetry in a sentence. Without more opted-in users, activation will not be measurable. This is a product decision for Kevin.
 
 ## Weekly review
 
 Fifteen minutes, every Monday, one page. Same order every week:
 
-1. **WAU** this week, last week, 4-week trend, and the number of opted-in ids behind it. If the sample is under 30, say "not statistically meaningful" and read it as direction only.
+1. **WAU** this week, last week and the 4-week trend, from the Usage tab. If it is under 30, say "not statistically meaningful" and read it as direction only.
 2. **Activation**: activated ids and rate for the new-id cohort; the first-day drop-off point (which flagship, if any, they ran).
 3. **Installs** by source (telemetry, GitHub, directory), side by side.
 4. **Reach**: stars, forks, release downloads, directory views, and which launch post or channel moved them (use the UTM-tagged links from `launch-plan.md`).

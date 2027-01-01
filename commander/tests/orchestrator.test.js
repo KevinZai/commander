@@ -9,7 +9,7 @@ var orchestrator = require('../orchestrator');
 
 test('scoreTool returns a number between 0 and 100', function() {
   var score = orchestrator.scoreTool(
-    { vendor: 'gstack', skill: 'qa', description: 'Real browser QA testing' },
+    { vendor: 'gstack', skill: 'benchmark', description: 'Performance testing' },
     { taskDescription: 'test the login page', phase: 'test' },
     { pinnedTools: {}, stackPreferences: [], toolHistory: [] }
   );
@@ -44,7 +44,7 @@ test('scoreTool gives higher score when task description matches skill', functio
 });
 
 test('scoreTool boosts pinned preferences to 100 on preference component', function() {
-  var cap = { vendor: 'gstack', skill: 'qa', description: 'QA testing' };
+  var cap = { vendor: 'gstack', skill: 'benchmark', description: 'Performance testing' };
   var context = { taskDescription: 'test something', phase: 'test' };
   var pinnedPrefs = { pinnedTools: { test: 'gstack' }, stackPreferences: [], toolHistory: [] };
   var defaultPrefs = { pinnedTools: {}, stackPreferences: [], toolHistory: [] };
@@ -55,12 +55,12 @@ test('scoreTool boosts pinned preferences to 100 on preference component', funct
 });
 
 test('scoreTool boosts tools found in history', function() {
-  var cap = { vendor: 'gstack', skill: 'qa', description: 'QA testing' };
+  var cap = { vendor: 'gstack', skill: 'benchmark', description: 'Performance testing' };
   var context = { taskDescription: 'test something', phase: 'test' };
   var historyPrefs = {
     pinnedTools: {},
     stackPreferences: [],
-    toolHistory: [{ vendor: 'gstack', skill: 'qa' }],
+    toolHistory: [{ vendor: 'gstack', skill: 'benchmark' }],
   };
   var emptyPrefs = { pinnedTools: {}, stackPreferences: [], toolHistory: [] };
   var historyScore = orchestrator.scoreTool(cap, context, historyPrefs);

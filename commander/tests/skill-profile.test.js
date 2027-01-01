@@ -59,8 +59,8 @@ test('AC-1: skill discovery selects one global profile alongside project skills 
 
 test('AC-1: plugin detection scans selected and project skills and commands only', t => {
   const { primary, sibling, active, project, installed } = profiles(t);
-  put(primary, 'skills/ship/SKILL.md');
-  put(sibling, 'commands/qa.md');
+  put(primary, 'skills/gstack-ship/SKILL.md');
+  put(sibling, 'commands/office-hours.md');
   put(active, 'skills/simone/SKILL.md');
   put(active, 'commands/ce-plan.md');
   put(project, 'skills/tdd/SKILL.md');
@@ -68,10 +68,94 @@ test('AC-1: plugin detection scans selected and project skills and commands only
   assert.deepEqual(installed(), ['compound-engineering', 'ecc', 'simone', 'superpowers']);
 });
 
+// Which gstack skill each build phase offers, and which phases the dispatch plan gives to gstack.
+function gstackOffer(t, names, setup = () => {}) {
+  const { active, run } = profiles(t);
+  setup(active);
+  for (const name of names) put(active, `skills/${name}/SKILL.md`);
+  return run('-e', `const p = require(${JSON.stringify(path.join(commander, 'plugins'))});
+    const d = p.detectPlugins();
+    const offered = Object.values(d.phaseTools).flatMap(x => x.tools).filter(x => x.package === 'gstack').map(x => x.skill);
+    const plan = p.buildDispatchPlan(d);
+    console.log(JSON.stringify({ installed: d.installed, offered,
+      planned: plan.filter(s => s.package === 'gstack').map(s => s.skill),
+      unserved: plan.filter(s => !s.tool).length }));`);
+}
+
+test('gstack: a plain install offers the plain names', t => {
+  const names = ['office-hours', 'plan-ceo-review', 'plan-eng-review', 'review', 'gstack-ship'];
+  const got = gstackOffer(t, names);
+  assert.deepEqual(got.installed, ['gstack']);
+  assert.deepEqual(got.offered, names);
+  assert.deepEqual(got.planned, ['office-hours', 'plan-ceo-review', 'review', 'gstack-ship']);
+});
+
+test('gstack: a prefixed install offers the prefixed names, even beside the user\'s own review skill', t => {
+  const names = ['gstack-office-hours', 'gstack-plan-ceo-review', 'gstack-plan-eng-review', 'gstack-review', 'gstack-ship'];
+  const got = gstackOffer(t, [...names, 'review']);
+  assert.deepEqual(got.installed, ['gstack']);
+  assert.deepEqual(got.offered, names);
+  assert.deepEqual(got.planned, ['gstack-office-hours', 'gstack-plan-ceo-review', 'gstack-review', 'gstack-ship']);
+});
+
+test('gstack: with only gstack-ship installed, every other phase goes to the next tool or the fallback', t => {
+  for (const names of [['gstack-ship'], ['gstack-ship', 'review']]) {
+    const got = gstackOffer(t, names);
+    assert.deepEqual(got.installed, ['gstack']);
+    assert.deepEqual(got.offered, ['gstack-ship']);
+    assert.deepEqual(got.planned, ['gstack-ship']);
+    assert.equal(got.unserved, 0);
+  }
+});
+
+test('gstack: a lone review skill does not count as gstack', t => {
+  assert.deepEqual(gstackOffer(t, ['review']), { installed: [], offered: [], planned: [], unserved: 0 });
+});
+
+const noGstack = { installed: [], offered: [], planned: [], unserved: 0 };
+
+test('gstack: an empty prefixed folder is not an installed skill', t => {
+  assert.deepEqual(gstackOffer(t, [], dir => {
+    fs.mkdirSync(path.join(dir, 'skills', 'gstack-review'), { recursive: true });
+  }), noGstack);
+});
+
+test('gstack: a broken SKILL.md link is not an installed skill', t => {
+  assert.deepEqual(gstackOffer(t, [], dir => {
+    fs.mkdirSync(path.join(dir, 'skills', 'gstack-review'), { recursive: true });
+    fs.symlinkSync(path.join(dir, 'skills', 'gstack', 'review', 'SKILL.md'), path.join(dir, 'skills', 'gstack-review', 'SKILL.md'));
+  }), noGstack);
+});
+
+test('gstack: a lone review counts when it links into gstack, and not when it links elsewhere', t => {
+  const linkReview = source => dir => {
+    put(dir, `${source}/review/SKILL.md`);
+    fs.mkdirSync(path.join(dir, 'skills', 'review'), { recursive: true });
+    fs.symlinkSync(path.join(dir, source, 'review', 'SKILL.md'), path.join(dir, 'skills', 'review', 'SKILL.md'));
+  };
+  assert.deepEqual(gstackOffer(t, [], linkReview('skills/gstack')),
+    { installed: ['gstack'], offered: ['review'], planned: ['review'], unserved: 0 });
+  assert.deepEqual(gstackOffer(t, [], linkReview('dotfiles')).installed, []);
+});
+
+test('gstack: prefixed command files still count', t => {
+  assert.deepEqual(gstackOffer(t, [], dir => put(dir, 'commands/gstack-review.md')).offered, ['gstack-review']);
+});
+
+test('gstack: a stray note in skills/ or an unreadable command file is not an installed skill', t => {
+  const stray = gstackOffer(t, [], dir => put(dir, 'skills/gstack-review.md')).offered;
+  // Root can read every file, so the unreadable half proves nothing there.
+  const unreadable = process.getuid?.() === 0 ? [] : gstackOffer(t, [], dir => {
+    put(dir, 'commands/gstack-review.md');
+    fs.chmodSync(path.join(dir, 'commands', 'gstack-review.md'), 0o000);
+  }).offered;
+  assert.deepEqual({ stray, unreadable }, { stray: [], unreadable: [] });
+});
+
 test('AC-1: starting in HOME does not treat the default profile as a project', t => {
   const { primary, active, browser, installed } = profiles(t, { fromHome: true });
   put(primary, 'skills/probe-default/SKILL.md');
-  put(primary, 'commands/ship.md');
+  put(primary, 'commands/gstack-ship.md');
   put(active, 'skills/probe-selected/SKILL.md');
   put(active, 'commands/simone.md');
   assert.deepEqual(browser('b.listSkills().map(s => s.name).filter(n => n.startsWith("probe-"))'), ['probe-selected']);

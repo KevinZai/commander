@@ -8,6 +8,10 @@
  * count tool calls and expose a budget-unit conversion of $0.01/call purely
  * for backwards compatibility ("$10" == 1000 tool calls).
  *
+ * It only counts and never shows a message, at any count (CC-2279). Budget warnings and blocks belong to the
+ * opt-in ceiling: cost-ceiling-enforcer.js, and the PreToolUse dispatcher when a budget check fails. When only
+ * config.json can say whether there is a ceiling, both block on purpose if it cannot be read or parsed.
+ *
  * State is keyed by the stdin session_id so parallel sessions never share or
  * clobber each other's counters. session-save.js and cost-ceiling-enforcer.js
  * read/clean the same session-keyed file. Parallel tool calls in ONE session
@@ -20,7 +24,7 @@
  * resetCount() to start that id's count again at 0. Compaction continues the same session and keeps it.
  */
 import { track } from '../lib/telemetry.mjs';
-import { emitUser, emitSilent } from './lib/emit.mjs';
+import { emitSilent } from './lib/emit.mjs';
 import { readStdinJson, sessionKey } from './lib/session-key.mjs';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -36,17 +40,13 @@ const SESSIONS_DIR = join(stateDir(), 'sessions');
 const UNIT_PER_CALL = 0.01;
 const counterFile = (key) => join(SESSIONS_DIR, `active-cost-${key}.json`);
 
-const ALERT_CALLS = 1000;  // "~$10"
-const WARN_CALLS = 700;    // "~$7"
-
 export async function run(input = {}) {
-  let out = { continue: true, suppressOutput: true };
   try {
     const SESSION_KEY = sessionKey(input);
     const COST_FILE = counterFile(SESSION_KEY);
     // Journaled first: from here on this call is counted even if the lock below cannot be had in time.
     await journalCall(COST_FILE);
-    const { value: costData } = await updateJson(COST_FILE, async (current) => {
+    await updateJson(COST_FILE, async (current) => {
       // A damaged counter is an error, never a reset: a ceiling must not read an over-budget session as new.
       if (!validCounter(current)) throw new Error('tool-call counter is damaged');
       // Fold in this call and any earlier one that journaled but missed the lock.
@@ -58,18 +58,6 @@ export async function run(input = {}) {
       fallback: () => ({ toolCalls: 0, estimatedCost: 0, sessionId: SESSION_KEY, startedAt: new Date().toISOString() }),
       strict: true, requireLock: true, waitMs: 1000,
     });
-
-    if (costData.toolCalls > ALERT_CALLS) {
-      out = emitUser(
-        `CCC tool-call budget alert: ${costData.toolCalls} calls this session (budget unit ~$${costData.estimatedCost.toFixed(2)} at $0.01/call — not real spend) — consider wrapping up`
-      );
-    } else if (costData.toolCalls > WARN_CALLS) {
-      out = emitUser(
-        `CCC tool-call budget warning: ${costData.toolCalls} calls this session (budget unit ~$${costData.estimatedCost.toFixed(2)})`
-      );
-    } else {
-      out = emitSilent();
-    }
   } catch (err) {
     // The count was not recorded. Thrown so the PreToolUse dispatcher can block the call when a
     // tool-call ceiling is configured (the ceiling would otherwise read a stale count); without
@@ -79,7 +67,7 @@ export async function run(input = {}) {
   }
 
   track('hook_fired', { hook: 'PreToolUse', handler: 'cost-tracker' });
-  return out;
+  return emitSilent();
 }
 
 /**

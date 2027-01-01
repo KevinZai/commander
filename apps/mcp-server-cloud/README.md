@@ -109,6 +109,111 @@ without the claim counts as version 1. The column comes from migration
 `005_key_version_and_rpc_grants.sql`, which must be applied by hand. Until then
 no key can be revoked.
 
+### How to run it (migration 005)
+
+Nothing applies this migration for you: not a merge, not a deploy. Run it once, by hand, in the Supabase SQL Editor.
+The server needs no restart or new deploy.
+
+**1. Check before.** This query only reads. Save its result:
+
+```sql
+select p.oid::regprocedure as function,
+       p.prosecdef as security_definer,
+       p.proconfig as settings,
+       p.proacl as raw_acl,
+       exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
+               where x.grantee = 0 and x.privilege_type = 'EXECUTE') as public_can_run,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+       has_function_privilege('service_role', p.oid, 'execute') as service_role,
+       exists (select 1 from pg_attribute
+               where attrelid = 'public.users'::regclass
+                 and attname = 'key_version' and not attisdropped) as has_key_version
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace
+  and p.proname in ('get_effective_cap', 'increment_usage', 'increment_creator_clicks', 'set_updated_at')
+order by p.proname, 1;
+```
+
+How to read `raw_acl`: each entry is `role=X/owner`, where `X` means "may run". An entry with no role before the `=`
+is PUBLIC, which is everyone. A null `raw_acl` is the Postgres default: the owner and PUBLIC may run it. The `anon`,
+`authenticated` and `service_role` columns are true for a direct grant and also for access through PUBLIC, so only
+`raw_acl` shows which one it is.
+
+Expected before, exactly four rows:
+
+| Function | `security_definer` | `settings` | `raw_acl` | `public_can_run`, `anon`, `authenticated`, `service_role` | `has_key_version` |
+|---|---|---|---|---|---|
+| `get_effective_cap(uuid)` | true | `{search_path=public}` | all five | all true | false |
+| `increment_creator_clicks(text)` | true | `{search_path=public}` | all five | all true | false |
+| `increment_usage(uuid,text)` | true | `{search_path=public}` | all five | all true | false |
+| `set_updated_at()` | false | null | all five | all true | false |
+
+"All five" means these entries, in any order:
+`{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}`
+
+**Stop if anything differs,** a null `raw_acl` included, and do not run the migration. The undo always grants to PUBLIC,
+`anon` and `authenticated` and drops the column, so from any other starting point it would restore something else.
+
+**2. Paste and run,** with the whole of `src/db/migrations/005_key_version_and_rpc_grants.sql` in the middle:
+
+```sql
+begin;
+set local lock_timeout = '5s';
+-- paste the whole file here
+commit;
+```
+
+If it stops with a lock timeout, nothing has changed. Run `rollback;`, then try again later.
+
+**3. Check after.** Run the query from step 1 again. Expected, exactly four rows:
+
+| Function | `raw_acl` | `public_can_run`, `anon`, `authenticated` | `service_role` | `has_key_version` |
+|---|---|---|---|---|
+| `get_effective_cap(uuid)` | `{postgres=X/postgres,service_role=X/postgres}` | all false | true | true |
+| `increment_creator_clicks(text)` | same as before | all true | true | true |
+| `increment_usage(uuid,text)` | `{postgres=X/postgres,service_role=X/postgres}` | all false | true | true |
+| `set_updated_at()` | same as before | all true | true | true |
+
+`security_definer` and `settings` are the same as before on all four rows.
+
+Then make one tool call with a valid license key and see that the usage count in `commander_status` still goes up.
+
+**How long it locks `users`:** not known for the hosted database, because it was not measured there. On a local
+Postgres 16, the whole migration took about 0.1 seconds with one million rows. While the lock is held, nothing else can
+read or write `users`. The new column does not rewrite the table, but its check reads every row, so more rows or a
+slower machine take longer.
+
+`lock_timeout` limits only the wait to get a lock, to 5 seconds for each one. It does not limit how long the migration
+then holds the lock. During that wait, new queries on `users`, sign-ins included, queue behind it.
+
+**Undo:** paste `src/db/undo/005_key_version_and_rpc_grants.undo.sql`. It opens the two functions to everyone again and
+makes revoked keys work again. Its two parts, grants and column, can also be run separately; read the top of the file
+first.
+
+**Test it first** on a private throwaway Postgres. Run this from `apps/mcp-server-cloud`, not as root, with the Postgres
+programs `initdb`, `pg_ctl`, `createdb` and `psql` on your `PATH`. It was tested with Postgres 16 only:
+
+```bash
+dir="$(mktemp -d /tmp/ccc005.XXXXXX)" &&
+env -i PATH="$PATH" HOME="$dir" LC_ALL=C \
+  PGHOST="$dir" PGPORT=5432 PGUSER=postgres PGDATABASE=ccc_check_005 \
+  PGPASSFILE="$dir/no-password-file" \
+  bash -c '
+    set -eu
+    initdb -D "$HOME/data" -U postgres -A trust >"$HOME/initdb.log"
+    pg_ctl -D "$HOME/data" -l "$HOME/server.log" -o "-p 5432 -k $HOME -c listen_addresses=" -w start
+    trap "pg_ctl -D \"$HOME/data\" -m fast -w stop; echo \"left behind: $HOME\"" EXIT
+    createdb -h "$HOME" -p 5432 -U postgres ccc_check_005
+    bash scripts/check-migration-005.sh
+  '
+```
+
+`env -i` starts everything with an empty environment and passes on only the values listed, so no `PG*` setting or service
+file of yours is used. `PGPASSFILE` names a file that does not exist, so your `~/.pgpass` is not read. The new server
+listens only on a unix socket in its own folder, not on the network, and stops at the end. The folder stays in `/tmp`;
+there is no database to drop.
+
 ## Rate Limits
 
 - Burst: 60 requests/minute

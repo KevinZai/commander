@@ -138,6 +138,64 @@ describe('tool-call counter (Codex audit #26)', () => {
   });
 });
 
+// CC-2279: the tracker showed a message on every call above 700 and another above 1000, asked for or not.
+describe('the tool-call counter is silent; only a ceiling speaks (CC-2279)', () => {
+  const SILENT = { continue: true, suppressOutput: true };
+  const DISPATCHER = path.join(HOOKS, 'orchestrator', 'pre-tool-use-dispatcher.js');
+  const input = { session_id: 'long', tool_name: 'Read', tool_input: { file_path: '/x' } };
+
+  function newSession(extra = {}) {
+    const home = fs.mkdtempSync(path.join(TMP, 'home-'));
+    const env = cleanEnv({ HOME: home, USERPROFILE: home });
+    for (const k of ['CCC_COST_CEILING', 'CCC_COST_OVERRIDE', 'CLAUDE_PLUGIN_OPTION_COST_CEILING']) delete env[k];
+    const sessions = path.join(home, '.claude', 'commander', 'sessions');
+    return { env: { ...env, ...extra }, sessions, counter: () => JSON.parse(fs.readFileSync(path.join(sessions, 'active-cost-long.json'), 'utf8')) };
+  }
+
+  // Makes n real calls of the hook's run() in one child process (a process per call would take minutes) and
+  // returns every distinct output.
+  function drive(n, env) {
+    const script = `import(${JSON.stringify(pathToFileURL(path.join(HOOKS, 'cost-tracker.js')).href)}).then(async ({ run }) => {
+      const seen = new Set();
+      for (let i = 0; i < ${n}; i++) seen.add(JSON.stringify(await run(${JSON.stringify(input)})));
+      process.stdout.write(JSON.stringify([...seen]));
+    })`;
+    const r = spawnSync(process.execPath, ['-e', script], { env, encoding: 'utf8', timeout: 120_000 });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout).map((s) => JSON.parse(s));
+  }
+
+  it('with no ceiling, no call from 1 to past 1000 shows a message, and every call is counted and saved', async () => {
+    const { env, sessions, counter } = newSession();
+    assert.deepEqual(drive(1001, env), [SILENT]);
+    assert.deepEqual(JSON.parse((await runAsync(path.join(HOOKS, 'cost-tracker.js'), input, env)).out), SILENT, 'the hook run as its own process');
+    const viaDispatcher = JSON.parse((await runAsync(DISPATCHER, input, env)).out);
+    assert.equal(viaDispatcher.continue, true);
+    assert.equal(viaDispatcher.systemMessage, undefined, 'the registered PreToolUse entry');
+    assert.equal(viaDispatcher.hookSpecificOutput, undefined);
+    const { toolCalls, journaled, estimatedCost } = counter();
+    assert.deepEqual({ toolCalls, journaled, estimatedCost }, { toolCalls: 1003, journaled: 1003, estimatedCost: 1003 * 0.01 });
+
+    await runAsync(path.join(HOOKS, 'session-save.js'), { session_id: 'long', hook_event_name: 'SessionEnd' }, env);
+    const saved = fs.readdirSync(sessions).filter((n) => /^\d{4}-\d{2}-\d{2}-/.test(n)).map((n) => JSON.parse(fs.readFileSync(path.join(sessions, n), 'utf8')));
+    assert.deepEqual(saved.map((s) => s.toolCalls), [1003]);
+  });
+
+  it('a ceiling set on purpose still warns once, then denies, with only its own message', async () => {
+    const { env, counter } = newSession({ CCC_COST_CEILING: '10.02' });
+    drive(1000, env);
+    const call = async () => JSON.parse((await runAsync(DISPATCHER, input, env)).out);
+    assert.equal((await call()).systemMessage, undefined, 'call 1001 is under the ceiling');
+    const warned = await call();
+    assert.match(warned.systemMessage, /^⚠️ CCC tool-call budget ceiling reached: 1002 calls >= 1002-call limit/);
+    assert.equal(warned.hookSpecificOutput, undefined, 'the first crossing is allowed');
+    const denied = await call();
+    assert.equal(denied.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.match(denied.systemMessage, /^CCC tool-call budget ceiling: 1003 calls >= 1002-call limit/);
+    assert.equal(counter().toolCalls, 1003);
+  });
+});
+
 describe('test results are scoped to workspace and revision (Codex audit #25)', () => {
   function gitRepo(name) {
     const dir = fs.mkdtempSync(path.join(TMP, `${name}-`));
