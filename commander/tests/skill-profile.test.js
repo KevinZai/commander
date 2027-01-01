@@ -63,7 +63,7 @@ test('AC-1: plugin detection scans selected and project skills and commands only
   put(sibling, 'commands/office-hours.md');
   put(active, 'skills/simone/SKILL.md');
   put(active, 'commands/ce-plan.md');
-  put(project, 'skills/tdd/SKILL.md');
+  put(project, 'skills/test-driven-development/SKILL.md');
   put(project, 'commands/configure-ecc.md');
   assert.deepEqual(installed(), ['compound-engineering', 'ecc', 'simone', 'superpowers']);
 });
@@ -150,6 +150,28 @@ test('gstack: a stray note in skills/ or an unreadable command file is not an in
     fs.chmodSync(path.join(dir, 'commands', 'gstack-review.md'), 0o000);
   }).offered;
   assert.deepEqual({ stray, unreadable }, { stray: [], unreadable: [] });
+});
+
+
+test('superpowers: the listed skills are the ones the pinned copy ships, and a lookalike name is not it', t => {
+  const { KNOWN_PACKAGES } = require('../plugins');
+  const listed = Object.keys(KNOWN_PACKAGES.superpowers.skills);
+  assert.ok(listed.length > 0);
+
+  // The user's own skills under the names Commander used to list do not make Superpowers installed.
+  const { active, project, installed } = profiles(t);
+  for (const name of ['plan', 'tdd', 'code-review', 'verify']) put(active, `skills/${name}/SKILL.md`);
+  assert.deepEqual(installed(), []);
+  put(project, `skills/${listed[0]}/SKILL.md`);
+  assert.deepEqual(installed(), ['superpowers']);
+
+  const shipped = path.join(commander, '..', 'vendor', 'superpowers', 'skills');
+  if (!fs.existsSync(shipped)) return t.skip('vendor/superpowers is not checked out');
+  for (const name of listed) {
+    const file = path.join(shipped, name, 'SKILL.md');
+    assert.ok(fs.existsSync(file), `${name} is listed in commander/plugins.js but missing from vendor/superpowers`);
+    assert.match(fs.readFileSync(file, 'utf8'), new RegExp(`^name: ${name}$`, 'm'));
+  }
 });
 
 test('AC-1: starting in HOME does not treat the default profile as a project', t => {
