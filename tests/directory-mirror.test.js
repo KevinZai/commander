@@ -123,6 +123,12 @@ test('README names every program the listing scripts start, and no write that no
     for (const [, program] of mirrorText(rel).matchAll(/\b(?:exec|execFile|spawn)(?:Sync|Fn)?\(\s*'([^']+)'/g)) started.add(program);
   }
   for (const program of ['git', '/bin/sh', 'ccusage']) assert.ok(started.has(program), `the scan finds ${program}`);
+  // Scripts with no extension, such as ccc-babysit-pr's pr-wait, name their program in the first line.
+  for (const { text } of readTree(outDir).filter((file) => path.extname(file.rel) === '')) {
+    const program = /^#!\/usr\/bin\/env (\S+)/.exec(text)?.[1];
+    if (program) started.add(program);
+  }
+  assert.ok(started.has('python3'), 'the scan finds python3');
   for (const program of started) assert.ok(readme.includes(`\`${program}`), `README does not name ${program}`);
   assert.doesNotMatch(readme, /marker file/); // 8.4.1 stopped writing one at 95% context
 });

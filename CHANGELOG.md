@@ -7,6 +7,8 @@
 - **The directory listing README says what outside programs send.** `ccusage`, when installed, downloads model prices and can send its own usage ping, and the activity panel can start it at session start. The README now says so, names `codex`, `claude` and `/bin/sh`, and drops a marker file that 8.4.1 stopped writing.
 
 ### Fixed
+- **`/ccc-console --no-recompute` no longer starts `ccusage`.** The Mission Control part started it anyway. It now shows the stored costs, as the Usage tab does, and writes nothing.
+- **The `offline` setting now reaches the activity panel at session start.** The panel's command gets a new `--offline` flag, so `ccusage` uses its cached prices. Commands such as `/ccc-console` and `/ccc-usage` still need `CCC_OFFLINE=1` or `"offline": true` in `~/.commander/config.json`. The listing README and submission page say so, and now name `python3`, which `/ccc-babysit-pr` uses.
 - **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
 - **Hosted `commander_session_diagnose` tells you to run `/ccc-doctor` on your own machine.** It failed on every call, because the server image does not include the doctor. The server cannot see your setup, so it now says that no checks were run and gives the commands. A server run from a checkout still runs the checks, and writes the cause of a failed run to its log.
 - **Hosted `commander_tasks_push` no longer says it created a task.** It saved nothing, here or in Linear. Its result, its description and the `commander_plan_integrate` message now say so, and no longer promise setup help or Linear issues. Its tests now run with the hosted server's suite.

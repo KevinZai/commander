@@ -52,10 +52,11 @@ Programs the hooks start, all on your machine: `git`, to read the branch and whe
 
 The first time you run `/ccc-fleet` in a session, a small watcher (`monitors/fleet-watch.mjs`) starts and runs until the session ends. It reads the run's local status files and tells Claude when a worker finishes or fails. It writes nothing and sends nothing.
 
-The `/ccc-*` commands also use programs you already have: `git`, `gh`, your project's own test, build and deploy tools, and these three:
+The `/ccc-*` commands also use programs you already have: `git`, `gh`, your project's own test, build and deploy tools, and these four:
 
 - `ccusage`, for the cost figures in the activity panel, `/ccc-console`, `/ccc-usage`, `/ccc-mission-control` and the page `/ccc-safety` publishes
 - `claude` and `codex`: `/ccc-consensus` starts both, and commands such as `/ccc-codex`, `/ccc-council` and `/ccc-orchestrate` can start `codex`
+- `python3`, for the script `/ccc-babysit-pr` uses to watch a pull request through `gh`
 
 What these send is under "Data and network".
 
@@ -87,11 +88,11 @@ Commander's hooks do not store your prompts, Claude's replies or the text of not
 | `telemetry` setting, or `CCC_TELEMETRY=1` | To `mcp.commanderplugin.com` (backup `commander-mcp.fly.dev`): a random install id, event, hook and skill names, suggestion score, tier and whether you took it, the time of each event, timings, host app, Commander version, operating system and Node.js version. The server adds up counts in memory and discards the events |
 | `CCC_CI_TICKER=1` | Runs `gh run list` (through `/bin/sh`) with your own GitHub login to show the latest CI result |
 
-`CCC_OFFLINE=1`, or the `offline` setting, blocks both.
+`CCC_OFFLINE=1`, `"offline": true` in `~/.commander/config.json`, or the `offline` setting turns off both of these switches. `ccusage` is a separate program; see the next list.
 
 **Sent by other programs and services that Commander uses:**
 
-- **`ccusage`**, only if you have installed it. It downloads current model prices. Its official releases also send [their own usage ping](https://ccusage.com/guide/telemetry), at most once a day: version, operating system, processor type, command name and a random id, and nothing from your logs. The activity panel can start it in a new session without you running a command. To stop both, set `CCC_OFFLINE=1` before you start Claude; Commander then runs it with `--offline`. The `offline` setting reaches hooks only, so it does not do this. `CCC_NO_AUTOCONSOLE=1` turns the panel off.
+- **`ccusage`**, only if you have installed it. It downloads current model prices. Its official releases also send [their own usage ping](https://ccusage.com/guide/telemetry), at most once a day: version, operating system, processor type, command name and a random id, and nothing from your logs. The activity panel can start it in a new session without you running a command. To stop both, set `CCC_OFFLINE=1` before you start Claude, or put `"offline": true` in `~/.commander/config.json`; Commander then always runs it with `--offline`. The `offline` setting does this only for the activity panel at session start, not for commands such as `/ccc-console` and `/ccc-usage`. `CCC_NO_AUTOCONSOLE=1` turns the panel off.
 - **`codex` and `claude`** send the prompt, and the files they read for it, to OpenAI and Anthropic under your own sign-in. This happens only when a command that uses them runs, never from a hook.
 - **GitHub, hosting providers, websites and connected services** are contacted when a command that needs them runs, for example `/ccc-ship`, `/ccc-deploy` or `/ccc-research`.
 - **claude.ai** receives a page, such as the cost deck, only after you agree to publish it.
