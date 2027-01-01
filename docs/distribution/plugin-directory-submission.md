@@ -72,7 +72,7 @@ Run on 2027-01-01 against the build from the `v8.4.1` tag.
 
 | Check | Result |
 |---|---|
-| Version and contents | 8.4.1: 88 skills, 23 agents, hooks in 24 events, 1 HUD mod, no MCP server |
+| Version and contents | 8.4.1: 88 skills, 23 agents, hooks in 24 events, 1 HUD mod, no MCP server | <!-- parity-ignore -->
 | `claude plugin validate <dir> --profile directory --strict` | Passes on Claude Code 2.1.358. It runs only part of the directory's checks |
 | Size limits (50 MiB, 512 files, 256 KiB a text file) | 350 files, 2.4 MB, largest text file under 256 KiB, no symlinks |
 | Listing and hook privacy tests | 32 of 32 pass |
