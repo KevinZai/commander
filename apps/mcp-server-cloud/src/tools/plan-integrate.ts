@@ -12,6 +12,6 @@ export function integratePlan(args: IntegratePlanArgs) {
     taskCount: tasks.length,
     tasks,
     planPreview: args.plan.slice(0, 500) + (args.plan.length > 500 ? "\n…" : ""),
-    message: `Plan integrated: ${tasks.length} tasks identified. Use commander_tasks_push to create Linear issues.`,
+    message: `Plan integrated: ${tasks.length} tasks identified. Nothing was saved; create them in your tracker by hand.`,
   };
 }

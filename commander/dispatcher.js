@@ -956,9 +956,11 @@ function dispatchWithRetry(task, options, retries) {
  */
 async function dispatchAsync(task, options, deps) {
   var run = (deps && deps.dispatch) || dispatch;
-  var sleep = (deps && deps.sleep) || function(ms) { return new Promise(function(r) { setTimeout(r, ms); }); };
   var opts = options || {};
+  var signal = opts.signal;
+  var sleep = (deps && deps.sleep) || function(ms) { return timers.setTimeout(ms, undefined, { signal }); };
   for (var attempt = 0; ; attempt++) {
+    if (signal?.aborted) throw signal.reason;
     try {
       var result = await run(task, opts);
       if (result && typeof result === 'object' && result.error && result.result === undefined && !result.async) {
@@ -966,6 +968,7 @@ async function dispatchAsync(task, options, deps) {
       }
       return result;
     } catch (err) {
+      if (signal?.aborted) throw signal.reason;
       var error = err instanceof Error ? err : new Error(String(err));
       var plan = retryPlan(error, opts, attempt);
       if (plan.delayMs) await sleep(plan.delayMs);

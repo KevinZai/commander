@@ -133,14 +133,23 @@ function sessionFileToRead(id) {
   return fs.existsSync(legacy) ? legacy : own;
 }
 
-function getSession(id) {
-  const p = sessionFileToRead(id);
-  if (!fs.existsSync(p)) return null;
+// Plugin counters and summaries share this directory. A handoff must resolve
+// to the same CLI record that history would show, including legacy IDs.
+function readSession(file, id) {
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
+    const session = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (session?.id !== id) return null;
+    if (session.task != null && typeof session.task !== 'string') return null;
+    if (session.status != null && typeof session.status !== 'string') return null;
+    return session;
   } catch {
     return null;
   }
+}
+
+function getSession(id) {
+  if (typeof id !== 'string' || !id.trim() || path.basename(id) !== id) return null;
+  return readSession(sessionFileToRead(id), id);
 }
 
 function updateSession(id, patch) {
@@ -219,13 +228,10 @@ function listSessions(limit = 10) {
   if (!(count > 0)) return [];
   const sessions = [];
   for (const { f, file } of sessionFiles()) {
-    let session;
-    try { session = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
-    // Plugin counters and summaries share this directory. CLI sessions must be
-    // readable by getSession(id), including legacy IDs without the kc- prefix.
-    if (typeof session?.id !== 'string' || !session.id.trim() || f !== `${session.id}.json`) continue;
-    if (session.task != null && typeof session.task !== 'string') continue;
-    if (session.status != null && typeof session.status !== 'string') continue;
+    const id = f.slice(0, -'.json'.length);
+    if (!id.trim()) continue;
+    const session = readSession(file, id);
+    if (!session) continue;
     sessions.push(session);
     if (sessions.length === count) break;
   }

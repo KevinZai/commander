@@ -450,6 +450,57 @@ describe('retry policy (CC-2257)', () => {
     assert.deepEqual(slept, []);
   });
 
+  it('dispatchAsync stops when cancelled during backoff even if sleep resolves', async () => {
+    const controller = new AbortController();
+    let runs = 0;
+    const outcome = await dispatcher.dispatchAsync('t', { signal: controller.signal }, {
+      dispatch() {
+        if (++runs === 1) throw failure('limited', 'rate-limit', { costUsd: 0 });
+        return { result: 'unexpected retry' };
+      },
+      sleep: async () => controller.abort(),
+    }).catch(err => err);
+    assert.equal(runs, 1);
+    assert.equal(outcome, controller.signal.reason);
+  });
+
+  it('dispatchAsync cancels the default retry timer', async (t) => {
+    const controller = new AbortController();
+    const wait = timers.setTimeout;
+    let runs = 0;
+    t.mock.method(timers, 'setTimeout', (ms, value, opts) => {
+      assert.equal(ms, 5000);
+      assert.equal(opts.signal, controller.signal);
+      const pending = wait(ms, value, opts);
+      controller.abort();
+      return pending;
+    });
+    await assert.rejects(dispatcher.dispatchAsync('t', { signal: controller.signal }, {
+      dispatch() {
+        runs++;
+        throw failure('offline', 'network', { costUsd: 0 });
+      },
+    }), { name: 'AbortError' });
+    assert.equal(runs, 1);
+  });
+
+  it('dispatchAsync skips backoff and further launches after an aborted failure', async () => {
+    const controller = new AbortController();
+    const opts = { signal: controller.signal };
+    let runs = 0;
+    const deps = {
+      dispatch() {
+        runs++;
+        controller.abort(new Error('cancelled'));
+        throw failure('offline', 'network', { costUsd: 0 });
+      },
+      sleep: () => assert.fail('unexpected backoff'),
+    };
+    await assert.rejects(dispatcher.dispatchAsync('t', opts, deps), /cancelled/);
+    await assert.rejects(dispatcher.dispatchAsync('t', opts, deps), /cancelled/);
+    assert.equal(runs, 1);
+  });
+
   it('dispatchAsync retries a rate-limited task, then gives up', async () => {
     let runs = 0;
     const slept = [];

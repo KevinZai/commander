@@ -213,9 +213,9 @@ export const TOOL_SCHEMAS: Record<ToolName, ToolSchema> = {
     },
   },
   commander_tasks_push: {
-    // Currently a setup-only stub: no Linear request or local task write occurs.
-    annotations: { title: "Task setup instructions", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: "Push a task to a connected Linear workspace. Returns setup instructions if Linear is not yet configured. Set COMMANDER_LINEAR_KEY in your environment to enable.",
+    // Stub: no Linear request or local task write occurs.
+    annotations: { title: "Draft a task", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description: "Draft a task for the user to create by hand. Linear is not connected on this server, so nothing is saved here or in Linear. Returns the title and priority to copy.",
     inputSchema: {
       type: "object",
       required: ["title"],

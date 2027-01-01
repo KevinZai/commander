@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
+- **Hosted `commander_tasks_push` no longer says it created a task.** It saved nothing, here or in Linear. Its result, its description and the `commander_plan_integrate` message now say so, and no longer promise setup help or Linear issues. Its tests now run with the hosted server's suite.
+- **Resuming or completing a session checks its saved record first.** A malformed record, one saved under another session's ID, or an ID that looks like a path is now treated as not found, as the session list already did.
+- **Cancelling an async dispatch stops its retries.** `dispatchAsync` kept retrying after its cancel signal fired. Nothing in Commander passes that signal yet, so this affects only code that calls it directly.
+
 ## [8.4.1] - 2027-01-01
 
 A fix release. No skill, agent or hook was added or removed.

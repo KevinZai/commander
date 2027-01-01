@@ -407,17 +407,19 @@ describe("commander_notes_pin", () => {
 
 // --- commander_tasks_push ---
 
+import { integratePlan } from "../src/tools/plan-integrate.ts";
+import { pushTask } from "../src/tools/tasks-push.ts";
+
 describe("commander_tasks_push", () => {
-  it("happy path — returns not_configured with setup instructions when Linear not wired", () => {
-    const result = {
-      status: "not_configured",
-      title: "Fix bug",
-      message: "Linear integration requires your API key.",
-      fallback: `Created task locally: "Fix bug" (medium priority)`,
-    };
-    assert.equal(result.status, "not_configured");
-    assert.ok(result.fallback.includes("Fix bug"));
-  });
+  for (const priority of [undefined, "urgent"] as const) {
+    it(`offers a manual task without claiming creation (${priority ?? "default"} priority)`, () => {
+      const result = pushTask({ title: "Fix bug", priority });
+      assert.equal(result.status, "not_configured");
+      assert.equal(result.title, "Fix bug");
+      assert.equal(result.fallback, `Create manually: "Fix bug" (${priority ?? "medium"} priority)`);
+      assert.match(result.message, /no task was created/i);
+    });
+  }
 
   it("error case — missing title returns no task", () => {
     const title = undefined;
@@ -440,6 +442,13 @@ describe("commander_plan_integrate", () => {
     const result = integratePlanHelper(plan);
     assert.equal(result.taskCount, 3);
     assert.deepEqual(result.tasks, ["Task one", "Task two", "Task three"]);
+  });
+
+  it("the real message says nothing was saved and does not send the user to tasks_push", () => {
+    const { taskCount, message } = integratePlan({ plan: "- a\n- b" });
+    assert.equal(taskCount, 2);
+    assert.match(message, /nothing was saved/i);
+    assert.doesNotMatch(message, /commander_tasks_push|Linear/);
   });
 
   it("error case — empty plan returns zero tasks", () => {

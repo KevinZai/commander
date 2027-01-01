@@ -89,15 +89,17 @@ export function sessionDiagnose(args: SessionDiagnoseArgs = {}): SessionDiagnose
       throw new Error("runDiagnostics did not return an array");
     }
     findings = raw.map(normalizeFinding).filter((finding): finding is DiagnosticFinding => finding !== null);
-  } catch (err) {
+  } catch {
+    // A failed run has no category list to filter. Keep loader paths out of the response.
     findings = [
       {
         category: "diagnostics",
         status: "fail",
-        message: "Unable to load /ccc-doctor diagnostics.",
-        remediation: err instanceof Error ? err.message : "Verify diagnostics.js is present in the Commander plugin.",
+        message: "Unable to run /ccc-doctor diagnostics.",
+        remediation: "Verify the Commander plugin includes a working /ccc-doctor diagnostics.js.",
       },
     ];
+    return { findings, summary: summarize(findings) };
   }
 
   const requested = (args.categories ?? []).map((category) => category.trim()).filter(Boolean);
