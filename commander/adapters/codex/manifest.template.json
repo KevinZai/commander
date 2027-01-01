@@ -1,6 +1,6 @@
 {
   "name": "commander",
-  "displayName": "CC Commander",
+  "displayName": "Commander",
   "version": "{{VERSION}}",
   "description": "{{DESCRIPTION}}",
   "author": {
@@ -24,7 +24,7 @@
   "mcpServers": "./.mcp.json",
   "hooks": "./hooks.json",
   "interface": {
-    "displayName": "CC Commander",
+    "displayName": "Commander",
     "shortDescription": "Guided AI PM for Codex: click-first workflows, specialist subagents, the Codex-supported hook subset. Core free forever.",
     "longDescription": "CC Commander is a PM/orchestration layer over Codex's sub-agent primitive. Brain/hands architecture: opinionated workflows for plan→build→review→ship. Works equally well in Claude Code and Codex CLI.",
     "developerName": "Kevin Zicherman",

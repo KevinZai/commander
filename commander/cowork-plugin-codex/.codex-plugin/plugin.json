@@ -1,6 +1,6 @@
 {
   "name": "commander",
-  "displayName": "CC Commander",
+  "displayName": "Commander",
   "version": "8.4.0",
   "description": "Guided AI PM for Codex, running on the Commander Method: 12 enforceable gates (plan before build, verifier separate from worker, prove before alarm). 95 plugin skills (click-first $ccc-* workflows incl. $ccc-codex for the Codex CLI), 23 specialist subagents generated as TOML, the Codex-supported hook subset, 2 bundled MCP servers + 19 opt-in. Built for GPT-6.3 Astra and GPT-6.2 Sol. Telemetry is off unless you opt in. MIT-licensed.",
   "author": {
@@ -24,7 +24,7 @@
   "mcpServers": "./.mcp.json",
   "hooks": "./hooks.json",
   "interface": {
-    "displayName": "CC Commander",
+    "displayName": "Commander",
     "shortDescription": "Guided AI PM for Codex: plan, build, review and ship workflows, specialist agents, and the Codex-supported hook subset.",
     "longDescription": "CC Commander is a PM/orchestration layer over Codex's sub-agent primitive. Brain/hands architecture: opinionated workflows for plan→build→review→ship. Works equally well in Claude Code and Codex CLI.",
     "developerName": "Kevin Zicherman",
@@ -47,7 +47,7 @@
     "com.openai": {
       "hooks": "./hooks.json",
       "interface": {
-        "displayName": "CC Commander",
+        "displayName": "Commander",
         "shortDescription": "Guided AI PM for Codex: plan, build, review and ship workflows, specialist agents, and the Codex-supported hook subset.",
         "longDescription": "CC Commander is a PM/orchestration layer over Codex's sub-agent primitive. Brain/hands architecture: opinionated workflows for plan→build→review→ship. Works equally well in Claude Code and Codex CLI.",
         "developerName": "Kevin Zicherman",
