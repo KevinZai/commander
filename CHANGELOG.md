@@ -1,10 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [8.4.1] - 2027-01-01
+
+A fix release. No skill, agent or hook was added or removed.
 
 ### Changed
 - **No more tool-call budget messages you did not ask for (CC-2279).** Commander showed a message on every tool call past 700, and another past 1,000, with no way to turn it off. Both are gone. Calls are still counted, and a ceiling you set (`CCC_COST_CEILING`, the `cost_ceiling` option or `costCeiling`) still warns once, then blocks.
 - **The vendored gstack moves to v1.116.0.0, and the build pipeline no longer offers gstack skills that do not exist.** gstack removed its `/qa` skill, so the test step now uses the next tool available; its shipping skill is listed under its real name, `/gstack-ship`. Each gstack skill is offered only when it is installed, under the name it has there (`/office-hours` or `/gstack-office-hours`), and a `review` skill of your own no longer counts as gstack when no other plain-named gstack skill is installed. `/ccc-qa` is unchanged. A test now fails when a listed gstack skill is missing from the pinned copy.
+- **Dependency updates.** `minimatch` 11.0.31 in the root development dependencies and in the site, and newer pins for seven vendored packages: `acpx`, `claude-code-best-practice`, `compound-engineering`, `everything-claude-code`, `graphify`, `mattpocock-skills` and `repomix`.
 
 ### Removed
 - **The internal `marketing/` folder is no longer tracked.** Its 21 files (17.5 MB, mostly launch screenshots) were public although `.gitignore` says never to push them, and nothing used them; old copies stay in git history.
