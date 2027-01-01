@@ -122,7 +122,7 @@ The three `fable` agents keep that pin on purpose: they make the architecture, s
 | `Stop` | `suggest-lightweight`, `clickability-watch`, `intent-classifier` | 3 |
 | `StopFailure` | `stop-failure-handler` | 1 |
 | `Notification` | `fleet-notify` | 1 |
-| `SubagentStart` | `subagent-start-tracker` | 1 |
+| `SubagentStart` | `subagent-start-tracker`, `subagent-skill-router` | 2 |
 | `SubagentStop` | `subagent-stop`, `agent-run-logger` | 2 |
 | `PermissionRequest` | `permission-gate`, `mission-control-feed` | 2 |
 | `PermissionDenied` | `permission-denied-logger` | 1 |
