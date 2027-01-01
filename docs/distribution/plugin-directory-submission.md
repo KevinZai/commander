@@ -1,15 +1,27 @@
 # Plugin directory submission
 
-Status (2026-12-24): not submitted. The listing build passes the local checks below. The public repository `KevinZai/cc-commander-plugin` was created on 2026-12-24 and holds only a placeholder README. Only the account owner can run the portal's Validate, answer its questions and submit. The rules move: re-read the [checklist](https://claude.com/docs/plugins/pre-submission-checklist) before submitting.
+Status (2027-01-01): not submitted. The listing built from the `v8.4.1` tag (`2026f6d2`) passes every check that can run on our side. All rules below were read on Anthropic's public pages on 2027-01-01. They change often, so re-read the [checklist](https://claude.com/docs/plugins/pre-submission-checklist) on the day you submit.
 
-## Owner steps, in order
+## What still blocks submission
 
-1. Done 2026-12-24: the public repository `KevinZai/cc-commander-plugin` exists with one commit on `main`, which the publish workflow needs.
-2. Add the secret `MIRROR_PUSH_TOKEN` to `KevinZai/commander`: a fine-grained token with contents read and write on the mirror repository only. Then set the repository variable `DIRECTORY_MIRROR_ENABLED` to `true`.
-3. Approve a release that contains this listing build. Do not publish from `v8.3.1` or earlier: those tags build the old listing. A green Release run publishes the mirror. <!-- parity-ignore -->
-4. Connect GitHub on claude.ai. Submitting needs a paid plan; on Team or Enterprise, an Owner or a role with the Directory permission.
-5. Open claude.ai/directory/manage, Submit new, Plugin bundle, repository `KevinZai/cc-commander-plugin`, plugin path empty, branch `main`. Press **Validate** only, and fix every Blocks finding in this repository first.
-6. Answer the data-handling questions (below), read and tick the four policy acknowledgements, choose whether later versions publish by themselves, and submit. A first submission that fails the security scan is rejected.
+1. **Verified status.** Anthropic's [publish page](https://code.claude.com/docs/en/plugins/publish#submit-to-anthropics-directory) says: "If your organization isn't Verified, the directory refuses a plugin that includes certain components, such as a hook or a local MCP server." This listing has hooks in 24 events and the HUD mod. The local validator does not report this. Ask for Verified status first (step 1). If Anthropic says no, the other way in is a listing without hooks, which is not built and would lose the suggestions, guards and HUD.
+2. **The mirror repository is empty.** `KevinZai/cc-commander-plugin` holds one placeholder commit. The publish workflow needs the `MIRROR_PUSH_TOKEN` secret, which is not set.
+3. **The contact address gets no mail.** The privacy page gives `hello@commanderplugin.com`, but the domain had no MX records on 2027-01-01. The policy asks for verified contact information (3.B). The plugin's support link, GitHub issues, works.
+
+## What Kevin clicks, in order
+
+1. **Ask for Verified status.** Open the [developer portal](https://claude.ai/directory/manage) from the Claude organization that should own the listing for good. On **Submissions**, select **Help and appeals**, then **Request verified**. It needs a paid plan and a proven domain, and a person at Anthropic decides. On a Team or Enterprise plan, use an Owner account. Steps 2 to 7 can go ahead while you wait.
+2. **Make the contact address work.** In [Cloudflare](https://dash.cloudflare.com), open `commanderplugin.com`, then Email Routing. Turn it on and forward `hello@commanderplugin.com` to an inbox you read. Send it a test message.
+3. **Make the token.** Open [new fine-grained token](https://github.com/settings/personal-access-tokens/new). Resource owner: `KevinZai`. Repository access: only `cc-commander-plugin`. Permission: **Contents**, read and write. Generate it and copy it.
+4. **Save the token.** Open [new secret](https://github.com/KevinZai/commander/settings/secrets/actions/new) on `KevinZai/commander`. Name: `MIRROR_PUSH_TOKEN`. Paste the token and save.
+5. **Publish the mirror.** Merge the pull request that carries this page, so the listing README fix is included. Then open [Publish directory mirror](https://github.com/KevinZai/commander/actions/workflows/publish-directory-mirror.yml), select **Run workflow**, keep branch `main`, and run it. When it is green, [the mirror](https://github.com/KevinZai/cc-commander-plugin) shows the CC Commander README.
+6. **Validate.** In the [developer portal](https://claude.ai/directory/manage), select **Submit new**, then **Plugin bundle**. Repository: `KevinZai/cc-commander-plugin`. Leave the plugin path empty. Branch: `main`. Select **Validate**. If it asks, select **Connect GitHub** and use an account that can push to the mirror.
+7. **Stop and read the report.** Anything marked **Blocking** or **Will be refused** gets fixed in `KevinZai/commander` first. Then repeat step 5 and select **Re-validate**. **Policy hold** is expected for the hook scripts and the HUD mod.
+8. **Go on only once you are Verified.** Check the **Listing details** step, then fill in **Data handling** from the [answers below](#data-handling-answers).
+9. **Compliance.** Check that the contact email is one you read, read the [terms](https://support.claude.com/en/articles/13145338-anthropic-software-directory-terms) and the [policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy), and tick the four acknowledgements.
+10. **Review and submit.** Choose how new versions arrive and whether passing versions publish by themselves. Select **Submit for review**. A first submission that fails the security scan is rejected.
+11. **Publish.** When the version passes, select **Publish** on the plugin's page.
+12. **For later releases:** set the [repository variable](https://github.com/KevinZai/commander/settings/variables/actions/new) `DIRECTORY_MIRROR_ENABLED` to `true`. Each green release then updates the mirror. Until then, use step 5.
 
 ## Before each release that publishes the listing
 
@@ -19,21 +31,24 @@ claude plugin validate <dir> --profile directory --strict
 node --test tests/directory-mirror.test.js tests/directory-mirror-privacy.test.js
 ```
 
-Then scan `<dir>` for secrets. After publishing, confirm that a clone of the mirror matches the local build (the publisher removes the `.cc-commander-mirror` marker file).
+Run the tests with `TMPDIR` set to a path without spaces: the privacy test fails on a path that has one. Then scan `<dir>` for secrets. After publishing, confirm that a clone of the mirror matches the local build (the publisher removes the `.cc-commander-mirror` marker file).
 
 ## Decisions behind the listing build
 
 How the build works is in [DIRECTORY.md](../DIRECTORY.md). Why it differs from the GitHub install:
 
-| Official rule (read 2026-12-24) | What the listing does |
+| Official rule (read 2027-01-01) | What the listing does |
 |---|---|
 | Running npm or PyPI packages is tied to Verified status; pinned `npx` is also listed as held for a reviewer | No MCP server is bundled. `/ccc-connect` offers them as optional setup, without unpinned `npx` server commands |
-| `claude-plugins-community` is deprecated (Dec 8) and "will be archived and then deleted" | Install text says Customize → Plugins and `cc-commander@synced` |
+| A listed plugin loads in Claude Code as `<name>@synced` | Install text says Customize → Plugins and `cc-commander@synced` |
 | A credential read from the environment and sent to a server is held for review | Skills that did this are left out; `mcp_url` and `mcp_token` are removed |
 | Undisclosed data handling is flagged | Hooks store lengths and labels, not prompt, reply or notification text; the README lists the rest |
 | Policy 4.C: no advertising or sponsored content | No affiliate, UTM, sponsor, consulting or course text |
 | Policy 2.B: claims must match behavior | Counts come from the built tree; the usage-limit and token claims are gone |
-| Hook scripts and mods are always read by a reviewer | Nothing to change. The README explains what the hooks do |
+| A plugin with hooks is refused unless the organization is Verified | Hooks stay in, so Verified status comes first (above) |
+| A hook that runs a non-shell file is held for a reviewer | Accepted: the hooks are Node.js scripts. The README explains what they do |
+| The README should describe everything the plugin runs, sends or fetches | It lists the hooks, the `/ccc-fleet` watcher and the local programs they start |
+| Policy 1.E and 1.G: no extra conversation data, no reading of chat history to build profiles | Hooks keep numbers and names. `/ccc-recall`, `/ccc-console` and `/ccc-usage` read past session files on the user's machine, only when run. A reviewer may still question this |
 
 Left out of the listing, still in the GitHub install: `/ccc-yolo-setup`, `/ccc-nightwatch`, `/ccc-hermes`, `/ccc-tuneup`, `/ccc-doc-sync`, `/ccc-ecc`, `/ccc-upgrade` and the release-audit workflow.
 
@@ -53,21 +68,26 @@ Keep these identical to the "Data and network" section of [`commander/adapters/d
 
 ## Checks
 
-| Check | State on 2026-12-24 |
-|---|---|
-| `claude plugin validate <dir> --profile directory --strict` | Passes on Claude Code 2.1.358 |
-| Size limits (50 MiB, 512 files, 256 KiB a text file) | 347 files, 2.3 MB, no symlinks |
-| `plugin.json`, README, LICENSE, icon, support, docs, privacy and terms URLs | Present |
-| Name | `cc-commander` breaks no published name rule. A look-alike hold is possible (Desktop Commander is already listed). The name is permanent once published |
-| Hook privacy test | Passes: every registered hook, made-up payloads |
-| Portal Validate, security scan, mod rules, name availability | Not run; portal only |
-| Install in a live Claude session, `claude plugin eval` | Not run on the listing build. 14 eval cases exist under `commander/cowork-plugin/evals/`; a run spends model usage |
-| Screenshots | Optional. The listing README has none |
+Run on 2027-01-01 against the build from the `v8.4.1` tag.
 
-Expect reviewer holds for the hook scripts and the HUD mod. Review time is not fixed. The directory has no paid listing or revenue share; see [revenue.md](revenue.md).
+| Check | Result |
+|---|---|
+| Version and contents | 8.4.1: 88 skills, 23 agents, hooks in 24 events, 1 HUD mod, no MCP server |
+| `claude plugin validate <dir> --profile directory --strict` | Passes on Claude Code 2.1.358. It runs only part of the directory's checks |
+| Size limits (50 MiB, 512 files, 256 KiB a text file) | 350 files, 2.4 MB, largest text file under 256 KiB, no symlinks |
+| Listing and hook privacy tests | 32 of 32 pass |
+| Secret scan (`gitleaks`) | No leaks found |
+| `plugin.json`, README, LICENSE, icon | Present |
+| Docs, privacy and terms pages | All three load |
+| Name | `cc-commander` breaks no published name rule. A look-alike hold is possible (Desktop Commander is already listed). The name is permanent once published |
+| Portal Validate, security scan, name availability, Verified status | Not run; portal only |
+| Install in a live Claude session, `claude plugin eval` | Not run on the listing build. 14 eval cases exist under `commander/cowork-plugin/evals/`; a run spends model usage |
+| Screenshots | The listing README has none |
+
+Review time is not fixed. The directory has no paid listing or revenue share; see [revenue.md](revenue.md).
 
 ## License note for the reviewer
 
 The plugin is plain MIT. The Commons Clause in the repository covers four CLI files that are not in the listing (see [LICENSE-INTELLIGENCE.md](../LICENSE-INTELLIGENCE.md)).
 
-Sources: [Publish and distribute a plugin](https://code.claude.com/docs/en/plugins/publish), [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist), [Submit your plugin](https://claude.com/docs/plugins/submit), [Software Directory Policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy).
+Sources: [Publish and distribute a plugin](https://code.claude.com/docs/en/plugins/publish), [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist), [Submit your plugin](https://claude.com/docs/plugins/submit), [Publish to the directory](https://claude.com/docs/directory/publish), [Software Directory Policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy).

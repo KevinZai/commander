@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **The plugin directory submission page is current for 8.4.1.** It has the new check results and the exact clicks in order, and names what blocks submission: the directory refuses a plugin with hooks unless the organization is Verified. The listing README now also names the local programs the hooks start and the `/ccc-fleet` watcher. Nothing is submitted yet.
+
 ### Fixed
 - **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
 - **Hosted `commander_tasks_push` no longer says it created a task.** It saved nothing, here or in Linear. Its result, its description and the `commander_plan_integrate` message now say so, and no longer promise setup help or Linear issues. Its tests now run with the hosted server's suite.

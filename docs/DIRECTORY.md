@@ -31,7 +31,7 @@ Each of these is an external action and is not run by any script or CI job:
 1. Merge the release and tag it.
 2. Create or update the public mirror repo from the builder's output.
 3. Run `claude plugin validate <mirror> --profile directory --strict` and, if wanted, `claude plugin eval` (eval spends model usage).
-4. Submit through the directory portal from a paid claude.ai account: plugin bundle, mirror repo URL, icon (it can be set only once), data-handling answers, and the choice of whether later versions publish by themselves.
+4. Get Verified status for the claude.ai organization: the directory refuses a plugin with hooks without it (read 2027-01-01). Then submit through the directory portal from a paid account: plugin bundle, mirror repo URL, icon (it can be set only once), data-handling answers, and the choice of whether later versions publish by themselves.
 5. After approval, add the directory install (Customize → Plugins, `cc-commander`) to the README and the site.
 
 No credentials are needed to build the mirror.
