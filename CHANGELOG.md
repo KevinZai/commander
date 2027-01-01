@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
+- **Hosted `commander_session_diagnose` tells you to run `/ccc-doctor` on your own machine.** It failed on every call, because the server image does not include the doctor. The server cannot see your setup, so it now says that no checks were run and gives the commands. A server run from a checkout still runs the checks, and writes the cause of a failed run to its log.
 - **Hosted `commander_tasks_push` no longer says it created a task.** It saved nothing, here or in Linear. Its result, its description and the `commander_plan_integrate` message now say so, and no longer promise setup help or Linear issues. Its tests now run with the hosted server's suite.
 - **Resuming or completing a session checks its saved record first.** A malformed record, one saved under another session's ID, or an ID that looks like a path is now treated as not found, as the session list already did.
 - **Cancelling an async dispatch stops its retries.** `dispatchAsync` kept retrying after its cancel signal fired. Nothing in Commander passes that signal yet, so this affects only code that calls it directly.

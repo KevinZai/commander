@@ -389,6 +389,7 @@ describe("dispatchTool", () => {
     const { description } = TOOL_SCHEMAS.commander_tasks_push;
     assert.match(description, /nothing is saved/i);
     assert.doesNotMatch(description, /COMMANDER_LINEAR_KEY|setup instructions|push a task/i);
+    assert.doesNotMatch(JSON.stringify(TOOL_SCHEMAS.commander_tasks_push.inputSchema), /linear/i);
   });
 });
 

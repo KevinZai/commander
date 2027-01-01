@@ -1,5 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
+import { contentRoot } from "../lib/content-root.js";
+import { logger } from "../lib/logger.js";
 import { getRepoRoot } from "./skill-source.js";
 
 export type DiagnosticStatus = "ok" | "warn" | "fail";
@@ -34,6 +36,10 @@ const DIAGNOSTICS_PATH = path.join(
   getRepoRoot(),
   "commander/cowork-plugin/skills/ccc-doctor/lib/diagnostics.js"
 );
+
+const RUN_LOCALLY =
+  "On your own machine, run /ccc-doctor in Claude Code. If Commander is not installed there, first run " +
+  "/plugin marketplace add KevinZai/commander, then /plugin install commander.";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -83,20 +89,36 @@ function loadDiagnostics(): DiagnosticsModule {
 export function sessionDiagnose(args: SessionDiagnoseArgs = {}): SessionDiagnoseResult {
   let findings: DiagnosticFinding[];
 
+  // The doctor reads the files, settings and environment of the machine it runs on. In the hosted image
+  // that is our container, not the user's setup, so the module is not bundled and nothing is checked.
+  if (contentRoot() !== getRepoRoot()) {
+    findings = [
+      {
+        category: "diagnostics",
+        status: "warn",
+        message: "No checks were run. Diagnostics run on your own machine; this hosted server cannot see your setup.",
+        remediation: RUN_LOCALLY,
+      },
+    ];
+    return { findings, summary: summarize(findings) };
+  }
+
   try {
     const raw = loadDiagnostics().runDiagnostics(getRepoRoot());
     if (!Array.isArray(raw)) {
       throw new Error("runDiagnostics did not return an array");
     }
     findings = raw.map(normalizeFinding).filter((finding): finding is DiagnosticFinding => finding !== null);
-  } catch {
-    // A failed run has no category list to filter. Keep loader paths out of the response.
+  } catch (err) {
+    // A failed run has no category list to filter. Keep loader paths out of the response; the log gets the
+    // error only, never the caller's arguments or identity.
+    logger.error({ err: err instanceof Error ? err.message : String(err) }, "Session diagnostics failed");
     findings = [
       {
         category: "diagnostics",
         status: "fail",
         message: "Unable to run /ccc-doctor diagnostics.",
-        remediation: "Verify the Commander plugin includes a working /ccc-doctor diagnostics.js.",
+        remediation: RUN_LOCALLY,
       },
     ];
     return { findings, summary: summarize(findings) };
