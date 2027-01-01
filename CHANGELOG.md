@@ -4,6 +4,7 @@
 
 ### Changed
 - **The plugin directory submission page is current for 8.4.1.** It has the new check results and the exact clicks in order, and names what blocks submission: the directory refuses a plugin with hooks unless the organization is Verified. The listing README now also names the local programs the hooks start and the `/ccc-fleet` watcher. Nothing is submitted yet.
+- **The directory listing README says what outside programs send.** `ccusage`, when installed, downloads model prices and can send its own usage ping, and the activity panel can start it at session start. The README now says so, names `codex`, `claude` and `/bin/sh`, and drops a marker file that 8.4.1 stopped writing.
 
 ### Fixed
 - **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
