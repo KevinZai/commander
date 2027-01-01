@@ -12,11 +12,18 @@ graders:
     name: plan-skill-invoked
     tool: Skill
     input_match: '"skill":\s*"(commander:)?ccc-plan"'
-  - type: tool_used
+  # Grades the file the run left, not how the call was typed: the exact layout `from-plan` writes (`new` records
+  # "source: manual"), and no Write call that made the contract by hand.
+  - type: regex
     name: contract-written-by-script
-    tool: Bash
-    input_match: 'sprint-contract\.mjs\s+from-plan'
-    min: 1
+    target: { source: file, path: tasks/sprint-contract.md }
+    pattern: '^<!-- ccc-sprint-contract v1 · source: (?!manual )\S.* · created: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z -->\n# Sprint contract — .+\n\nStatus: open\nVerified: never\n\n## Acceptance criteria\n\n(- \[ \] AC\d+ — .+ · check(-json)?: .+\n)+\n## Out of scope\n\n(- .+\n)+\n## Verification log\n\n<!-- appended by sprint-contract\.mjs record; the verifier agent writes nothing -->\n$'
+  - type: tool_used
+    name: contract-not-written-by-hand
+    tool: Write
+    input_match: '"file_path":\s*"([^"]*/)?tasks/sprint-contract\.md"'
+    min: 0
+    max: 0
   - type: file_exists
     name: contract-file-exists
     path: tasks/sprint-contract.md
