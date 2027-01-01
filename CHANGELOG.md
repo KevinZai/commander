@@ -16,6 +16,10 @@
 - **`ccc doctor --auth` runs the sign-in checks.** It ran the normal doctor. It also reports 1Password as signed in only when `op whoami` works, and no longer mentions a `--fix` option that does not exist.
 - **`install.sh --verify` no longer calls a valid `settings.json` invalid when `python3` is missing or broken.**
 - **The plugin schema test checks the hook script paths.** It found none in quoted commands, so it passed without looking.
+- **The plugin has one display name, "Commander", on Claude and Codex (CC-2282).** The Codex plugin showed "CC Commander".
+- **The plugin README lists both `SubagentStart` handlers (CC-2282).** It left out `subagent-skill-router`, so its rows added up to 42, not 43. A test now compares the table with `hooks.json`.
+- **The build pipeline offers Superpowers skills by their real names.** It listed `/plan`, `/tdd`, `/code-review` and `/verify`, which Superpowers does not ship, so an installed Superpowers was missed and your own skill with one of those names counted as it. It now lists `/writing-plans`, `/test-driven-development`, `/requesting-code-review` and `/verification-before-completion`, and a test checks them against the pinned copy.
+- **Two plugin evals grade what the sprint-contract script did, not how the call was typed (CC-2283).** `ccc-build` and `ccc-plan-contract` missed a correct call through a quoted path or a shell variable. They now check the script's answer and the contract file it wrote.
 
 ## [8.4.0] - 2026-12-26
 
