@@ -384,6 +384,12 @@ describe("dispatchTool", () => {
     assert.equal(r.status, "not_configured");
     assert.equal(r.title, "new task");
   });
+
+  it("commander_tasks_push description promises no Linear push, setup help or key", () => {
+    const { description } = TOOL_SCHEMAS.commander_tasks_push;
+    assert.match(description, /nothing is saved/i);
+    assert.doesNotMatch(description, /COMMANDER_LINEAR_KEY|setup instructions|push a task/i);
+  });
 });
 
 // ─── Shutdown handlers registered ────────────────────────────────────────

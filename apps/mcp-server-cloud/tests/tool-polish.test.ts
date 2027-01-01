@@ -407,6 +407,7 @@ describe("commander_notes_pin", () => {
 
 // --- commander_tasks_push ---
 
+import { integratePlan } from "../src/tools/plan-integrate.ts";
 import { pushTask } from "../src/tools/tasks-push.ts";
 
 describe("commander_tasks_push", () => {
@@ -441,6 +442,13 @@ describe("commander_plan_integrate", () => {
     const result = integratePlanHelper(plan);
     assert.equal(result.taskCount, 3);
     assert.deepEqual(result.tasks, ["Task one", "Task two", "Task three"]);
+  });
+
+  it("the real message says nothing was saved and does not send the user to tasks_push", () => {
+    const { taskCount, message } = integratePlan({ plan: "- a\n- b" });
+    assert.equal(taskCount, 2);
+    assert.match(message, /nothing was saved/i);
+    assert.doesNotMatch(message, /commander_tasks_push|Linear/);
   });
 
   it("error case — empty plan returns zero tasks", () => {

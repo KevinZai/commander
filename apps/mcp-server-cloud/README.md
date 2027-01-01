@@ -35,7 +35,7 @@ The plugin and CLI post here only when the user opts in (`CCC_TELEMETRY=1` or `"
 | `commander_update` | Check for Commander updates. |
 | `commander_init` | Generate a project `CLAUDE.md` template. |
 | `commander_notes_pin` | Pin a note to Commander's session knowledge store. |
-| `commander_tasks_push` | Push a task to Linear when configured. |
+| `commander_tasks_push` | Draft a task to create by hand. Saves nothing; Linear is not connected. |
 | `commander_plan_integrate` | Import an existing plan into session context. |
 | `commander_install_skill` | Generate an idempotent shell command to install a skill into Claude, Codex, or Cursor. |
 | `commander_compatibility_check` | Check a skill's tools, hooks, and MCP requirements against a target environment. |
