@@ -40,8 +40,25 @@ test('detectSkills finds SKILL.md files in vendor packages', function() {
   var skills = vendorScanner.detectSkills(gstackPath);
   assert.ok(skills.length > 0, 'gstack should have skills, got ' + skills.length);
   var names = skills.map(function(s) { return s.name; });
-  assert.ok(names.indexOf('office-hours') !== -1 || names.indexOf('qa') !== -1,
-    'gstack should contain office-hours or qa skill');
+  assert.ok(names.indexOf('office-hours') !== -1, 'gstack should contain office-hours skill');
+});
+
+// plugins.js offers these names as slash commands, so each must be a skill the pinned gstack still ships. Compare the
+// frontmatter name, not the folder: gstack's ship/ folder installs as /gstack-ship.
+test('every gstack skill in KNOWN_PACKAGES exists in the pinned vendor folder', function(t) {
+  var gstackPath = path.join(vendorScanner.VENDOR_DIR, 'gstack');
+  if (!fs.existsSync(gstackPath) || fs.readdirSync(gstackPath).filter(function(f) { return f !== '.git'; }).length === 0) {
+    t.skip('vendor/gstack is not checked out');
+    return;
+  }
+  var shipped = vendorScanner.detectSkills(gstackPath).map(function(s) {
+    var m = /^name:\s*["']?([^"'\s]+)/m.exec(fs.readFileSync(s.path, 'utf8'));
+    return m ? m[1] : s.name;
+  });
+  var listed = Object.keys(require('../plugins').KNOWN_PACKAGES.gstack.skills);
+  assert.ok(listed.length > 0, 'KNOWN_PACKAGES.gstack should list skills');
+  assert.deepStrictEqual(listed.filter(function(name) { return shipped.indexOf(name) === -1; }), [],
+    'listed in commander/plugins.js but missing from vendor/gstack');
 });
 
 test('detectSkills handles non-existent path gracefully', function() {

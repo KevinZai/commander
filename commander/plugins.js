@@ -15,14 +15,13 @@ var KNOWN_PACKAGES = {
     author: 'Garry Tan',
     repo: 'github.com/garrytan/gstack',
     stars: '54.6K',
-    description: 'Decision layer + QA testing',
+    description: 'Decision layer + review and ship',
     skills: {
       'office-hours': { phase: 'clarify', description: 'Requirements interview' },
       'plan-ceo-review': { phase: 'decide', description: 'Product gate: worth building?' },
       'plan-eng-review': { phase: 'decide', description: 'Architecture gate: will it scale?' },
-      'qa': { phase: 'test', description: 'Real browser QA testing' },
       'review': { phase: 'review', description: 'Code review' },
-      'ship': { phase: 'ship', description: 'Ship checklist' },
+      'gstack-ship': { phase: 'ship', description: 'Ship checklist' },
     },
   },
   'compound-engineering': {
@@ -91,6 +90,49 @@ var BUILD_PHASES = [
 ];
 
 /**
+ * Look at one skill folder's SKILL.md, following links.
+ * @returns {{ usable: boolean, gstackLink: boolean }} gstackLink: SKILL.md is a link whose real path is in a gstack folder
+ */
+function inspectSkillFile(skillDir) {
+  var file = path.join(skillDir, 'SKILL.md');
+  try {
+    var real = fs.realpathSync(file);
+    fs.accessSync(real, fs.constants.R_OK);
+    var folders = path.dirname(real).split(path.sep);
+    return {
+      usable: fs.statSync(real).isFile(),
+      // gstack links to its checkout, or to a render in its state folder (~/.gstack).
+      gstackLink: fs.lstatSync(file).isSymbolicLink() && (folders.includes('gstack') || folders.includes('.gstack')),
+    };
+  } catch (_e) {
+    return { usable: false, gstackLink: false };
+  }
+}
+
+/**
+ * Map each listed gstack skill that is really installed to the name it is installed under. gstack's prefix setting
+ * installs /office-hours as /gstack-office-hours; /gstack-ship keeps its prefix either way.
+ * A plain "review" may be the user's own skill, so it counts only when it links into gstack or sits beside another
+ * plain gstack skill.
+ * @param {Set<string>} found - Names of command files and of skill folders with a readable SKILL.md
+ * @param {boolean} reviewLinked - The plain review skill links into gstack
+ * @returns {object} { listedName: installedName }
+ */
+function installedGstackSkills(found, reviewLinked) {
+  var names = Object.keys(KNOWN_PACKAGES.gstack.skills);
+  var plainInstall = reviewLinked || names.some(function(s) {
+    return s !== 'review' && s.indexOf('gstack-') !== 0 && found.has(s);
+  });
+  var installed = {};
+  names.forEach(function(s) {
+    var prefixed = s.indexOf('gstack-') === 0 ? s : 'gstack-' + s;
+    if (found.has(prefixed)) installed[s] = prefixed;
+    else if (found.has(s) && (s !== 'review' || plainInstall)) installed[s] = s;
+  });
+  return installed;
+}
+
+/**
  * Scan installed skills and detect which packages are available.
  * @returns {object} { installed: string[], available: {phase: tool[]}, missing: string[] }
  */
@@ -101,24 +143,41 @@ function detectPlugins() {
   });
 
   var foundSkills = new Set();
+  var gstackFound = new Set();
+  var reviewLinked = false;
   skillDirs.forEach(function(dir) {
     if (!fs.existsSync(dir)) return;
     try {
       // Check for skill directories
       fs.readdirSync(dir, { withFileTypes: true }).forEach(function(entry) {
-        if (entry.isDirectory()) foundSkills.add(entry.name);
-        if (entry.isFile() && entry.name.endsWith('.md')) foundSkills.add(entry.name.replace('.md', ''));
+        if (entry.isDirectory()) {
+          foundSkills.add(entry.name);
+          var skillFile = inspectSkillFile(path.join(dir, entry.name));
+          if (skillFile.usable) gstackFound.add(entry.name);
+          if (skillFile.usable && skillFile.gstackLink && entry.name === 'review') reviewLinked = true;
+        }
+        if (entry.isFile() && entry.name.endsWith('.md')) {
+          foundSkills.add(entry.name.replace('.md', ''));
+          if (path.basename(dir) === 'commands') {
+            try {
+              fs.accessSync(path.join(dir, entry.name), fs.constants.R_OK);
+              gstackFound.add(entry.name.replace('.md', ''));
+            } catch (_e) {}
+          }
+        }
       });
     } catch (_e) {}
   });
 
   var installed = [];
   var missing = [];
+  var gstackSkills = installedGstackSkills(gstackFound, reviewLinked);
 
   Object.keys(KNOWN_PACKAGES).forEach(function(pkgName) {
     var pkg = KNOWN_PACKAGES[pkgName];
     var skillNames = Object.keys(pkg.skills);
     var hasAny = skillNames.some(function(s) {
+      if (pkgName === 'gstack') return Boolean(gstackSkills[s]);
       var checkName = s.replace(':', '-');
       return foundSkills.has(s) || foundSkills.has(checkName) || foundSkills.has(s.replace(':', '_'));
     });
@@ -133,10 +192,11 @@ function detectPlugins() {
     installed.forEach(function(pkgName) {
       var pkg = KNOWN_PACKAGES[pkgName];
       Object.keys(pkg.skills).forEach(function(skillName) {
+        if (pkgName === 'gstack' && !gstackSkills[skillName]) return;
         if (pkg.skills[skillName].phase === phase.id) {
           phaseTools[phase.id].tools.push({
             package: pkgName,
-            skill: skillName,
+            skill: pkgName === 'gstack' ? gstackSkills[skillName] : skillName,
             description: pkg.skills[skillName].description,
             author: pkg.author,
           });
@@ -175,7 +235,7 @@ function detectPlugins() {
 
 /**
  * Get the best tool for a given phase.
- * Prefers: CE for plan/review/learn, gstack for decide/test, Commander for clarify.
+ * Prefers: CE for plan/review/learn, gstack for decide/ship, Commander for clarify.
  * @param {string} phaseId
  * @param {object} detection - From detectPlugins()
  * @returns {{ skill: string|null, package: string|null, fallback: string }}
