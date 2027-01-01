@@ -45,10 +45,10 @@ var KNOWN_PACKAGES = {
     stars: '121K',
     description: 'Structured development workflow',
     skills: {
-      'plan': { phase: 'plan', description: 'Structured implementation plan' },
-      'code-review': { phase: 'review', description: 'Code quality review' },
-      'tdd': { phase: 'execute', description: 'Test-driven development' },
-      'verify': { phase: 'test', description: 'Verification loop' },
+      'writing-plans': { phase: 'plan', description: 'Structured implementation plan' },
+      'requesting-code-review': { phase: 'review', description: 'Code quality review' },
+      'test-driven-development': { phase: 'execute', description: 'Test-driven development' },
+      'verification-before-completion': { phase: 'test', description: 'Verification loop' },
     },
   },
   'ecc': {

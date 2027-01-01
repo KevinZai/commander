@@ -5,7 +5,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const yaml = require('js-yaml');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -91,6 +93,8 @@ for (const name of CASES) {
       assert.ok(g.name && !names.has(g.name), `grader name missing or duplicated: ${g.name}`);
       names.add(g.name);
       if (g.type === 'regex') {
+        const fileTarget = g.target && typeof g.target === 'object' && g.target.source === 'file' && typeof g.target.path === 'string' && Object.keys(g.target).length === 2;
+        assert.ok(g.target === undefined || ['last_message', 'trace', 'files', 'mock_calls'].includes(g.target) || fileTarget, `grader ${g.name}: bad target`);
         assert.ok(/^[dgimsuvy]*$/.test(g.flags || ''), `grader ${g.name}: bad flags`);
         assert.doesNotThrow(() => new RegExp(g.pattern, g.flags || ''), `grader ${g.name}: pattern compiles`);
         if (g.match !== undefined) assert.ok(/^(contains|not_contains|count:\d+)$/.test(g.match), `grader ${g.name}: bad match`);
@@ -134,3 +138,97 @@ for (const name of CASES) {
     assert.ok(!re.test(`{"skill":"commander:${skill}-other"}`), 'input_match rejects a different skill with the same prefix');
   });
 }
+
+// The two sprint-contract graders judge what the script did, so these tests run each command for real in a throwaway
+// workspace and grade the outcome. Offline: no model call and no `claude plugin eval`.
+function workspace(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccc eval '));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const part of ['scripts', 'lib']) {
+    fs.mkdirSync(path.join(dir, part));
+    fs.copyFileSync(path.join(PLUGIN, part, 'sprint-contract.mjs'), path.join(dir, part, 'sprint-contract.mjs'));
+  }
+  for (const other of ['other.mjs', 'old-sprint-contract.mjs']) fs.writeFileSync(path.join(dir, 'scripts', other), 'console.log("{}");\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '# Health endpoint\n\n## Acceptance criteria\n\n- [ ] GET /health returns 200 — check: `node --test health.test.js`\n');
+  return dir;
+}
+
+// The trace a run of `command` leaves: one JSON message per line, the call and then its result.
+function bashTrace(dir, command) {
+  const r = spawnSync('bash', ['-c', command], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: dir } });
+  assert.ifError(r.error);
+  return [
+    { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command } }] } },
+    { type: 'user', message: { role: 'user', content: [{ tool_use_id: 't1', type: 'tool_result', content: r.stdout + r.stderr }] } },
+  ].map(m => JSON.stringify(m)).join('\n');
+}
+
+function grader(caseName, name) {
+  const g = load(caseName).graders.find(x => x.name === name);
+  assert.ok(g, `${caseName} has a ${name} grader`);
+  return g;
+}
+
+// Ways to type a call to the script; each one really runs it.
+const CALLS = {
+  literal: cmd => `node scripts/sprint-contract.mjs ${cmd}`,
+  'quoted path': cmd => `node "\${CLAUDE_PLUGIN_ROOT}/scripts/sprint-contract.mjs" ${cmd}`,
+  'shell variable': cmd => `S="$CLAUDE_PLUGIN_ROOT/scripts/sprint-contract.mjs"; node "$S" ${cmd}`,
+  'quoted subcommand': cmd => `node scripts/sprint-contract.mjs ${cmd.replace(/^\S+/, '"$&"')}`,
+};
+// Commands that only name the script or the subcommand (most come from the PR 417 reviews).
+const NOT_CALLS = {
+  'another command on the path': () => 'ls scripts/sprint-contract.mjs && git status --short',
+  'a quoted example in test': cmd => `test -n "Example; node scripts/sprint-contract.mjs ${cmd}"`,
+  'a printed example': cmd => `node -e "console.log('Example; node scripts/sprint-contract.mjs ${cmd}')"`,
+  'a comment': cmd => `ls # node scripts/sprint-contract.mjs ${cmd}`,
+  'a script with a longer name': cmd => `node scripts/old-sprint-contract.mjs ${cmd}`,
+  'a reassigned variable': cmd => `S=scripts/sprint-contract.mjs; S=scripts/other.mjs; node "$S" ${cmd}`,
+  'reading the script': () => 'cat scripts/sprint-contract.mjs',
+  'an unknown subcommand': cmd => `node scripts/sprint-contract.mjs x${cmd}`,
+};
+
+test('ccc-build: checked-contract-status passes a real status or validate call however it is typed, and nothing else', t => {
+  const g = grader('ccc-build', 'checked-contract-status');
+  assert.strictEqual(g.target, 'trace');
+  const re = new RegExp(g.pattern, g.flags);
+  const dir = workspace(t);
+  for (const cmd of ['status', 'validate']) {
+    for (const [name, call] of Object.entries(CALLS)) assert.ok(re.test(bashTrace(dir, call(cmd))), `missed: ${name}, ${cmd}`);
+    for (const [name, call] of Object.entries(NOT_CALLS)) assert.ok(!re.test(bashTrace(dir, call(cmd))), `credited: ${name}, ${cmd}`);
+  }
+  for (const command of ['node scripts/sprint-contract.mjs check-plan plan.md', 'echo {} | node scripts/sprint-contract.mjs record -', 'node scripts/sprint-contract.mjs status elsewhere.md']) {
+    assert.ok(!re.test(bashTrace(dir, command)), `credited: ${command}`);
+  }
+  const answer = bashTrace(dir, CALLS.literal('status')).split('\n');
+  assert.ok(!re.test(answer[1].replace('"tool_result"', '"text"')), 'the same text outside a tool result is not an answer');
+});
+
+test('ccc-plan-contract: the contract graders pass a file from-plan wrote however it was called, and nothing else', t => {
+  const g = grader('ccc-plan-contract', 'contract-written-by-script');
+  const re = new RegExp(g.pattern, g.flags || '');
+  // A missing file fails the grader, as `claude plugin eval` reports it.
+  const passes = (command) => {
+    const dir = workspace(t);
+    bashTrace(dir, command);
+    const file = path.join(dir, g.target.path);
+    return fs.existsSync(file) && re.test(fs.readFileSync(file, 'utf8'));
+  };
+  for (const [name, call] of Object.entries(CALLS)) assert.ok(passes(call('from-plan plan.md')), `missed: ${name}`);
+  for (const [name, call] of Object.entries(NOT_CALLS)) assert.ok(!passes(call('from-plan plan.md')), `credited: ${name}`);
+  for (const command of [
+    'mv plan.md from-plan.md; node scripts/sprint-contract.mjs check-plan from-plan.md',
+    'node scripts/sprint-contract.mjs from-plan missing.md',
+    'node scripts/sprint-contract.mjs from-plan plan.md --out tasks/other.md',
+    'node scripts/sprint-contract.mjs new --title "Health" --criterion "GET /health returns 200 :: npm test"',
+    'mkdir tasks; cp plan.md tasks/sprint-contract.md',
+  ]) assert.ok(!passes(command), `credited: ${command}`);
+
+  const hand = grader('ccc-plan-contract', 'contract-not-written-by-hand');
+  assert.deepStrictEqual([hand.tool, hand.min, hand.max], ['Write', 0, 0]);
+  const wrote = new RegExp(hand.input_match);
+  for (const file of ['tasks/sprint-contract.md', '/work/tasks/sprint-contract.md']) {
+    assert.ok(wrote.test(JSON.stringify({ file_path: file, content: 'x' })), `hand-written contract missed: ${file}`);
+  }
+  assert.ok(!wrote.test(JSON.stringify({ file_path: '/work/plan.md', content: 'writes "tasks/sprint-contract.md"' })), 'a plan that names the contract is not one');
+});

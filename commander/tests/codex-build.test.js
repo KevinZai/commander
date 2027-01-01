@@ -97,7 +97,11 @@ test('codex plugin build artifact', async (t) => {
     );
 
     assert.equal(manifest.name, 'commander');
-    assert.equal(manifest.displayName, 'CC Commander');
+    // One display name on both platforms: the Claude manifest's.
+    const claude = await readJson(path.join(ROOT_DIR, 'commander', 'cowork-plugin', '.claude-plugin', 'plugin.json'));
+    assert.equal(claude.displayName, 'Commander');
+    assert.equal(manifest.displayName, claude.displayName);
+    assert.equal(manifest.interface.displayName, claude.displayName);
     assert.equal(manifest.version, PACKAGE_JSON.version);
     assert.equal(manifest.skills, './skills/');
     assert.equal(manifest.agents, './agents/');
@@ -112,7 +116,7 @@ test('codex plugin build artifact', async (t) => {
     const openai = manifest.extensions?.['com.openai'];
     assert.ok(openai, 'overlay carries extensions["com.openai"]');
     assert.equal(openai.hooks, './hooks.json');
-    assert.equal(openai.interface.displayName, 'CC Commander');
+    assert.equal(openai.interface.displayName, claude.displayName);
     assert.doesNotMatch(openai.interface.shortDescription, /\b\d+ (skills|agents)\b/);
   });
 

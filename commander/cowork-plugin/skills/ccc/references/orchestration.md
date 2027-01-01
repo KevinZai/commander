@@ -20,10 +20,10 @@
 
 ### Superpowers (Jesse Vincent) — 121K stars
 **Strength**: Structured development workflow
-- `/plan` — Structured implementation plan (plan phase)
-- `/tdd` — Test-driven development (execute phase)
-- `/code-review` — Code quality review (review phase)
-- `/verify` — Verification loop (test phase)
+- `/writing-plans` — Structured implementation plan (plan phase)
+- `/test-driven-development` — Test-driven development (execute phase)
+- `/requesting-code-review` — Code quality review (review phase)
+- `/verification-before-completion` — Verification loop (test phase)
 
 ### Everything Claude Code (ECC) — 100K stars
 **Strength**: Lifecycle hooks + developer profiles

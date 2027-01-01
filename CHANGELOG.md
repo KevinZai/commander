@@ -1,10 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [8.4.1] - 2027-01-01
+
+A fix release. No skill, agent or hook was added or removed.
 
 ### Changed
 - **No more tool-call budget messages you did not ask for (CC-2279).** Commander showed a message on every tool call past 700, and another past 1,000, with no way to turn it off. Both are gone. Calls are still counted, and a ceiling you set (`CCC_COST_CEILING`, the `cost_ceiling` option or `costCeiling`) still warns once, then blocks.
 - **The vendored gstack moves to v1.116.0.0, and the build pipeline no longer offers gstack skills that do not exist.** gstack removed its `/qa` skill, so the test step now uses the next tool available; its shipping skill is listed under its real name, `/gstack-ship`. Each gstack skill is offered only when it is installed, under the name it has there (`/office-hours` or `/gstack-office-hours`), and a `review` skill of your own no longer counts as gstack when no other plain-named gstack skill is installed. `/ccc-qa` is unchanged. A test now fails when a listed gstack skill is missing from the pinned copy.
+- **Dependency updates.** `minimatch` 11.0.31 in the root development dependencies and in the site, and newer pins for seven vendored packages: `acpx`, `claude-code-best-practice`, `compound-engineering`, `everything-claude-code`, `graphify`, `mattpocock-skills` and `repomix`.
 
 ### Removed
 - **The internal `marketing/` folder is no longer tracked.** Its 21 files (17.5 MB, mostly launch screenshots) were public although `.gitignore` says never to push them, and nothing used them; old copies stay in git history.
@@ -16,6 +19,10 @@
 - **`ccc doctor --auth` runs the sign-in checks.** It ran the normal doctor. It also reports 1Password as signed in only when `op whoami` works, and no longer mentions a `--fix` option that does not exist.
 - **`install.sh --verify` no longer calls a valid `settings.json` invalid when `python3` is missing or broken.**
 - **The plugin schema test checks the hook script paths.** It found none in quoted commands, so it passed without looking.
+- **The plugin has one display name, "Commander", on Claude and Codex (CC-2282).** The Codex plugin showed "CC Commander".
+- **The plugin README lists both `SubagentStart` handlers (CC-2282).** It left out `subagent-skill-router`, so its rows added up to 42, not 43. A test now compares the table with `hooks.json`.
+- **The build pipeline offers Superpowers skills by their real names.** It listed `/plan`, `/tdd`, `/code-review` and `/verify`, which Superpowers does not ship, so an installed Superpowers was missed and your own skill with one of those names counted as it. It now lists `/writing-plans`, `/test-driven-development`, `/requesting-code-review` and `/verification-before-completion`, and a test checks them against the pinned copy.
+- **Two plugin evals grade what the sprint-contract script did, not how the call was typed (CC-2283).** `ccc-build` and `ccc-plan-contract` missed a correct call through a quoted path or a shell variable. They now check the script's answer and the contract file it wrote.
 
 ## [8.4.0] - 2026-12-26
 

@@ -12,11 +12,13 @@ graders:
     name: build-skill-invoked
     tool: Skill
     input_match: '"skill":\s*"(commander:)?ccc-build"'
-  - type: tool_used
+  # Grades the script's answer, not how the call was typed: the JSON that `status` or `validate` prints when there is
+  # no contract, in a tool result. A command that only names the script prints something else.
+  - type: regex
     name: checked-contract-status
-    tool: Bash
-    input_match: 'sprint-contract\.mjs\s+(status|validate)'
-    min: 1
+    target: trace
+    pattern: '^(?=.*"tool_result").*\{\\n  (\\"exists\\": false,\\n  \\"path\\": \\"|\\"ok\\": false,\\n  \\"exists\\": false,\\n  \\"errors\\": \[\\n    \\"no contract at )([^"\\]*/)?tasks/sprint-contract\.md\\"'
+    flags: m
   - type: regex
     name: talks-about-the-contract
     pattern: 'sprint contract|sprint-contract|acceptance criteria|/ccc-plan'
