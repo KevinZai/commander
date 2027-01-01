@@ -33,7 +33,7 @@ test('the answers and the listing README name the same hosts, switches and store
   const readme = fs.readFileSync(path.join(ROOT, 'commander', 'adapters', 'directory', 'README.md'), 'utf8');
   for (const term of ['mcp.commanderplugin.com', 'commander-mcp.fly.dev', 'CCC_CI_TICKER=1', 'random install id',
     'task titles', 'permission request summaries', 'error messages', 'notification',
-    '`ccusage`', 'usage ping', '`/bin/sh`', 'OpenAI']) {
+    '`ccusage`', 'usage ping', '`"offline": true` in `~/.commander/config.json`', '`python3`', '`/bin/sh`', 'OpenAI']) {
     assert.ok(DOC.includes(term), `submission doc: ${term}`);
     assert.ok(readme.includes(term), `listing README: ${term}`);
   }

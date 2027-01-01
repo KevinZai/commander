@@ -38,9 +38,7 @@ async function makeBase() {
 }
 
 test('readConsoleModel composes the three readers verbatim', async (t) => {
-  // Two pristine dirs with identical contents: readModel() persists a recomputed
-  // mission-control/metrics.jsonl as a side effect, so comparing against direct
-  // reader calls on the SAME dir would compare pre-write against post-write.
+  // Two pristine dirs with identical contents, so neither side can see the other's writes.
   const composedDir = await makeBase();
   const directDir = await makeBase();
   t.after(() => fs.rm(composedDir, { force: true, recursive: true }));
@@ -48,8 +46,7 @@ test('readConsoleModel composes the three readers verbatim', async (t) => {
 
   const model = await readConsoleModel({ baseDir: composedDir, now: NOW, recompute: false });
 
-  // Same order the composer uses — the metrics writer before the metrics reader.
-  const mission = await readModel({ baseDir: directDir, now: Date.parse(NOW) });
+  const mission = await readModel({ baseDir: directDir, now: Date.parse(NOW), recompute: false });
   const usage = await readUsageModel({ baseDir: directDir, now: Date.parse(NOW), recompute: false });
   const safety = await readSafetyModel({ baseDir: directDir, now: Date.parse(NOW) });
 
@@ -66,9 +63,7 @@ test('meta stamps generatedAt from `now` and dataThrough from the newest section
   const model = await readConsoleModel({ baseDir, now: NOW, recompute: false });
 
   assert.equal(model.meta.generatedAt, NOW);
-  // Asserted as a property of the sections rather than a literal: readModel()
-  // recomputes metrics.jsonl through the real `ccusage`, so the Usage section's
-  // tail depends on the machine — the MAX across sections does not.
+  // Asserted as a property of the sections rather than a literal.
   const newest = Math.max(
     ...[model.missionControl, model.usage, model.safety].map((part) => part.dataThroughMs)
   );
@@ -86,8 +81,6 @@ test('an empty telemetry dir is a zero-state, not an error', async (t) => {
   for (const part of [model.missionControl, model.usage, model.safety]) {
     assert.ok(part && typeof part === 'object', 'every section is present');
   }
-  // Not asserted for Usage: readModel() persists a recomputed metrics.jsonl into
-  // this dir from the real `ccusage`, which Usage then legitimately counts.
   assert.equal(model.missionControl.hasAnySourceRow, false);
   assert.equal(model.missionControl.dataThroughMs, null);
   assert.equal(model.safety.hasAnySourceRow, false);

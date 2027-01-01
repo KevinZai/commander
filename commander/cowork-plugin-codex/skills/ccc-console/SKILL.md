@@ -54,7 +54,7 @@ else
 fi
 ```
 
-stdout is the widget HTML. `--no-recompute` skips the `ccusage` refresh for a faster read; `--out <path>` writes a file instead. A non-zero exit prints `build-console: <reason>` on stderr: report that line and stop. A `section "<name>" unavailable` line on stderr is not fatal; that tab renders its zero-state.
+stdout is the widget HTML. `--no-recompute` never starts `ccusage` and shows the stored costs, for a faster read; `--offline` keeps `ccusage` on its cached prices; `--out <path>` writes a file instead. A non-zero exit prints `build-console: <reason>` on stderr: report that line and stop. A `section "<name>" unavailable` line on stderr is not fatal; that tab renders its zero-state.
 
 ### 3. Render it with `show_widget`
 

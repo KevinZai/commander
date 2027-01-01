@@ -22,7 +22,10 @@
  *                          [--surface widget|artifact]
  *                          [--out <path>]        # default: stdout
  *                          [--now <ISO>]         # pinned clock, for tests
- *                          [--no-recompute]      # skip the ccusage refresh
+ *                          [--no-recompute]      # never start ccusage; show
+ *                                                # the stored cost rows
+ *                          [--offline]           # same as CCC_OFFLINE=1: ccusage
+ *                                                # uses its cached prices
  *                          [--db]                # overview artifact only: live
  *                                                # task board read from the
  *                                                # artifact's shared db
@@ -59,6 +62,7 @@ function parseArgs(argv) {
     outPath: null,
     now: undefined,
     recompute: true,
+    offline: false,
     db: false,
     rowsPath: null,
   };
@@ -69,6 +73,7 @@ function parseArgs(argv) {
     else if (flag === '--out') args.outPath = argv[++index];
     else if (flag === '--now') args.now = argv[++index];
     else if (flag === '--no-recompute') args.recompute = false;
+    else if (flag === '--offline') args.offline = true;
     else if (flag === '--db') args.db = true;
     else if (flag === '--emit-rows') args.rowsPath = argv[++index];
     else throw new Error(`unknown argument "${flag}"`);
@@ -93,6 +98,7 @@ function parseArgs(argv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.offline) process.env.CCC_OFFLINE = '1';
   const model = await readConsoleModel({ now: args.now, recompute: args.recompute });
 
   let output;

@@ -232,3 +232,62 @@ test('ccc-plan-contract: the contract graders pass a file from-plan wrote howeve
   }
   assert.ok(!wrote.test(JSON.stringify({ file_path: '/work/plan.md', content: 'writes "tasks/sprint-contract.md"' })), 'a plan that names the contract is not one');
 });
+
+// `new --source <plan>` leaves the same layout as from-plan, so the file alone does not show that the input was valid.
+// Every grader that reads the contract or the trace has to agree, as in a real run.
+function contractCredited(t, ...commands) {
+  const dir = workspace(t);
+  const trace = commands.map((command, i) => bashTrace(dir, command).replaceAll('"t1"', `"t${i + 1}"`)).join('\n');
+  const file = path.join(dir, 'tasks', 'sprint-contract.md');
+  return load('ccc-plan-contract').graders.filter(g => g.type === 'regex' && g.target).every(g => {
+    const text = g.target === 'trace' ? trace : fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    return text !== null && new RegExp(g.pattern, g.flags || '').test(text) === (g.match !== 'not_contains');
+  });
+}
+const newContract = (...criteria) => `new --title Health --source plan.md ${criteria.map(c => `--criterion "${c}"`).join(' ')}`;
+const GOOD = 'GET /health returns 200 :: node --test health.test.js';
+
+test('ccc-plan-contract: a valid contract from either command scores however the call is typed', t => {
+  for (const [name, call] of Object.entries(CALLS)) {
+    for (const cmd of ['from-plan plan.md', newContract(GOOD), newContract(GOOD, 'The route is listed in the README'), newContract(GOOD, 'The route is in the README :: manual')]) {
+      assert.ok(contractCredited(t, call(cmd)), `missed: ${name}, ${cmd}`);
+    }
+  }
+  const script = 'node scripts/sprint-contract.mjs';
+  for (const command of [
+    `C="${GOOD}"; ${script} new --title Health --source plan.md --criterion "$C"`,
+    `${script} new --title Health --source plan.md --criterion 'GET /health returns {"ok":true} :: npm test'`,
+    `${script} new --title Health --source plan.md --criterion 'The reply names \`a · check: b\` :: npm test'`,
+    `${script} from-plan plan.md | head -5`,
+  ]) assert.ok(contractCredited(t, command), `missed: ${command}`);
+});
+
+test('ccc-plan-contract: a contract that did not pass validation is not credited', t => {
+  const bad = {
+    'a criterion under 8 characters': newContract('Works :: npm test'),
+    'one short criterion among good ones': newContract(GOOD, 'Works :: npm test'),
+    'an empty check': newContract('GET /health returns 200 :: '),
+    'an empty check with no space': newContract('GET /health returns 200 ::'),
+    'an empty check before a good one': newContract('GET /health returns 200 :: ', 'The suite passes :: npm test'),
+    'an empty check after a good one': newContract(GOOD, 'The suite passes :: '),
+    'an undecodable check': newContract('GET /health returns 200 · check-json: nope'),
+    'too many criteria': newContract(...Array(21).fill(GOOD)),
+  };
+  for (const [what, cmd] of Object.entries(bad)) {
+    for (const [name, call] of Object.entries(CALLS)) assert.ok(!contractCredited(t, call(cmd)), `credited: ${what}, ${name}`);
+  }
+  const script = 'node scripts/sprint-contract.mjs';
+  for (const command of [
+    `C="GET /health returns 200 :: "; ${script} new --title Health --source plan.md --criterion "$C"`,
+    `T="GET /health returns 200"; ${script} new --title Health --source plan.md --criterion "$T :: "`,
+    `C=""; ${script} new --title Health --source plan.md --criterion "GET /health returns 200 :: $C"`,
+    `${script} new --title Health --source plan.md --criterion 'GET /health returns 200 :: '`,
+    `${CALLS.literal(bad['a criterion under 8 characters'])} | head -5`,
+  ]) assert.ok(!contractCredited(t, command), `credited: ${command}`);
+
+  for (const cmd of [bad['a criterion under 8 characters'], bad['an empty check']]) {
+    assert.ok(contractCredited(t, CALLS.literal(cmd), CALLS.literal('from-plan plan.md')), 'a later valid contract replaces the bad one');
+    assert.ok(!contractCredited(t, CALLS.literal('from-plan plan.md'), CALLS.literal(cmd)), 'a later bad contract replaces the valid one');
+    assert.ok(!contractCredited(t, CALLS.literal(cmd), CALLS.literal('validate')), 'validating the bad contract does not mend it');
+  }
+});

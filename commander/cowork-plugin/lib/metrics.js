@@ -546,9 +546,9 @@ function latestByDateSource(entries) {
  * source_app), sorted by date ascending. Missing file → []. Never
  * throws.
  */
-async function readMetrics({ baseDir } = {}) {
+async function readMetrics({ baseDir, file = metricsFile(baseDir) } = {}) {
   try {
-    const entries = await readJsonlBounded(metricsFile(baseDir));
+    const entries = await readJsonlBounded(file);
     return latestByDateSource(entries).sort((left, right) =>
       left.date === right.date
         ? left.source_app.localeCompare(right.source_app)
@@ -599,6 +599,13 @@ async function persistMerged(rows, baseDir) {
   }
 }
 
+function inWindow(rows, now, days) {
+  const nowMs = now instanceof Date ? now.getTime() : Number.isFinite(now) ? now : Date.now();
+  const windowDays = Number.isInteger(days) && days > 0 ? days : DEFAULT_DAYS;
+  const wantedDates = new Set(dateRange(windowDays, nowMs));
+  return rows.filter((row) => wantedDates.has(row.date));
+}
+
 /**
  * Compute → persist → read-back the merged history, filtered to the
  * requested window. This is the entry point mission-model.js and
@@ -614,10 +621,19 @@ async function getMetrics({ baseDir, writeDir, now, days, runner } = {}) {
     // dates outside the window, and write the file once.
     // writeDir: where to persist when baseDir is only a read root (the legacy fallback).
     const merged = await persistMerged(rows, writeDir || baseDir);
-    const nowMs = now instanceof Date ? now.getTime() : Number.isFinite(now) ? now : Date.now();
-    const windowDays = Number.isInteger(days) && days > 0 ? days : DEFAULT_DAYS;
-    const wantedDates = new Set(dateRange(windowDays, nowMs));
-    return merged.filter((row) => wantedDates.has(row.date));
+    return inWindow(merged, now, days);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The rows getMetrics() last persisted to `file`, filtered to the same window.
+ * Starts no ccusage and writes nothing. Never throws.
+ */
+async function getStoredMetrics({ file, now, days } = {}) {
+  try {
+    return inWindow(await readMetrics({ file }), now, days);
   } catch {
     return [];
   }
@@ -627,6 +643,7 @@ export {
   appendMetrics,
   buildMetrics,
   getMetrics,
+  getStoredMetrics,
   metricsFile,
   readMetrics,
   runCcusage,

@@ -56,14 +56,14 @@
  */
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { activityStateDir, stateDir } from './lane-state.js';
+import { activityMetricsPath, activityStateDir, stateDir } from './lane-state.js';
 import { withoutInternalRuns } from './agent-runs.js';
 
 // formatDuration/taskBucket live in ./console-render.js (they format and
 // classify for display) — imported rather than re-declared here, and re-exported
 // below so this module's public API is unchanged.
 import { buildDeckHtml, formatDuration, taskBucket } from './console-render.js';
-import { getMetrics } from './metrics.js';
+import { getMetrics, getStoredMetrics, metricsFile } from './metrics.js';
 import { readTopSkills } from './top-skills.js';
 
 const AGENT_CAP = 200;
@@ -795,7 +795,8 @@ function summarize(agents, tasks, nowMs, awaitingPermission, suggestions = []) {
   return parts.join(' ');
 }
 
-async function readModel({ baseDir, now } = {}) {
+// recompute: false shows the stored metrics rows: no ccusage process, no write.
+async function readModel({ baseDir, now, recompute = true, metricsRunner } = {}) {
   const root = baseDir || defaultBaseDir();
 
   const [starts, rawStops, taskEntries, rawEventEntries, suggestionEntries] = await Promise.all([
@@ -836,7 +837,9 @@ async function readModel({ baseDir, now } = {}) {
   const suggestions = latestSuggestions(suggestionEntries);
   const summary = summarize(agents, tasks, nowMs, awaitingPermission, suggestions);
   const [metrics, topSkills] = await Promise.all([
-    getMetrics({ baseDir: root, writeDir: baseDir || stateDir(), now: nowMs }).catch(() => []),
+    recompute
+      ? getMetrics({ baseDir: root, writeDir: baseDir || stateDir(), now: nowMs, runner: metricsRunner }).catch(() => [])
+      : getStoredMetrics({ file: baseDir ? metricsFile(baseDir) : activityMetricsPath(root), now: nowMs }),
     readTopSkills({ baseDir: root, now: nowMs }).catch(() => []),
   ]);
 
