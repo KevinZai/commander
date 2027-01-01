@@ -136,8 +136,9 @@ describe("CC-2206 licence and notice files", () => {
 
 describe("CC-2206 the image layout, without Docker", () => {
   // Same tree as the Dockerfile's runner stage: dist/, data/, scripts/ and node_modules/, no repo around it.
-  it("passes the image check: get, invoke, install and compatibility check, offline", async () => {
-    const app = path.join(sandbox, "image", "app");
+  let app: string;
+  before(async () => {
+    app = path.join(sandbox, "image", "app");
     const appRoot = path.join(DEFAULT_REPO_ROOT, "apps", "mcp-server-cloud");
     await mkdir(app, { recursive: true });
     await cp(path.join(appRoot, "scripts"), path.join(app, "scripts"), { recursive: true });
@@ -146,9 +147,31 @@ describe("CC-2206 the image layout, without Docker", () => {
     await symlink(path.join(appRoot, "node_modules"), path.join(app, "node_modules"));
     const tsc = path.join(appRoot, "node_modules", "typescript", "bin", "tsc");
     execFileSync(process.execPath, [tsc, "-p", appRoot, "--outDir", path.join(app, "dist")], { stdio: "pipe" });
+  });
 
+  it("passes the image check: get, invoke, install and compatibility check, offline", () => {
     const out = execFileSync(process.execPath, ["scripts/check-image-catalog.mjs"], { cwd: app, encoding: "utf8" });
     assert.match(out, /get, invoke, install and compatibility check of \S+ work/);
+  });
+
+  it("session diagnose says the checks run on the user's machine, with or without a category", () => {
+    const script = `
+      const { sessionDiagnose } = await import("./dist/tools/session-diagnose.js");
+      console.log(JSON.stringify([{}, { categories: ["hook-chain"] }].map((args) => sessionDiagnose(args))));
+    `;
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: "production" };
+    for (const name of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "JWT_SECRET"]) {
+      env[name] = "unused-by-this-test";
+    }
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: app, encoding: "utf8", env });
+    for (const result of JSON.parse(out)) {
+      assert.deepEqual(result.summary, { total: 1, ok: 0, warn: 1, fail: 0 });
+      const [finding] = result.findings;
+      assert.deepEqual(Object.keys(finding), ["category", "status", "message", "remediation"]);
+      assert.equal(finding.category, "diagnostics");
+      assert.match(finding.message, /no checks were run/i);
+      assert.match(finding.remediation, /\/ccc-doctor in Claude Code.*\/plugin install commander/);
+    }
   });
 });
 

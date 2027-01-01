@@ -222,7 +222,7 @@ export const TOOL_SCHEMAS: Record<ToolName, ToolSchema> = {
       properties: {
         title: { type: "string", description: "Task title (e.g. 'Add rate limiting to /api/auth')." },
         description: { type: "string", description: "Optional task body in markdown." },
-        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "Linear priority level. Default: 'medium'." },
+        priority: { type: "string", enum: ["urgent", "high", "medium", "low"], description: "Priority to show in the draft. Default: 'medium'." },
       },
     },
   },
@@ -277,14 +277,14 @@ export const TOOL_SCHEMAS: Record<ToolName, ToolSchema> = {
   commander_session_diagnose: {
     // The diagnostics module reads files/settings only; remediation text is not executed.
     annotations: { title: "Diagnose session", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: "Run Commander's built-in diagnostics and return a structured health report. Checks critical files, hook chain, skill counts, version parity, and more. Returns findings with status, message, and remediation per category.",
+    description: "Explain how to check a Commander setup with /ccc-doctor. Diagnostics run on the user's own machine; the hosted server cannot see it and runs no checks. Returns findings with status, message, and remediation.",
     inputSchema: {
       type: "object",
       properties: {
         categories: {
           type: "array",
           items: { type: "string" },
-          description: "Diagnostic category filter (e.g. ['critical-files', 'hook-chain']). Omit to run all categories.",
+          description: "Diagnostic category filter (e.g. ['critical-files', 'hook-chain']). Has no effect on the hosted server; applies only when this server runs from a Commander checkout.",
         },
       },
     },

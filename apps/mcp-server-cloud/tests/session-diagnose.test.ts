@@ -2,8 +2,14 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { sessionDiagnose } from "../src/tools/session-diagnose.js";
 import { getRepoRoot } from "../src/tools/skill-source.js";
+
+// Fake env before the import: the tool logs, and the logger's env module refuses to load without these.
+for (const name of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "JWT_SECRET"]) {
+  process.env[name] ??= "unused-by-this-test";
+}
+const { sessionDiagnose } = await import("../src/tools/session-diagnose.js");
+const { logger } = await import("../src/lib/logger.js");
 
 function loadDoctor() {
   const require = createRequire(import.meta.url);
@@ -27,10 +33,15 @@ describe("commander_session_diagnose", () => {
       throw new Error("Cannot find module /private/example/diagnostics.js");
     });
 
-    const result = sessionDiagnose();
+    const logged = t.mock.method(logger, "error", () => {});
+    const result = sessionDiagnose({ categories: ["caller-supplied"] });
     assert.equal(result.summary.fail, 1);
     assert.doesNotMatch(JSON.stringify(result), /private\/example/);
-    assert.ok(result.findings[0]?.remediation);
+    assert.match(result.findings[0]?.remediation ?? "", /\/ccc-doctor in Claude Code/);
+    // The server log keeps the cause, and nothing the caller sent.
+    assert.deepEqual(logged.mock.calls.map((call) => call.arguments), [
+      [{ err: "Cannot find module /private/example/diagnostics.js" }, "Session diagnostics failed"],
+    ]);
   });
 
   it("reports a failed run even when a category was requested", (t) => {

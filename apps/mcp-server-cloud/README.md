@@ -39,7 +39,7 @@ The plugin and CLI post here only when the user opts in (`CCC_TELEMETRY=1` or `"
 | `commander_plan_integrate` | Import an existing plan into session context. |
 | `commander_install_skill` | Generate an idempotent shell command to install a skill into Claude, Codex, or Cursor. |
 | `commander_compatibility_check` | Check a skill's tools, hooks, and MCP requirements against a target environment. |
-| `commander_session_diagnose` | Run `/ccc-doctor`'s eight diagnostics and return structured findings. |
+| `commander_session_diagnose` | Say how to run `/ccc-doctor` on your own machine. The hosted server cannot see your setup and runs no checks; from a repo checkout it runs them. |
 | `commander_compose_plan` | Generate a structured `/ccc-plan`-style implementation plan from a feature description. |
 
 ## New Tool Examples
@@ -69,7 +69,7 @@ Check compatibility for a skill:
 }
 ```
 
-Run selected diagnostics:
+Run selected diagnostics (only when the server runs from a repo checkout; the hosted server answers with the local command):
 
 ```json
 {
