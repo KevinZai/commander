@@ -233,7 +233,7 @@ test('ccc-plan-contract: the contract graders pass a file from-plan wrote howeve
   assert.ok(!wrote.test(JSON.stringify({ file_path: '/work/plan.md', content: 'writes "tasks/sprint-contract.md"' })), 'a plan that names the contract is not one');
 });
 
-// `new --source <plan>` leaves the same layout as from-plan, so the file alone does not show that the input was valid.
+// `new --source <plan>` leaves the same layout as from-plan, and both commands refuse invalid input.
 // Every grader that reads the contract or the trace has to agree, as in a real run.
 function contractCredited(t, ...commands) {
   const dir = workspace(t);
@@ -259,6 +259,9 @@ test('ccc-plan-contract: a valid contract from either command scores however the
     `${script} new --title Health --source plan.md --criterion 'GET /health returns {"ok":true} :: npm test'`,
     `${script} new --title Health --source plan.md --criterion 'The reply names \`a · check: b\` :: npm test'`,
     `${script} from-plan plan.md | head -5`,
+    // Valid calls an earlier grader rejected because it read how the call was typed (PR 433 review).
+    `${script} new --title Health --source plan.md --criterion 'GET /health returns {"ok":true} :: npm test' --criterion 'The response body is exactly {"ok":true}'`,
+    `echo "note :: "; ${script} ${newContract(GOOD, 'The route is listed in the README')}`,
   ]) assert.ok(contractCredited(t, command), `missed: ${command}`);
 });
 
@@ -282,12 +285,18 @@ test('ccc-plan-contract: a contract that did not pass validation is not credited
     `T="GET /health returns 200"; ${script} new --title Health --source plan.md --criterion "$T :: "`,
     `C=""; ${script} new --title Health --source plan.md --criterion "GET /health returns 200 :: $C"`,
     `${script} new --title Health --source plan.md --criterion 'GET /health returns 200 :: '`,
+    `T="GET /health returns 200"; C=""; ${script} new --title Health --source plan.md --criterion "$T :: $C"`,
     `${CALLS.literal(bad['a criterion under 8 characters'])} | head -5`,
   ]) assert.ok(!contractCredited(t, command), `credited: ${command}`);
 
   for (const cmd of [bad['a criterion under 8 characters'], bad['an empty check']]) {
     assert.ok(contractCredited(t, CALLS.literal(cmd), CALLS.literal('from-plan plan.md')), 'a later valid contract replaces the bad one');
-    assert.ok(!contractCredited(t, CALLS.literal('from-plan plan.md'), CALLS.literal(cmd)), 'a later bad contract replaces the valid one');
-    assert.ok(!contractCredited(t, CALLS.literal(cmd), CALLS.literal('validate')), 'validating the bad contract does not mend it');
+    assert.ok(contractCredited(t, CALLS.literal('from-plan plan.md'), CALLS.literal(cmd)), 'a refused call leaves the valid contract in place');
+    assert.ok(!contractCredited(t, CALLS.literal(cmd), CALLS.literal('validate')), 'a refused call leaves nothing to validate');
   }
+  // A contract edited into a bad state: the file keeps its layout, and only the script's answer shows the duplicate id.
+  const edit = "node -e \"const f='tasks/sprint-contract.md',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('AC2','AC1'))\"";
+  const two = CALLS.literal(newContract(GOOD, 'The route is listed in the README'));
+  assert.ok(!contractCredited(t, two, edit, CALLS.literal('validate')), 'credited: a contract that validate refused');
+  assert.ok(contractCredited(t, two, edit, CALLS.literal('validate'), two), 'a later valid contract replaces the edited one');
 });

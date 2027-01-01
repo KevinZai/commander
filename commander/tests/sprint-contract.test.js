@@ -130,6 +130,62 @@ test('CLI: an invalid plan leaves the contract it would replace in place', () =>
   assert.strictEqual(run(dir, ['validate']).json.ok, true);
 });
 
+const INVALID_CRITERIA = {
+  'a short criterion': [['Works :: npm test'], /AC1: criterion text is too short/],
+  'an empty check': [['GET /health returns 200 :: '], /AC1: "::" has no check command after it/],
+  'an empty check with no space': [['GET /health returns 200 ::'], /AC1: "::" has no check command/],
+  'an empty check after a good criterion': [['The suite passes :: npm test', 'GET /health returns 200 ::  \n'], /AC2: "::" has no check command/],
+  'a check with no text': [[':: npm test'], /AC1: criterion has no text/],
+  'a check with only a space before it': [[' :: npm test'], /AC1: criterion has no text/],
+  'a criterion over two lines': [['GET /health returns 200\nwith a body :: npm test'], /AC1: criterion text must be one line/],
+  'an undecodable check': [['GET /health returns 200 · check-json: nope'], /AC1: check-json/],
+  'too many criteria': [Array(21).fill('The suite passes :: npm test'), /more than 20 criteria/],
+};
+
+test('CLI: new refuses invalid input, writes nothing and keeps the contract that is there', () => {
+  for (const [what, [criteria, message]] of Object.entries(INVALID_CRITERIA)) {
+    const dir = tmpRepo();
+    const args = ['new', '--title', 'Health', ...criteria.flatMap((c) => ['--criterion', c])];
+    const refused = run(dir, args);
+    assert.strictEqual(refused.code, 1, what);
+    assert.strictEqual(refused.json.ok, false, what);
+    assert.match(refused.json.errors.join(' '), message, what);
+    assert.ok(!fs.existsSync(path.join(dir, 'tasks')), `${what}: nothing written`);
+
+    assert.strictEqual(run(dir, ['new', '--title', 'Good', '--criterion', 'The suite passes :: npm test']).code, 0);
+    const contract = path.join(dir, 'tasks', 'sprint-contract.md');
+    const before = fs.readFileSync(contract, 'utf8');
+    assert.strictEqual(run(dir, args).code, 1, what);
+    assert.strictEqual(fs.readFileSync(contract, 'utf8'), before, `${what}: the good contract stays`);
+    assert.ok(!fs.existsSync(path.join(dir, 'tasks', 'contracts')), `${what}: nothing archived`);
+  }
+});
+
+test('CLI: new names every invalid criterion at once', () => {
+  const r = run(tmpRepo(), ['new', '--title', 'Health', '--criterion', 'GET /health returns 200 :: ', '--criterion', 'Works :: npm test']);
+  assert.deepStrictEqual(r.json.errors.map((e) => e.slice(0, 4)), ['AC1:', 'AC2:']);
+});
+
+test('CLI: new still takes a manual criterion, with no "::" or with ":: manual"', () => {
+  for (const criterion of ['The layout matches the mockup', 'The layout matches the mockup :: manual', 'std::vector is used for the buffer']) {
+    const r = run(tmpRepo(), ['new', '--title', 'Manual', '--criterion', criterion]);
+    assert.strictEqual(r.code, 0, criterion);
+    assert.strictEqual(r.json.criteria[0].check, null, criterion);
+    assert.strictEqual(r.json.criteria[0].text, criterion.replace(/ :: manual$/, ''));
+  }
+});
+
+test('the scaffold contract /ccc-build writes with new is accepted', () => {
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills', 'ccc-build', 'SKILL.md'), 'utf8');
+  const command = /```bash\n(node [^\n]*sprint-contract\.mjs" new [\s\S]*?)\n```/.exec(skill)[1];
+  const dir = tmpRepo();
+  const r = spawnSync('bash', ['-c', command.replaceAll('<slug>', 'shop').replaceAll('<template>', 'web')], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: PLUGIN } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const made = JSON.parse(r.stdout);
+  assert.deepStrictEqual([made.path, made.warnings], ['tasks/contracts/scaffold-shop.md', []]);
+  assert.match(skill, /`"ok": false`[^\n]*nothing was written/, 'the skill says what a refusal means');
+});
+
 test('/ccc-plan checks the criteria before approval and never changes approved ones unasked', () => {
   for (const plugin of ['cowork-plugin', 'cowork-plugin-codex']) {
     const text = fs.readFileSync(path.join(__dirname, '..', plugin, 'skills', 'ccc-plan', 'SKILL.md'), 'utf8');
