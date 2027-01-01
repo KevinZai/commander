@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **The plugin directory submission page is current for 8.4.1.** It has the new check results and the exact clicks in order, and names what blocks submission: the directory refuses a plugin with hooks unless the organization is Verified. The listing README now also names the local programs the hooks start and the `/ccc-fleet` watcher. Nothing is submitted yet.
+
 ### Fixed
 - **Hosted session diagnostics report a failed run even when you filter by category.** The response also keeps server exception details private.
 - **Hosted `commander_session_diagnose` tells you to run `/ccc-doctor` on your own machine.** It failed on every call, because the server image does not include the doctor. The server cannot see your setup, so it now says that no checks were run and gives the commands. A server run from a checkout still runs the checks, and writes the cause of a failed run to its log.

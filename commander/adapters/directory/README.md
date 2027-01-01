@@ -48,6 +48,10 @@ Every hook is a readable Node.js script in `hooks/`. They run on your machine an
 - **Guard:** ask or refuse before force-pushes, before config files are weakened, and when a secret appears in a command or file.
 - **Record:** keep local logs of agent runs, tasks and tool counts, so `/ccc-console`, `/ccc-resume-session` and the HUD have something to show.
 
+Programs they start, all on your machine: `git`, to read the branch and whether files changed; `gh`, only with `CCC_CI_TICKER=1`; and `ccc checkin`, only if you have the separate `ccc` command and ask about a fleet.
+
+The first time you run `/ccc-fleet` in a session, a small watcher (`monitors/fleet-watch.mjs`) starts and runs until the session ends. It reads the run's local status files and tells Claude when a worker finishes or fails. It writes nothing and sends nothing.
+
 To turn every hook off, set `"disableAllHooks": true` in your Claude Code settings.
 
 ## Data and network
