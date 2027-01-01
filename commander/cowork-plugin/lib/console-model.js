@@ -75,9 +75,10 @@ async function section(name, read, errors) {
  * @param {object} [opts]
  * @param {string} [opts.baseDir]  telemetry root (default: the lane state dir, ~/.claude/commander)
  * @param {string|number|Date} [opts.now]  pinned clock; defaults to Date.now()
- * @param {boolean} [opts.recompute]  forwarded to readUsageModel — false skips
- *   its getMetrics() `ccusage` recompute side effect (tests, offline renders)
- * @param {Function} [opts.metricsRunner]  forwarded to readUsageModel
+ * @param {boolean} [opts.recompute]  forwarded to readModel and readUsageModel,
+ *   the two readers that start `ccusage`: false starts it in neither, and both
+ *   show the stored metrics rows
+ * @param {Function} [opts.metricsRunner]  forwarded to the same two readers
  * @param {string} [opts.memoryDbPath]  forwarded to readMemoryModel (tests)
  */
 async function readConsoleModel({ baseDir, now, recompute, metricsRunner, memoryDbPath } = {}) {
@@ -96,7 +97,7 @@ async function readConsoleModel({ baseDir, now, recompute, metricsRunner, memory
   // sits in the post-mission batch for exactly the same reason Usage does.
   const missionControl = await section(
     'missionControl',
-    () => readModel({ baseDir, now: nowMs }),
+    () => readModel({ baseDir, now: nowMs, recompute, metricsRunner }),
     errors
   );
   const [usage, safety, memory, history] = await Promise.all([

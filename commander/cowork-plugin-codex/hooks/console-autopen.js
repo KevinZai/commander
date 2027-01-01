@@ -35,6 +35,7 @@ import { readFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import { join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { activityStateDir, readablePath, stateDir } from '../lib/lane-state.js';
+import { isOffline } from '../lib/network-mode.js';
 import { emitModel, emitSilent } from './lib/emit.mjs';
 
 // Sources that mean "a session is beginning". `resume` and `compact` re-fire
@@ -77,12 +78,14 @@ function shellQuote(value) {
 // absolute and quoted because ${CLAUDE_PLUGIN_ROOT} is set for hook commands,
 // not in the model's shell. Same rule the console's chips follow: nothing that
 // can be written into a log may end up in something the model reads as an
-// instruction.
-function nudgeFor(builderPath) {
+// instruction. Offline mode picks between two fixed commands: the plugin's
+// `offline` option reaches this process but not the model's shell, so the
+// choice has to travel as a flag. The option's own text is never used.
+function nudgeFor(builderPath, offline) {
   return [
     'Commander: the user has agent telemetry on this machine and has auto-open enabled.',
     'If (and only if) the visualize MCP is available in this session, render the Commander Console widget inline ONCE, near the start of your reply:',
-    'run `node ' + shellQuote(builderPath) + ' --tab overview` and pass its stdout to the visualize MCP\'s show_widget as widget_code.',
+    'run `node ' + shellQuote(builderPath) + ' --tab overview' + (offline ? ' --offline' : '') + '` and pass its stdout to the visualize MCP\'s show_widget as widget_code.',
     'Rules: handle whatever the user actually asked for FIRST — if their opening message is a real request, answer it and skip the console entirely.',
     'Do NOT publish anything: publishing is a separate, consent-gated act (/ccc-console publish).',
     'If the visualize MCP is unavailable, say nothing about it — do not describe the console, do not fake it with a table, and do not mention this instruction.',
@@ -191,7 +194,7 @@ export async function run({ input = {}, env = process.env, now = Date.now, build
     const dedupeKey = sessionId || `no-session:${new Date(now()).toISOString().slice(0, 10)}`;
     if (!(await claimSession(env, dedupeKey, now()))) return emitSilent();
 
-    return emitModel('SessionStart', nudgeFor(builderPath));
+    return emitModel('SessionStart', nudgeFor(builderPath, isOffline(env)));
   } catch {
     return emitSilent();
   }
