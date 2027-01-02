@@ -85,7 +85,7 @@ test('no hook in the listing writes prompts, replies or notification text to dis
   ].map((row) => JSON.stringify(row)).join('\n') + '\n');
   // Any fetch or socket leaves a trace.
   const trace = path.join(work, 'network.log');
-  const guard = path.join(work, 'guard.cjs');
+  const guard = path.join(work, 'guard.cjs'); // quoted in NODE_OPTIONS below: the temp path can hold a space
   fs.writeFileSync(guard, `const fs = require('node:fs'), net = require('node:net');
 const log = (what) => fs.appendFileSync(${JSON.stringify(trace)}, what + ' ' + process.argv[1] + '\\n');
 globalThis.fetch = (url) => { log('fetch ' + url); return Promise.reject(new Error('blocked')); };
@@ -108,7 +108,7 @@ net.Socket.prototype.connect = function () { log('socket'); throw new Error('blo
           timeout: 20000,
           env: {
             PATH: path.dirname(process.execPath), HOME: home, TMPDIR: tmp, CLAUDE_PLUGIN_ROOT: out,
-            CLAUDE_PLUGIN_DATA: path.join(home, 'plugin-data'), CLAUDE_PROJECT_DIR: project, NODE_OPTIONS: `--require ${guard}`,
+            CLAUDE_PLUGIN_DATA: path.join(home, 'plugin-data'), CLAUDE_PROJECT_DIR: project, NODE_OPTIONS: `--require ${JSON.stringify(guard)}`,
           },
         });
         assert.equal(result.signal, null, `${event} ${file} timed out`);
