@@ -14,6 +14,8 @@ export const CONTRACT_PATH = 'tasks/sprint-contract.md';
 export const ARCHIVE_DIR = 'tasks/contracts';
 export const MARKER = 'ccc-sprint-contract v1';
 export const MAX_CRITERIA = 20;
+/** Every character the `^` of a multiline regex starts a line after. */
+export const LINE_BREAK = /[\r\n\u2028\u2029]/;
 
 const CHECK_DELIM = /\s+(?:·|—|-{1,2})\s+check(-json)?:/gi;
 const CHECK_JSON_ERROR = 'check-json is not one code span holding a non-empty JSON string';
@@ -205,8 +207,19 @@ export function titleFromPlan(markdown) {
   return h1 ? h1.replace(/^#\s+/, '').trim() : 'Untitled work';
 }
 
-/** Render a contract file. `criteria` items: { id?, text, check?, done? }. */
+/** A header field on one line: each run of line breaks, with the spaces around it, becomes one space. */
+function oneLine(value) {
+  return String(value).replace(/\s*[\r\n\u2028\u2029]\s*/g, ' ').trim();
+}
+
+/**
+ * Render a contract file. `criteria` items: { id?, text, check?, done? }.
+ * The title and source are written on one line each, so neither can add a
+ * line that parseContract would read as the Status or Verified line.
+ */
 export function renderContract({ title, source = 'manual', created = new Date().toISOString(), criteria = [], outOfScope = [] }) {
+  title = oneLine(title);
+  source = oneLine(source);
   const broken = criteria.filter((c) => c.checkError);
   if (broken.length) throw new Error(`cannot render criteria with undecodable checks: ${broken.map((c) => c.id || '?').join(', ')}`);
   const items = criteria.map((c, i) => {
