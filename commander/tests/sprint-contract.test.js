@@ -138,6 +138,8 @@ const INVALID_CRITERIA = {
   'a check with no text': [[':: npm test'], /AC1: criterion has no text/],
   'a check with only a space before it': [[' :: npm test'], /AC1: criterion has no text/],
   'a criterion over two lines': [['GET /health returns 200\nwith a body :: npm test'], /AC1: criterion text must be one line/],
+  'a criterion over two lines, split by U+2028': [['GET /health returns 200\u2028with a body :: npm test'], /AC1: criterion text must be one line/],
+  'a criterion over two lines, split by U+2029': [['GET /health returns 200\u2029with a body :: npm test'], /AC1: criterion text must be one line/],
   'an undecodable check': [['GET /health returns 200 · check-json: nope'], /AC1: check-json/],
   'too many criteria': [Array(21).fill('The suite passes :: npm test'), /more than 20 criteria/],
 };

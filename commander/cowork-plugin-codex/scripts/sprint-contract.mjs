@@ -137,7 +137,7 @@ function main(argv) {
       const text = cut ? c.slice(0, cut.index) : c;
       const check = cut ? c.slice(cut.index + cut[0].length) : null;
       if (!text.trim()) errors.push(`AC${i + 1}: criterion has no text`);
-      if (/[\r\n]/.test(text.trim())) errors.push(`AC${i + 1}: criterion text must be one line`);
+      if (LINE_BREAK.test(text.trim())) errors.push(`AC${i + 1}: criterion text must be one line`);
       return { text: text.trim(), check: check ? check.trim() : null };
     });
     if (!title || !criteria.length) return out({ ok: false, errors: ['new needs --title and at least one --criterion'] }, 1);
