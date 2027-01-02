@@ -12,7 +12,9 @@
 // current directory (the project root); the default contract path is
 // tasks/sprint-contract.md. from-plan and new refuse invalid input: they print
 // { ok: false, errors }, exit 1 and write nothing. In new, a criterion without
-// "::" (or with ":: manual") is a manual one. Writing a new contract over an
+// "::" (or with ":: manual") is a manual one, and only the first " :: " splits:
+// the check command keeps any later one. A --title or --source over more than
+// one line is refused. Writing a new contract over an
 // existing one first archives the old file under tasks/contracts/. Nothing here
 // touches the network.
 
@@ -21,7 +23,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   CONTRACT_PATH, criteriaFromPlan, titleFromPlan, renderContract, parseContract,
-  validateContract, normalizeVerdict, applyVerdict, archiveName, contractFingerprint,
+  validateContract, normalizeVerdict, applyVerdict, archiveName, contractFingerprint, LINE_BREAK,
 } from '../lib/sprint-contract.mjs';
 
 function out(obj, code = 0) {
@@ -122,17 +124,24 @@ function main(argv) {
   }
   if (cmd === 'new') {
     const title = flag(args, '--title');
+    const source = flag(args, '--source') || 'manual';
     const errors = [];
+    // A second line in the heading or the marker comment could read as the contract's Status or Verified line.
+    if (LINE_BREAK.test(title || '')) errors.push('--title must be one line');
+    if (LINE_BREAK.test(source)) errors.push('--source must be one line');
     const criteria = flags(args, '--criterion').map((c, i) => {
       // The rendered contract no longer shows these mistakes, so they are caught here.
       if (/::\s*$/.test(c)) errors.push(`AC${i + 1}: "::" has no check command after it (for a manual criterion, leave out "::" or write ":: manual")`);
-      const [text, check] = c.split(/(?:^|\s+)::\s+/);
+      // Only the first " :: " splits, so a check command that holds one itself is kept whole.
+      const cut = /(?:^|\s+)::\s+/.exec(c);
+      const text = cut ? c.slice(0, cut.index) : c;
+      const check = cut ? c.slice(cut.index + cut[0].length) : null;
       if (!text.trim()) errors.push(`AC${i + 1}: criterion has no text`);
-      if (/[\r\n]/.test(text.trim())) errors.push(`AC${i + 1}: criterion text must be one line`);
+      if (LINE_BREAK.test(text.trim())) errors.push(`AC${i + 1}: criterion text must be one line`);
       return { text: text.trim(), check: check ? check.trim() : null };
     });
     if (!title || !criteria.length) return out({ ok: false, errors: ['new needs --title and at least one --criterion'] }, 1);
-    const text = renderContract({ title, source: flag(args, '--source') || 'manual', criteria });
+    const text = renderContract({ title, source, criteria });
     const v = validateContract(parseContract(text));
     // As in from-plan: invalid input writes nothing, and the contract it would replace stays in place.
     if (errors.length || !v.ok) return out({ ok: false, errors: [...errors, ...v.errors] }, 1);

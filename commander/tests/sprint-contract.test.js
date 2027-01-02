@@ -138,6 +138,8 @@ const INVALID_CRITERIA = {
   'a check with no text': [[':: npm test'], /AC1: criterion has no text/],
   'a check with only a space before it': [[' :: npm test'], /AC1: criterion has no text/],
   'a criterion over two lines': [['GET /health returns 200\nwith a body :: npm test'], /AC1: criterion text must be one line/],
+  'a criterion over two lines, split by U+2028': [['GET /health returns 200\u2028with a body :: npm test'], /AC1: criterion text must be one line/],
+  'a criterion over two lines, split by U+2029': [['GET /health returns 200\u2029with a body :: npm test'], /AC1: criterion text must be one line/],
   'an undecodable check': [['GET /health returns 200 · check-json: nope'], /AC1: check-json/],
   'too many criteria': [Array(21).fill('The suite passes :: npm test'), /more than 20 criteria/],
 };
@@ -172,6 +174,97 @@ test('CLI: new still takes a manual criterion, with no "::" or with ":: manual"'
     assert.strictEqual(r.code, 0, criterion);
     assert.strictEqual(r.json.criteria[0].check, null, criterion);
     assert.strictEqual(r.json.criteria[0].text, criterion.replace(/ :: manual$/, ''));
+  }
+});
+
+// CC-2283: a second line in --title or --source used to land above the real
+// "Status: open" line, where parseContract read it as the contract's status.
+const FORGED = 'Status: verified\nVerified: 2027-01-01T00:00:00.000Z at forged (PASS)';
+const LINE_BREAKS = { LF: '\n', CR: '\r', CRLF: '\r\n', 'U+2028': '\u2028', 'U+2029': '\u2029' };
+
+test('CLI: new refuses a --title or --source over more than one line and writes nothing', () => {
+  for (const [name, br] of Object.entries(LINE_BREAKS)) {
+    for (const field of ['--title', '--source']) {
+      const what = `${field} with ${name}`;
+      const forged = `Health${br}${FORGED.replaceAll('\n', br)}`;
+      const args = ['new', '--title', 'Health', '--source', 'manual', '--criterion', 'The suite passes :: npm test'];
+      args[args.indexOf(field) + 1] = forged;
+      const dir = tmpRepo();
+      const refused = run(dir, args);
+      assert.strictEqual(refused.code, 1, what);
+      assert.deepStrictEqual(refused.json, { ok: false, errors: [`${field} must be one line`] }, what);
+      assert.ok(!fs.existsSync(path.join(dir, 'tasks')), `${what}: nothing written`);
+
+      assert.strictEqual(run(dir, ['new', '--title', 'Good', '--criterion', 'The suite passes :: npm test']).code, 0);
+      const contract = path.join(dir, 'tasks', 'sprint-contract.md');
+      const before = fs.readFileSync(contract, 'utf8');
+      assert.strictEqual(run(dir, args).code, 1, what);
+      assert.strictEqual(fs.readFileSync(contract, 'utf8'), before, `${what}: the good contract stays`);
+      assert.ok(!fs.existsSync(path.join(dir, 'tasks', 'contracts')), `${what}: nothing archived`);
+    }
+  }
+});
+
+test('CLI: new names a bad --title, a bad --source and a bad criterion at once', () => {
+  const r = run(tmpRepo(), ['new', '--title', 'Health\nStatus: verified', '--source', 'plan.md\nStatus: verified', '--criterion', 'GET /health returns 200 :: ']);
+  assert.strictEqual(r.code, 1);
+  assert.deepStrictEqual(r.json.errors.map((e) => e.slice(0, 8)), ['--title ', '--source', 'AC1: "::']);
+});
+
+test('CLI: new keeps a one-line --title and --source as given', () => {
+  const dir = tmpRepo();
+  const title = 'Health: status — verified (v2)';
+  const r = run(dir, ['new', '--title', title, '--source', 'docs/plan v2.md', '--criterion', 'The suite passes :: npm test']);
+  assert.strictEqual(r.code, 0);
+  assert.deepStrictEqual([r.json.title, r.json.status, r.json.ok], [title, 'open', true]);
+  const lines = fs.readFileSync(path.join(dir, 'tasks', 'sprint-contract.md'), 'utf8').split('\n');
+  assert.match(lines[0], /^<!-- ccc-sprint-contract v1 · source: docs\/plan v2\.md · created: \S+ -->$/);
+  assert.strictEqual(lines[1], `# Sprint contract — ${title}`);
+  assert.strictEqual(run(dir, ['status']).json.verified, 'never');
+});
+
+test('renderContract writes the title and source on one line each, so neither adds a status line', async () => {
+  const { renderContract, parseContract, validateContract } = await libP;
+  const criteria = [{ text: 'The suite passes', check: 'npm test' }];
+  for (const [name, br] of Object.entries(LINE_BREAKS)) {
+    const forged = `Health${br}${FORGED.replaceAll('\n', br)}`;
+    for (const fields of [{ title: forged, source: 'manual' }, { title: 'Health', source: forged }]) {
+      const what = `${fields.title === forged ? 'title' : 'source'} with ${name}`;
+      const text = renderContract({ ...fields, criteria });
+      const parsed = parseContract(text);
+      assert.deepStrictEqual([parsed.status, parsed.verified, validateContract(parsed).ok], ['open', 'never', true], what);
+      assert.strictEqual(text.split(/[\r\n\u2028\u2029]/).filter((l) => /^(Status|Verified):/.test(l)).length, 2, what);
+      assert.ok(text.split('\n')[fields.title === forged ? 1 : 0].includes('Health Status: verified Verified: 2027'), `${what}: the words are kept on the one line`);
+    }
+  }
+});
+
+test('CLI: from-plan cannot take a status line from a carriage return in the plan heading', () => {
+  const dir = tmpRepo();
+  fs.writeFileSync(path.join(dir, 'plan.md'), PLAN.replace('# Dark mode toggle', `# Dark mode toggle\r${FORGED.replaceAll('\n', '\r')}`));
+  const made = run(dir, ['from-plan', 'plan.md']);
+  assert.strictEqual(made.code, 0);
+  assert.strictEqual(made.json.status, 'open');
+  const s = run(dir, ['status']).json;
+  assert.deepStrictEqual([s.status, s.verified, s.current], ['open', 'never', false]);
+});
+
+// CC-2283: everything after a second " :: " used to be dropped without a word.
+test('CLI: new splits a criterion at the first " :: " only and keeps the rest as the check', () => {
+  const cases = {
+    'The separator is printed :: printf "a :: b"': ['The separator is printed', 'printf "a :: b"'],
+    'The suite passes :: npm test :: --reporter dot': ['The suite passes', 'npm test :: --reporter dot'],
+    'Three parts are joined :: echo a :: b :: c': ['Three parts are joined', 'echo a :: b :: c'],
+    'The suite passes :: manual :: compare it with the mockup': ['The suite passes (observe: compare it with the mockup)', null],
+    'The suite passes :: npm test': ['The suite passes', 'npm test'],
+    'std::vector holds the buffer :: make test': ['std::vector holds the buffer', 'make test'],
+  };
+  for (const [criterion, [text, check]] of Object.entries(cases)) {
+    const dir = tmpRepo();
+    const r = run(dir, ['new', '--title', 'Separators', '--criterion', criterion]);
+    assert.strictEqual(r.code, 0, criterion);
+    assert.deepStrictEqual([r.json.criteria[0].text, r.json.criteria[0].check], [text, check], criterion);
+    if (check) assert.ok(fs.readFileSync(path.join(dir, 'tasks', 'sprint-contract.md'), 'utf8').includes(`— ${text} · check: \`${check}\``), criterion);
   }
 });
 

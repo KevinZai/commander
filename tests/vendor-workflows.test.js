@@ -38,7 +38,8 @@ fs.writeFileSync(path.join(fakeBin, 'git'), [
   '  echo "injected git failure: $*" >&2; exit 128',
   'fi',
   'if [ -n "${FAKE_GIT_RACE:-}" ] && [ "$1" = push ]; then',
-  '  read -r repo ref sha <<< "$FAKE_GIT_RACE"',
+  // The repo path comes last, so read keeps a path with spaces in it whole.
+  '  read -r ref sha repo <<< "$FAKE_GIT_RACE"',
   `  "${realGit}" -C "$repo" update-ref "$ref" "$sha"`,
   'fi',
   `exec "${realGit}" "$@"`,
@@ -423,7 +424,7 @@ test('vendor-update: a branch that appears or moves between the read and the pus
     commitAs(fx, BOT_EMAIL, 'week 2');
     // The first push call moves the remote branch, then runs the real push.
     const r = run(fx, 'vendor-update.yml', 'push', undefined, {
-      extraEnv: { BRANCH, BOT_EMAIL, START_SHA: fx.startSha, FAKE_GIT_RACE: `${origin} refs/heads/${BRANCH} ${theirs}` },
+      extraEnv: { BRANCH, BOT_EMAIL, START_SHA: fx.startSha, FAKE_GIT_RACE: `refs/heads/${BRANCH} ${theirs} ${origin}` },
     });
     assert.notStrictEqual(r.status, 0, r.log);
     assert.strictEqual(remoteTip(origin), theirs, existing ? `moved from ${week1}` : 'created');
